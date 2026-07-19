@@ -4,9 +4,9 @@ Data: 2026-07-19 · Stato: approvato a sezioni in sessione di brainstorming, in 
 
 ## 1. Scopo e contesto
 
-App iOS-only (iPhone + iPad) per la gestione operativa di **un singolo ristorante** grande, multi-reparto (cucina, pizzeria, bar, pasticceria) con sala ampia + dehors e più dispositivi contemporanei. Strumento interno: nessuna ambizione commerciale, quindi **niente multi-tenancy, licensing, onboarding self-service, CRM/loyalty, multi-sede, AI**.
+App iOS-only (iPhone + iPad) per la gestione operativa di **un singolo ristorante** grande, multi-reparto (cucina, pizzeria, bar, pasticceria) con sala ampia + dehors e più dispositivi contemporanei. Strumento interno: nessuna ambizione commerciale, quindi **niente multi-tenancy, licensing, onboarding self-service, multi-sede, AI**.
 
-La release iniziale è **big bang**: comande + sala, kitchen display, cassa fiscale, pagamenti POS e inventario insieme. Delivery (Glovo/Deliveroo) e prenotazioni (Google/TheFork/TripAdvisor) sono future ma l'architettura le predispone (§9).
+La release iniziale è **big bang**: comande + sala, kitchen display, cassa fiscale, pagamenti POS (metodi multipli e misti), **prenotazione tavoli nativa**, **loyalty (tessere, punti, sconti)** e inventario insieme. Delivery (Glovo/Deliveroo) e i portali di prenotazione esterni (Google/TheFork/TripAdvisor) sono futuri ma l'architettura li predispone (§9).
 
 Requisito trasversale: **hardware multi-marca** — stampanti, casse fiscali e POS di marche diverse devono essere aggiungibili/rimovibili facilmente. Epson è il primo driver concreto.
 
@@ -22,6 +22,10 @@ Requisito trasversale: **hardware multi-marca** — stampanti, casse fiscali e P
 | Prima release | Big bang (comande + cassa + POS + inventario) |
 | Account | Ruolo per dispositivo (postazione) + PIN personale |
 | Struttura codice | Monorepo, Swift Package locali in `Packages/` |
+| Prenotazioni | Agenda nativa in v1; portali esterni in futuro (§9) |
+| Loyalty | Tessere con QR/codice cliente, punti per spesa, sconti a riscatto |
+| Pagamenti | Metodi multipli e misti per conto; importo al POS sempre automatico |
+| Split conto | Per consumazione (righe), alla romana, per importo |
 
 ## 2. Stack e vincoli
 
@@ -66,6 +70,8 @@ Requisito trasversale: **hardware multi-marca** — stampanti, casse fiscali e P
 | `KitchenDisplay` | View reparto: coda comande, stati, richiami portata | EMCore, EMDesignSystem |
 | `Checkout` | Conto, split, sconti, POS, scontrino | EMCore, EMHardwareKit, EMDesignSystem |
 | `InventoryManager` | Giacenze, carico via scan, scadenze con alert | EMCore, EMDesignSystem |
+| `Reservations` | Agenda prenotazioni: slot, anti-sovrapposizione, legame tavoli | EMCore, EMDesignSystem |
+| `Loyalty` | Clienti, tessere QR, punti, riscatto sconti | EMCore, EMDesignSystem |
 | `EMIntegrationsKit` | Protocolli `DeliveryProvider` / `BookingProvider` (futuro) | EMCore |
 
 Regole:
@@ -84,16 +90,19 @@ L'app **EasyManager** mostra la faccia giusta (cassa / sala / cucina / admin) in
 - `menu_categories`, `menu_items` — nome, prezzo, IVA, **reparto di produzione**, varianti/aggiunte (jsonb), flag esaurito, allergeni.
 - `rooms`, `tables` — sale e dehors; tavolo: forma, posizione, coperti.
 - `orders`, `order_lines` — ordine (tavolo, coperti, cameriere, stato, canale `sala|asporto|delivery` — il canale predispone il delivery futuro, §9); riga: piatto, qty, varianti, nota, **numero portata**, reparto, stato `inviata → in preparazione → pronta → servita`.
-- `payments` — metodo, importo, riferimento transazione POS, numero documento fiscale.
+- `payments` — **N pagamenti per ordine** (split e misti): metodo (`contanti|pos|altro`), importo, riferimento transazione POS, numero documento fiscale, cliente loyalty (opzionale).
 - `products`, `stock_movements` — anagrafica con barcode; movimenti con **lotto e scadenza**. Giacenze e alert scadenza sono query, non tabelle.
+- `reservations` — nome, telefono, data/ora, coperti, tavolo assegnato (opzionale), stato `attesa|confermata|arrivata|no_show`, note. Vincolo anti-sovrapposizione per tavolo/orario.
+- `customers` — anagrafica minima loyalty: nome, contatto, codice tessera (QR/barcode), saldo punti. I punti maturano sui `payments` (rate configurabile) e si riscattano come sconto.
 
 ### I quattro flussi vitali
 
 1. **Comanda**: cameriere apre tavolo → compone (categoria → piatto → varianti → portata) → invia. Insert su Postgres → Realtime ai monitor del reparto → *il device del cameriere* stampa la comanda cartacea sulla stampante di reparto via LAN (routing riga→stampante in `stations`). Monitor e carta insieme: la carta è la rete di sicurezza.
    <!-- ponytail: stampa dal device mittente; se il Wi-Fi di sala si rivela inaffidabile, spooler sulla postazione cassa -->
 2. **Pronto**: cuoco tocca la riga → `pronta` → Realtime → badge "ritira al pass" sul device del cameriere. "Esaurito" fa la strada inversa e disabilita il piatto in comanda ovunque.
-3. **Conto**: cassa apre il tavolo → conto intero / alla romana / split per riga → sconti (con permesso) → importo al POS via `PaymentTerminal` → esito → `FiscalRegister` batte lo scontrino sulla RT → tavolo libero. Contanti: stesso flusso senza POS.
+3. **Conto**: cassa apre il tavolo → conto intero / alla romana / per importo / **per consumazione** (si spuntano le righe di chi paga; ogni parte può usare un metodo diverso, anche misto contanti+carta) → scan tessera loyalty (accredito punti, eventuale sconto a riscatto) → sconti (con permesso) → **ogni parte elettronica va al POS via `PaymentTerminal` senza ridigitare l'importo** → esito → `FiscalRegister` batte lo scontrino sulla RT → il tavolo si libera quando tutte le righe risultano pagate. Contanti: stesso flusso senza POS.
 4. **Magazzino**: scan barcode (camera) → trova/crea prodotto → carico con quantità e scadenza. Vista scadenze ordinata + alert su ciò che scade entro N giorni. **Scarico v1 manuale** (distinta base / scarico per ricetta = v2).
+5. **Prenotazione**: telefonata o richiesta di persona → cassa/admin inserisce nome, telefono, data/ora, coperti, eventuale tavolo → l'agenda blocca le sovrapposizioni alla fonte → all'avvicinarsi dell'orario il tavolo appare "prenotato" sulla mappa di sala → all'arrivo un tap collega la prenotazione al tavolo e apre il servizio; i no-show restano tracciati.
 
 ## 6. Postazioni, ruoli, PIN
 
@@ -126,7 +135,9 @@ protocol BarcodeSource   { var codes: AsyncStream<Barcode> { get } }
 - **FloorPlanManager**: la mappa è la schermata di lavoro principale (pattern iPratico). Editor di sale/dehors, stato tavolo color-coded live, coperti visibili, one-tap apre la comanda, badge "piatto pronto al pass" sul tavolo. Unione/split tavoli.
 - **OrderTaking**: categorie a sinistra, griglia piatti grande, varianti strutturate (niente note a voce), nota per riga, portate (1ª/2ª/dessert), multi-tavolo, esauriti disabilitati live, badge allergeni. Richiamo portata ("via i secondi del 12") come evento verso il KDS.
 - **KitchenDisplay**: due viste switchabili — **a ticket** (colonne, stato per singola riga) e **aggregata per categoria** (il friggitore vede "8 fritture", pattern iPratico Cook "Fast Casual"). Filtro automatico per reparto dalla postazione. Escalation cromatica per attesa (verde→giallo→rosso, soglie configurabili), suono su nuova comanda, tap singolo per avanzare stato (pattern Comanda Assistant). Coda "ordini programmati" (pronta per il delivery futuro). **Barra di riepilogo d'insieme sempre visibile** (n. ticket, il più vecchio, per stato) — corregge la lamentela n.1 documentata sul KDS di Comanda Assistant.
-- **Checkout**: split per riga / alla romana / per importo; sconti dietro permesso; preconto; **l'importo passa al POS senza ridigitarlo** (la fonte n.1 di errori di chiusura); esito nel documento fiscale con metodo corretto.
+- **Checkout**: split **per consumazione** (spunti le righe di chi paga), alla romana o per importo; ogni parte col suo metodo, anche misto; sconti dietro permesso; preconto; **l'importo passa al POS senza ridigitarlo** (la fonte n.1 di errori di chiusura); esito nel documento fiscale con metodo corretto; scan tessera loyalty dalla cassa (camera, riuso di `BarcodeSource`).
+- **Reservations**: vista agenda per giorno (colonne orarie), inserimento rapido, conflitti bloccati alla fonte, badge "prenotato" sui tavoli in mappa all'avvicinarsi dell'orario, stati arrivata/no-show.
+- **Loyalty**: alla cassa scan tessera o inserimento codice cliente → saldo punti visibile → riscatto sconto a un tap. In admin: anagrafica clienti, regole punti (1 punto ogni X €, soglie di riscatto), generazione tessere con QR stampabili (pattern iPratico: card PVC con QR variabile).
 - **InventoryManager**: scan-first (camera come bottone principale), carico in due tap (qty + scadenza), scadenze a semaforo, soglie minime con **lista della spesa generata automaticamente** (pattern Comanda Assistant), esaurito ↔ menù sync.
 - **Admin**: editor menù, editor mappa, staff/PIN, hardware con stampa di prova, vendite giorno/periodo.
 
@@ -134,9 +145,9 @@ protocol BarcodeSource   { var codes: AsyncStream<Barcode> { get } }
 
 Insight chiave dalla ricerca: **nemmeno iPratico integra Glovo/Deliveroo direttamente** — usa l'hub **Deliverect**, che espone un'unica API bidirezionale verso tutti i marketplace. Quindi:
 
-- `EMIntegrationsKit` definisce ora solo `DeliveryProvider` e `BookingProvider` + le tabelle (`reservations`; gli ordini delivery sono `orders` con canale).
+- `EMIntegrationsKit` definisce ora solo i protocolli `DeliveryProvider` e `BookingProvider`; le tabelle che serviranno esistono già in v1 (`reservations` del modulo Reservations; gli ordini delivery sono `orders` con canale).
 - Quando servirà: **un solo driver Deliverect** porta Glovo + Deliveroo + JustEat insieme; webhook → Edge Function Supabase → insert in Postgres → il KDS li vede col badge "Delivery" e la coda programmata, senza modifiche.
-- Prenotazioni: stessa meccanica (TheFork / Google / SevenRooms → `reservations` → agenda con anti-sovrapposizione).
+- Portali di prenotazione: stessa meccanica (TheFork / Google / SevenRooms → webhook → stessa tabella `reservations` → compaiono nell'agenda nativa del modulo `Reservations` senza modifiche).
 - Zero codice ora oltre a protocolli e tabelle.
 
 ## 10. Gestione errori (le tre classi che contano)
@@ -178,4 +189,4 @@ Fonti: siti ufficiali, App Store/Play Store, recensioni, docs, fonti terze. Dige
 
 - **Copiamo**: mappa sala come home operativa; flusso comanda guidato con varianti strutturate; KDS a doppia vista (ticket + aggregata) con escalation cromatica; importo cassa→POS senza ridigitazione; lista spesa automatica; scan-first per il magazzino; routing comande per reparto.
 - **Correggiamo**: overview sempre visibile nel KDS (lamentela Comanda Assistant); una sola app invece di 3-4; parte fiscale integrata via RT Epson (gap di Comanda Assistant).
-- **Rimandiamo con cognizione**: delivery via Deliverect (un driver, tutti i marketplace); agenda prenotazioni con anti-sovrapposizione; scarico per ricetta (v2); pay-at-table QR e self-ordering (fuori scope per ora).
+- **Rimandiamo con cognizione**: delivery via Deliverect (un driver, tutti i marketplace); portali di prenotazione esterni (l'agenda nativa è v1); scarico per ricetta (v2); pay-at-table QR e self-ordering (fuori scope per ora).
