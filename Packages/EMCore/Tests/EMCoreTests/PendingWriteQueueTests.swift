@@ -1,0 +1,49 @@
+import Foundation
+import Testing
+@testable import EMCore
+
+/// Sender finto: fallisce finché `failing` è true, registra i successi.
+actor FakeSender: WriteSender {
+    var failing: Bool
+    var sent: [PendingWrite] = []
+    init(failing: Bool) { self.failing = failing }
+    func setFailing(_ f: Bool) { failing = f }
+    func send(_ write: PendingWrite) async throws {
+        if failing { throw URLError(.notConnectedToInternet) }
+        sent.append(write)
+    }
+}
+
+func tempFile() -> URL {
+    FileManager.default.temporaryDirectory
+        .appendingPathComponent("queue-\(UUID().uuidString).json")
+}
+
+func makeWrite(_ kind: String) -> PendingWrite {
+    PendingWrite(id: UUID(), kind: kind, payload: Data("{}".utf8), createdAt: .now)
+}
+
+@Test func keepsWritesWhileOfflineThenDrainsInOrder() async throws {
+    let sender = FakeSender(failing: true)
+    let q = PendingWriteQueue(sender: sender, fileURL: tempFile())
+    await q.enqueue(makeWrite("a"))
+    await q.enqueue(makeWrite("b"))
+    await q.flush()
+    #expect(await q.pendingCount == 2)
+
+    await sender.setFailing(false)
+    await q.flush()
+    #expect(await q.pendingCount == 0)
+    #expect(await sender.sent.map(\.kind) == ["a", "b"])
+}
+
+@Test func persistsAcrossInstances() async throws {
+    let file = tempFile()
+    let q1 = PendingWriteQueue(sender: FakeSender(failing: true), fileURL: file)
+    await q1.enqueue(makeWrite("sopravvive"))
+
+    let sender = FakeSender(failing: false)
+    let q2 = PendingWriteQueue(sender: sender, fileURL: file)
+    await q2.flush()
+    #expect(await sender.sent.map(\.kind) == ["sopravvive"])
+}
