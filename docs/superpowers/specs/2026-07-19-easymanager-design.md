@@ -6,7 +6,7 @@ Data: 2026-07-19 · Stato: approvato a sezioni in sessione di brainstorming, in 
 
 App iOS-only (iPhone + iPad) per la gestione operativa di **un singolo ristorante** grande, multi-reparto (cucina, pizzeria, bar, pasticceria) con sala ampia + dehors e più dispositivi contemporanei. Strumento interno: nessuna ambizione commerciale, quindi **niente multi-tenancy, licensing, onboarding self-service, multi-sede, AI**.
 
-La release iniziale è **big bang**: comande + sala, kitchen display, cassa fiscale, pagamenti POS (metodi multipli e misti), **prenotazione tavoli nativa**, **loyalty (tessere, punti, sconti)** e inventario insieme. Delivery (Glovo/Deliveroo) e i portali di prenotazione esterni (Google/TheFork/TripAdvisor) sono futuri ma l'architettura li predispone (§9).
+La release è **big bang e unica: non esiste una v2** — tutto entra nella v1: comande + sala, kitchen display, cassa fiscale, pagamenti POS (metodi multipli e misti), **prenotazione tavoli nativa + portali esterni** (Google/TheFork/TripAdvisor), **loyalty (tessere, punti, sconti)**, inventario con **scarico automatico per ricetta** e **delivery via hub Deliverect** (Glovo/Deliveroo/JustEat) (§9). Unico vincolo esterno: i driver delivery/booking richiedono contratti e credenziali API dei partner (account Deliverect, partnership TheFork — che copre anche TripAdvisor, Reserve with Google); il codice si scrive in v1, l'attivazione dipende da quei contratti.
 
 Requisito trasversale: **hardware multi-marca** — stampanti, casse fiscali e POS di marche diverse devono essere aggiungibili/rimovibili facilmente. Epson è il primo driver concreto.
 
@@ -22,7 +22,8 @@ Requisito trasversale: **hardware multi-marca** — stampanti, casse fiscali e P
 | Prima release | Big bang (comande + cassa + POS + inventario) |
 | Account | Ruolo per dispositivo (postazione) + PIN personale |
 | Struttura codice | Monorepo, Swift Package locali in `Packages/` |
-| Prenotazioni | Agenda nativa in v1; portali esterni in futuro (§9) |
+| Versioning | Niente v2: tutte le funzionalità entrano nella v1 |
+| Prenotazioni | Agenda nativa + portali esterni (TheFork/Google), tutto in v1 (§9) |
 | Loyalty | Tessere con QR/codice cliente, punti per spesa, sconti a riscatto |
 | Pagamenti | Metodi multipli e misti per conto; importo al POS sempre automatico |
 | Split conto | Per consumazione (righe), alla romana, per importo |
@@ -39,7 +40,7 @@ Requisito trasversale: **hardware multi-marca** — stampanti, casse fiscali e P
                 ┌─────────────── Supabase (cloud) ───────────────┐
                 │  Postgres (verità: menù, ordini, tavoli,       │
                 │  giacenze, postazioni)  ·  Auth  ·  Realtime   │
-                │  Edge Functions (futuro: webhook delivery)     │
+                │  Edge Functions (webhook delivery e booking)   │
                 └───────▲──────────▲──────────▲──────────▲───────┘
                         │          │          │          │
                  ┌──────┴───┐ ┌────┴────┐ ┌───┴─────┐ ┌──┴──────┐
@@ -54,6 +55,7 @@ Requisito trasversale: **hardware multi-marca** — stampanti, casse fiscali e P
 
 - **Il cloud è la verità** per i dati; **l'hardware si parla solo in LAN** (stampe e pagamenti non passano mai dal cloud).
 - La comanda arriva in cucina via **Supabase Realtime** (subscription sui cambi riga, filtrata per reparto): target < 1 s.
+- Le **Edge Functions** ricevono i webhook di Deliverect e dei portali di prenotazione e inseriscono righe normali in Postgres (§9).
 - **Mitigazione offline minima**: coda locale FIFO di scritture pendenti con retry; UI esplicita "offline — N comande in attesa". Le stampe LAN continuano a funzionare. Niente CRDT né merge: coda e basta.
   <!-- ponytail: coda FIFO senza riconciliazione; se l'offline diventa frequente valutare local-first vero -->
 
@@ -72,7 +74,9 @@ Requisito trasversale: **hardware multi-marca** — stampanti, casse fiscali e P
 | `InventoryManager` | Giacenze, carico via scan, scadenze con alert | EMCore, EMDesignSystem |
 | `Reservations` | Agenda prenotazioni: slot, anti-sovrapposizione, legame tavoli | EMCore, EMDesignSystem |
 | `Loyalty` | Clienti, tessere QR, punti, riscatto sconti | EMCore, EMDesignSystem |
-| `EMIntegrationsKit` | Protocolli `DeliveryProvider` / `BookingProvider` (futuro) | EMCore |
+| `EMIntegrationsKit` | Protocolli `DeliveryProvider` / `BookingProvider` | EMCore |
+| `EMDeliverect` | Driver delivery via hub Deliverect (Glovo, Deliveroo, JustEat…) | EMIntegrationsKit |
+| `EMTheFork`, `EMGoogleReserve` | Driver prenotazioni (TheFork copre anche TripAdvisor; Reserve with Google) | EMIntegrationsKit |
 
 Regole:
 - I feature package **non si importano tra loro**: comunicano solo attraverso i dati di `EMCore` (es. `Checkout` legge l'ordine dal repository, non conosce `OrderTaking`). L'app è l'unico compositore.
@@ -88,6 +92,7 @@ L'app **EasyManager** mostra la faccia giusta (cassa / sala / cucina / admin) in
 - `stations` — postazioni: nome, ruolo (`cassa|sala|cucina|admin`), reparto assegnato, mappa stampanti.
 - `staff` — persone: nome, hash PIN, permessi (cameriere, cassiere, cuoco, titolare).
 - `menu_categories`, `menu_items` — nome, prezzo, IVA, **reparto di produzione**, varianti/aggiunte (jsonb), flag esaurito, allergeni.
+- `recipe_items` — distinta base: menu_item → product con quantità; è la base dello scarico automatico del magazzino.
 - `rooms`, `tables` — sale e dehors; tavolo: forma, posizione, coperti.
 - `orders`, `order_lines` — ordine (tavolo, coperti, cameriere, stato, canale `sala|asporto|delivery` — il canale predispone il delivery futuro, §9); riga: piatto, qty, varianti, nota, **numero portata**, reparto, stato `inviata → in preparazione → pronta → servita`.
 - `payments` — **N pagamenti per ordine** (split e misti): metodo (`contanti|pos|altro`), importo, riferimento transazione POS, numero documento fiscale, cliente loyalty (opzionale).
@@ -101,7 +106,7 @@ L'app **EasyManager** mostra la faccia giusta (cassa / sala / cucina / admin) in
    <!-- ponytail: stampa dal device mittente; se il Wi-Fi di sala si rivela inaffidabile, spooler sulla postazione cassa -->
 2. **Pronto**: cuoco tocca la riga → `pronta` → Realtime → badge "ritira al pass" sul device del cameriere. "Esaurito" fa la strada inversa e disabilita il piatto in comanda ovunque.
 3. **Conto**: cassa apre il tavolo → conto intero / alla romana / per importo / **per consumazione** (si spuntano le righe di chi paga; ogni parte può usare un metodo diverso, anche misto contanti+carta) → scan tessera loyalty (accredito punti, eventuale sconto a riscatto) → sconti (con permesso) → **ogni parte elettronica va al POS via `PaymentTerminal` senza ridigitare l'importo** → esito → `FiscalRegister` batte lo scontrino sulla RT → il tavolo si libera quando tutte le righe risultano pagate. Contanti: stesso flusso senza POS.
-4. **Magazzino**: scan barcode (camera) → trova/crea prodotto → carico con quantità e scadenza. Vista scadenze ordinata + alert su ciò che scade entro N giorni. **Scarico v1 manuale** (distinta base / scarico per ricetta = v2).
+4. **Magazzino**: scan barcode (camera) → trova/crea prodotto → carico con quantità e scadenza. Vista scadenze ordinata + alert su ciò che scade entro N giorni. **Scarico automatico per ricetta**: ogni riga di comanda inviata scarica gli ingredienti secondo `recipe_items` (trigger Postgres, così vale per ogni canale: sala, asporto, delivery); lo scarico/carico manuale resta per rettifiche e sprechi. I piatti senza ricetta compilata semplicemente non scaricano nulla.
 5. **Prenotazione**: telefonata o richiesta di persona → cassa/admin inserisce nome, telefono, data/ora, coperti, eventuale tavolo → l'agenda blocca le sovrapposizioni alla fonte → all'avvicinarsi dell'orario il tavolo appare "prenotato" sulla mappa di sala → all'arrivo un tap collega la prenotazione al tavolo e apre il servizio; i no-show restano tracciati.
 
 ## 6. Postazioni, ruoli, PIN
@@ -141,14 +146,14 @@ protocol BarcodeSource   { var codes: AsyncStream<Barcode> { get } }
 - **InventoryManager**: scan-first (camera come bottone principale), carico in due tap (qty + scadenza), scadenze a semaforo, soglie minime con **lista della spesa generata automaticamente** (pattern Comanda Assistant), esaurito ↔ menù sync.
 - **Admin**: editor menù, editor mappa, staff/PIN, hardware con stampa di prova, vendite giorno/periodo.
 
-## 9. Delivery e booking (futuro, predisposto)
+## 9. Delivery e booking (in v1)
 
 Insight chiave dalla ricerca: **nemmeno iPratico integra Glovo/Deliveroo direttamente** — usa l'hub **Deliverect**, che espone un'unica API bidirezionale verso tutti i marketplace. Quindi:
 
-- `EMIntegrationsKit` definisce ora solo i protocolli `DeliveryProvider` e `BookingProvider`; le tabelle che serviranno esistono già in v1 (`reservations` del modulo Reservations; gli ordini delivery sono `orders` con canale).
-- Quando servirà: **un solo driver Deliverect** porta Glovo + Deliveroo + JustEat insieme; webhook → Edge Function Supabase → insert in Postgres → il KDS li vede col badge "Delivery" e la coda programmata, senza modifiche.
-- Portali di prenotazione: stessa meccanica (TheFork / Google / SevenRooms → webhook → stessa tabella `reservations` → compaiono nell'agenda nativa del modulo `Reservations` senza modifiche).
-- Zero codice ora oltre a protocolli e tabelle.
+- `EMIntegrationsKit` definisce i protocolli `DeliveryProvider` e `BookingProvider`; i driver concreti sono package separati come per l'hardware (§4).
+- **Delivery**: un solo driver `EMDeliverect` porta Glovo + Deliveroo + JustEat insieme; webhook → Edge Function Supabase → insert di `orders` con canale `delivery` → il KDS li vede col badge "Delivery" e nella coda programmata; accettazione/rifiuto e "pronto" tornano a Deliverect (flusso bidirezionale).
+- **Prenotazioni**: stessa meccanica — `EMTheFork` (copre anche TripAdvisor, stesso gruppo) e `EMGoogleReserve` → webhook → tabella `reservations` → compaiono nell'agenda nativa del modulo `Reservations` accanto a quelle telefoniche.
+- Vincolo esterno dichiarato in §1: servono contratti/credenziali dei partner; il codice è in v1, l'attivazione segue i contratti. Fino ad allora i moduli funzionano con i soli canali interni.
 
 ## 10. Gestione errori (le tre classi che contano)
 
@@ -160,7 +165,8 @@ Insight chiave dalla ricerca: **nemmeno iPratico integra Glovo/Deliveroo diretta
 
 - Unit test per package (Swift Testing): logica dominio, split conto, routing comande.
 - Driver Epson contro un finto server HTTP locale che risponde come una TM/FP: l'XML si verifica senza hardware.
-- Flussi vitali (comanda→KDS→pronto; conto→POS→scontrino) come test di integrazione su Supabase locale (`supabase start`).
+- Flussi vitali (comanda→KDS→pronto; conto→POS→scontrino; scarico per ricetta) come test di integrazione su Supabase locale (`supabase start`).
+- Edge Functions dei webhook testate con payload registrati/finti di Deliverect e dei portali booking (i contratti veri non servono per testare il parsing e l'insert).
 - Pre go-live: checklist manuale su hardware vero in LAN.
 
 ## 12. Allegato — Sintesi analisi concorrenti (2026-07-19)
@@ -189,4 +195,4 @@ Fonti: siti ufficiali, App Store/Play Store, recensioni, docs, fonti terze. Dige
 
 - **Copiamo**: mappa sala come home operativa; flusso comanda guidato con varianti strutturate; KDS a doppia vista (ticket + aggregata) con escalation cromatica; importo cassa→POS senza ridigitazione; lista spesa automatica; scan-first per il magazzino; routing comande per reparto.
 - **Correggiamo**: overview sempre visibile nel KDS (lamentela Comanda Assistant); una sola app invece di 3-4; parte fiscale integrata via RT Epson (gap di Comanda Assistant).
-- **Rimandiamo con cognizione**: delivery via Deliverect (un driver, tutti i marketplace); portali di prenotazione esterni (l'agenda nativa è v1); scarico per ricetta (v2); pay-at-table QR e self-ordering (fuori scope per ora).
+- **Tutto in v1** (decisione 2026-07-19: niente v2): delivery via Deliverect (un driver, tutti i marketplace), portali di prenotazione esterni, scarico per ricetta. Restano fuori solo pay-at-table QR e self-ordering del cliente: mai richiesti — si aggiungono solo se il titolare li chiederà.
