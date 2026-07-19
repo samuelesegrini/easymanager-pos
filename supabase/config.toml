@@ -173,7 +173,10 @@ enable_refresh_token_rotation = true
 # Requires enable_refresh_token_rotation = true.
 refresh_token_reuse_interval = 10
 # Allow/disallow new user signups to your project.
-enable_signup = true
+# false: le postazioni le crea l'admin, nessuno si registra da solo. Con la
+# signup aperta chiunque abbia la anon key (pubblica per design, spedita in
+# ogni client) si fa da sé un JWT authenticated e legge stations e staff.
+enable_signup = false
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
@@ -218,6 +221,13 @@ web3 = 30
 
 [auth.email]
 # Allow/disallow new user signups via email to your project.
+# ATTENZIONE, non metterlo a false: la CLI (2.109.1) mappa questa chiave su
+# GOTRUE_EXTERNAL_EMAIL_ENABLED, che spegne il provider email INTERO, non solo
+# la registrazione. Con false ogni POST /auth/v1/token?grant_type=password
+# risponde 422 email_provider_disabled e le quattro postazioni non entrano più.
+# A chiudere la registrazione basta e avanza enable_signup=false in [auth]
+# (GOTRUE_DISABLE_SIGNUP=true), che è il kill switch globale su /auth/v1/signup:
+# verificato, la signup risponde 422 signup_disabled e il login resta 200.
 enable_signup = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.

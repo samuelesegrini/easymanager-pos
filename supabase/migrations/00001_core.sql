@@ -1,10 +1,11 @@
-create extension if not exists pgcrypto;
-
--- L'immagine Postgres locale di Supabase installa pgcrypto nello schema
--- "extensions" (create extension if not exists sopra è quindi un no-op).
--- Le funzioni security definer più sotto richiedono search_path = public,
--- quindi lo spostiamo per rendere crypt()/gen_salt() risolvibili lì.
-alter extension pgcrypto set schema public;
+-- pgcrypto resta nello schema "extensions", dove Supabase lo preinstalla.
+-- Spostarlo in "public" lo esporrebbe via PostgREST: le funzioni di una
+-- extension mantengono l'EXECUTE di default a PUBLIC, quindi anon potrebbe
+-- chiamare in RPC crypt/gen_salt/pgp_*/digest/hmac. Una sola POST su
+-- rpc/crypt con gen_salt('bf',31) blocca un backend per 2^31 round bcrypt:
+-- denial of service non autenticato. Le funzioni security definer qui sotto
+-- risolvono crypt()/gen_salt() mettendo "extensions" nel loro search_path.
+create extension if not exists pgcrypto with schema extensions;
 
 -- Postazioni: ogni device è una postazione con un ruolo; il legame con Auth
 -- passa da auth_user_id (un utente Supabase per postazione, creato dall'admin).
@@ -61,13 +62,26 @@ alter table menu_items enable row level security;
 grant select, insert, update, delete on stations, menu_categories, menu_items
   to authenticated, service_role;
 grant insert, update, delete on staff to authenticated, service_role;
-grant select on staff to service_role;
+
+-- Residuo delle default privileges di Supabase: anon e authenticated si
+-- ritrovano TRUNCATE/TRIGGER/REFERENCES sulle tabelle nuove. TRUNCATE non
+-- passa dalla RLS (svuoterebbe la tabella comunque) e TRIGGER/REFERENCES
+-- non servono a un client. Via tutti e tre.
+revoke truncate, trigger, references on stations, staff, menu_categories, menu_items
+  from anon, authenticated;
 
 -- Helper: ruolo della postazione loggata, letto dal JWT.
+-- search_path esplicito con pg_temp per ULTIMO: senza, Postgres cerca prima
+-- nello schema temporaneo, che è scrivibile da chiunque (CREATE TEMPORARY è
+-- concesso a PUBLIC).
 create or replace function station_role() returns text
-language sql stable as $$
+language sql stable
+set search_path = public, extensions, pg_temp as $$
   select coalesce(auth.jwt() -> 'app_metadata' ->> 'station_role', '')
 $$;
+revoke execute on function station_role from anon;
+revoke execute on function station_role from public;
+grant execute on function station_role to authenticated;
 
 -- Lettura: tutte le postazioni autenticate leggono tutto (locale singolo).
 create policy read_stations on stations for select to authenticated using (true);
@@ -91,13 +105,29 @@ revoke select on staff from authenticated;
 grant select (id, name, permissions, active) on staff to authenticated;
 
 -- Verifica PIN server-side.
+-- volatile (non stable): è la volatilità corretta e toglie a PostgREST ogni
+-- licenza di trattarla come cacheabile. Attenzione però: da sola NON basta a
+-- chiudere il GET. Su PostgREST 14.14 (verificato) anche le funzioni volatile
+-- rispondono su GET, quindi serve la guardia esplicita qui sotto: un PIN vivo
+-- in querystring finirebbe nei log di proxy e gateway. PT405 -> HTTP 405.
+-- Da psql request.method è NULL, quindi check_db.sh continua a funzionare.
+-- search_path: "extensions" serve a risolvere crypt(), pg_temp va esplicitato
+-- per ultimo o Postgres cercherebbe prima nello schema temporaneo, dove un
+-- chiamante con DDL potrebbe piazzare una staff finta e farsi rispondere true
+-- (la funzione è security definer, quindi gira senza RLS).
 create or replace function verify_pin(p_staff_id uuid, p_pin text)
-returns boolean language sql security definer stable
-set search_path = public as $$
-  select exists (
+returns boolean language plpgsql security definer volatile
+set search_path = public, extensions, pg_temp as $$
+begin
+  if current_setting('request.method', true) = 'GET' then
+    raise exception 'verify_pin richiede POST: il PIN non va in querystring'
+      using errcode = 'PT405';
+  end if;
+  return exists (
     select 1 from staff
     where id = p_staff_id and active and pin_hash = crypt(p_pin, pin_hash)
   );
+end;
 $$;
 revoke execute on function verify_pin from anon;
 -- Postgres concede EXECUTE a PUBLIC di default alla creazione di una funzione:
@@ -108,7 +138,7 @@ grant execute on function verify_pin to authenticated, service_role;
 -- "Esaurito" può toccarlo qualsiasi postazione (cucina in primis), i prezzi no.
 create or replace function set_sold_out(p_item_id uuid, p_flag boolean)
 returns void language sql security definer
-set search_path = public as $$
+set search_path = public, extensions, pg_temp as $$
   update menu_items set sold_out = p_flag where id = p_item_id;
 $$;
 revoke execute on function set_sold_out from anon;
