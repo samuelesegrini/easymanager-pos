@@ -1,0 +1,54 @@
+import SwiftUI
+
+/// Tastierino numerico: la logica (limite cifre, codice) vive nel chiamante.
+public struct PinPadView: View {
+    let digitsCount: Int
+    let onDigit: (Int) -> Void
+    let onDelete: () -> Void
+
+    public init(digitsCount: Int, onDigit: @escaping (Int) -> Void,
+                onDelete: @escaping () -> Void) {
+        self.digitsCount = digitsCount
+        self.onDigit = onDigit
+        self.onDelete = onDelete
+    }
+
+    public var body: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 12) {
+                ForEach(0..<4, id: \.self) { i in
+                    Circle()
+                        .fill(i < digitsCount ? Color.primary : Color.secondary.opacity(0.25))
+                        .frame(width: 14, height: 14)
+                }
+            }
+            let rows: [[Int?]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [nil, 0, -1]]
+            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                ForEach(rows.indices, id: \.self) { r in
+                    GridRow {
+                        ForEach(rows[r].indices, id: \.self) { c in
+                            switch rows[r][c] {
+                            case .some(-1):
+                                key("⌫", action: onDelete)
+                            case .some(let d):
+                                key("\(d)") { onDigit(d) }
+                            case nil:
+                                Color.clear.frame(width: 72, height: 72)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func key(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).font(.title)
+                .frame(width: 72, height: 72)
+                .background(Circle().fill(Color.secondary.opacity(0.15)))
+        }.buttonStyle(.plain)
+    }
+}
+
+#Preview { PinPadView(digitsCount: 2, onDigit: { _ in }, onDelete: {}) }
