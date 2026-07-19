@@ -37,6 +37,20 @@ func makeWrite(_ kind: String) -> PendingWrite {
     #expect(await sender.sent.map(\.kind) == ["a", "b"])
 }
 
+@Test func reportsPersistFailureInsteadOfSwallowingIt() async throws {
+    // Cartella inesistente: la scrittura su disco deve fallire.
+    let unwritable = URL(fileURLWithPath: "/nonexistent-\(UUID().uuidString)/queue.json")
+    let q = PendingWriteQueue(sender: FakeSender(failing: false), fileURL: unwritable)
+    await q.enqueue(makeWrite("a"))
+    #expect(await q.lastPersistError != nil)
+}
+
+@Test func clearsPersistErrorAfterSuccessfulWrite() async throws {
+    let q = PendingWriteQueue(sender: FakeSender(failing: false), fileURL: tempFile())
+    await q.enqueue(makeWrite("a"))
+    #expect(await q.lastPersistError == nil)
+}
+
 @Test func persistsAcrossInstances() async throws {
     let file = tempFile()
     let q1 = PendingWriteQueue(sender: FakeSender(failing: true), fileURL: file)

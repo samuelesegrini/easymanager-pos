@@ -40,6 +40,10 @@ public actor PendingWriteQueue {
 
     public var pendingCount: Int { queue.count }
 
+    /// Ultimo errore di salvataggio su disco, `nil` se l'ultimo è riuscito.
+    /// La UI lo mostra: una coda che non si persiste significa comande perse al riavvio.
+    public private(set) var lastPersistError: (any Error)?
+
     public func enqueue(_ write: PendingWrite) {
         queue.append(write)
         persist()
@@ -58,6 +62,11 @@ public actor PendingWriteQueue {
     }
 
     private func persist() {
-        try? JSONEncoder().encode(queue).write(to: fileURL, options: .atomic)
+        do {
+            try JSONEncoder().encode(queue).write(to: fileURL, options: .atomic)
+            lastPersistError = nil
+        } catch {
+            lastPersistError = error
+        }
     }
 }
