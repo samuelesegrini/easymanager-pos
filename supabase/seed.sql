@@ -1,0 +1,43 @@
+-- Postazioni di sviluppo: un utente auth per ruolo, password 'dev-password'.
+-- confirmation_token/recovery_token/email_change_token_new/email_change e
+-- created_at/updated_at non hanno un default a livello di colonna (restano
+-- NULL): GoTrue li legge come campi Go non nullable (string/time.Time) e il
+-- login fallisce con "converting NULL to string/time is unsupported" se non
+-- sono impostati esplicitamente.
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password,
+  email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+  confirmation_token, recovery_token, email_change_token_new, email_change,
+  created_at, updated_at)
+select gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated',
+  'authenticated', r.email, crypt('dev-password', gen_salt('bf')), now(),
+  jsonb_build_object('provider','email','providers',jsonb_build_array('email'),
+                     'station_role', r.role),
+  '{}'::jsonb, '', '', '', '', now(), now()
+from (values ('cassa@dev.local','cassa'), ('sala1@dev.local','sala'),
+             ('cucina@dev.local','cucina'), ('admin@dev.local','admin')) as r(email, role);
+
+insert into stations (name, role, department, auth_user_id)
+select initcap(u.raw_app_meta_data->>'station_role') || ' dev',
+       u.raw_app_meta_data->>'station_role',
+       case when u.raw_app_meta_data->>'station_role' = 'cucina' then 'cucina' end,
+       u.id
+from auth.users u where u.email like '%@dev.local';
+
+insert into staff (name, pin_hash, permissions) values
+  ('Titolare', crypt('9999', gen_salt('bf')), '{titolare,cassiere,cameriere}'),
+  ('Mario',    crypt('1111', gen_salt('bf')), '{cameriere}'),
+  ('Anna',     crypt('2222', gen_salt('bf')), '{cassiere,cameriere}');
+
+insert into menu_categories (name, sort) values ('Antipasti', 0), ('Pizze', 1), ('Bar', 2);
+
+insert into menu_items (category_id, name, price_cents, vat_rate, department, sort)
+select c.id, i.name, i.price, 10.00, i.dept, i.sort
+from menu_categories c
+join (values
+  ('Antipasti','Bruschetta', 650, 'cucina', 0),
+  ('Antipasti','Tagliere',  1400, 'cucina', 1),
+  ('Pizze','Margherita',     800, 'pizzeria', 0),
+  ('Pizze','Diavola',       1000, 'pizzeria', 1),
+  ('Bar','Caffè',            120, 'bar', 0),
+  ('Bar','Spritz',           700, 'bar', 1)
+) as i(cat, name, price, dept, sort) on i.cat = c.name;
