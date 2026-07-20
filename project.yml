@@ -1,0 +1,25 @@
+name: EasyManager
+options:
+  bundleIdPrefix: com.easymanager
+packages:
+  EMCore:
+    path: Packages/EMCore
+  EMDesignSystem:
+    path: Packages/EMDesignSystem
+targets:
+  EasyManager:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [App]
+    dependencies:
+      - package: EMCore
+      - package: EMDesignSystem
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.easymanager.app

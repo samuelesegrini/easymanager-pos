@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+echo "== Package tests =="
+for pkg in Packages/*/; do
+  echo "-- $pkg"
+  (cd "$pkg" && swift test)
+done
+
+echo "== App build =="
+xcodegen generate
+xcodebuild -project EasyManager.xcodeproj -scheme EasyManager \
+  -destination 'generic/platform=iOS Simulator' build | tail -3
+
+if [ "${EM_IT:-0}" = "1" ]; then
+  echo "== DB check =="
+  ./scripts/check_db.sh
+  echo "== Integration tests =="
+  (cd Packages/EMCore && EM_IT=1 swift test)
+fi
+echo "VERIFY OK"
