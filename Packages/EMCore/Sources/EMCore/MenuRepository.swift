@@ -1,5 +1,5 @@
 import Foundation
-@_exported import Supabase
+import Supabase
 
 public struct MenuRepository: Sendable {
     let client: SupabaseClient
