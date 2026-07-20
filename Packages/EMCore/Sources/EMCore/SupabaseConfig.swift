@@ -9,9 +9,41 @@ public enum SupabaseConfig {
         let env = ProcessInfo.processInfo.environment
         let url = URL(string: env["EM_SUPABASE_URL"] ?? "http://127.0.0.1:54321")!
         let key = env["EM_SUPABASE_ANON_KEY"] ?? localAnonKey
-        return SupabaseClient(supabaseURL: url, supabaseKey: key)
+        // Sul dispositivo la sessione va nel Keychain. Nei test di integrazione no:
+        // in ambiente CLI sandboxed SecItemCopyMatching si blocca a intermittenza
+        // (visto con uno stack sample: l'heartbeat di Realtime rilegge la sessione,
+        // più thread finiscono dentro SecurityServer e affamano il pool cooperativo).
+        guard env["EM_IT"] == "1" else {
+            return SupabaseClient(supabaseURL: url, supabaseKey: key)
+        }
+        return SupabaseClient(
+            supabaseURL: url, supabaseKey: key,
+            options: .init(auth: .init(storage: InMemoryAuthStorage()))
+        )
     }
 
     static let localAnonKey =
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0"
+}
+
+/// Sessione in memoria, usata solo dai test: sostituisce il Keychain, che negli
+/// ambienti CLI sandboxed può bloccarsi indefinitamente.
+final class InMemoryAuthStorage: AuthLocalStorage, @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [String: Data] = [:]
+
+    func store(key: String, value: Data) throws {
+        lock.lock(); defer { lock.unlock() }
+        items[key] = value
+    }
+
+    func retrieve(key: String) throws -> Data? {
+        lock.lock(); defer { lock.unlock() }
+        return items[key]
+    }
+
+    func remove(key: String) throws {
+        lock.lock(); defer { lock.unlock() }
+        items[key] = nil
+    }
 }

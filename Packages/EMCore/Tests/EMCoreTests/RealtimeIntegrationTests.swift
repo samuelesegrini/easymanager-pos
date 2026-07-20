@@ -25,11 +25,25 @@ struct RealtimeIntegrationTests {
                 params: P(p_item_id: caffe.id, p_flag: !caffe.soldOut)).execute()
         }
 
-        var received = false
-        for await change in stream {
-            if case .update = change { received = true; break }
+        // L'attesa è a tempo: se il servizio Realtime non è ancora pronto (tipico
+        // subito dopo `supabase start` o un riavvio del container) l'evento non
+        // arriva mai, e un test che si impicca è peggio di un test che fallisce.
+        let received = await withTaskGroup(of: Bool.self) { group in
+            group.addTask {
+                for await change in stream {
+                    if case .update = change { return true }
+                }
+                return false
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(20))
+                return false
+            }
+            let first = await group.next() ?? false
+            group.cancelAll()
+            return first
         }
-        #expect(received)
+        #expect(received, "Nessun update ricevuto entro 20s: il servizio Realtime è pronto?")
         await observer.stop()
     }
 }
