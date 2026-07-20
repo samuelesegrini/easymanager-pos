@@ -1,0 +1,65 @@
+import Foundation
+import Supabase
+
+/// Un cambiamento riga ricevuto da Realtime per la tabella osservata.
+/// Chi consuma decodifica il JSONObject nel proprio modello.
+public enum TableChange: Sendable {
+    case insert(JSONObject)
+    case update(JSONObject)
+    case delete
+}
+
+/// Wrapper minimo su Realtime v2: una subscription per tabella, eventi come
+/// AsyncStream. Chi consuma decodifica il JSONObject nel proprio modello.
+///
+/// Un'istanza segue una singola tabella alla volta (una `channel` per
+/// `RealtimeObserver`); per osservarne più di una in parallelo si creano più
+/// istanze.
+public actor RealtimeObserver {
+    private let client: SupabaseClient
+    private var channel: RealtimeChannelV2?
+    private var listenTask: Task<Void, Never>?
+
+    public init(client: SupabaseClient) { self.client = client }
+
+    public func changes(table: String) -> AsyncStream<TableChange> {
+        let channel = client.channel("public:\(table)")
+        self.channel = channel
+
+        // Il filtro va registrato prima di subscribeWithError(): dopo la
+        // subscribe, onPostgresChange/postgresChange emette solo un avviso e
+        // non aggiunge il filtro (vedi RealtimeChannelV2._onPostgresChange).
+        let actions = channel.postgresChange(AnyAction.self, schema: "public", table: table)
+        let (stream, continuation) = AsyncStream.makeStream(of: TableChange.self)
+
+        listenTask = Task {
+            do {
+                try await channel.subscribeWithError()
+                for await action in actions {
+                    switch action {
+                    case .insert(let a): continuation.yield(.insert(a.record))
+                    case .update(let a): continuation.yield(.update(a.record))
+                    case .delete: continuation.yield(.delete)
+                    }
+                }
+            } catch {
+                // Iscrizione fallita: nessun evento arriverà su questo stream.
+            }
+            continuation.finish()
+        }
+
+        return stream
+    }
+
+    /// Ferma l'ascolto e rimuove il canale Realtime. Idempotente.
+    public func stop() async {
+        listenTask?.cancel()
+        await listenTask?.value
+        listenTask = nil
+
+        if let channel {
+            await client.removeChannel(channel)
+        }
+        channel = nil
+    }
+}
