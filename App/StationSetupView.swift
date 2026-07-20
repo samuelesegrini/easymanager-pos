@@ -23,3 +23,14 @@ struct StationSetupView: View {
         }
     }
 }
+
+#Preview("Da configurare") {
+    StationSetupView(model: .preview(.needsSetup))
+}
+
+// L'errore arriva da Supabase e può essere lungo: qui si vede se sta nella Form.
+#Preview("Credenziali rifiutate") {
+    StationSetupView(model: .preview(.needsSetup,
+                                     error: "Accesso postazione fallito: Invalid login credentials"))
+}
+

@@ -51,4 +51,24 @@ public struct PinPadView: View {
     }
 }
 
-#Preview { PinPadView(digitsCount: 2, onDigit: { _ in }, onDelete: {}) }
+// Playground: la vista è senza stato, lo tiene il chiamante. Qui lo simuliamo
+// per pigiare i tasti nel canvas e vedere pallini, ⌫ e limite di 4 cifre
+// senza dover far girare l'app e sbloccare una postazione vera.
+#Preview("Interattivo") {
+    @Previewable @State var digits: [Int] = []
+    VStack(spacing: 24) {
+        PinPadView(digitsCount: digits.count,
+                   onDigit: { if digits.count < 4 { digits.append($0) } },
+                   onDelete: { _ = digits.popLast() })
+        Text(digits.isEmpty ? "—" : digits.map(String.init).joined())
+            .font(.title2.monospaced())
+            .foregroundStyle(.secondary)
+    }
+}
+
+// I tasti hanno frame fisso 72×72 con .font(.title): questo è il contesto in
+// cui si rompono.
+#Preview("Dynamic Type massimo") {
+    PinPadView(digitsCount: 2, onDigit: { _ in }, onDelete: {})
+        .environment(\.dynamicTypeSize, .accessibility5)
+}

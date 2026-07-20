@@ -5,9 +5,15 @@ import EMDesignSystem
 struct UnlockView: View {
     let model: AppModel
     let station: Station
-    @State private var staffList: [Staff] = []
+    @State private var staffList: [Staff]
     @State private var selected: Staff?
     @State private var pinPad = PinPadModel()
+
+    init(model: AppModel, station: Station, staffList: [Staff] = []) {
+        self.model = model
+        self.station = station
+        _staffList = State(initialValue: staffList)
+    }
 
     var body: some View {
         VStack(spacing: 24) {
@@ -25,7 +31,11 @@ struct UnlockView: View {
         }
         .padding()
         .task {
-            staffList = (try? await StaffRepository(client: model.client).activeStaff()) ?? []
+            // Se la lettura fallisce teniamo la lista che già abbiamo: azzerarla
+            // toglierebbe dallo schermo l'unico modo di sbloccare la postazione.
+            if let list = try? await StaffRepository(client: model.client).activeStaff() {
+                staffList = list
+            }
         }
         .onChange(of: pinPad.code) { _, code in
             guard let code, let staff = selected else { return }
@@ -35,4 +45,24 @@ struct UnlockView: View {
             }
         }
     }
+}
+
+#Preview("Postazione bloccata") {
+    UnlockView(model: .preview(.locked(.previewCassa)),
+               station: .previewCassa,
+               staffList: Staff.previewList)
+}
+
+#Preview("PIN errato") {
+    UnlockView(model: .preview(.locked(.previewCassa), error: "PIN errato"),
+               station: .previewCassa,
+               staffList: Staff.previewList)
+}
+
+// Nome lungo + testo grande: il Picker segmentato è la cosa che si rompe prima.
+#Preview("Dynamic Type massimo") {
+    UnlockView(model: .preview(.locked(.previewCassa)),
+               station: .previewCassa,
+               staffList: Staff.previewList)
+        .environment(\.dynamicTypeSize, .accessibility3)
 }

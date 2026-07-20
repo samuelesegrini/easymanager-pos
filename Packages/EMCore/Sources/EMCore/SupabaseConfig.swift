@@ -13,12 +13,27 @@ public enum SupabaseConfig {
         // in ambiente CLI sandboxed SecItemCopyMatching si blocca a intermittenza
         // (visto con uno stack sample: l'heartbeat di Realtime rilegge la sessione,
         // più thread finiscono dentro SecurityServer e affamano il pool cooperativo).
-        guard env["EM_IT"] == "1" else {
-            return SupabaseClient(supabaseURL: url, supabaseKey: key)
+        // Stesso discorso per il processo delle preview di Xcode, altrettanto
+        // sandboxed: una preview che tocca la rete leggerebbe la sessione.
+        let sandboxed = env["EM_IT"] == "1" || env["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+        // emitLocalSessionAsInitialSession: adottiamo subito il comportamento che
+        // diventerà il default nella prossima major di supabase-swift — la sessione
+        // salvata viene emessa così com'è, senza tentare prima un refresh. Oggi non
+        // ci cambia nulla perché leggiamo `auth.session`, non lo stream
+        // authStateChanges; se un domani ci iscriveremo allo stream, lì va
+        // controllato `session.isExpired` prima di considerare l'utente dentro.
+        guard sandboxed else {
+            return SupabaseClient(
+                supabaseURL: url, supabaseKey: key,
+                options: .init(auth: .init(emitLocalSessionAsInitialSession: true))
+            )
         }
         return SupabaseClient(
             supabaseURL: url, supabaseKey: key,
-            options: .init(auth: .init(storage: InMemoryAuthStorage()))
+            options: .init(auth: .init(
+                storage: InMemoryAuthStorage(),
+                emitLocalSessionAsInitialSession: true
+            ))
         )
     }
 

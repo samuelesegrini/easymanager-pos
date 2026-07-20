@@ -61,3 +61,16 @@ final class AppModel {
         if case .ready(let station, _) = phase { phase = .locked(station) }
     }
 }
+
+#if DEBUG
+extension AppModel {
+    /// Modello fermo in una fase precisa per le preview. Sta in questo file
+    /// perché il setter di `phase` è privato al file.
+    static func preview(_ phase: Phase, error: String? = nil) -> AppModel {
+        let m = AppModel()
+        m.phase = phase
+        m.lastError = error
+        return m
+    }
+}
+#endif

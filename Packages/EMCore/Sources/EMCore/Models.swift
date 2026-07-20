@@ -65,6 +65,26 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
+#if DEBUG
+// Dati finti per le preview. Vivono qui perché il memberwise init di queste
+// struct è internal: senza, il target App non potrebbe costruirsele.
+public extension Station {
+    static let previewCassa = Station(
+        id: UUID(), name: "Cassa 1", role: .cassa, department: nil,
+        printerMap: [:], authUserId: nil, createdAt: Date())
+}
+
+public extension Staff {
+    static let previewMario = Staff(
+        id: UUID(), name: "Mario", permissions: ["cassa"], active: true)
+    static let previewList = [
+        previewMario,
+        Staff(id: UUID(), name: "Giulia", permissions: ["sala"], active: true),
+        Staff(id: UUID(), name: "Ahmed", permissions: ["cucina"], active: true),
+    ]
+}
+#endif
+
 /// Decoder allineato al formato date/JSON di PostgREST.
 public let emJSONDecoder: JSONDecoder = {
     let d = JSONDecoder()

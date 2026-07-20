@@ -23,10 +23,21 @@ public struct EMButton: View {
     }
 }
 
-#Preview {
-    VStack {
+#Preview("Varianti", traits: .sizeThatFitsLayout) {
+    VStack(spacing: 12) {
         EMButton("Invia comanda") {}
         EMButton("Annulla", role: .destructive) {}
     }.padding()
+}
+
+// tapTargetMinHeight è fisso: qui si vede se col testo al massimo la scritta
+// sfonda il bottone. È il contesto che conta davvero in sala.
+#Preview("Dynamic Type massimo", traits: .sizeThatFitsLayout) {
+    VStack(spacing: 12) {
+        EMButton("Invia comanda") {}
+        EMButton("Annulla", role: .destructive) {}
+    }
+    .padding()
+    .environment(\.dynamicTypeSize, .accessibility5)
 }
 
