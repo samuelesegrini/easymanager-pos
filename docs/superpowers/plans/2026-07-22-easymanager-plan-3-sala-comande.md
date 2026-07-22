@@ -1949,8 +1949,10 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 **Files:**
 - Create: `App/SalaFlowModel.swift`
 - Create: `App/SalaHomeView.swift`
+- Create: `AppTests/SalaFlowModelTests.swift`
 - Modify: `App/RootView.swift`
 - Modify: `project.yml`
+- Modify (generated): `EasyManager.xcodeproj`
 
 **Interfaces:**
 - Consumes: `FloorPlanManager`, `OrderTaking`, `HardwareComposer`, `DeviceRepository`.
@@ -1975,9 +1977,21 @@ Fra le dipendenze del target `EasyManager` aggiungi:
       - package: OrderTaking
 ```
 
+Aggiungi inoltre il target unit test iOS `EasyManagerTests`, con sorgenti in
+`AppTests`, dipendenza dal target `EasyManager` e Info.plist generato.
+
 - [ ] **Step 2: Implementa il modello di flusso**
 
 `App/SalaFlowModel.swift`:
+
+> Correzione al piano: il modello contiene stato e decisioni non visuali e va
+> sviluppato RED → GREEN. Usa una sola `Dependencies` minimale con closure per
+> caricare menu/dispositivi, costruire un vero `OrderSubmissionService`, fornire
+> data e fuso orario. La factory `.live` riceve i repository Supabase concreti e
+> il builder del `HardwareRegistry`; i test usano closure locali e non toccano
+> rete o hardware. `OrderSubmissionService` resta l'unico proprietario di
+> salvataggio-before-print e mutazioni della bozza. Il seguente sketch originale
+> è storico e non va implementato letteralmente.
 
 ```swift
 import Foundation
@@ -2151,10 +2165,17 @@ Run:
 ```bash
 cd /Users/zens/.codex/worktrees/plan-3-sala-comande/easymanager
 xcodegen generate
+xcodebuild -project EasyManager.xcodeproj -scheme EasyManager \
+  -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M4),OS=18.0' \
+  -only-testing:EasyManagerTests test
 EM_IT=1 ./scripts/verify.sh
 ```
 
-Expected: `VERIFY OK`, inclusi sei package, `BUILD SUCCEEDED`, `DB OK` e test di integrazione.
+I test app devono provare: successo (`true` + messaggio), errore stampa
+(`true` + messaggio esplicito), errore DB (`false`, bozza/navigazione mantenute),
+guardia `sending`, bozza vuota, caricamento e formattazione oraria deterministica.
+Expected: otto test app verdi e `VERIFY OK`, inclusi sei package,
+`BUILD SUCCEEDED`, `DB OK` e test di integrazione.
 
 - [ ] **Step 6: Verifica end-to-end sul simulatore e DB**
 
