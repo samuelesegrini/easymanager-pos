@@ -1684,7 +1684,7 @@ public struct OrderSubmissionService: Sendable {
 
 Run: `cd Packages/OrderTaking && swift test`
 
-Expected: PASS (22 test: 12 bozza, 7 stampa, 3 invio).
+Expected: PASS (28 test: 12 bozza, 7 stampa, 9 invio).
 
 - [ ] **Step 7: Commit**
 
@@ -1930,7 +1930,7 @@ swift build
 swift test
 ```
 
-Expected: build senza errori, 22 test PASS.
+Expected: build senza errori, 28 test PASS.
 
 - [ ] **Step 3: Commit**
 
