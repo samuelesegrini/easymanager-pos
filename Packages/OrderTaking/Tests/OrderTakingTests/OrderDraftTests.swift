@@ -77,3 +77,56 @@ let noBasil = MenuItem.Variant(name: "Senza basilico", priceDeltaCents: 0)
     #expect(draft.isEmpty)
     #expect(draft.total == .zero)
 }
+
+@MainActor @Test func oversizedInitialQuantityDoesNotAdd() {
+    let draft = OrderDraft()
+    draft.add(item("Margherita", 2, "pizzeria"), quantity: .max)
+
+    #expect(draft.isEmpty)
+    #expect(draft.total == .zero)
+}
+
+@MainActor @Test func mergeQuantityOverflowPreservesExistingLine() {
+    let draft = OrderDraft()
+    let coffee = item("Caffè", 1, "bar")
+    draft.add(coffee, quantity: .max)
+
+    draft.add(coffee)
+
+    #expect(draft.items.count == 1)
+    #expect(draft.items.first?.quantity == .max)
+    #expect(draft.total == Money(cents: .max))
+}
+
+@MainActor @Test func changingQuantityToOverflowPreservesExistingLine() throws {
+    let draft = OrderDraft()
+    draft.add(item("Margherita", 2, "pizzeria"))
+    let line = try #require(draft.items.first)
+
+    draft.changeQuantity(line.id, to: .max)
+
+    #expect(draft.items.count == 1)
+    #expect(draft.items.first?.quantity == 1)
+    #expect(draft.total == Money(cents: 2))
+}
+
+@MainActor @Test func aggregateTotalOverflowRejectsOtherwiseValidLine() {
+    let draft = OrderDraft()
+    draft.add(item("Caffè", 1, "bar"), quantity: .max)
+
+    draft.add(item("Acqua", 1, "bar"))
+
+    #expect(draft.items.count == 1)
+    #expect(draft.total == Money(cents: .max))
+}
+
+@MainActor @Test func normalQuantityChangesKeepExpectedTotal() throws {
+    let draft = OrderDraft()
+    draft.add(item("Caffè", 120, "bar"), quantity: 2)
+    let line = try #require(draft.items.first)
+
+    draft.changeQuantity(line.id, to: 3)
+
+    #expect(draft.items.first?.quantity == 3)
+    #expect(draft.total == Money(cents: 360))
+}

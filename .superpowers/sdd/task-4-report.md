@@ -130,3 +130,106 @@ following the task-owner clarification; it is a local foundation package, not
 a feature-to-feature dependency. The final package-suite run emitted three
 transient `CoreData: error: Failed to create NSXPCConnection` diagnostics, but
 exited `0` and all seven tests passed.
+
+---
+
+## Overflow-safety fix
+
+### Implementation
+
+`OrderDraft` now maintains a validated `draftTotal` rather than recomputing
+with trapping arithmetic. `DraftLine.quantity` and its stored line `total` are
+externally read-only (`fileprivate(set)`). The only mutations of either value
+are in `OrderDraft`, after these explicit non-trapping checks succeed:
+
+- `checkedLineTotal(unitPriceCents:quantity:)` uses
+  `multipliedReportingOverflow` for every initial, merged, or changed line.
+- `checkedAggregateTotal(for:)` uses `addingReportingOverflow` for every
+  prospective collection of line totals.
+- Merge quantities use `addingReportingOverflow` before producing their
+  prospective line and aggregate totals.
+
+An add, merge, or positive quantity change that fails any check returns
+without assigning `items` or `draftTotal`. There is no clamping or saturation.
+
+### RED
+
+Command:
+
+```sh
+cd Packages/OrderTaking && swift test --filter oversizedInitialQuantityDoesNotAdd
+```
+
+Exit status: `1`
+
+Verbatim relevant output:
+
+```text
+Test oversizedInitialQuantityDoesNotAdd() recorded an issue at OrderDraftTests.swift:85:5: Expectation failed: draft.isEmpty
+draft.isEmpty → false
+```
+
+The failure demonstrated that the previous implementation accepted a
+two-cent line at `Int.max` quantity, leaving a future overflowing subtotal in
+the draft.
+
+### GREEN
+
+Focused regression commands:
+
+```sh
+cd Packages/OrderTaking && swift test --filter oversizedInitialQuantityDoesNotAdd
+cd Packages/OrderTaking && swift test --filter mergeQuantityOverflowPreservesExistingLine
+cd Packages/OrderTaking && swift test --filter changingQuantityToOverflowPreservesExistingLine
+cd Packages/OrderTaking && swift test --filter aggregateTotalOverflowRejectsOtherwiseValidLine
+cd Packages/OrderTaking && swift test --filter normalQuantityChangesKeepExpectedTotal
+```
+
+Each command exited `0` and ended with:
+
+```text
+Test run with 1 test in 0 suites passed after 0.001 seconds.
+```
+
+Final package-suite and dependency-isolation command:
+
+```sh
+cd Packages/OrderTaking && swift test && if rg -n 'import FloorPlanManager' Sources; then exit 1; fi
+```
+
+Exit status: `0`; output ended with:
+
+```text
+Test run with 12 tests in 0 suites passed after 0.002 seconds.
+```
+
+The source scan emitted no matches, so it did not find the forbidden import.
+
+### Fix files changed
+
+- `Packages/OrderTaking/Sources/OrderTaking/OrderDraft.swift`
+- `Packages/OrderTaking/Tests/OrderTakingTests/OrderDraftTests.swift`
+- `.superpowers/sdd/task-4-report.md`
+
+### Overflow-safety self-review
+
+- An oversized initial line is rejected before it is appended.
+- A merge checks the quantity sum, revised line subtotal, and revised
+  aggregate total before assigning either draft state value.
+- A quantity change checks its replacement subtotal and aggregate total before
+  assigning state; zero-or-less still removes the line using a checked
+  prospective aggregate.
+- A separately valid line is rejected if it would overflow the aggregate.
+- `total` returns only the maintained checked value; it no longer uses
+  `DraftLine.total` multiplication or `Money.+` reduction at read time.
+- Public callers can read `items`, line quantities, and line totals, but cannot
+  mutate them to bypass the invariant. `newLines()` remains limited to the
+  database-input boundary.
+- The original normal-total test and the new normal quantity-change regression
+  still pass, alongside variant, note, course, removal, clear, and isolation
+  coverage.
+
+### Fix concerns
+
+None. The rejection policy is intentionally silent because these void APIs
+already ignore invalid quantities and courses.

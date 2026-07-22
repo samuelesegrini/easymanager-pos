@@ -7,6 +7,7 @@ import EMHardwareKit
 @MainActor
 public final class OrderDraft {
     public private(set) var items: [DraftLine] = []
+    private var draftTotal = Money.zero
 
     public init() {}
 
@@ -16,18 +17,15 @@ public final class OrderDraft {
         public let name: String
         public let unitPriceCents: Int
         public let department: String
-        public var quantity: Int
+        public fileprivate(set) var quantity: Int
+        public fileprivate(set) var total: Money
         public let variants: [OrderVariant]
         public let note: String?
         public let course: Int
-
-        public var total: Money {
-            Money(cents: unitPriceCents * quantity)
-        }
     }
 
     public var total: Money {
-        items.reduce(.zero) { $0 + $1.total }
+        draftTotal
     }
 
     public var isEmpty: Bool {
@@ -55,12 +53,15 @@ public final class OrderDraft {
             finalPrice = next
         }
         guard finalPrice >= 0 else { return }
+        guard let lineTotal = Self.checkedLineTotal(
+            unitPriceCents: finalPrice, quantity: quantity
+        ) else { return }
 
         let normalizedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let line = DraftLine(
             id: UUID(), menuItemId: item.id, name: item.name,
             unitPriceCents: finalPrice, department: item.department,
-            quantity: quantity, variants: selected,
+            quantity: quantity, total: lineTotal, variants: selected,
             note: normalizedNote?.isEmpty == true ? nil : normalizedNote,
             course: course
         )
@@ -69,28 +70,70 @@ public final class OrderDraft {
             $0.menuItemId == line.menuItemId && $0.variants == line.variants
                 && $0.note == line.note && $0.course == line.course
         }) {
-            items[index].quantity += quantity
+            let (mergedQuantity, overflow) = items[index].quantity
+                .addingReportingOverflow(quantity)
+            guard !overflow,
+                  let mergedTotal = Self.checkedLineTotal(
+                      unitPriceCents: items[index].unitPriceCents,
+                      quantity: mergedQuantity
+                  ) else { return }
+
+            var prospectiveItems = items
+            prospectiveItems[index].quantity = mergedQuantity
+            prospectiveItems[index].total = mergedTotal
+            guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems) else {
+                return
+            }
+            items = prospectiveItems
+            draftTotal = prospectiveTotal
         } else {
-            items.append(line)
+            let prospectiveItems = items + [line]
+            guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems) else {
+                return
+            }
+            items = prospectiveItems
+            draftTotal = prospectiveTotal
         }
     }
 
     public func remove(_ id: DraftLine.ID) {
-        items.removeAll { $0.id == id }
+        let prospectiveItems = items.filter { $0.id != id }
+        guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems) else {
+            return
+        }
+        items = prospectiveItems
+        draftTotal = prospectiveTotal
     }
 
     public func changeQuantity(_ id: DraftLine.ID, to quantity: Int) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
 
         if quantity <= 0 {
-            items.remove(at: index)
+            var prospectiveItems = items
+            prospectiveItems.remove(at: index)
+            guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems) else {
+                return
+            }
+            items = prospectiveItems
+            draftTotal = prospectiveTotal
         } else {
-            items[index].quantity = quantity
+            guard let lineTotal = Self.checkedLineTotal(
+                unitPriceCents: items[index].unitPriceCents, quantity: quantity
+            ) else { return }
+            var prospectiveItems = items
+            prospectiveItems[index].quantity = quantity
+            prospectiveItems[index].total = lineTotal
+            guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems) else {
+                return
+            }
+            items = prospectiveItems
+            draftTotal = prospectiveTotal
         }
     }
 
     public func clear() {
         items.removeAll()
+        draftTotal = .zero
     }
 
     public func newLines() -> [NewOrderLine] {
@@ -98,5 +141,21 @@ public final class OrderDraft {
             NewOrderLine(menuItemId: $0.menuItemId, quantity: $0.quantity,
                          variants: $0.variants, note: $0.note, course: $0.course)
         }
+    }
+
+    private static func checkedLineTotal(unitPriceCents: Int, quantity: Int) -> Money? {
+        let (cents, overflow) = unitPriceCents.multipliedReportingOverflow(by: quantity)
+        guard !overflow else { return nil }
+        return Money(cents: cents)
+    }
+
+    private static func checkedAggregateTotal(for lines: [DraftLine]) -> Money? {
+        var cents = 0
+        for line in lines {
+            let (next, overflow) = cents.addingReportingOverflow(line.total.cents)
+            guard !overflow else { return nil }
+            cents = next
+        }
+        return Money(cents: cents)
     }
 }
