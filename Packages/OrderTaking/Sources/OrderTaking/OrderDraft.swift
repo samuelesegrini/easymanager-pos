@@ -1,0 +1,102 @@
+import Foundation
+import Observation
+import EMCore
+import EMHardwareKit
+
+@Observable
+@MainActor
+public final class OrderDraft {
+    public private(set) var items: [DraftLine] = []
+
+    public init() {}
+
+    public struct DraftLine: Identifiable, Sendable, Equatable {
+        public let id: UUID
+        public let menuItemId: UUID
+        public let name: String
+        public let unitPriceCents: Int
+        public let department: String
+        public var quantity: Int
+        public let variants: [OrderVariant]
+        public let note: String?
+        public let course: Int
+
+        public var total: Money {
+            Money(cents: unitPriceCents * quantity)
+        }
+    }
+
+    public var total: Money {
+        items.reduce(.zero) { $0 + $1.total }
+    }
+
+    public var isEmpty: Bool {
+        items.isEmpty
+    }
+
+    public func add(_ item: MenuItem, quantity: Int = 1,
+                    variants: [MenuItem.Variant] = [], note: String? = nil,
+                    course: Int = 1) {
+        guard quantity > 0, course > 0 else { return }
+
+        let orderVariants = variants.map {
+            OrderVariant(name: $0.name, priceDeltaCents: $0.priceDeltaCents)
+        }
+        let selected = orderVariants.sorted { lhs, rhs in
+            lhs.name == rhs.name
+                ? lhs.priceDeltaCents < rhs.priceDeltaCents
+                : lhs.name < rhs.name
+        }
+
+        var finalPrice = item.priceCents
+        for variant in selected {
+            let (next, overflow) = finalPrice.addingReportingOverflow(variant.priceDeltaCents)
+            guard !overflow else { return }
+            finalPrice = next
+        }
+        guard finalPrice >= 0 else { return }
+
+        let normalizedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let line = DraftLine(
+            id: UUID(), menuItemId: item.id, name: item.name,
+            unitPriceCents: finalPrice, department: item.department,
+            quantity: quantity, variants: selected,
+            note: normalizedNote?.isEmpty == true ? nil : normalizedNote,
+            course: course
+        )
+
+        if let index = items.firstIndex(where: {
+            $0.menuItemId == line.menuItemId && $0.variants == line.variants
+                && $0.note == line.note && $0.course == line.course
+        }) {
+            items[index].quantity += quantity
+        } else {
+            items.append(line)
+        }
+    }
+
+    public func remove(_ id: DraftLine.ID) {
+        items.removeAll { $0.id == id }
+    }
+
+    public func changeQuantity(_ id: DraftLine.ID, to quantity: Int) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+
+        if quantity <= 0 {
+            items.remove(at: index)
+        } else {
+            items[index].quantity = quantity
+        }
+    }
+
+    public func clear() {
+        items.removeAll()
+    }
+
+    public func newLines() -> [NewOrderLine] {
+        items.map {
+            NewOrderLine(menuItemId: $0.menuItemId, quantity: $0.quantity,
+                         variants: $0.variants, note: $0.note, course: $0.course)
+        }
+    }
+}
