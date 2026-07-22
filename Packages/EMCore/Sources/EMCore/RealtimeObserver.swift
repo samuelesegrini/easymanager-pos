@@ -14,7 +14,11 @@ public enum TableChange: Sendable {
 ///
 /// Un'istanza segue una singola tabella alla volta (una `channel` per
 /// `RealtimeObserver`); per osservarne più di una in parallelo si creano più
-/// istanze.
+/// istanze, **una per tabella**: `client.channel(topic)` restituisce la stessa
+/// channel a chi chiede lo stesso topic, quindi due observer sulla stessa
+/// tabella se la contendono e lo `stop()` di uno spegne anche l'altro.
+/// `changes` ritorna solo a iscrizione completata e propaga gli errori
+/// di subscribe al chiamante.
 public actor RealtimeObserver {
     private let client: SupabaseClient
     private var channel: RealtimeChannelV2?
@@ -22,7 +26,11 @@ public actor RealtimeObserver {
 
     public init(client: SupabaseClient) { self.client = client }
 
-    public func changes(table: String) -> AsyncStream<TableChange> {
+    public func changes(table: String) async throws -> AsyncStream<TableChange> {
+        // Una sola channel per istanza: senza questo, una seconda chiamata
+        // lascerebbe la precedente iscritta sul server e il suo task appeso.
+        await stop()
+
         let channel = client.channel("public:\(table)")
         self.channel = channel
 
@@ -32,18 +40,22 @@ public actor RealtimeObserver {
         let actions = channel.postgresChange(AnyAction.self, schema: "public", table: table)
         let (stream, continuation) = AsyncStream.makeStream(of: TableChange.self)
 
+        do {
+            try await channel.subscribeWithError()
+        } catch {
+            continuation.finish()
+            await client.removeChannel(channel)
+            self.channel = nil
+            throw error
+        }
+
         listenTask = Task {
-            do {
-                try await channel.subscribeWithError()
-                for await action in actions {
-                    switch action {
-                    case .insert(let a): continuation.yield(.insert(a.record))
-                    case .update(let a): continuation.yield(.update(a.record))
-                    case .delete: continuation.yield(.delete)
-                    }
+            for await action in actions {
+                switch action {
+                case .insert(let a): continuation.yield(.insert(a.record))
+                case .update(let a): continuation.yield(.update(a.record))
+                case .delete: continuation.yield(.delete)
                 }
-            } catch {
-                // Iscrizione fallita: nessun evento arriverà su questo stream.
             }
             continuation.finish()
         }

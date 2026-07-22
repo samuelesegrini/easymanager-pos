@@ -11,8 +11,8 @@ public struct EpsonFiscalRegister: FiscalRegister {
         self.timeout = timeout
     }
 
-    var endpoint: URL {
-        URL(string: "http://\(host)/cgi-bin/fpmate.cgi?devid=local_printer&timeout=\(Int(timeout * 1000))")!
+    var endpoint: URL? {
+        URL(string: "http://\(host)/cgi-bin/fpmate.cgi?devid=local_printer&timeout=\(Int(timeout * 1000))")
     }
 
     public func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
@@ -38,6 +38,7 @@ public struct EpsonFiscalRegister: FiscalRegister {
 
     @discardableResult
     private func send(_ xml: String) async throws -> String {
+        guard let endpoint else { throw HardwareError.misconfigured(host: host) }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.timeoutInterval = timeout

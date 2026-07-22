@@ -61,3 +61,24 @@ func makeWrite(_ kind: String) -> PendingWrite {
     await q2.flush()
     #expect(await sender.sent.map(\.kind) == ["sopravvive"])
 }
+
+@Test func reportsCorruptedQueueInsteadOfSilentlyDroppingIt() async throws {
+    let file = tempFile()
+    let corrupted = Data("not-json".utf8)
+    try corrupted.write(to: file)
+
+    let q = PendingWriteQueue(sender: FakeSender(failing: false), fileURL: file)
+
+    #expect(await q.pendingCount == 0)
+    #expect(await q.lastPersistError != nil)
+    // Il primo enqueue riscrive il file e azzera l'errore: se la coda
+    // illeggibile restasse lì, in pochi secondi non ci sarebbe piu' niente
+    // da recuperare.
+    #expect(!FileManager.default.fileExists(atPath: file.path))
+    #expect(try Data(contentsOf: file.appendingPathExtension("corrupt")) == corrupted)
+
+    await q.enqueue(makeWrite("dopo-il-guasto"))
+    #expect(await q.lastPersistError == nil)
+    #expect(try Data(contentsOf: file.appendingPathExtension("corrupt")) == corrupted,
+            "la coda illeggibile deve sopravvivere alle scritture successive")
+}

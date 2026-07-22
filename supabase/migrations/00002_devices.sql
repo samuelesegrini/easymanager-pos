@@ -1,5 +1,5 @@
 -- Anagrafica dei dispositivi fisici del locale. Aggiungere una marca significa
--- aggiungere un package driver e una riga qui: nient'altro nell'app cambia.
+-- aggiungere un package driver, il relativo case in HardwareComposer e una riga qui.
 create table devices (
   id uuid primary key default gen_random_uuid(),
   name text not null,

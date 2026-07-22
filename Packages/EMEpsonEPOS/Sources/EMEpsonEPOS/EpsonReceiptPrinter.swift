@@ -12,8 +12,8 @@ public struct EpsonReceiptPrinter: ReceiptPrinter {
         self.timeout = timeout
     }
 
-    var endpoint: URL {
-        URL(string: "http://\(host)/cgi-bin/epos/service.cgi?devid=local_printer&timeout=\(Int(timeout * 1000))")!
+    var endpoint: URL? {
+        URL(string: "http://\(host)/cgi-bin/epos/service.cgi?devid=local_printer&timeout=\(Int(timeout * 1000))")
     }
 
     public func print(_ job: PrintJob) async throws {
@@ -26,6 +26,7 @@ public struct EpsonReceiptPrinter: ReceiptPrinter {
     }
 
     private func send(_ xml: String) async throws {
+        guard let endpoint else { throw HardwareError.misconfigured(host: host) }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.timeoutInterval = timeout

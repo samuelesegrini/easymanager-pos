@@ -16,6 +16,13 @@ import Testing
     #expect(m.code == "1234")
 }
 
+@MainActor @Test func ignoresValuesThatAreNotDigits() {
+    let m = PinPadModel()
+    for d in [-1, 10, 1, 2, 3, 4] { m.tap(d) }
+    #expect(m.digits == [1, 2, 3, 4])
+    #expect(m.code == "1234")
+}
+
 @MainActor @Test func deleteAndClear() {
     let m = PinPadModel()
     m.tap(9); m.tap(9)

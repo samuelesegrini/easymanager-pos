@@ -30,17 +30,28 @@ public actor PendingWriteQueue {
     public init(sender: WriteSender, fileURL: URL) {
         self.sender = sender
         self.fileURL = fileURL
-        if let data = try? Data(contentsOf: fileURL),
-           let saved = try? JSONDecoder().decode([PendingWrite].self, from: data) {
-            queue = saved
-        } else {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
             queue = []
+            return
+        }
+        do {
+            let data = try Data(contentsOf: fileURL)
+            queue = try JSONDecoder().decode([PendingWrite].self, from: data)
+        } catch {
+            queue = []
+            lastPersistError = error
+            // Il primo enqueue riscrive questo file e azzera lastPersistError:
+            // senza spostarlo, delle comande illeggibili non resta niente da
+            // recuperare dopo pochi secondi di servizio.
+            try? FileManager.default.moveItem(
+                at: fileURL, to: fileURL.appendingPathExtension("corrupt")
+            )
         }
     }
 
     public var pendingCount: Int { queue.count }
 
-    /// Ultimo errore di salvataggio su disco, `nil` se l'ultimo è riuscito.
+    /// Ultimo errore di lettura o salvataggio su disco, `nil` se l'ultimo è riuscito.
     /// La UI lo mostra: una coda che non si persiste significa comande perse al riavvio.
     public private(set) var lastPersistError: (any Error)?
 
