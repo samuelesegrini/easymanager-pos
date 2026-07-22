@@ -250,3 +250,105 @@ interactive E2E/DB evidence.
    Realtime tenant/replication process cold-starts. It passed after readiness and in
    the final full verification; no production or test source was changed for that
    unrelated transient.
+
+## Follow-up re-review corrections
+
+Follow-up implementation commit: `c8ac0b5` (`fix(db): reject null order submission
+batches`), with the required co-author trailer. No push or merge was performed.
+
+### Findings closed
+
+- Important: `submit_order(..., p_lines => NULL)` previously bypassed
+  `jsonb_typeof`/`jsonb_array_length` because SQL NULL makes the compound predicate
+  unknown rather than true. The RPC now checks `p_lines is null` before the advisory
+  lock, `open_order`, or submission insert.
+- Minor: `check_order_line_lock.sh` previously inferred readiness from SQL query text.
+  Both readiness checks now require the backend to report
+  `wait_event_type = 'Timeout'` and `wait_event = 'PgSleep'`.
+- `check_orders_db.sh` now calls the real RPC as an authorized role with SQL NULL,
+  proves no open order and no `order_submissions` row exist afterward, then reuses the
+  same UUID with a valid non-empty batch and proves one submission and one line exist.
+- The Task 1 plan guarantee and SQL example now explicitly reject NULL/empty batches
+  before side effects.
+
+### Follow-up RED evidence
+
+After adding the database regression but before changing the RPC:
+
+```bash
+./scripts/check_orders_db.sh
+```
+
+Result: exit 1 with `ERROR: batch SQL NULL accettato` and
+`FAIL: batch SQL NULL non consuma identita o apre ordini`.
+
+Before changing the lock harness:
+
+```bash
+rg -U -n \
+  "application_name = 'task1_order_line_lock'[\\s\\S]{0,240}wait_event_type = 'Timeout'[\\s\\S]{0,120}wait_event = 'PgSleep'" \
+  scripts/check_order_line_lock.sh
+```
+
+Result: exit 1 with no match, confirming the backend wait-state assertion was absent.
+
+### Follow-up GREEN evidence
+
+The new migration was applied from a clean local database:
+
+```bash
+supabase db reset
+```
+
+Result: migrations `00001` through `00003` and seed completed successfully.
+
+Focused regression results:
+
+```bash
+./scripts/check_orders_db.sh
+./scripts/check_order_line_lock.sh
+```
+
+Results: `ORDER DB OK` and `ORDER LINE LOCK OK`. The structural readiness assertion
+also matched both `Timeout/PgSleep` predicates, and shell syntax plus
+`git diff --check` were clean.
+
+Required focused sequence:
+
+```bash
+./scripts/check_db.sh
+./scripts/check_orders_db.sh
+./scripts/check_order_line_lock.sh
+./scripts/check_order_harness_cleanup.sh
+```
+
+Result: `DB OK`, `ORDER DB OK`, `ORDER LINE LOCK OK`, and
+`ORDER HARNESS CLEANUP OK`.
+
+Final command:
+
+```bash
+EM_IT=1 ./scripts/verify.sh
+```
+
+Result: all six package suites passed (`EMCore` 20, `EMDesignSystem` 1,
+`EMEpsonEPOS` 20, `EMHardwareKit` 6, `FloorPlanManager` 4, `OrderTaking` 37),
+the generic simulator build succeeded, every DB/order harness passed (concurrency UUID
+`75480455-5313-4399-a2a4-5dd82c99c2f9`), the final 20 EMCore integration tests passed,
+and the last line was `VERIFY OK`.
+
+### Follow-up files and self-review
+
+- `supabase/migrations/00003_orders.sql`: explicit SQL NULL guard before all side
+  effects.
+- `scripts/check_orders_db.sh`: authorized NULL/no-side-effect/same-UUID retry
+  regression.
+- `scripts/check_order_line_lock.sh`: actual PostgreSQL sleep wait-state readiness.
+- `docs/superpowers/plans/2026-07-22-easymanager-plan-3-sala-comande.md`: truthful Task
+  1 guarantee and SQL example.
+
+Self-review confirmed the NULL guard precedes the advisory lock and every write; the
+regression checks both requested tables before retry and proves the key remains usable;
+the lock harness no longer depends on query text; all test transactions roll back their
+fixtures. The interactive simulator/DB evidence gap documented above is unchanged—this
+follow-up has no app/UI changes and does not claim new gesture evidence.
