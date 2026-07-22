@@ -204,7 +204,12 @@ func databaseFailureReturnsFalseAndPreservesDraftForCurrentNavigation() async {
 
     #expect(!saved)
     #expect(model.lastMessage == nil)
-    #expect(model.lastError == "Comanda NON inviata: database unavailable")
+    // Una submit fallita non prova che il server non abbia salvato: il
+    // messaggio non deve spingere la sala a riscrivere e a mandare due volte.
+    let error = try! #require(model.lastError)
+    #expect(error.hasPrefix("Esito incerto: database unavailable"))
+    #expect(error.contains("non crea doppioni"))
+    #expect(!error.contains("NON inviata"))
     #expect(!draft.isEmpty)
     #expect(await recorder.snapshot().events == ["submit"])
 }
@@ -405,4 +410,50 @@ func hhmmFormattingIsDeterministicForAnExplicitTimeZone() {
     let utc = TimeZone(secondsFromGMT: 0)!
 
     #expect(SalaFlowModel.hhmm(date, timeZone: utc) == "15:23")
+}
+
+@MainActor @Test
+func failedPrintCanBeReprintedWithoutSendingTheOrderAgain() async throws {
+    let recorder = SalaFlowRecorder()
+    let shouldFailPrint = SalaFlowPrinterState()
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, lines in
+            await recorder.append("submit")
+            return lines.map {
+                OrderLine(id: UUID(), orderId: UUID(), menuItemId: $0.menuItemId,
+                          itemName: "Caffè", unitPriceCents: 150, department: "bar",
+                          quantity: $0.quantity, variants: [], note: nil,
+                          course: $0.course, status: .inviata, createdAt: Date())
+            }
+        },
+        print: { department, job in
+            if await shouldFailPrint.isFailing {
+                await recorder.append("print-fail:\(department)", job: job)
+                throw SalaFlowStubError.printer
+            }
+            await recorder.append("print-ok:\(department)", job: job)
+        }
+    ))
+    let model = makeModel(service: service)
+
+    let saved = await model.send(draft: makeDraft(), table: makeTable())
+    #expect(saved, "la comanda è a database anche se la carta non esce")
+    #expect(model.lastPrintFailures.count == 1)
+    #expect(model.lastError?.contains("stampa fallita") == true)
+
+    // Carta sostituita, il cameriere tocca "Ristampa".
+    await shouldFailPrint.stopFailing()
+    await model.reprintFailedTickets()
+
+    #expect(model.lastPrintFailures.isEmpty)
+    #expect(model.lastError == nil)
+    #expect(model.lastMessage == "Comanda ristampata.")
+    let events = await recorder.snapshot().events
+    #expect(events == ["submit", "print-fail:bar", "print-ok:bar"],
+            "la ristampa non deve reinviare la comanda")
+}
+
+private actor SalaFlowPrinterState {
+    private(set) var isFailing = true
+    func stopFailing() { isFailing = false }
 }

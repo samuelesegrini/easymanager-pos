@@ -58,6 +58,8 @@ final class SalaFlowModel {
     private(set) var items: [MenuItem] = []
     private(set) var devices: [DeviceRow] = []
     private(set) var sending = false
+    private(set) var lastPrintFailures: [OrderPrintFailure] = []
+    private var reprintService: OrderSubmissionService?
     var lastError: String?
     var lastMessage: String?
 
@@ -89,9 +91,11 @@ final class SalaFlowModel {
         sending = true
         lastError = nil
         lastMessage = nil
+        lastPrintFailures = []
         defer { sending = false }
 
         let service = await dependencies.makeSubmissionService(devices)
+        reprintService = service
         do {
             let outcome = try await service.send(
                 draft: draft,
@@ -108,6 +112,7 @@ final class SalaFlowModel {
                     ? "Comanda salvata. Restano righe da inviare."
                     : "Comanda inviata."
             } else {
+                lastPrintFailures = outcome.printFailures
                 lastError = "Comanda salvata, ma stampa fallita — "
                     + outcome.printFailures
                         .map { "\($0.department): \($0.message)" }
@@ -115,9 +120,34 @@ final class SalaFlowModel {
                     + (hasRemainingDraft ? ". Restano righe da inviare." : "")
             }
             return true
-        } catch {
-            lastError = "Comanda NON inviata: \(error.localizedDescription)"
+        } catch let error as OrderSubmissionError where error == .inProgress {
+            lastError = "Invio già in corso: attendi."
             return false
+        } catch {
+            // Una richiesta fallita non dice se il server ha salvato o no: dirlo
+            // "NON inviata" spinge la sala a riscrivere la comanda e a mandarla
+            // due volte. Il reinvio dallo stesso tavolo riusa la submission.
+            lastError = "Esito incerto: \(error.localizedDescription). "
+                + "Reinvia dallo stesso tavolo — non crea doppioni."
+            return false
+        }
+    }
+
+    /// Ristampa le sole comande di reparto rimaste senza carta.
+    func reprintFailedTickets() async {
+        guard let service = reprintService, !lastPrintFailures.isEmpty else { return }
+        sending = true
+        defer { sending = false }
+
+        let stillFailing = await service.reprint(lastPrintFailures)
+        lastPrintFailures = stillFailing
+        if stillFailing.isEmpty {
+            lastError = nil
+            lastMessage = "Comanda ristampata."
+        } else {
+            lastError = "Ristampa fallita — "
+                + stillFailing.map { "\($0.department): \($0.message)" }
+                    .joined(separator: "; ")
         }
     }
 

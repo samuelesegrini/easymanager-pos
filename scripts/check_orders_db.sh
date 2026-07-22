@@ -123,6 +123,22 @@ begin
     raise exception 'retry ha duplicato le righe';
   end if;
 
+  -- Stessa submission su un altro tavolo: deve rifiutare, non rispondere
+  -- con le righe del primo tavolo facendo credere alla sala di aver ordinato.
+  begin
+    perform submit_order(
+      v_submission, v_table_2, 2, v_staff,
+      jsonb_build_array(jsonb_build_object(
+        'menu_item_id', v_item, 'quantity', 1,
+        'variants', '[]'::jsonb, 'course', 1))
+    );
+    raise exception 'submission riusata su un altro tavolo accettata';
+  exception when check_violation then null;
+  end;
+  if exists (select 1 from orders where table_id = v_table_2 and status = 'aperto') then
+    raise exception 'submission su altro tavolo ha aperto una comanda';
+  end if;
+
   select id into v_line from order_lines where submission_id = v_submission;
   update order_lines set status = 'in_preparazione' where id = v_line;
   if (select status from order_lines where id = v_line) <> 'in_preparazione' then

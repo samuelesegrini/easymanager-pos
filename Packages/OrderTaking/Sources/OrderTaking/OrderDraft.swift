@@ -9,7 +9,14 @@ public final class OrderDraft {
     public private(set) var items: [DraftLine] = []
     private var draftTotal = Money.zero
     private var activeSubmissionID: UUID?
-    private var retrySubmissionBatch: SubmissionBatch?
+
+    /// Invii partiti e non ancora confermati, per tavolo. Sopravvivono a
+    /// `clear()` e al cambio tavolo: se la risposta del server si perde non
+    /// sappiamo se la comanda è stata salvata, e riusare la stessa identità è
+    /// l'unica cosa che impedisce al server di crearne una seconda.
+    /// ponytail: dizionario in memoria, sparisce col processo. Se servisse
+    /// sopravvivere a un crash dell'app, va su disco come PendingWriteQueue.
+    private var pendingBatches: [UUID: SubmissionBatch] = [:]
 
     public init() {}
 
@@ -28,6 +35,7 @@ public final class OrderDraft {
 
     struct SubmissionBatch: Sendable {
         let id: UUID
+        let tableId: UUID
         let lines: [DraftLine]
 
         var newLines: [NewOrderLine] {
@@ -46,10 +54,13 @@ public final class OrderDraft {
         items.isEmpty
     }
 
+    /// `false` se la riga non è entrata in bozza (quantità o prezzo non validi):
+    /// il chiamante deve dirlo, un tap che non fa niente sembra un tablet rotto.
+    @discardableResult
     public func add(_ item: MenuItem, quantity: Int = 1,
                     variants: [MenuItem.Variant] = [], note: String? = nil,
-                    course: Int = 1) {
-        guard quantity > 0, course > 0 else { return }
+                    course: Int = 1) -> Bool {
+        guard quantity > 0, course > 0 else { return false }
 
         let orderVariants = variants.map {
             OrderVariant(name: $0.name, priceDeltaCents: $0.priceDeltaCents)
@@ -63,13 +74,13 @@ public final class OrderDraft {
         var finalPrice = item.priceCents
         for variant in selected {
             let (next, overflow) = finalPrice.addingReportingOverflow(variant.priceDeltaCents)
-            guard !overflow else { return }
+            guard !overflow else { return false }
             finalPrice = next
         }
-        guard finalPrice >= 0 else { return }
+        guard finalPrice >= 0 else { return false }
         guard let lineTotal = Self.checkedLineTotal(
             unitPriceCents: finalPrice, quantity: quantity
-        ) else { return }
+        ) else { return false }
 
         let normalizedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let line = DraftLine(
@@ -90,24 +101,25 @@ public final class OrderDraft {
                   let mergedTotal = Self.checkedLineTotal(
                       unitPriceCents: items[index].unitPriceCents,
                       quantity: mergedQuantity
-                  ) else { return }
+                  ) else { return false }
 
             var prospectiveItems = items
             prospectiveItems[index].quantity = mergedQuantity
             prospectiveItems[index].total = mergedTotal
             guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems) else {
-                return
+                return false
             }
             items = prospectiveItems
             draftTotal = prospectiveTotal
         } else {
             let prospectiveItems = items + [line]
             guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems) else {
-                return
+                return false
             }
             items = prospectiveItems
             draftTotal = prospectiveTotal
         }
+        return true
     }
 
     public func remove(_ id: DraftLine.ID) {
@@ -145,12 +157,12 @@ public final class OrderDraft {
         }
     }
 
+    /// Svuota solo la bozza a schermo. Gli invii in sospeso restano: buttarli
+    /// via qui significava perdere l'identità della submission e far creare al
+    /// server una seconda comanda al tentativo successivo.
     public func clear() {
         items.removeAll()
         draftTotal = .zero
-        if activeSubmissionID == nil {
-            retrySubmissionBatch = nil
-        }
     }
 
     public func newLines() -> [NewOrderLine] {
@@ -160,18 +172,22 @@ public final class OrderDraft {
         }
     }
 
-    func beginSubmission() throws -> SubmissionBatch {
+    func beginSubmission(tableId: UUID) throws -> SubmissionBatch {
         guard activeSubmissionID == nil else {
             throw OrderSubmissionError.inProgress
         }
-        let batch = retrySubmissionBatch ?? SubmissionBatch(id: UUID(), lines: items)
+        // Un invio in sospeso per questo tavolo va rispedito identico: cambiarne
+        // le righe creerebbe una comanda diversa da quella che il server
+        // potrebbe già avere salvato.
+        let batch = pendingBatches[tableId]
+            ?? SubmissionBatch(id: UUID(), tableId: tableId, lines: items)
         activeSubmissionID = batch.id
         return batch
     }
 
     func cancelSubmission(_ batch: SubmissionBatch) {
         guard activeSubmissionID == batch.id else { return }
-        retrySubmissionBatch = batch
+        pendingBatches[batch.tableId] = batch
         activeSubmissionID = nil
     }
 
@@ -199,10 +215,22 @@ public final class OrderDraft {
         }
         items = remainingItems
         draftTotal = Money(cents: remainingTotalCents)
-        if retrySubmissionBatch?.id == batch.id {
-            retrySubmissionBatch = nil
-        }
+        pendingBatches[batch.tableId] = nil
         activeSubmissionID = nil
+    }
+
+    /// Coperti già partiti verso il server e non ancora confermati per questo
+    /// tavolo. Se è > 0 il prossimo invio rispedisce *quelle* righe, non la
+    /// bozza a schermo: la UI deve dirlo, altrimenti il cameriere vede una
+    /// comanda e ne parte un'altra.
+    public func pendingSubmissionQuantity(for tableId: UUID) -> Int {
+        pendingBatches[tableId]?.lines.reduce(0) { $0 + $1.quantity } ?? 0
+    }
+
+    /// C'è qualcosa da inviare per questo tavolo: la bozza a schermo oppure un
+    /// invio in sospeso rimasto da confermare.
+    public func hasSomethingToSend(for tableId: UUID) -> Bool {
+        !isEmpty || pendingSubmissionQuantity(for: tableId) > 0
     }
 
     private static func checkedLineTotal(unitPriceCents: Int, quantity: Int) -> Money? {

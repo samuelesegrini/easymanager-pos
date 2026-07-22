@@ -259,6 +259,16 @@ begin
     from order_submissions
     where id = p_submission_id;
   if found then
+    -- Stessa submission su un altro tavolo: non è un retry, è un errore del
+    -- client. Rispondere "ok" con le righe del primo tavolo farebbe credere
+    -- alla sala di aver ordinato dove non ha ordinato.
+    if not exists (
+      select 1 from orders
+      where id = result_order_id and table_id = p_table_id
+    ) then
+      raise exception 'submission gia usata per un altro tavolo'
+        using errcode = '23514';
+    end if;
     return query
       select line.*
       from order_lines line

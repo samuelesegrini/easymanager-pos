@@ -208,6 +208,9 @@ func databaseFailurePreservesEditsAndRetriesTheSameSubmissionIdentity() async th
     let draft = OrderDraft()
     let pizza = item("Margherita", 800, "pizzeria")
     let coffee = item("Caffè", 120, "bar")
+    // Stesso tavolo per tutti e tre gli invii: l'identità della submission in
+    // sospeso è per tavolo, un tavolo diverso è un'altra comanda.
+    let tableId = UUID()
     draft.add(pizza)
     let enteredPersistence = SubmissionGate()
     let releasePersistence = SubmissionGate()
@@ -237,7 +240,7 @@ func databaseFailurePreservesEditsAndRetriesTheSameSubmissionIdentity() async th
 
     let firstSend = Task { @MainActor in
         try await service.send(
-            draft: draft, tableId: UUID(), tableName: "1", covers: 2,
+            draft: draft, tableId: tableId, tableName: "1", covers: 2,
             waiterId: nil, waiterName: "Mario", time: "20:14"
         )
     }
@@ -251,13 +254,13 @@ func databaseFailurePreservesEditsAndRetriesTheSameSubmissionIdentity() async th
     #expect(Set(draft.items.map(\.menuItemId)) == [pizza.id, coffee.id])
 
     _ = try await service.send(
-        draft: draft, tableId: UUID(), tableName: "1", covers: 2,
+        draft: draft, tableId: tableId, tableName: "1", covers: 2,
         waiterId: nil, waiterName: "Mario", time: "20:14"
     )
     #expect(draft.items.map(\.menuItemId) == [coffee.id])
 
     _ = try await service.send(
-        draft: draft, tableId: UUID(), tableName: "1", covers: 2,
+        draft: draft, tableId: tableId, tableName: "1", covers: 2,
         waiterId: nil, waiterName: "Mario", time: "20:14"
     )
     #expect(draft.isEmpty)

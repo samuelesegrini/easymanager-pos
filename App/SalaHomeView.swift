@@ -43,6 +43,7 @@ struct SalaHomeView: View {
         .navigationTitle("Sala")
         .navigationDestination(item: $selected) { table in
             OrderTakingView(
+                tableId: table.tableId,
                 tableName: table.name,
                 categories: flow.categories,
                 items: flow.items,
@@ -73,12 +74,21 @@ struct SalaHomeView: View {
     @ViewBuilder
     private var banner: some View {
         if let error = flow.lastError {
-            Text(error)
-                .padding()
-                .background(.red.opacity(0.85))
-                .foregroundStyle(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .padding()
+            VStack(spacing: 8) {
+                Text(error)
+                if !flow.lastPrintFailures.isEmpty {
+                    Button("Ristampa") {
+                        Task { await flow.reprintFailedTickets() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(flow.sending)
+                }
+            }
+            .padding()
+            .background(.red.opacity(0.85))
+            .foregroundStyle(.white)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .padding()
         } else if let message = flow.lastMessage {
             Text(message)
                 .padding()

@@ -6,6 +6,14 @@ import EMHardwareKit
 enum OrderTakingViewState {
     static let sendingAnnouncement = "Invio comanda in corso"
 
+    /// Il cameriere deve sapere che il prossimo tasto rispedisce l'invio
+    /// rimasto in sospeso, non quello che ha davanti adesso.
+    static func pendingSubmissionNotice(_ quantity: Int) -> String {
+        "Invio in sospeso: \(quantity) "
+            + (quantity == 1 ? "riga già partita" : "righe già partite")
+            + " in attesa di conferma. Il prossimo invio rispedisce quelle."
+    }
+
     static func allowsDraftInteraction(isSending: Bool) -> Bool {
         !isSending
     }
@@ -40,6 +48,7 @@ enum OrderTakingViewState {
 }
 
 public struct OrderTakingView: View {
+    let tableId: UUID
     let tableName: String
     let categories: [MenuCategory]
     let items: [MenuItem]
@@ -50,17 +59,24 @@ public struct OrderTakingView: View {
     @State private var selectedCategoryID: UUID?
     @State private var configuringItem: MenuItem?
     @State private var isShowingDraftSummary = false
+    @State private var rejectedLineWarning: String?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    public init(tableName: String, categories: [MenuCategory], items: [MenuItem],
+    public init(tableId: UUID, tableName: String,
+                categories: [MenuCategory], items: [MenuItem],
                 draft: OrderDraft, isSending: Bool,
                 onSend: @escaping () -> Void) {
+        self.tableId = tableId
         self.tableName = tableName
         self.categories = categories
         self.items = items
         self.draft = draft
         self.isSending = isSending
         self.onSend = onSend
+    }
+
+    private var pendingQuantity: Int {
+        draft.pendingSubmissionQuantity(for: tableId)
     }
 
     public var body: some View {
@@ -88,8 +104,11 @@ public struct OrderTakingView: View {
         .sheet(item: $configuringItem) { item in
             DishConfigurationView(item: item, isSending: isSending) {
                 quantity, variants, note, course in
-                draft.add(item, quantity: quantity, variants: variants,
-                          note: note, course: course)
+                let added = draft.add(item, quantity: quantity, variants: variants,
+                                      note: note, course: course)
+                rejectedLineWarning = added
+                    ? nil
+                    : "\(item.name) non aggiunto: quantità o prezzo non validi."
             }
         }
     }
@@ -224,11 +243,27 @@ public struct OrderTakingView: View {
             }
             .padding(.horizontal)
 
+            if let rejectedLineWarning {
+                Text(rejectedLineWarning)
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal)
+            }
+
+            if pendingQuantity > 0 {
+                Text(OrderTakingViewState.pendingSubmissionNotice(pendingQuantity))
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal)
+                    .accessibilityIdentifier("pendingSubmissionNotice")
+            }
+
             if isSending {
                 ProgressView(OrderTakingViewState.sendingAnnouncement).padding()
             } else {
-                EMButton("Invia comanda", action: onSend)
-                    .disabled(draft.isEmpty)
+                EMButton(pendingQuantity > 0 ? "Reinvia comanda" : "Invia comanda",
+                         action: onSend)
+                    .disabled(!draft.hasSomethingToSend(for: tableId))
                     .padding()
             }
         }
