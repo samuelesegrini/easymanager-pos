@@ -28,6 +28,12 @@ struct RootView: View {
                 Text("Postazione \(station.role.rawValue.capitalized)")
                     .font(.largeTitle.bold())
                 Text("Operatore: \(staff.name)")
+
+                if station.role == .admin {
+                    NavigationLink("Hardware") {
+                        HardwareAdminView(client: model.client)
+                    }
+                }
             }
             .toolbar {
                 Button("Blocca") { model.lock() }
