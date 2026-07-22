@@ -6,6 +6,10 @@ packages:
     path: Packages/EMCore
   EMDesignSystem:
     path: Packages/EMDesignSystem
+  EMHardwareKit:
+    path: Packages/EMHardwareKit
+  EMEpsonEPOS:
+    path: Packages/EMEpsonEPOS
 targets:
   EasyManager:
     type: application
@@ -15,6 +19,8 @@ targets:
     dependencies:
       - package: EMCore
       - package: EMDesignSystem
+      - package: EMHardwareKit
+      - package: EMEpsonEPOS
     settings:
       base:
         SWIFT_VERSION: "6.0"

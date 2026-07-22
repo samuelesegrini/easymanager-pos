@@ -9,13 +9,11 @@ public struct Station: Codable, Sendable, Identifiable, Equatable {
     public let name: String
     public let role: StationRole
     public let department: String?
-    public let printerMap: [String: String]
     public let authUserId: UUID?
     public let createdAt: Date
 
     enum CodingKeys: String, CodingKey {
         case id, name, role, department
-        case printerMap = "printer_map"
         case authUserId = "auth_user_id"
         case createdAt = "created_at"
     }
@@ -71,7 +69,7 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
 public extension Station {
     static let previewCassa = Station(
         id: UUID(), name: "Cassa 1", role: .cassa, department: nil,
-        printerMap: [:], authUserId: nil, createdAt: Date())
+        authUserId: nil, createdAt: Date())
 }
 
 public extension Staff {
