@@ -134,7 +134,7 @@ declare
 begin
   perform 1 from orders
     where id = new.order_id and status = 'aperto'
-    for update;
+    for share;
   if not found then
     raise exception 'la comanda non e aperta' using errcode = '23514';
   end if;

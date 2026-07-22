@@ -36,7 +36,23 @@ call_open_order() {
 
 first_output="$(mktemp)"
 second_output="$(mktemp)"
-trap 'rm -f "$first_output" "$second_output"' exit
+first_uuid=""
+second_uuid=""
+
+cleanup() {
+  local status=$? candidate
+  for candidate in "$first_uuid" "$second_uuid" \
+    "$(tr -d '[:space:]' <"$first_output" 2>/dev/null || true)" \
+    "$(tr -d '[:space:]' <"$second_output" 2>/dev/null || true)"; do
+    if [[ "$candidate" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+      db_query "delete from orders where id = '$candidate'" >/dev/null 2>&1 || true
+    fi
+  done
+  rm -f "$first_output" "$second_output"
+  trap - EXIT
+  exit "$status"
+}
+trap cleanup EXIT
 
 call_open_order >"$first_output" &
 first_pid=$!
@@ -48,6 +64,11 @@ wait "$second_pid"
 first_uuid="$(tr -d '[:space:]' <"$first_output")"
 second_uuid="$(tr -d '[:space:]' <"$second_output")"
 
+if [ "${TASK1_TEST_FORCE_FAILURE:-}" = "1" ]; then
+  echo "FORCED: cleanup fixture concorrenza open_order" >&2
+  exit 1
+fi
+
 if [ -z "$first_uuid" ] || [ "$first_uuid" != "$second_uuid" ]; then
   echo "FAIL: chiamate concorrenti hanno restituito UUID diversi ('$first_uuid', '$second_uuid')" >&2
   exit 1
@@ -57,7 +78,5 @@ if [ "$(db_query "select count(*) from orders where id = '$first_uuid' and table
   echo "FAIL: manca l'unica comanda aperta concorrente." >&2
   exit 1
 fi
-
-db_query "delete from orders where id = '$first_uuid'" >/dev/null
 
 echo "OPEN ORDER CONCURRENCY OK: $first_uuid"

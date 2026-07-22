@@ -26,6 +26,25 @@ if [ "$(db_query "select count(*) from orders where table_id = '$table_id' and s
   exit 1
 fi
 
+order_id=""
+line_pid=""
+line_output="$(mktemp)"
+close_output="$(mktemp)"
+
+cleanup() {
+  local status=$?
+  if [ -n "$line_pid" ]; then
+    wait "$line_pid" || true
+  fi
+  if [[ "$order_id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+    db_query "delete from orders where id = '$order_id'" >/dev/null 2>&1 || true
+  fi
+  rm -f "$line_output" "$close_output"
+  trap - EXIT
+  exit "$status"
+}
+trap cleanup EXIT
+
 order_id="$(docker exec -i "$CONTAINER" psql -q -U postgres -d postgres -tAc "
   begin;
   set local request.jwt.claims = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
@@ -38,9 +57,10 @@ if [ -z "$order_id" ]; then
   exit 1
 fi
 
-line_output="$(mktemp)"
-close_output="$(mktemp)"
-trap 'rm -f "$line_output" "$close_output"' exit
+if [ "${TASK1_TEST_FORCE_FAILURE:-}" = "1" ]; then
+  echo "FORCED: cleanup fixture lock riga ordine" >&2
+  exit 1
+fi
 
 docker exec -i "$CONTAINER" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres -tAc "
   begin;
@@ -90,7 +110,5 @@ if [ "$(db_query "select status from orders where id = '$order_id'")" != "aperto
   echo "FAIL: la chiusura concorrente ha modificato la comanda." >&2
   exit 1
 fi
-
-db_query "delete from orders where id = '$order_id'" >/dev/null
 
 echo "ORDER LINE LOCK OK"

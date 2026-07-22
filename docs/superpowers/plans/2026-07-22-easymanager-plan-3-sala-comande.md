@@ -35,11 +35,14 @@
 - Create: `scripts/check_orders_db.sh`
 - Create: `scripts/check_open_order_concurrency.sh`
 - Create: `scripts/check_order_line_lock.sh`
+- Create: `scripts/check_order_harness_cleanup.sh`
 
 **Interfaces:**
 - Produces: `rooms`, `tables`, `orders`, `order_lines`; `table_status`; `open_order(uuid,int,uuid) -> uuid`.
-- Guarantees: snapshot menù server-side; il client inserisce soltanto
-  `menu_item_id`, `quantity`, `variants`, `note` e `course`; varianti validate;
+- Guarantees: snapshot menù server-side; l'`INSERT` autenticato accetta
+  l'associazione `order_id` fornita separatamente da `OrderRepository.addLines`
+  più i soli campi di `NewOrderLine` (`menu_item_id`, `quantity`, `variants`,
+  `note`, `course`), senza alcun campo snapshot/economico; varianti validate;
   righe soltanto su ordini aperti; una comanda aperta per tavolo anche sotto
   concorrenza con lo stesso UUID restituito; update riga limitato a `status`;
   anche il proprietario della tabella non può mutare i campi snapshot tramite
@@ -258,7 +261,7 @@ declare
 begin
   perform 1 from orders
     where id = new.order_id and status = 'aperto'
-    for update;
+    for share;
   if not found then
     raise exception 'la comanda non e aperta' using errcode = '23514';
   end if;
@@ -388,10 +391,11 @@ supabase db reset
 ./scripts/check_orders_db.sh
 ./scripts/check_open_order_concurrency.sh
 ./scripts/check_order_line_lock.sh
+./scripts/check_order_harness_cleanup.sh
 ```
 
 Expected: `DB OK`, `ORDER DB OK`, `OPEN ORDER CONCURRENCY OK: <uuid>` e
-`ORDER LINE LOCK OK`.
+`ORDER LINE LOCK OK`, `ORDER HARNESS CLEANUP OK`.
 
 Poi verifica il vincolo unico:
 
@@ -410,6 +414,7 @@ Expected: la seconda insert fallisce con `orders_one_open_per_table`.
 ```bash
 git add supabase scripts/check_db.sh scripts/check_orders_db.sh \
   scripts/check_open_order_concurrency.sh scripts/check_order_line_lock.sh \
+  scripts/check_order_harness_cleanup.sh \
   docs/superpowers/plans/2026-07-22-easymanager-plan-3-sala-comande.md
 git commit -m "feat(db): schema sala con snapshot economico server-side
 
