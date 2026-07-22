@@ -71,5 +71,14 @@ func makeWrite(_ kind: String) -> PendingWrite {
 
     #expect(await q.pendingCount == 0)
     #expect(await q.lastPersistError != nil)
-    #expect(try Data(contentsOf: file) == corrupted)
+    // Il primo enqueue riscrive il file e azzera l'errore: se la coda
+    // illeggibile restasse lì, in pochi secondi non ci sarebbe piu' niente
+    // da recuperare.
+    #expect(!FileManager.default.fileExists(atPath: file.path))
+    #expect(try Data(contentsOf: file.appendingPathExtension("corrupt")) == corrupted)
+
+    await q.enqueue(makeWrite("dopo-il-guasto"))
+    #expect(await q.lastPersistError == nil)
+    #expect(try Data(contentsOf: file.appendingPathExtension("corrupt")) == corrupted,
+            "la coda illeggibile deve sopravvivere alle scritture successive")
 }

@@ -40,6 +40,12 @@ public actor PendingWriteQueue {
         } catch {
             queue = []
             lastPersistError = error
+            // Il primo enqueue riscrive questo file e azzera lastPersistError:
+            // senza spostarlo, delle comande illeggibili non resta niente da
+            // recuperare dopo pochi secondi di servizio.
+            try? FileManager.default.moveItem(
+                at: fileURL, to: fileURL.appendingPathExtension("corrupt")
+            )
         }
     }
 

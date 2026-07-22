@@ -86,7 +86,7 @@ func sampleReceipt() -> FiscalReceipt {
 
 @Test func malformedFiscalHostIsAnErrorInsteadOfACrash() async {
     let rt = EpsonFiscalRegister(host: "bad host")
-    await #expect(throws: HardwareError.notReachable(host: "bad host")) {
+    await #expect(throws: HardwareError.misconfigured(host: "bad host")) {
         _ = try await rt.receipt(sampleReceipt())
     }
 }

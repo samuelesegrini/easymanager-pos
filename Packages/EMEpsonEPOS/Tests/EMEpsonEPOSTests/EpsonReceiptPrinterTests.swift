@@ -59,7 +59,7 @@ import EMHardwareKit
 
 @Test func malformedHostIsAnErrorInsteadOfACrash() async {
     let printer = EpsonReceiptPrinter(host: "bad host")
-    await #expect(throws: HardwareError.notReachable(host: "bad host")) {
+    await #expect(throws: HardwareError.misconfigured(host: "bad host")) {
         try await printer.print(PrintJob(title: "T", lines: []))
     }
 }

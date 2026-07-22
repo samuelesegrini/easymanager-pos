@@ -4,7 +4,9 @@ import Testing
 
 let integrationEnabled = ProcessInfo.processInfo.environment["EM_IT"] == "1"
 
-@Suite(.enabled(if: integrationEnabled))
+// Serializzata: `client.channel(topic)` restituisce la stessa channel per lo
+// stesso topic, quindi due test sulla stessa tabella si spengono a vicenda.
+@Suite(.enabled(if: integrationEnabled), .serialized)
 struct RealtimeIntegrationTests {
     @Test func receivesMenuItemUpdate() async throws {
         let client = SupabaseConfig.makeClient()
@@ -43,6 +45,35 @@ struct RealtimeIntegrationTests {
         #expect(received, "Nessun update ricevuto entro 20s: il servizio Realtime è pronto?")
         _ = try await client.rpc("set_sold_out",
             params: P(p_item_id: caffe.id, p_flag: caffe.soldOut)).execute()
+        await observer.stop()
+    }
+
+    /// Una seconda `changes()` deve chiudere la prima, non lasciarla iscritta
+    /// sul server con il suo task appeso a vita.
+    @Test func resubscribingReplacesThePreviousChannel() async throws {
+        let client = SupabaseConfig.makeClient()
+        _ = try await client.auth.signIn(email: "cucina@dev.local", password: "dev-password")
+
+        let observer = RealtimeObserver(client: client)
+        let first = try await observer.changes(table: "menu_items")
+        _ = try await observer.changes(table: "menu_categories")
+
+        // Il primo stream è terminato: iterarlo finisce subito invece di
+        // restare appeso in attesa di eventi che nessuno gli manderà piu'.
+        let firstFinished = await withTaskGroup(of: Bool.self) { group in
+            group.addTask {
+                for await _ in first {}
+                return true
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(5))
+                return false
+            }
+            let result = await group.next() ?? false
+            group.cancelAll()
+            return result
+        }
+        #expect(firstFinished, "il primo stream non è stato chiuso")
         await observer.stop()
     }
 }

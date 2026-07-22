@@ -4,6 +4,10 @@ import Foundation
 /// fallimento muto: ogni caso qui sotto ha un messaggio mostrabile.
 public enum HardwareError: Error, Sendable, Equatable {
     case notReachable(host: String)
+    /// Indirizzo non utilizzabile: è un errore di anagrafica in `devices`, non
+    /// un guasto. Distinto da `notReachable` perché manda a controllare la
+    /// riga sbagliata invece che cavi e rete.
+    case misconfigured(host: String)
     case paperOut
     case coverOpen
     case deviceBusy
@@ -13,6 +17,7 @@ public enum HardwareError: Error, Sendable, Equatable {
     public var displayMessage: String {
         switch self {
         case .notReachable(let host): "Dispositivo non raggiungibile (\(host))"
+        case .misconfigured(let host): "Indirizzo dispositivo non valido (\(host)): correggilo in Dispositivi"
         case .paperOut: "Carta finita"
         case .coverOpen: "Coperchio aperto"
         case .deviceBusy: "Dispositivo occupato"

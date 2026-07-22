@@ -14,7 +14,10 @@ public enum TableChange: Sendable {
 ///
 /// Un'istanza segue una singola tabella alla volta (una `channel` per
 /// `RealtimeObserver`); per osservarne più di una in parallelo si creano più
-/// istanze. `changes` ritorna solo a iscrizione completata e propaga gli errori
+/// istanze, **una per tabella**: `client.channel(topic)` restituisce la stessa
+/// channel a chi chiede lo stesso topic, quindi due observer sulla stessa
+/// tabella se la contendono e lo `stop()` di uno spegne anche l'altro.
+/// `changes` ritorna solo a iscrizione completata e propaga gli errori
 /// di subscribe al chiamante.
 public actor RealtimeObserver {
     private let client: SupabaseClient
@@ -24,6 +27,10 @@ public actor RealtimeObserver {
     public init(client: SupabaseClient) { self.client = client }
 
     public func changes(table: String) async throws -> AsyncStream<TableChange> {
+        // Una sola channel per istanza: senza questo, una seconda chiamata
+        // lascerebbe la precedente iscritta sul server e il suo task appeso.
+        await stop()
+
         let channel = client.channel("public:\(table)")
         self.channel = channel
 

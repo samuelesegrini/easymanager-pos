@@ -26,7 +26,7 @@ public struct EpsonReceiptPrinter: ReceiptPrinter {
     }
 
     private func send(_ xml: String) async throws {
-        guard let endpoint else { throw HardwareError.notReachable(host: host) }
+        guard let endpoint else { throw HardwareError.misconfigured(host: host) }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
