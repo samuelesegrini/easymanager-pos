@@ -2,6 +2,10 @@ import Foundation
 import EMCore
 import EMHardwareKit
 
+public enum OrderSubmissionError: Error, Sendable, Equatable {
+    case inProgress
+}
+
 public struct OrderSubmissionDependencies: Sendable {
     public let openOrder: @Sendable (UUID, Int, UUID?) async throws -> UUID
     public let addLines: @Sendable (UUID, [NewOrderLine]) async throws -> Void
@@ -56,14 +60,19 @@ public struct OrderSubmissionService: Sendable {
     public func send(draft: OrderDraft, tableId: UUID, tableName: String,
                      covers: Int, waiterId: UUID?, waiterName: String,
                      time: String) async throws -> OrderSubmissionOutcome {
-        let inputs = draft.newLines()
-        let printableLines = draft.items
-        let orderId = try await dependencies.openOrder(tableId, covers, waiterId)
-        try await dependencies.addLines(orderId, inputs)
+        let batch = try draft.beginSubmission()
+        let orderId: UUID
+        do {
+            orderId = try await dependencies.openOrder(tableId, covers, waiterId)
+            try await dependencies.addLines(orderId, batch.newLines)
+        } catch {
+            draft.cancelSubmission(batch)
+            throw error
+        }
 
         let jobs = OrderPrintBuilder.jobs(tableName: tableName, waiter: waiterName,
-                                          time: time, lines: printableLines)
-        draft.clear()
+                                          time: time, lines: batch.lines)
+        draft.completeSubmission(batch)
 
         var failures: [OrderPrintFailure] = []
         for department in jobs.keys.sorted() {

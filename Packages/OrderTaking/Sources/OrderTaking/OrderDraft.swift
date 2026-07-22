@@ -8,6 +8,7 @@ import EMHardwareKit
 public final class OrderDraft {
     public private(set) var items: [DraftLine] = []
     private var draftTotal = Money.zero
+    private var activeSubmissionID: UUID?
 
     public init() {}
 
@@ -22,6 +23,18 @@ public final class OrderDraft {
         public let variants: [OrderVariant]
         public let note: String?
         public let course: Int
+    }
+
+    struct SubmissionBatch: Sendable {
+        let id: UUID
+        let lines: [DraftLine]
+
+        var newLines: [NewOrderLine] {
+            lines.map {
+                NewOrderLine(menuItemId: $0.menuItemId, quantity: $0.quantity,
+                             variants: $0.variants, note: $0.note, course: $0.course)
+            }
+        }
     }
 
     public var total: Money {
@@ -141,6 +154,47 @@ public final class OrderDraft {
             NewOrderLine(menuItemId: $0.menuItemId, quantity: $0.quantity,
                          variants: $0.variants, note: $0.note, course: $0.course)
         }
+    }
+
+    func beginSubmission() throws -> SubmissionBatch {
+        guard activeSubmissionID == nil else {
+            throw OrderSubmissionError.inProgress
+        }
+        let id = UUID()
+        activeSubmissionID = id
+        return SubmissionBatch(id: id, lines: items)
+    }
+
+    func cancelSubmission(_ batch: SubmissionBatch) {
+        guard activeSubmissionID == batch.id else { return }
+        activeSubmissionID = nil
+    }
+
+    func completeSubmission(_ batch: SubmissionBatch) {
+        guard activeSubmissionID == batch.id else { return }
+        var remainingItems = items
+        var remainingTotalCents = draftTotal.cents
+        for submittedLine in batch.lines {
+            guard let index = remainingItems.firstIndex(where: {
+                $0.id == submittedLine.id
+            }) else { continue }
+
+            if remainingItems[index].quantity <= submittedLine.quantity {
+                remainingTotalCents -= remainingItems[index].total.cents
+                remainingItems.remove(at: index)
+            } else {
+                let remainingQuantity = remainingItems[index].quantity - submittedLine.quantity
+                let submittedCents = submittedLine.total.cents
+                remainingTotalCents -= submittedCents
+                remainingItems[index].quantity = remainingQuantity
+                remainingItems[index].total = Money(
+                    cents: remainingItems[index].total.cents - submittedCents
+                )
+            }
+        }
+        items = remainingItems
+        draftTotal = Money(cents: remainingTotalCents)
+        activeSubmissionID = nil
     }
 
     private static func checkedLineTotal(unitPriceCents: Int, quantity: Int) -> Money? {
