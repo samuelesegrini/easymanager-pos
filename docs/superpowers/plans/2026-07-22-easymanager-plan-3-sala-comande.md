@@ -1930,7 +1930,7 @@ swift build
 swift test
 ```
 
-Expected: build senza errori, 28 test PASS.
+Expected: build senza errori, 34 test PASS.
 
 - [ ] **Step 3: Commit**
 
