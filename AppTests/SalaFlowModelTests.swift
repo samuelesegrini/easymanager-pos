@@ -33,18 +33,41 @@ private actor SalaFlowRecorder {
 
 private actor SalaFlowGate {
     private var isOpen = false
-    private var waiters: [CheckedContinuation<Void, Never>] = []
 
-    func wait() async {
-        guard !isOpen else { return }
-        await withCheckedContinuation { waiters.append($0) }
+    func wait(timeout: Duration = .seconds(2)) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        while !isOpen {
+            guard clock.now < deadline else {
+                throw SalaFlowGateError.timeout
+            }
+            try await clock.sleep(for: .milliseconds(10))
+        }
     }
 
     func open() {
         isOpen = true
-        let pending = waiters
-        waiters.removeAll()
-        pending.forEach { $0.resume() }
+    }
+}
+
+private enum SalaFlowGateError: Error, Equatable {
+    case timeout
+}
+
+private actor SalaFlowLoadSequence {
+    private var attempts = 0
+    let menu: ([MenuCategory], [MenuItem])
+
+    init(menu: ([MenuCategory], [MenuItem])) {
+        self.menu = menu
+    }
+
+    func loadMenu() throws -> ([MenuCategory], [MenuItem]) {
+        attempts += 1
+        if attempts == 1 {
+            throw SalaFlowStubError.database
+        }
+        return menu
     }
 }
 
@@ -82,6 +105,18 @@ private func makeDraft() -> OrderDraft {
     return draft
 }
 
+private func makeAuthoritativeLine(
+    orderID: UUID = UUID(), itemName: String = "Margherita",
+    department: String = "pizzeria", quantity: Int = 1
+) -> OrderLine {
+    OrderLine(
+        id: UUID(), orderId: orderID, menuItemId: UUID(), itemName: itemName,
+        unitPriceCents: 800, department: department, quantity: quantity,
+        variants: [], note: nil, course: 1, status: .inviata,
+        createdAt: Date(timeIntervalSince1970: 1_000)
+    )
+}
+
 @MainActor
 private func makeModel(
     service: OrderSubmissionService,
@@ -104,12 +139,11 @@ func successfulSendReturnsTrueShowsMessageAndUsesFlowContext() async throws {
     let recorder = SalaFlowRecorder()
     let expectedOrderID = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { tableID, covers, waiterID in
-            await recorder.append("open:\(tableID):\(covers):\(waiterID?.uuidString ?? "nil")")
-            return expectedOrderID
-        },
-        addLines: { orderID, lines in
-            await recorder.append("add:\(orderID):\(lines.count)")
+        submit: { _, tableID, covers, waiterID, lines in
+            await recorder.append(
+                "submit:\(tableID):\(covers):\(waiterID?.uuidString ?? "nil"):\(lines.count)"
+            )
+            return [makeAuthoritativeLine(orderID: expectedOrderID)]
         },
         print: { department, job in
             await recorder.append("print:\(department)", job: job)
@@ -128,8 +162,7 @@ func successfulSendReturnsTrueShowsMessageAndUsesFlowContext() async throws {
     #expect(draft.isEmpty)
     let snapshot = await recorder.snapshot()
     #expect(snapshot.events == [
-        "open:\(table.tableId):2:\(makeStaff().id)",
-        "add:\(expectedOrderID):1",
+        "submit:\(table.tableId):2:\(makeStaff().id):1",
         "print:pizzeria",
     ])
     #expect(snapshot.jobs.first?.title == "TAVOLO 1")
@@ -138,9 +171,9 @@ func successfulSendReturnsTrueShowsMessageAndUsesFlowContext() async throws {
 
 @MainActor @Test
 func printFailureReturnsTrueAndShowsSavedButNotPrintedError() async {
+    let orderID = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in UUID() },
-        addLines: { _, _ in },
+        submit: { _, _, _, _, _ in [makeAuthoritativeLine(orderID: orderID)] },
         print: { _, _ in throw SalaFlowStubError.printer }
     ))
     let draft = makeDraft()
@@ -158,11 +191,10 @@ func printFailureReturnsTrueAndShowsSavedButNotPrintedError() async {
 func databaseFailureReturnsFalseAndPreservesDraftForCurrentNavigation() async {
     let recorder = SalaFlowRecorder()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in
-            await recorder.append("open")
+        submit: { _, _, _, _, _ in
+            await recorder.append("submit")
             throw SalaFlowStubError.database
         },
-        addLines: { _, _ in await recorder.append("add") },
         print: { _, _ in await recorder.append("print") }
     ))
     let draft = makeDraft()
@@ -174,7 +206,7 @@ func databaseFailureReturnsFalseAndPreservesDraftForCurrentNavigation() async {
     #expect(model.lastMessage == nil)
     #expect(model.lastError == "Comanda NON inviata: database unavailable")
     #expect(!draft.isEmpty)
-    #expect(await recorder.snapshot().events == ["open"])
+    #expect(await recorder.snapshot().events == ["submit"])
 }
 
 @MainActor @Test
@@ -182,14 +214,14 @@ func sendingGuardRejectsASecondSendWithoutStartingAnotherSubmission() async thro
     let entered = SalaFlowGate()
     let release = SalaFlowGate()
     let recorder = SalaFlowRecorder()
+    let orderID = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in
-            await recorder.append("open")
+        submit: { _, _, _, _, _ in
+            await recorder.append("submit")
             await entered.open()
-            await release.wait()
-            return UUID()
+            try await release.wait()
+            return [makeAuthoritativeLine(orderID: orderID)]
         },
-        addLines: { _, _ in },
         print: { _, _ in }
     ))
     let model = makeModel(service: service)
@@ -199,14 +231,14 @@ func sendingGuardRejectsASecondSendWithoutStartingAnotherSubmission() async thro
     let first = Task { @MainActor in
         await model.send(draft: firstDraft, table: makeTable())
     }
-    await entered.wait()
+    try await entered.wait()
     #expect(model.sending)
 
     let secondSaved = await model.send(draft: secondDraft, table: makeTable())
 
     #expect(!secondSaved)
     #expect(!secondDraft.isEmpty)
-    #expect(await recorder.snapshot().events == ["open"])
+    #expect(await recorder.snapshot().events == ["submit"])
     await release.open()
     #expect(await first.value)
     #expect(!model.sending)
@@ -216,11 +248,10 @@ func sendingGuardRejectsASecondSendWithoutStartingAnotherSubmission() async thro
 func emptyDraftIsRejectedBeforeSubmissionStarts() async {
     let recorder = SalaFlowRecorder()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in
-            await recorder.append("open")
-            return UUID()
+        submit: { _, _, _, _, _ in
+            await recorder.append("submit")
+            return [makeAuthoritativeLine()]
         },
-        addLines: { _, _ in },
         print: { _, _ in }
     ))
     let model = makeModel(service: service)
@@ -248,7 +279,7 @@ func loadPublishesMenuAndDeviceData() async throws {
     """#.utf8)
     let devices = try JSONDecoder().decode([DeviceRow].self, from: deviceData)
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in UUID() }, addLines: { _, _ in }, print: { _, _ in }
+        submit: { _, _, _, _, _ in [makeAuthoritativeLine()] }, print: { _, _ in }
     ))
     let model = SalaFlowModel(
         staff: makeStaff(),
@@ -272,7 +303,7 @@ func loadPublishesMenuAndDeviceData() async throws {
 @MainActor @Test
 func loadFailureShowsExplicitError() async {
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in UUID() }, addLines: { _, _ in }, print: { _, _ in }
+        submit: { _, _, _, _, _ in [makeAuthoritativeLine()] }, print: { _, _ in }
     ))
     let model = SalaFlowModel(
         staff: makeStaff(),
@@ -288,6 +319,84 @@ func loadFailureShowsExplicitError() async {
     await model.load()
 
     #expect(model.lastError == "Dati sala non caricati: database unavailable")
+}
+
+@Test
+func appSubmissionGateTimesOutInsteadOfHanging() async {
+    let gate = SalaFlowGate()
+
+    await #expect(throws: SalaFlowGateError.timeout) {
+        try await gate.wait(timeout: .milliseconds(20))
+    }
+}
+
+@MainActor @Test
+func successfulLoadRetryClearsTheStaleFailure() async {
+    let category = MenuCategory(id: UUID(), name: "Pizze", sort: 0)
+    let menuItem = MenuItem(
+        id: UUID(), categoryId: category.id, name: "Margherita", priceCents: 800,
+        vatRate: 10, department: "pizzeria", variants: [], allergens: [],
+        soldOut: false, sort: 0
+    )
+    let sequence = SalaFlowLoadSequence(menu: ([category], [menuItem]))
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in [makeAuthoritativeLine()] }, print: { _, _ in }
+    ))
+    let model = SalaFlowModel(
+        staff: makeStaff(),
+        dependencies: .init(
+            loadMenu: { try await sequence.loadMenu() },
+            loadDevices: { [] },
+            makeSubmissionService: { _ in service },
+            now: Date.init,
+            timeZone: { .current }
+        )
+    )
+
+    await model.load()
+    #expect(model.lastError == "Dati sala non caricati: database unavailable")
+
+    await model.load()
+
+    #expect(model.categories == [category])
+    #expect(model.items == [menuItem])
+    #expect(model.lastError == nil)
+}
+
+@MainActor @Test
+func savedSubmissionWithPostSnapshotLinesStaysOnOrderAndExplainsRemainingDraft() async throws {
+    let draft = makeDraft()
+    let coffee = MenuItem(
+        id: UUID(), categoryId: UUID(), name: "Caffè", priceCents: 120,
+        vatRate: 10, department: "bar", variants: [], allergens: [],
+        soldOut: false, sort: 0
+    )
+    let entered = SalaFlowGate()
+    let release = SalaFlowGate()
+    let orderID = UUID()
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in
+            await entered.open()
+            try await release.wait()
+            return [makeAuthoritativeLine(orderID: orderID)]
+        },
+        print: { _, _ in }
+    ))
+    let model = makeModel(service: service)
+
+    let send = Task { @MainActor in
+        await model.send(draft: draft, table: makeTable())
+    }
+    try await entered.wait()
+    draft.add(coffee)
+    await release.open()
+    let saved = await send.value
+
+    #expect(saved)
+    #expect(draft.items.map(\.menuItemId) == [coffee.id])
+    #expect(model.lastMessage == "Comanda salvata. Restano righe da inviare.")
+    #expect(!SalaHomeNavigation.shouldDismissOrder(saved: saved, draftIsEmpty: draft.isEmpty))
+    #expect(SalaHomeNavigation.shouldDismissOrder(saved: saved, draftIsEmpty: true))
 }
 
 @Test

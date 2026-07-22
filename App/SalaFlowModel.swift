@@ -77,6 +77,7 @@ final class SalaFlowModel {
             categories = menu.0
             items = menu.1
             self.devices = devices
+            lastError = nil
         } catch {
             lastError = "Dati sala non caricati: \(error.localizedDescription)"
         }
@@ -101,13 +102,17 @@ final class SalaFlowModel {
                 waiterName: staff.name,
                 time: Self.hhmm(dependencies.now(), timeZone: dependencies.timeZone())
             )
+            let hasRemainingDraft = !draft.isEmpty
             if outcome.printFailures.isEmpty {
-                lastMessage = "Comanda inviata."
+                lastMessage = hasRemainingDraft
+                    ? "Comanda salvata. Restano righe da inviare."
+                    : "Comanda inviata."
             } else {
                 lastError = "Comanda salvata, ma stampa fallita — "
                     + outcome.printFailures
                         .map { "\($0.department): \($0.message)" }
                         .joined(separator: "; ")
+                    + (hasRemainingDraft ? ". Restano righe da inviare." : "")
             }
             return true
         } catch {

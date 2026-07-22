@@ -3,6 +3,12 @@ import EMCore
 import FloorPlanManager
 import OrderTaking
 
+enum SalaHomeNavigation {
+    static func shouldDismissOrder(saved: Bool, draftIsEmpty: Bool) -> Bool {
+        saved && draftIsEmpty
+    }
+}
+
 struct SalaHomeView: View {
     let client: SupabaseClient
     let staff: Staff
@@ -45,9 +51,13 @@ struct SalaHomeView: View {
             ) {
                 Task {
                     let saved = await flow.send(draft: draft, table: table)
-                    await floor.load(using: TableRepository(client: client))
                     if saved {
-                        selected = nil
+                        await floor.load(using: TableRepository(client: client))
+                        if SalaHomeNavigation.shouldDismissOrder(
+                            saved: saved, draftIsEmpty: draft.isEmpty
+                        ) {
+                            selected = nil
+                        }
                     }
                 }
             }

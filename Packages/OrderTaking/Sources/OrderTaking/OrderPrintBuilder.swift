@@ -1,16 +1,19 @@
 import Foundation
+import EMCore
 import EMHardwareKit
 
 public enum OrderPrintBuilder {
     public static func jobs(tableName: String, waiter: String, time: String,
-                            lines: [OrderDraft.DraftLine]) -> [String: PrintJob] {
+                            lines: [OrderLine]) -> [String: PrintJob] {
         Dictionary(grouping: lines, by: \.department).mapValues { departmentLines in
             var printed: [PrintJob.Line] = []
             let byCourse = Dictionary(grouping: departmentLines, by: \.course)
             for course in byCourse.keys.sorted() {
                 printed.append(.init(text: courseTitle(course), emphasis: .big))
-                for line in (byCourse[course] ?? []).sorted(by: { $0.name < $1.name }) {
-                    printed.append(.init(text: line.name, quantity: line.quantity))
+                for line in (byCourse[course] ?? []).sorted(
+                    by: { $0.itemName < $1.itemName }
+                ) {
+                    printed.append(.init(text: line.itemName, quantity: line.quantity))
                     for variant in line.variants {
                         printed.append(.init(text: variant.name, indented: true))
                     }

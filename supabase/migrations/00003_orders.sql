@@ -30,8 +30,15 @@ create table orders (
 create unique index orders_one_open_per_table
   on orders (table_id) where status = 'aperto' and table_id is not null;
 
+create table order_submissions (
+  id uuid primary key,
+  order_id uuid not null references orders (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
 create table order_lines (
   id uuid primary key default gen_random_uuid(),
+  submission_id uuid not null references order_submissions (id) on delete cascade,
   order_id uuid not null references orders (id) on delete cascade,
   menu_item_id uuid not null references menu_items (id),
   item_name text not null,
@@ -48,11 +55,13 @@ create table order_lines (
 );
 
 create index order_lines_by_order on order_lines (order_id);
+create index order_lines_by_submission on order_lines (submission_id);
 create index order_lines_by_department on order_lines (department, status);
 
 alter table rooms enable row level security;
 alter table tables enable row level security;
 alter table orders enable row level security;
+alter table order_submissions enable row level security;
 alter table order_lines enable row level security;
 
 grant select on rooms, tables to authenticated;
@@ -60,10 +69,11 @@ grant insert, update, delete on rooms, tables to authenticated;
 grant select on orders to authenticated;
 grant update (status, closed_at) on orders to authenticated;
 grant select on order_lines to authenticated;
-grant insert (order_id, menu_item_id, quantity, variants, note, course)
-  on order_lines to authenticated;
 grant update (status) on order_lines to authenticated;
-revoke truncate, trigger, references on rooms, tables, orders, order_lines
+revoke all on order_submissions from anon, authenticated;
+revoke insert on order_lines from anon, authenticated;
+revoke truncate, trigger, references
+  on rooms, tables, orders, order_submissions, order_lines
   from anon, authenticated;
 
 create policy read_rooms on rooms for select to authenticated using (true);
@@ -77,8 +87,6 @@ create policy admin_write_tables on tables for all to authenticated
   using (station_role() = 'admin') with check (station_role() = 'admin');
 create policy staff_update_orders on orders for update to authenticated
   using (station_role() in ('sala','cassa','admin'))
-  with check (station_role() in ('sala','cassa','admin'));
-create policy staff_insert_lines on order_lines for insert to authenticated
   with check (station_role() in ('sala','cassa','admin'));
 create policy staff_update_line_status on order_lines for update to authenticated
   using (station_role() in ('sala','cassa','cucina','admin'))
@@ -151,7 +159,7 @@ begin
   end if;
   if exists (
     select 1 from jsonb_array_elements(new.variants) value
-    group by value->>'name' having count(*) > 1
+    group by value having count(*) > 1
   ) then
     raise exception 'variante duplicata' using errcode = '23514';
   end if;
@@ -213,6 +221,105 @@ revoke execute on function prevent_order_line_snapshot_change()
 create trigger order_lines_prevent_snapshot_change
   before update on order_lines
   for each row execute function prevent_order_line_snapshot_change();
+
+create or replace function submit_order(
+  p_submission_id uuid,
+  p_table_id uuid,
+  p_covers int,
+  p_waiter_id uuid,
+  p_lines jsonb
+)
+returns setof order_lines
+language plpgsql
+security definer
+set search_path = public, pg_temp as $$
+declare
+  result_order_id uuid;
+  input_line jsonb;
+begin
+  if station_role() not in ('sala', 'cassa', 'admin') then
+    raise exception 'ruolo non autorizzato ad inviare comande' using errcode = '42501';
+  end if;
+  if p_submission_id is null or p_table_id is null then
+    raise exception 'submission e tavolo sono obbligatori' using errcode = '23502';
+  end if;
+  if p_covers <= 0 then
+    raise exception 'coperti non validi' using errcode = '23514';
+  end if;
+  if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then
+    raise exception 'la submission deve contenere righe' using errcode = '23514';
+  end if;
+
+  -- Serializza due retry contemporanei prima di qualsiasi effetto collaterale.
+  perform pg_advisory_xact_lock(hashtextextended(p_submission_id::text, 0));
+
+  select order_id into result_order_id
+    from order_submissions
+    where id = p_submission_id;
+  if found then
+    return query
+      select line.*
+      from order_lines line
+      where line.submission_id = p_submission_id
+      order by line.course, line.created_at, line.id;
+    return;
+  end if;
+
+  for input_line in select value from jsonb_array_elements(p_lines) loop
+    if jsonb_typeof(input_line) <> 'object'
+       or not (input_line ? 'menu_item_id')
+       or not (input_line ? 'quantity') then
+      raise exception 'riga submission malformata' using errcode = '23514';
+    end if;
+    if exists (
+      select 1 from jsonb_object_keys(input_line) key
+      where key not in ('menu_item_id', 'quantity', 'variants', 'note', 'course')
+    ) then
+      raise exception 'campi riga submission non validi' using errcode = '23514';
+    end if;
+    if jsonb_typeof(input_line->'menu_item_id') <> 'string'
+       or jsonb_typeof(input_line->'quantity') <> 'number'
+       or (input_line->>'quantity') !~ '^-?[0-9]+$'
+       or (input_line ? 'variants'
+           and jsonb_typeof(input_line->'variants') <> 'array')
+       or (input_line ? 'course'
+           and (jsonb_typeof(input_line->'course') <> 'number'
+                or (input_line->>'course') !~ '^-?[0-9]+$'))
+       or (input_line ? 'note'
+           and jsonb_typeof(input_line->'note') not in ('string', 'null')) then
+      raise exception 'riga submission malformata' using errcode = '23514';
+    end if;
+  end loop;
+
+  result_order_id := open_order(p_table_id, p_covers, p_waiter_id);
+  insert into order_submissions (id, order_id)
+    values (p_submission_id, result_order_id);
+
+  for input_line in select value from jsonb_array_elements(p_lines) loop
+    insert into order_lines (
+      submission_id, order_id, menu_item_id, quantity, variants, note, course
+    ) values (
+      p_submission_id,
+      result_order_id,
+      (input_line->>'menu_item_id')::uuid,
+      (input_line->>'quantity')::int,
+      coalesce(input_line->'variants', '[]'::jsonb),
+      input_line->>'note',
+      coalesce((input_line->>'course')::int, 1)
+    );
+  end loop;
+
+  return query
+    select line.*
+    from order_lines line
+    where line.submission_id = p_submission_id
+    order by line.course, line.created_at, line.id;
+end;
+$$;
+revoke execute on function submit_order(uuid, uuid, int, uuid, jsonb)
+  from public, anon;
+grant execute on function submit_order(uuid, uuid, int, uuid, jsonb)
+  to authenticated;
 
 alter publication supabase_realtime add table orders;
 alter publication supabase_realtime add table order_lines;

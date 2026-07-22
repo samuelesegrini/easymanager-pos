@@ -25,58 +25,124 @@ if [ "$(db_query "select count(*) from orders where table_id = '$table_id' and s
   exit 1
 fi
 
-call_open_order() {
-  docker exec -i "$CONTAINER" psql -q -U postgres -d postgres -tAc "
-    begin;
-    set local request.jwt.claims = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
-    set local role authenticated;
-    select open_order('$table_id', 2, '$staff_id');
-    commit;"
-}
-
-first_output="$(mktemp)"
-second_output="$(mktemp)"
-first_uuid=""
-second_uuid=""
+winner_output="$(mktemp)"
+loser_output="$(mktemp)"
+winner_pid=""
+loser_pid=""
+winner_uuid=""
+loser_uuid=""
 
 cleanup() {
-  local status=$? candidate
-  for candidate in "$first_uuid" "$second_uuid" \
-    "$(tr -d '[:space:]' <"$first_output" 2>/dev/null || true)" \
-    "$(tr -d '[:space:]' <"$second_output" 2>/dev/null || true)"; do
+  local status=$? pid candidate
+  trap - EXIT
+
+  for pid in "$winner_pid" "$loser_pid"; do
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      kill "$pid" 2>/dev/null || true
+    fi
+  done
+  for pid in "$winner_pid" "$loser_pid"; do
+    if [ -n "$pid" ]; then
+      wait "$pid" 2>/dev/null || true
+    fi
+  done
+
+  for candidate in "$winner_uuid" "$loser_uuid" \
+    "$(tr -d '[:space:]' <"$winner_output" 2>/dev/null || true)" \
+    "$(tr -d '[:space:]' <"$loser_output" 2>/dev/null || true)"; do
     if [[ "$candidate" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
       db_query "delete from orders where id = '$candidate'" >/dev/null 2>&1 || true
     fi
   done
-  rm -f "$first_output" "$second_output"
-  trap - EXIT
+  rm -f "$winner_output" "$loser_output"
   exit "$status"
 }
 trap cleanup EXIT
 
-call_open_order >"$first_output" &
-first_pid=$!
-call_open_order >"$second_output" &
-second_pid=$!
-wait "$first_pid"
-wait "$second_pid"
+docker exec -i "$CONTAINER" psql -q -v ON_ERROR_STOP=1 \
+  -U postgres -d postgres -tAc "
+    begin;
+    set local application_name = 'plan3_open_order_winner';
+    set local request.jwt.claims = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+    set local role authenticated;
+    select open_order('$table_id', 2, '$staff_id');
+    select pg_sleep(3);
+    commit;" >"$winner_output" 2>&1 &
+winner_pid=$!
 
-first_uuid="$(tr -d '[:space:]' <"$first_output")"
-second_uuid="$(tr -d '[:space:]' <"$second_output")"
+winner_holding=0
+for _ in $(seq 1 80); do
+  if [ "$(db_query "
+    select count(*) from pg_stat_activity
+    where application_name = 'plan3_open_order_winner'
+      and state = 'active'
+      and wait_event_type = 'Timeout'
+      and wait_event = 'PgSleep'")" = "1" ]; then
+    winner_holding=1
+    break
+  fi
+  sleep 0.05
+done
+if [ "$winner_holding" -ne 1 ]; then
+  echo "FAIL: la sessione vincitrice non ha mantenuto aperta la transazione." >&2
+  exit 1
+fi
+
+docker exec -i "$CONTAINER" psql -q -v ON_ERROR_STOP=1 \
+  -U postgres -d postgres -tAc "
+    begin;
+    set local application_name = 'plan3_open_order_loser';
+    set local request.jwt.claims = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+    set local role authenticated;
+    select open_order('$table_id', 4, '$staff_id');
+    commit;" >"$loser_output" 2>&1 &
+loser_pid=$!
+
+loser_waiting=0
+for _ in $(seq 1 80); do
+  if [ "$(db_query "
+    select count(*) from pg_stat_activity
+    where application_name = 'plan3_open_order_loser'
+      and wait_event_type = 'Lock'")" = "1" ]; then
+    loser_waiting=1
+    break
+  fi
+  sleep 0.05
+done
+if [ "$loser_waiting" -ne 1 ]; then
+  echo "FAIL: la sessione perdente non e stata osservata in attesa di lock." >&2
+  exit 1
+fi
+
+set +e
+wait "$winner_pid"
+winner_status=$?
+wait "$loser_pid"
+loser_status=$?
+set -e
+
+if [ "$winner_status" -ne 0 ] || [ "$loser_status" -ne 0 ]; then
+  echo "FAIL: sessioni concorrenti fallite (winner=$winner_status loser=$loser_status)." >&2
+  cat "$winner_output" "$loser_output" >&2
+  exit 1
+fi
+
+winner_uuid="$(tr -d '[:space:]' <"$winner_output")"
+loser_uuid="$(tr -d '[:space:]' <"$loser_output")"
 
 if [ "${TASK1_TEST_FORCE_FAILURE:-}" = "1" ]; then
   echo "FORCED: cleanup fixture concorrenza open_order" >&2
   exit 1
 fi
 
-if [ -z "$first_uuid" ] || [ "$first_uuid" != "$second_uuid" ]; then
-  echo "FAIL: chiamate concorrenti hanno restituito UUID diversi ('$first_uuid', '$second_uuid')" >&2
+if [ -z "$winner_uuid" ] || [ "$winner_uuid" != "$loser_uuid" ]; then
+  echo "FAIL: chiamate concorrenti hanno restituito UUID diversi ('$winner_uuid', '$loser_uuid')" >&2
   exit 1
 fi
 
-if [ "$(db_query "select count(*) from orders where id = '$first_uuid' and table_id = '$table_id' and status = 'aperto'")" != "1" ]; then
+if [ "$(db_query "select count(*) from orders where id = '$winner_uuid' and table_id = '$table_id' and status = 'aperto'")" != "1" ]; then
   echo "FAIL: manca l'unica comanda aperta concorrente." >&2
   exit 1
 fi
 
-echo "OPEN ORDER CONCURRENCY OK: $first_uuid"
+echo "OPEN ORDER CONCURRENCY OK: $winner_uuid"

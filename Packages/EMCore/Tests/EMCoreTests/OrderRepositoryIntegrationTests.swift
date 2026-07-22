@@ -25,20 +25,30 @@ struct OrderRepositoryIntegrationTests {
         async let first = repo.openOrder(tableId: table.tableId, covers: 2, waiterId: nil)
         async let second = repo.openOrder(tableId: table.tableId, covers: 4, waiterId: nil)
         let (a, b) = try await (first, second)
+
+        var cleanupError: (any Error)?
+        for orderID in Set([a, b]) {
+            do {
+                try await repo.closeOrder(orderID)
+            } catch {
+                cleanupError = cleanupError ?? error
+            }
+        }
         #expect(a == b)
-        try await repo.closeOrder(a)
+        if let cleanupError {
+            throw cleanupError
+        }
     }
 
-    @Test func databaseSnapshotsVariantPriceAndDepartment() async throws {
+    @Test func submissionReturnsAuthoritativeRowsAndRetryIsIdempotent() async throws {
         let client = try await loggedClient()
         let table = try #require(try await TableRepository(client: client)
             .tableStatus().first { $0.name == "3" })
         let margherita = try #require(try await MenuRepository(client: client)
             .items().first { $0.name == "Margherita" })
         let repo = OrderRepository(client: client)
-        let orderId = try await repo.openOrder(tableId: table.tableId, covers: 2, waiterId: nil)
-
-        try await repo.addLines(orderId: orderId, [
+        let submissionID = UUID()
+        let input = [
             NewOrderLine(
                 menuItemId: margherita.id,
                 quantity: 2,
@@ -46,9 +56,20 @@ struct OrderRepositoryIntegrationTests {
                 note: "ben cotta",
                 course: 1
             )
-        ])
+        ]
 
-        let line = try #require(try await repo.lines(orderId: orderId).first)
+        let first = try await repo.submitOrder(
+            submissionId: submissionID, tableId: table.tableId, covers: 2,
+            waiterId: nil, lines: input
+        )
+        let retry = try await repo.submitOrder(
+            submissionId: submissionID, tableId: table.tableId, covers: 2,
+            waiterId: nil, lines: input
+        )
+
+        let line = try #require(first.first)
+        #expect(retry == first)
+        #expect(try await repo.lines(orderId: line.orderId).count == 1)
         #expect(line.itemName == "Margherita")
         #expect(line.unitPriceCents == margherita.priceCents + 250)
         #expect(line.department == "pizzeria")
@@ -56,23 +77,36 @@ struct OrderRepositoryIntegrationTests {
         #expect(line.variants == [OrderVariant(name: "Bufala", priceDeltaCents: 250)])
         #expect(line.note == "ben cotta")
         #expect(line.status == .inviata)
-        try await repo.closeOrder(orderId)
+        try await repo.closeOrder(line.orderId)
     }
 
-    @Test func closedOrderRejectsNewLinesAndFreesTable() async throws {
+    @Test func failedLineRollsBackOrderSubmissionAndEarlierLines() async throws {
         let client = try await loggedClient()
         let tableRepo = TableRepository(client: client)
         let table = try #require(try await tableRepo.tableStatus().first { $0.name == "D1" })
         let item = try #require(try await MenuRepository(client: client).items().first)
         let repo = OrderRepository(client: client)
-        let orderId = try await repo.openOrder(tableId: table.tableId, covers: 2, waiterId: nil)
+        let submissionID = UUID()
 
-        try await repo.closeOrder(orderId)
-        #expect(try await tableRepo.tableStatus().first { $0.name == "D1" }?.occupied == false)
         await #expect(throws: (any Error).self) {
-            try await repo.addLines(orderId: orderId, [
-                NewOrderLine(menuItemId: item.id, quantity: 1)
-            ])
+            try await repo.submitOrder(
+                submissionId: submissionID, tableId: table.tableId, covers: 2,
+                waiterId: nil,
+                lines: [
+                    NewOrderLine(menuItemId: item.id, quantity: 1),
+                    NewOrderLine(menuItemId: UUID(), quantity: 1),
+                ]
+            )
         }
+        #expect(try await tableRepo.tableStatus().first { $0.name == "D1" }?.occupied == false)
+
+        let retry = try await repo.submitOrder(
+            submissionId: submissionID, tableId: table.tableId, covers: 2,
+            waiterId: nil, lines: [NewOrderLine(menuItemId: item.id, quantity: 1)]
+        )
+        let line = try #require(retry.first)
+        #expect(retry.count == 1)
+        try await repo.closeOrder(line.orderId)
+        #expect(try await tableRepo.tableStatus().first { $0.name == "D1" }?.occupied == false)
     }
 }

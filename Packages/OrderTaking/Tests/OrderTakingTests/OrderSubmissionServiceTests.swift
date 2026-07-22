@@ -6,28 +6,42 @@ import EMHardwareKit
 
 actor SubmissionRecorder {
     private var events: [String] = []
-    func append(_ event: String) { events.append(event) }
-    func snapshot() -> [String] { events }
+    private var submissionIDs: [UUID] = []
+
+    func append(_ event: String) {
+        events.append(event)
+    }
+
+    func appendSubmission(_ id: UUID, lineCount: Int) {
+        submissionIDs.append(id)
+        events.append("submit:\(lineCount)")
+    }
+
+    func snapshot() -> (events: [String], submissionIDs: [UUID]) {
+        (events, submissionIDs)
+    }
+}
+
+private enum SubmissionGateError: Error, Equatable {
+    case timeout
 }
 
 actor SubmissionGate {
     private var isOpen = false
-    private var waiters: [CheckedContinuation<Void, Never>] = []
 
-    func wait() async {
-        guard !isOpen else { return }
-        await withCheckedContinuation { continuation in
-            waiters.append(continuation)
+    func wait(timeout: Duration = .seconds(2)) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        while !isOpen {
+            guard clock.now < deadline else {
+                throw SubmissionGateError.timeout
+            }
+            try await clock.sleep(for: .milliseconds(10))
         }
     }
 
     func open() {
         isOpen = true
-        let pending = waiters
-        waiters.removeAll()
-        for waiter in pending {
-            waiter.resume()
-        }
     }
 }
 
@@ -56,19 +70,31 @@ func submissionDraft() -> OrderDraft {
     return draft
 }
 
+@Test func submissionGateTimesOutInsteadOfHanging() async {
+    let gate = SubmissionGate()
+
+    await #expect(throws: SubmissionGateError.timeout) {
+        try await gate.wait(timeout: .milliseconds(20))
+    }
+}
+
 @MainActor @Test func concurrentSendOnSameDraftIsRejectedBeforeDependencies() async throws {
     let draft = submissionDraft()
     let recorder = SubmissionRecorder()
     let enteredPersistence = SubmissionGate()
     let releasePersistence = SubmissionGate()
+    let orderID = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in
-            await recorder.append("open")
+        submit: { submissionID, _, _, _, lines in
+            await recorder.appendSubmission(submissionID, lineCount: lines.count)
             await enteredPersistence.open()
-            await releasePersistence.wait()
-            return UUID()
+            try await releasePersistence.wait()
+            return [authoritativeLine(
+                orderID: orderID, itemName: "Margherita", unitPriceCents: 1_050,
+                department: "pizzeria",
+                variants: [OrderVariant(name: "Bufala", priceDeltaCents: 250)]
+            )]
         },
-        addLines: { _, _ in await recorder.append("add") },
         print: { department, _ in
             await recorder.append("print:\(department)")
         }
@@ -80,7 +106,7 @@ func submissionDraft() -> OrderDraft {
             waiterId: nil, waiterName: "Mario", time: "20:14"
         )
     }
-    await enteredPersistence.wait()
+    try await enteredPersistence.wait()
 
     await #expect(throws: OrderSubmissionError.inProgress) {
         try await service.send(
@@ -88,11 +114,11 @@ func submissionDraft() -> OrderDraft {
             waiterId: nil, waiterName: "Mario", time: "20:14"
         )
     }
-    #expect(await recorder.snapshot() == ["open"])
+    #expect(await recorder.snapshot().events == ["submit:1"])
 
     await releasePersistence.open()
     _ = try await firstSend.value
-    #expect(await recorder.snapshot() == ["open", "add", "print:pizzeria"])
+    #expect(await recorder.snapshot().events == ["submit:1", "print:pizzeria"])
 }
 
 @MainActor @Test func successfulSubmissionPreservesDifferentLineAddedDuringPersistence() async throws {
@@ -102,12 +128,16 @@ func submissionDraft() -> OrderDraft {
     let enteredPersistence = SubmissionGate()
     let releasePersistence = SubmissionGate()
     let recorder = SubmissionRecorder()
+    let orderID = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in UUID() },
-        addLines: { _, lines in
-            await recorder.append("add:\(lines.count)")
+        submit: { submissionID, _, _, _, lines in
+            await recorder.appendSubmission(submissionID, lineCount: lines.count)
             await enteredPersistence.open()
-            await releasePersistence.wait()
+            try await releasePersistence.wait()
+            return [authoritativeLine(
+                orderID: orderID, itemName: "Margherita", unitPriceCents: 800,
+                department: "pizzeria"
+            )]
         },
         print: { department, _ in
             await recorder.append("print:\(department)")
@@ -120,7 +150,7 @@ func submissionDraft() -> OrderDraft {
             waiterId: nil, waiterName: "Mario", time: "20:14"
         )
     }
-    await enteredPersistence.wait()
+    try await enteredPersistence.wait()
     draft.add(coffee, quantity: 2)
     await releasePersistence.open()
     _ = try await send.value
@@ -128,7 +158,7 @@ func submissionDraft() -> OrderDraft {
     #expect(draft.items.count == 1)
     #expect(draft.items.first?.menuItemId == coffee.id)
     #expect(draft.items.first?.quantity == 2)
-    #expect(await recorder.snapshot() == ["add:1", "print:pizzeria"])
+    #expect(await recorder.snapshot().events == ["submit:1", "print:pizzeria"])
 }
 
 @MainActor @Test func successfulSubmissionPreservesOnlyExtraMergedQuantity() async throws {
@@ -138,12 +168,16 @@ func submissionDraft() -> OrderDraft {
     let enteredPersistence = SubmissionGate()
     let releasePersistence = SubmissionGate()
     let recorder = SubmissionRecorder()
+    let orderID = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in UUID() },
-        addLines: { _, lines in
-            await recorder.append("add:\(lines.first?.quantity ?? -1)")
+        submit: { _, _, _, _, lines in
+            await recorder.append("submit:\(lines.first?.quantity ?? -1)")
             await enteredPersistence.open()
-            await releasePersistence.wait()
+            try await releasePersistence.wait()
+            return [authoritativeLine(
+                orderID: orderID, itemName: "Margherita", unitPriceCents: 800,
+                department: "pizzeria", quantity: 1
+            )]
         },
         print: { _, job in
             let quantity = job.lines.first { $0.text == "Margherita" }?.quantity
@@ -157,7 +191,7 @@ func submissionDraft() -> OrderDraft {
             waiterId: nil, waiterName: "Mario", time: "20:14"
         )
     }
-    await enteredPersistence.wait()
+    try await enteredPersistence.wait()
     draft.add(pizza, quantity: 2)
     await releasePersistence.open()
     _ = try await send.value
@@ -166,27 +200,38 @@ func submissionDraft() -> OrderDraft {
     #expect(draft.items.first?.menuItemId == pizza.id)
     #expect(draft.items.first?.quantity == 2)
     #expect(draft.total == Money(cents: 1_600))
-    #expect(await recorder.snapshot() == ["add:1", "print:1"])
+    #expect(await recorder.snapshot().events == ["submit:1", "print:1"])
 }
 
-@MainActor @Test func databaseFailurePreservesInterveningEditsAndAllowsRetry() async throws {
+@MainActor @Test
+func databaseFailurePreservesEditsAndRetriesTheSameSubmissionIdentity() async throws {
     let draft = OrderDraft()
-    draft.add(item("Margherita", 800, "pizzeria"))
+    let pizza = item("Margherita", 800, "pizzeria")
     let coffee = item("Caffè", 120, "bar")
+    draft.add(pizza)
     let enteredPersistence = SubmissionGate()
     let releasePersistence = SubmissionGate()
     let attempts = SubmissionAttemptCounter()
+    let recorder = SubmissionRecorder()
+    let orderID = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in
+        submit: { submissionID, _, _, _, lines in
+            await recorder.appendSubmission(submissionID, lineCount: lines.count)
             let attempt = await attempts.next()
             if attempt == 1 {
                 await enteredPersistence.open()
-                await releasePersistence.wait()
+                try await releasePersistence.wait()
                 throw SubmissionStubError.database
             }
-            return UUID()
+            let input = try #require(lines.first)
+            return [authoritativeLine(
+                orderID: orderID,
+                itemName: input.menuItemId == pizza.id ? "Margherita" : "Caffè",
+                unitPriceCents: input.menuItemId == pizza.id ? 800 : 120,
+                department: input.menuItemId == pizza.id ? "pizzeria" : "bar",
+                quantity: input.quantity
+            )]
         },
-        addLines: { _, _ in },
         print: { _, _ in }
     ))
 
@@ -196,42 +241,42 @@ func submissionDraft() -> OrderDraft {
             waiterId: nil, waiterName: "Mario", time: "20:14"
         )
     }
-    await enteredPersistence.wait()
+    try await enteredPersistence.wait()
     draft.add(coffee)
     await releasePersistence.open()
 
     await #expect(throws: SubmissionStubError.database) {
         try await firstSend.value
     }
-    #expect(Set(draft.items.map(\.menuItemId)).count == 2)
+    #expect(Set(draft.items.map(\.menuItemId)) == [pizza.id, coffee.id])
+
+    _ = try await service.send(
+        draft: draft, tableId: UUID(), tableName: "1", covers: 2,
+        waiterId: nil, waiterName: "Mario", time: "20:14"
+    )
+    #expect(draft.items.map(\.menuItemId) == [coffee.id])
 
     _ = try await service.send(
         draft: draft, tableId: UUID(), tableName: "1", covers: 2,
         waiterId: nil, waiterName: "Mario", time: "20:14"
     )
     #expect(draft.isEmpty)
-    #expect(await attempts.snapshot() == 2)
+
+    let submissionIDs = await recorder.snapshot().submissionIDs
+    #expect(submissionIDs.count == 3)
+    #expect(submissionIDs[0] == submissionIDs[1])
+    #expect(submissionIDs[2] != submissionIDs[1])
 }
 
-@MainActor @Test func addLinesFailureKeepsDraftSkipsPrintAndAllowsRetry() async throws {
+@MainActor @Test func databaseFailureKeepsDraftAndNeverPrints() async {
     let draft = submissionDraft()
     let recorder = SubmissionRecorder()
-    let attempts = SubmissionAttemptCounter()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in
-            await recorder.append("open")
-            return UUID()
+        submit: { submissionID, _, _, _, lines in
+            await recorder.appendSubmission(submissionID, lineCount: lines.count)
+            throw SubmissionStubError.database
         },
-        addLines: { _, _ in
-            let attempt = await attempts.next()
-            await recorder.append("add:\(attempt)")
-            if attempt == 1 {
-                throw SubmissionStubError.database
-            }
-        },
-        print: { department, _ in
-            await recorder.append("print:\(department)")
-        }
+        print: { _, _ in await recorder.append("print") }
     ))
 
     await #expect(throws: SubmissionStubError.database) {
@@ -241,15 +286,65 @@ func submissionDraft() -> OrderDraft {
         )
     }
     #expect(!draft.isEmpty)
-    #expect(await recorder.snapshot() == ["open", "add:1"])
+    #expect(await recorder.snapshot().events == ["submit:1"])
+}
+
+@MainActor @Test func emptyAuthoritativeResponseKeepsDraftAndNeverPrints() async {
+    let draft = submissionDraft()
+    let recorder = SubmissionRecorder()
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in [] },
+        print: { _, _ in await recorder.append("print") }
+    ))
+
+    await #expect(throws: OrderSubmissionError.emptyAuthoritativeResponse) {
+        try await service.send(
+            draft: draft, tableId: UUID(), tableName: "1", covers: 2,
+            waiterId: nil, waiterName: "Mario", time: "20:14"
+        )
+    }
+    #expect(!draft.isEmpty)
+    #expect(await recorder.snapshot().events.isEmpty)
+}
+
+@MainActor @Test func printingUsesOnlyAuthoritativeServerSnapshots() async throws {
+    let draft = OrderDraft()
+    draft.add(
+        item("Nome client", 800, "reparto-client", variants: [bufala]),
+        variants: [bufala], note: "nota client", course: 1
+    )
+    let recorder = SubmissionRecorder()
+    let orderID = UUID()
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in
+            [authoritativeLine(
+                orderID: orderID, itemName: "Nome server", unitPriceCents: 1_175,
+                department: "reparto-server", quantity: 3,
+                variants: [OrderVariant(name: "Variante server", priceDeltaCents: 375)],
+                note: "nota server", course: 2
+            )]
+        },
+        print: { department, job in
+            await recorder.append("department:\(department)")
+            for line in job.lines {
+                await recorder.append(
+                    "line:\(line.text):\(line.quantity.map(String.init) ?? "nil")"
+                )
+            }
+        }
+    ))
 
     _ = try await service.send(
         draft: draft, tableId: UUID(), tableName: "1", covers: 2,
         waiterId: nil, waiterName: "Mario", time: "20:14"
     )
-    #expect(draft.isEmpty)
-    #expect(await recorder.snapshot() == [
-        "open", "add:1", "open", "add:2", "print:pizzeria"
+
+    #expect(await recorder.snapshot().events == [
+        "department:reparto-server",
+        "line:2ª PORTATA:nil",
+        "line:Nome server:3",
+        "line:Variante server:nil",
+        "line:nota server:nil",
     ])
 }
 
@@ -258,9 +353,9 @@ func submissionDraft() -> OrderDraft {
     draft.add(item("Margherita", 800, "pizzeria"))
     draft.add(item("Caffè", 120, "bar"))
     let recorder = SubmissionRecorder()
+    let orderID = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in UUID() },
-        addLines: { _, _ in },
+        submit: { _, _, _, _, _ in mixedDepartmentLines(orderID: orderID) },
         print: { department, _ in
             await recorder.append(department)
             if department == "bar" {
@@ -274,43 +369,25 @@ func submissionDraft() -> OrderDraft {
         waiterId: nil, waiterName: "Mario", time: "20:14"
     )
 
-    #expect(await recorder.snapshot() == ["bar", "pizzeria"])
+    #expect(await recorder.snapshot().events == ["bar", "pizzeria"])
+    #expect(outcome.orderId == orderID)
     #expect(outcome.printFailures.map(\.department) == ["bar"])
     #expect(draft.isEmpty)
 }
 
-@MainActor @Test func databaseFailureKeepsDraftAndNeverPrints() async {
+@MainActor @Test func draftIsCompletedAfterPersistenceAndBeforePrint() async throws {
     let draft = submissionDraft()
     let recorder = SubmissionRecorder()
+    let orderID = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in
-            await recorder.append("open")
-            throw SubmissionStubError.database
+        submit: { submissionID, _, _, _, lines in
+            await recorder.appendSubmission(submissionID, lineCount: lines.count)
+            return [authoritativeLine(
+                orderID: orderID, itemName: "Margherita", unitPriceCents: 1_050,
+                department: "pizzeria",
+                variants: [OrderVariant(name: "Bufala", priceDeltaCents: 250)]
+            )]
         },
-        addLines: { _, _ in await recorder.append("add") },
-        print: { _, _ in await recorder.append("print") }
-    ))
-
-    await #expect(throws: SubmissionStubError.database) {
-        try await service.send(
-            draft: draft, tableId: UUID(), tableName: "1", covers: 2,
-            waiterId: nil, waiterName: "Mario", time: "20:14"
-        )
-    }
-    #expect(!draft.isEmpty)
-    #expect(await recorder.snapshot() == ["open"])
-}
-
-@MainActor @Test func draftIsClearedOnlyAfterPersistenceAndBeforePrint() async throws {
-    let draft = submissionDraft()
-    let recorder = SubmissionRecorder()
-    let orderId = UUID()
-    let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in
-            await recorder.append("open")
-            return orderId
-        },
-        addLines: { _, _ in await recorder.append("add") },
         print: { department, _ in
             let empty = await MainActor.run { draft.isEmpty }
             await recorder.append("print:\(department):empty=\(empty)")
@@ -321,19 +398,23 @@ func submissionDraft() -> OrderDraft {
         draft: draft, tableId: UUID(), tableName: "1", covers: 2,
         waiterId: nil, waiterName: "Mario", time: "20:14"
     )
-    #expect(outcome.orderId == orderId)
+    #expect(outcome.orderId == orderID)
     #expect(outcome.printFailures.isEmpty)
-    #expect(await recorder.snapshot() == [
-        "open", "add", "print:pizzeria:empty=true"
+    #expect(await recorder.snapshot().events == [
+        "submit:1", "print:pizzeria:empty=true",
     ])
 }
 
 @MainActor @Test func printFailureReturnsSavedOutcome() async throws {
     let draft = submissionDraft()
-    let orderId = UUID()
+    let orderID = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in orderId },
-        addLines: { _, _ in },
+        submit: { _, _, _, _, _ in
+            [authoritativeLine(
+                orderID: orderID, itemName: "Margherita", unitPriceCents: 1_050,
+                department: "pizzeria"
+            )]
+        },
         print: { _, _ in throw SubmissionStubError.printer }
     ))
 
@@ -341,7 +422,7 @@ func submissionDraft() -> OrderDraft {
         draft: draft, tableId: UUID(), tableName: "1", covers: 2,
         waiterId: nil, waiterName: "Mario", time: "20:14"
     )
-    #expect(outcome.orderId == orderId)
+    #expect(outcome.orderId == orderID)
     #expect(outcome.printFailures.map(\.department) == ["pizzeria"])
     #expect(draft.isEmpty)
 }

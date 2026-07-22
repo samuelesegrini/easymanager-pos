@@ -47,3 +47,9 @@ private let primi = MenuCategory(id: UUID(), name: "Primi", sort: 1)
     #expect(OrderTakingViewState.formattedVariantDelta(125) == "+1,25")
     #expect(OrderTakingViewState.formattedVariantDelta(-125) == "-1,25")
 }
+
+@Test func sendingStateAnnouncesProgressAndDisablesDraftInteractions() {
+    #expect(OrderTakingViewState.sendingAnnouncement == "Invio comanda in corso")
+    #expect(OrderTakingViewState.allowsDraftInteraction(isSending: false))
+    #expect(!OrderTakingViewState.allowsDraftInteraction(isSending: true))
+}

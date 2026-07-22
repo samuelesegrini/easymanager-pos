@@ -15,8 +15,10 @@ db_query() {
 table_id="$(db_query "select id from tables where name = 'D1'")"
 staff_id="$(db_query "select id from staff where name = 'Mario'")"
 item_id="$(db_query "select id from menu_items where name = 'Margherita'")"
+submission_id="$(db_query "select gen_random_uuid()")"
 
-if [ -z "$table_id" ] || [ -z "$staff_id" ] || [ -z "$item_id" ]; then
+if [ -z "$table_id" ] || [ -z "$staff_id" ] || [ -z "$item_id" ] \
+   || [ -z "$submission_id" ]; then
   echo "ERROR: seed mancante per il test di lock." >&2
   exit 1
 fi
@@ -67,8 +69,11 @@ docker exec -i "$CONTAINER" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres -
   set local application_name = 'task1_order_line_lock';
   set local request.jwt.claims = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
   set local role authenticated;
-  insert into order_lines (order_id, menu_item_id, quantity)
-    values ('$order_id', '$item_id', 1);
+  select count(*) from submit_order(
+    '$submission_id', '$table_id', 2, '$staff_id',
+    '[{\"menu_item_id\":\"$item_id\",\"quantity\":1,
+       \"variants\":[],\"note\":null,\"course\":1}]'::jsonb
+  );
   select pg_sleep(3);
   commit;" >"$line_output" 2>&1 &
 line_pid=$!

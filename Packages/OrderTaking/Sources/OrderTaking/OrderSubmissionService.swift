@@ -4,32 +4,36 @@ import EMHardwareKit
 
 public enum OrderSubmissionError: Error, Sendable, Equatable {
     case inProgress
+    case emptyAuthoritativeResponse
 }
 
 public struct OrderSubmissionDependencies: Sendable {
-    public let openOrder: @Sendable (UUID, Int, UUID?) async throws -> UUID
-    public let addLines: @Sendable (UUID, [NewOrderLine]) async throws -> Void
+    public let submit: @Sendable (
+        UUID, UUID, Int, UUID?, [NewOrderLine]
+    ) async throws -> [OrderLine]
     public let print: @Sendable (String, PrintJob) async throws -> Void
 
     public init(
-        openOrder: @escaping @Sendable (UUID, Int, UUID?) async throws -> UUID,
-        addLines: @escaping @Sendable (UUID, [NewOrderLine]) async throws -> Void,
+        submit: @escaping @Sendable (
+            UUID, UUID, Int, UUID?, [NewOrderLine]
+        ) async throws -> [OrderLine],
         print: @escaping @Sendable (String, PrintJob) async throws -> Void
     ) {
-        self.openOrder = openOrder
-        self.addLines = addLines
+        self.submit = submit
         self.print = print
     }
 
     public static func live(orders: OrderRepository,
                             registry: HardwareRegistry) -> Self {
         Self(
-            openOrder: { tableId, covers, waiterId in
-                try await orders.openOrder(tableId: tableId, covers: covers,
-                                           waiterId: waiterId)
-            },
-            addLines: { orderId, lines in
-                try await orders.addLines(orderId: orderId, lines)
+            submit: { submissionId, tableId, covers, waiterId, lines in
+                try await orders.submitOrder(
+                    submissionId: submissionId,
+                    tableId: tableId,
+                    covers: covers,
+                    waiterId: waiterId,
+                    lines: lines
+                )
             },
             print: { department, job in
                 let printer = try await registry.receiptPrinter(department: department)
@@ -61,17 +65,23 @@ public struct OrderSubmissionService: Sendable {
                      covers: Int, waiterId: UUID?, waiterName: String,
                      time: String) async throws -> OrderSubmissionOutcome {
         let batch = try draft.beginSubmission()
+        let authoritativeLines: [OrderLine]
         let orderId: UUID
         do {
-            orderId = try await dependencies.openOrder(tableId, covers, waiterId)
-            try await dependencies.addLines(orderId, batch.newLines)
+            authoritativeLines = try await dependencies.submit(
+                batch.id, tableId, covers, waiterId, batch.newLines
+            )
+            guard let authoritativeOrderId = authoritativeLines.first?.orderId else {
+                throw OrderSubmissionError.emptyAuthoritativeResponse
+            }
+            orderId = authoritativeOrderId
         } catch {
             draft.cancelSubmission(batch)
             throw error
         }
 
         let jobs = OrderPrintBuilder.jobs(tableName: tableName, waiter: waiterName,
-                                          time: time, lines: batch.lines)
+                                          time: time, lines: authoritativeLines)
         draft.completeSubmission(batch)
 
         var failures: [OrderPrintFailure] = []

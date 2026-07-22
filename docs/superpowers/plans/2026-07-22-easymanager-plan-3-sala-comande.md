@@ -38,11 +38,15 @@
 - Create: `scripts/check_order_harness_cleanup.sh`
 
 **Interfaces:**
-- Produces: `rooms`, `tables`, `orders`, `order_lines`; `table_status`; `open_order(uuid,int,uuid) -> uuid`.
+- Produces: `rooms`, `tables`, `orders`, `order_submissions`, `order_lines`;
+  `table_status`; `open_order(uuid,int,uuid) -> uuid` e
+  `submit_order(uuid,uuid,int,uuid,jsonb) -> setof order_lines`.
 - Guarantees: snapshot menù server-side; l'`INSERT` autenticato accetta
-  l'associazione `order_id` fornita separatamente da `OrderRepository.addLines`
-  più i soli campi di `NewOrderLine` (`menu_item_id`, `quantity`, `variants`,
-  `note`, `course`), senza alcun campo snapshot/economico; varianti validate;
+  una submission UUID e l'intero batch di soli campi `NewOrderLine`
+  (`menu_item_id`, `quantity`, `variants`, `note`, `course`) attraverso un
+  unico RPC transazionale, senza `INSERT` diretto su `orders`,
+  `order_submissions` o `order_lines`; retry dello stesso UUID restituisce le
+  stesse righe autorevoli senza duplicarle; varianti validate;
   righe soltanto su ordini aperti; una comanda aperta per tavolo anche sotto
   concorrenza con lo stesso UUID restituito; update riga limitato a `status`;
   anche il proprietario della tabella non può mutare i campi snapshot tramite
@@ -57,11 +61,11 @@ assert 2 "rooms seeded" "select count(*) from rooms"
 assert 6 "tables seeded" "select count(*) from tables"
 assert 0 "tavoli inizialmente liberi" \
   "select count(*) from table_status where occupied"
-assert 9 "RLS attiva su tutte le tabelle applicative" \
+assert 10 "RLS attiva su tutte le tabelle applicative" \
   "select count(*) from pg_class
      where relnamespace='public'::regnamespace and relrowsecurity
        and relname in ('stations','staff','menu_categories','menu_items','devices',
-                       'rooms','tables','orders','order_lines')"
+                       'rooms','tables','orders','order_submissions','order_lines')"
 assert t "table_status usa i privilegi del chiamante" \
   "select coalesce(reloptions @> array['security_invoker=true'], false)
      from pg_class where oid='public.table_status'::regclass"
@@ -85,6 +89,7 @@ begin;
 do \$\$
 declare
   v_order uuid;
+  v_submission uuid := gen_random_uuid();
   v_item uuid;
   v_line uuid;
   v_base int;
@@ -95,8 +100,10 @@ begin
   insert into orders (table_id, covers)
     select id, 2 from tables where name='1'
     returning id into v_order;
-  insert into order_lines (order_id, menu_item_id, quantity, variants)
-    values (v_order, v_item, 1,
+  insert into order_submissions (id, order_id) values (v_submission, v_order);
+  insert into order_lines
+    (submission_id, order_id, menu_item_id, quantity, variants)
+    values (v_submission, v_order, v_item, 1,
             '[{\"name\":\"Bufala\",\"price_delta_cents\":250}]'::jsonb)
     returning id, unit_price_cents into v_line, v_snapshot;
   if v_snapshot <> v_base + 250 then
@@ -157,8 +164,15 @@ create table orders (
 create unique index orders_one_open_per_table
   on orders (table_id) where status = 'aperto' and table_id is not null;
 
+create table order_submissions (
+  id uuid primary key,
+  order_id uuid not null references orders (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
 create table order_lines (
   id uuid primary key default gen_random_uuid(),
+  submission_id uuid not null references order_submissions (id) on delete cascade,
   order_id uuid not null references orders (id) on delete cascade,
   menu_item_id uuid not null references menu_items (id),
   item_name text not null,
@@ -180,6 +194,7 @@ create index order_lines_by_department on order_lines (department, status);
 alter table rooms enable row level security;
 alter table tables enable row level security;
 alter table orders enable row level security;
+alter table order_submissions enable row level security;
 alter table order_lines enable row level security;
 
 grant select on rooms, tables to authenticated;
@@ -187,9 +202,9 @@ grant insert, update, delete on rooms, tables to authenticated;
 grant select on orders to authenticated;
 grant update (status, closed_at) on orders to authenticated;
 grant select on order_lines to authenticated;
-grant insert (order_id, menu_item_id, quantity, variants, note, course)
-  on order_lines to authenticated;
 grant update (status) on order_lines to authenticated;
+revoke all on order_submissions from anon, authenticated;
+revoke insert on order_lines from anon, authenticated;
 revoke truncate, trigger, references on rooms, tables, orders, order_lines
   from anon, authenticated;
 
@@ -204,8 +219,6 @@ create policy admin_write_tables on tables for all to authenticated
   using (station_role() = 'admin') with check (station_role() = 'admin');
 create policy staff_update_orders on orders for update to authenticated
   using (station_role() in ('sala','cassa','admin'))
-  with check (station_role() in ('sala','cassa','admin'));
-create policy staff_insert_lines on order_lines for insert to authenticated
   with check (station_role() in ('sala','cassa','admin'));
 create policy staff_update_line_status on order_lines for update to authenticated
   using (station_role() in ('sala','cassa','cucina','admin'))
@@ -278,7 +291,7 @@ begin
   end if;
   if exists (
     select 1 from jsonb_array_elements(new.variants) value
-    group by value->>'name' having count(*) > 1
+    group by value having count(*) > 1
   ) then
     raise exception 'variante duplicata' using errcode = '23514';
   end if;
@@ -340,6 +353,69 @@ revoke execute on function prevent_order_line_snapshot_change()
 create trigger order_lines_prevent_snapshot_change
   before update on order_lines
   for each row execute function prevent_order_line_snapshot_change();
+
+create or replace function submit_order(
+  p_submission_id uuid, p_table_id uuid, p_covers int,
+  p_waiter_id uuid, p_lines jsonb
+)
+returns setof order_lines language plpgsql security definer
+set search_path = public, pg_temp as $$
+declare
+  result_order_id uuid;
+  input_line jsonb;
+begin
+  if station_role() not in ('sala', 'cassa', 'admin') then
+    raise exception 'ruolo non autorizzato ad inviare comande' using errcode = '42501';
+  end if;
+  if p_submission_id is null or p_table_id is null or p_covers <= 0 then
+    raise exception 'parametri submission non validi' using errcode = '23514';
+  end if;
+  if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then
+    raise exception 'la submission deve contenere righe' using errcode = '23514';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_submission_id::text, 0));
+  if exists (select 1 from order_submissions where id = p_submission_id) then
+    return query select line.* from order_lines line
+      where line.submission_id = p_submission_id
+      order by line.course, line.created_at, line.id;
+    return;
+  end if;
+
+  for input_line in select value from jsonb_array_elements(p_lines) loop
+    if jsonb_typeof(input_line) <> 'object'
+       or not (input_line ? 'menu_item_id')
+       or not (input_line ? 'quantity')
+       or exists (
+         select 1 from jsonb_object_keys(input_line) key
+         where key not in ('menu_item_id','quantity','variants','note','course')
+       ) then
+      raise exception 'riga submission malformata' using errcode = '23514';
+    end if;
+  end loop;
+
+  result_order_id := open_order(p_table_id, p_covers, p_waiter_id);
+  insert into order_submissions (id, order_id)
+    values (p_submission_id, result_order_id);
+  for input_line in select value from jsonb_array_elements(p_lines) loop
+    insert into order_lines
+      (submission_id, order_id, menu_item_id, quantity, variants, note, course)
+    values (
+      p_submission_id, result_order_id, (input_line->>'menu_item_id')::uuid,
+      (input_line->>'quantity')::int,
+      coalesce(input_line->'variants', '[]'::jsonb), input_line->>'note',
+      coalesce((input_line->>'course')::int, 1)
+    );
+  end loop;
+  return query select line.* from order_lines line
+    where line.submission_id = p_submission_id
+    order by line.course, line.created_at, line.id;
+end;
+$$;
+revoke execute on function submit_order(uuid, uuid, int, uuid, jsonb)
+  from public, anon;
+grant execute on function submit_order(uuid, uuid, int, uuid, jsonb)
+  to authenticated;
 
 alter publication supabase_realtime add table orders;
 alter publication supabase_realtime add table order_lines;
@@ -434,7 +510,10 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 
 **Interfaces:**
 - Produces: `Room`, `TableStatus`, `OrderChannel`, `OrderStatus`, `Order`, `OrderVariant`, `OrderLineStatus`, `OrderLine`, `NewOrderLine`.
-- Produces: `TableRepository.rooms()/tableStatus()` e `OrderRepository.openOrder/addLines/lines/closeOrder`.
+- Produces: `TableRepository.rooms()/tableStatus()` e
+  `OrderRepository.openOrder/submitOrder/lines/closeOrder`; `submitOrder` invia
+  UUID batch, tavolo, coperti, cameriere e tutte le righe in un solo RPC e
+  restituisce `[OrderLine]` autorevoli.
 - Constraint: `NewOrderLine` non contiene nome, prezzo o reparto; li decide PostgreSQL.
 
 - [ ] **Step 1: Scrivi i test di integrazione che falliscono**
@@ -473,16 +552,15 @@ struct OrderRepositoryIntegrationTests {
         try await repo.closeOrder(a)
     }
 
-    @Test func databaseSnapshotsVariantPriceAndDepartment() async throws {
+    @Test func submissionReturnsAuthoritativeRowsAndRetryIsIdempotent() async throws {
         let client = try await loggedClient()
         let table = try #require(try await TableRepository(client: client)
             .tableStatus().first { $0.name == "3" })
         let margherita = try #require(try await MenuRepository(client: client)
             .items().first { $0.name == "Margherita" })
         let repo = OrderRepository(client: client)
-        let orderId = try await repo.openOrder(tableId: table.tableId, covers: 2, waiterId: nil)
-
-        try await repo.addLines(orderId: orderId, [
+        let submissionID = UUID()
+        let input = [
             NewOrderLine(
                 menuItemId: margherita.id,
                 quantity: 2,
@@ -490,9 +568,20 @@ struct OrderRepositoryIntegrationTests {
                 note: "ben cotta",
                 course: 1
             )
-        ])
+        ]
 
-        let line = try #require(try await repo.lines(orderId: orderId).first)
+        let first = try await repo.submitOrder(
+            submissionId: submissionID, tableId: table.tableId, covers: 2,
+            waiterId: nil, lines: input
+        )
+        let retry = try await repo.submitOrder(
+            submissionId: submissionID, tableId: table.tableId, covers: 2,
+            waiterId: nil, lines: input
+        )
+
+        let line = try #require(first.first)
+        #expect(retry == first)
+        #expect(try await repo.lines(orderId: line.orderId).count == 1)
         #expect(line.itemName == "Margherita")
         #expect(line.unitPriceCents == margherita.priceCents + 250)
         #expect(line.department == "pizzeria")
@@ -500,24 +589,34 @@ struct OrderRepositoryIntegrationTests {
         #expect(line.variants == [OrderVariant(name: "Bufala", priceDeltaCents: 250)])
         #expect(line.note == "ben cotta")
         #expect(line.status == .inviata)
-        try await repo.closeOrder(orderId)
+        try await repo.closeOrder(line.orderId)
     }
 
-    @Test func closedOrderRejectsNewLinesAndFreesTable() async throws {
+    @Test func failedLineRollsBackOrderSubmissionAndEarlierLines() async throws {
         let client = try await loggedClient()
         let tableRepo = TableRepository(client: client)
         let table = try #require(try await tableRepo.tableStatus().first { $0.name == "D1" })
         let item = try #require(try await MenuRepository(client: client).items().first)
         let repo = OrderRepository(client: client)
-        let orderId = try await repo.openOrder(tableId: table.tableId, covers: 2, waiterId: nil)
-
-        try await repo.closeOrder(orderId)
-        #expect(try await tableRepo.tableStatus().first { $0.name == "D1" }?.occupied == false)
+        let submissionID = UUID()
         await #expect(throws: (any Error).self) {
-            try await repo.addLines(orderId: orderId, [
-                NewOrderLine(menuItemId: item.id, quantity: 1)
-            ])
+            try await repo.submitOrder(
+                submissionId: submissionID, tableId: table.tableId, covers: 2,
+                waiterId: nil,
+                lines: [
+                    NewOrderLine(menuItemId: item.id, quantity: 1),
+                    NewOrderLine(menuItemId: UUID(), quantity: 1),
+                ]
+            )
         }
+        #expect(try await tableRepo.tableStatus().first { $0.name == "D1" }?.occupied == false)
+
+        let retry = try await repo.submitOrder(
+            submissionId: submissionID, tableId: table.tableId, covers: 2,
+            waiterId: nil, lines: [NewOrderLine(menuItemId: item.id, quantity: 1)]
+        )
+        let line = try #require(retry.first)
+        try await repo.closeOrder(line.orderId)
     }
 }
 ```
@@ -707,6 +806,24 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     public let status: OrderLineStatus
     public let createdAt: Date
 
+    public init(id: UUID, orderId: UUID, menuItemId: UUID, itemName: String,
+                unitPriceCents: Int, department: String, quantity: Int,
+                variants: [OrderVariant], note: String?, course: Int,
+                status: OrderLineStatus, createdAt: Date) {
+        self.id = id
+        self.orderId = orderId
+        self.menuItemId = menuItemId
+        self.itemName = itemName
+        self.unitPriceCents = unitPriceCents
+        self.department = department
+        self.quantity = quantity
+        self.variants = variants
+        self.note = note
+        self.course = course
+        self.status = status
+        self.createdAt = createdAt
+    }
+
     enum CodingKeys: String, CodingKey {
         case id, department, quantity, variants, note, course, status
         case orderId = "order_id"
@@ -786,22 +903,35 @@ public struct OrderRepository: Sendable {
         ).execute().value
     }
 
-    public func addLines(orderId: UUID, _ lines: [NewOrderLine]) async throws {
-        struct Row: Encodable {
-            let order_id: UUID
-            let menu_item_id: UUID
-            let quantity: Int
-            let variants: [OrderVariant]
-            let note: String?
-            let course: Int
+    public func submitOrder(submissionId: UUID, tableId: UUID, covers: Int,
+                            waiterId: UUID?, lines: [NewOrderLine]) async throws -> [OrderLine] {
+        struct Params: Encodable {
+            let p_submission_id: UUID
+            let p_table_id: UUID
+            let p_covers: Int
+            let p_waiter_id: UUID?
+            let p_lines: [NewOrderLine]
+
+            func encode(to encoder: Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                try container.encode(p_submission_id, forKey: .p_submission_id)
+                try container.encode(p_table_id, forKey: .p_table_id)
+                try container.encode(p_covers, forKey: .p_covers)
+                try container.encode(p_waiter_id, forKey: .p_waiter_id)
+                try container.encode(p_lines, forKey: .p_lines)
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case p_submission_id, p_table_id, p_covers, p_waiter_id, p_lines
+            }
         }
-        let rows = lines.map {
-            Row(order_id: orderId, menu_item_id: $0.menuItemId,
-                quantity: $0.quantity, variants: $0.variants,
-                note: $0.note, course: $0.course)
-        }
-        guard !rows.isEmpty else { return }
-        _ = try await client.from("order_lines").insert(rows).execute()
+        return try await client.rpc(
+            "submit_order",
+            params: Params(
+                p_submission_id: submissionId, p_table_id: tableId,
+                p_covers: covers, p_waiter_id: waiterId, p_lines: lines
+            )
+        ).execute().value
     }
 
     public func lines(orderId: UUID) async throws -> [OrderLine] {
@@ -1112,7 +1242,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 
 **Interfaces:**
 - Consumes: `MenuItem`, `OrderVariant`, `NewOrderLine`, `Money`.
-- Produces: `OrderDraft`, `DraftLine`, totale con delta variante, fusione semantica, `newLines()`.
+- Produces: `OrderDraft`, `DraftLine`, totale con delta variante, fusione semantica,
+  `newLines()` e snapshot `SubmissionBatch` con UUID stabile per i retry.
 - Constraint: non importa `FloorPlanManager`.
 
 - [ ] **Step 1: Crea il package**
@@ -1246,6 +1377,9 @@ import EMHardwareKit
 @MainActor
 public final class OrderDraft {
     public private(set) var items: [DraftLine] = []
+    private var draftTotal = Money.zero
+    private var activeSubmissionID: UUID?
+    private var retrySubmissionBatch: SubmissionBatch?
 
     public init() {}
 
@@ -1255,17 +1389,26 @@ public final class OrderDraft {
         public let name: String
         public let unitPriceCents: Int
         public let department: String
-        public var quantity: Int
+        public fileprivate(set) var quantity: Int
+        public fileprivate(set) var total: Money
         public let variants: [OrderVariant]
         public let note: String?
         public let course: Int
-
-        public var total: Money { Money(cents: unitPriceCents * quantity) }
     }
 
-    public var total: Money {
-        items.reduce(.zero) { $0 + $1.total }
+    struct SubmissionBatch: Sendable {
+        let id: UUID
+        let lines: [DraftLine]
+
+        var newLines: [NewOrderLine] {
+            lines.map {
+                NewOrderLine(menuItemId: $0.menuItemId, quantity: $0.quantity,
+                             variants: $0.variants, note: $0.note, course: $0.course)
+            }
+        }
     }
+
+    public var total: Money { draftTotal }
 
     public var isEmpty: Bool { items.isEmpty }
 
@@ -1283,11 +1426,14 @@ public final class OrderDraft {
             finalPrice = next
         }
         guard finalPrice >= 0 else { return }
+        guard let lineTotal = Self.checkedLineTotal(
+            unitPriceCents: finalPrice, quantity: quantity
+        ) else { return }
         let normalizedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let line = DraftLine(
             id: UUID(), menuItemId: item.id, name: item.name,
             unitPriceCents: finalPrice, department: item.department,
-            quantity: quantity, variants: selected,
+            quantity: quantity, total: lineTotal, variants: selected,
             note: normalizedNote?.isEmpty == true ? nil : normalizedNote,
             course: course
         )
@@ -1295,32 +1441,122 @@ public final class OrderDraft {
             $0.menuItemId == line.menuItemId && $0.variants == line.variants
                 && $0.note == line.note && $0.course == line.course
         }) {
-            items[index].quantity += quantity
+            let (mergedQuantity, overflow) = items[index].quantity
+                .addingReportingOverflow(quantity)
+            guard !overflow,
+                  let mergedTotal = Self.checkedLineTotal(
+                      unitPriceCents: items[index].unitPriceCents,
+                      quantity: mergedQuantity
+                  ) else { return }
+            var prospectiveItems = items
+            prospectiveItems[index].quantity = mergedQuantity
+            prospectiveItems[index].total = mergedTotal
+            guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems)
+            else { return }
+            items = prospectiveItems
+            draftTotal = prospectiveTotal
         } else {
-            items.append(line)
+            let prospectiveItems = items + [line]
+            guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems)
+            else { return }
+            items = prospectiveItems
+            draftTotal = prospectiveTotal
         }
     }
 
     public func remove(_ id: DraftLine.ID) {
-        items.removeAll { $0.id == id }
+        let prospectiveItems = items.filter { $0.id != id }
+        guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems)
+        else { return }
+        items = prospectiveItems
+        draftTotal = prospectiveTotal
     }
 
     public func changeQuantity(_ id: DraftLine.ID, to quantity: Int) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        var prospectiveItems = items
         if quantity <= 0 {
-            items.remove(at: index)
+            prospectiveItems.remove(at: index)
         } else {
-            items[index].quantity = quantity
+            guard let lineTotal = Self.checkedLineTotal(
+                unitPriceCents: prospectiveItems[index].unitPriceCents,
+                quantity: quantity
+            ) else { return }
+            prospectiveItems[index].quantity = quantity
+            prospectiveItems[index].total = lineTotal
         }
+        guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems)
+        else { return }
+        items = prospectiveItems
+        draftTotal = prospectiveTotal
     }
 
-    public func clear() { items.removeAll() }
+    public func clear() {
+        items.removeAll()
+        draftTotal = .zero
+        if activeSubmissionID == nil { retrySubmissionBatch = nil }
+    }
 
     public func newLines() -> [NewOrderLine] {
         items.map {
             NewOrderLine(menuItemId: $0.menuItemId, quantity: $0.quantity,
                          variants: $0.variants, note: $0.note, course: $0.course)
         }
+    }
+
+    func beginSubmission() throws -> SubmissionBatch {
+        guard activeSubmissionID == nil else { throw OrderSubmissionError.inProgress }
+        let batch = retrySubmissionBatch ?? SubmissionBatch(id: UUID(), lines: items)
+        activeSubmissionID = batch.id
+        return batch
+    }
+
+    func cancelSubmission(_ batch: SubmissionBatch) {
+        guard activeSubmissionID == batch.id else { return }
+        retrySubmissionBatch = batch
+        activeSubmissionID = nil
+    }
+
+    func completeSubmission(_ batch: SubmissionBatch) {
+        guard activeSubmissionID == batch.id else { return }
+        var remainingItems = items
+        var remainingTotalCents = draftTotal.cents
+        for submittedLine in batch.lines {
+            guard let index = remainingItems.firstIndex(where: {
+                $0.id == submittedLine.id
+            }) else { continue }
+            if remainingItems[index].quantity <= submittedLine.quantity {
+                remainingTotalCents -= remainingItems[index].total.cents
+                remainingItems.remove(at: index)
+            } else {
+                let submittedCents = submittedLine.total.cents
+                remainingItems[index].quantity -= submittedLine.quantity
+                remainingItems[index].total = Money(
+                    cents: remainingItems[index].total.cents - submittedCents
+                )
+                remainingTotalCents -= submittedCents
+            }
+        }
+        items = remainingItems
+        draftTotal = Money(cents: remainingTotalCents)
+        if retrySubmissionBatch?.id == batch.id { retrySubmissionBatch = nil }
+        activeSubmissionID = nil
+    }
+
+    private static func checkedLineTotal(unitPriceCents: Int,
+                                         quantity: Int) -> Money? {
+        let (cents, overflow) = unitPriceCents.multipliedReportingOverflow(by: quantity)
+        return overflow ? nil : Money(cents: cents)
+    }
+
+    private static func checkedAggregateTotal(for lines: [DraftLine]) -> Money? {
+        var cents = 0
+        for line in lines {
+            let (next, overflow) = cents.addingReportingOverflow(line.total.cents)
+            guard !overflow else { return nil }
+            cents = next
+        }
+        return Money(cents: cents)
     }
 }
 ```
@@ -1335,7 +1571,7 @@ swift test
 if rg -n 'import FloorPlanManager' Sources; then exit 1; fi
 ```
 
-Expected: PASS (7 test), nessun import vietato.
+Expected: PASS (12 test), nessun import vietato.
 
 - [ ] **Step 6: Commit**
 
@@ -1360,7 +1596,9 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `OrderPrintBuilder.jobs(...) -> [String: PrintJob]` con intestazioni portata.
 - Produces: `OrderSubmissionDependencies`, `OrderSubmissionService.send(...)`, `OrderSubmissionOutcome`.
-- Guarantee: `openOrder` e `addLines` finiscono prima di `draft.clear()` e prima della prima stampa.
+- Guarantee: un solo `submit_order` autenticato e transazionale completa persistenza
+  e snapshot server-side prima della prima stampa; la stampa usa soltanto le
+  `[OrderLine]` restituite. Retry della stessa bozza riusano lo stesso UUID batch.
 
 - [ ] **Step 1: Scrivi i test stampa che falliscono**
 
@@ -1373,35 +1611,39 @@ import EMCore
 import EMHardwareKit
 @testable import OrderTaking
 
-@MainActor
-func mixedDepartmentDraft() -> [OrderDraft.DraftLine] {
-    let draft = OrderDraft()
-    draft.add(item("Margherita", 800, "pizzeria"), quantity: 2,
-              variants: [noBasil], course: 1)
-    draft.add(item("Diavola", 1000, "pizzeria"), quantity: 1, course: 2)
-    draft.add(item("Caffè", 120, "bar"), quantity: 3,
-              note: "decaffeinato", course: 3)
-    return draft.items
+func mixedDepartmentLines(orderID: UUID = UUID()) -> [OrderLine] {
+    [
+        authoritativeLine(
+            orderID: orderID, itemName: "Margherita server",
+            unitPriceCents: 800, department: "pizzeria", quantity: 2,
+            variants: [OrderVariant(name: "Senza basilico", priceDeltaCents: 0)]
+        ),
+        authoritativeLine(orderID: orderID, itemName: "Diavola",
+                          unitPriceCents: 1_000, department: "pizzeria", course: 2),
+        authoritativeLine(orderID: orderID, itemName: "Caffè",
+                          unitPriceCents: 120, department: "bar", quantity: 3,
+                          note: "decaffeinato", course: 3),
+    ]
 }
 
 @MainActor @Test func buildsOneJobPerDepartment() {
     let jobs = OrderPrintBuilder.jobs(tableName: "12", waiter: "Mario",
-                                      time: "20:14", lines: mixedDepartmentDraft())
+                                      time: "20:14", lines: mixedDepartmentLines())
     #expect(Set(jobs.keys) == ["pizzeria", "bar"])
 }
 
 @MainActor @Test func eachJobContainsOnlyItsDepartment() throws {
     let jobs = OrderPrintBuilder.jobs(tableName: "12", waiter: "Mario",
-                                      time: "20:14", lines: mixedDepartmentDraft())
+                                      time: "20:14", lines: mixedDepartmentLines())
     let texts = try #require(jobs["pizzeria"]).lines.map(\.text)
-    #expect(texts.contains { $0.contains("Margherita") })
+    #expect(texts.contains("Margherita server"))
     #expect(texts.contains { $0.contains("Diavola") })
     #expect(!texts.contains { $0.contains("Caffè") })
 }
 
 @MainActor @Test func headerContainsTableWaiterAndTime() throws {
     let jobs = OrderPrintBuilder.jobs(tableName: "12", waiter: "Mario",
-                                      time: "20:14", lines: mixedDepartmentDraft())
+                                      time: "20:14", lines: mixedDepartmentLines())
     let bar = try #require(jobs["bar"])
     #expect(bar.title == "TAVOLO 12")
     #expect(bar.subtitle == "Mario · 20:14")
@@ -1409,7 +1651,7 @@ func mixedDepartmentDraft() -> [OrderDraft.DraftLine] {
 
 @MainActor @Test func variantsAndNotesAreIndented() throws {
     let jobs = OrderPrintBuilder.jobs(tableName: "12", waiter: "Mario",
-                                      time: "20:14", lines: mixedDepartmentDraft())
+                                      time: "20:14", lines: mixedDepartmentLines())
     let pizza = try #require(jobs["pizzeria"])
     #expect(try #require(pizza.lines.first { $0.text == "Senza basilico" }).indented)
     let bar = try #require(jobs["bar"])
@@ -1418,14 +1660,14 @@ func mixedDepartmentDraft() -> [OrderDraft.DraftLine] {
 
 @MainActor @Test func quantityTravelsWithDishLine() throws {
     let jobs = OrderPrintBuilder.jobs(tableName: "12", waiter: "Mario",
-                                      time: "20:14", lines: mixedDepartmentDraft())
+                                      time: "20:14", lines: mixedDepartmentLines())
     let bar = try #require(jobs["bar"])
     #expect(try #require(bar.lines.first { $0.text == "Caffè" }).quantity == 3)
 }
 
 @MainActor @Test func courseHeadingsRemainVisible() throws {
     let jobs = OrderPrintBuilder.jobs(tableName: "12", waiter: "Mario",
-                                      time: "20:14", lines: mixedDepartmentDraft())
+                                      time: "20:14", lines: mixedDepartmentLines())
     let pizza = try #require(jobs["pizzeria"])
     #expect(pizza.lines.map(\.text).contains("1ª PORTATA"))
     #expect(pizza.lines.map(\.text).contains("2ª PORTATA"))
@@ -1461,6 +1703,19 @@ enum SubmissionStubError: Error, Equatable {
     case printer
 }
 
+func authoritativeLine(orderID: UUID = UUID(), itemName: String,
+                       unitPriceCents: Int, department: String,
+                       quantity: Int = 1,
+                       variants: [OrderVariant] = [], note: String? = nil,
+                       course: Int = 1) -> OrderLine {
+    OrderLine(
+        id: UUID(), orderId: orderID, menuItemId: UUID(), itemName: itemName,
+        unitPriceCents: unitPriceCents, department: department, quantity: quantity,
+        variants: variants, note: note, course: course, status: .inviata,
+        createdAt: Date(timeIntervalSince1970: 1_000)
+    )
+}
+
 @MainActor
 func submissionDraft() -> OrderDraft {
     let draft = OrderDraft()
@@ -1472,11 +1727,10 @@ func submissionDraft() -> OrderDraft {
     let draft = submissionDraft()
     let recorder = SubmissionRecorder()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in
-            await recorder.append("open")
+        submit: { submissionID, _, _, _, lines in
+            await recorder.append("submit:\(submissionID):\(lines.count)")
             throw SubmissionStubError.database
         },
-        addLines: { _, _ in await recorder.append("add") },
         print: { _, _ in await recorder.append("print") }
     ))
 
@@ -1487,7 +1741,8 @@ func submissionDraft() -> OrderDraft {
         )
     }
     #expect(!draft.isEmpty)
-    #expect(await recorder.snapshot() == ["open"])
+    #expect((await recorder.snapshot()).count == 1)
+    #expect((await recorder.snapshot()).first?.hasPrefix("submit:") == true)
 }
 
 @MainActor @Test func draftIsClearedOnlyAfterPersistenceAndBeforePrint() async throws {
@@ -1495,11 +1750,13 @@ func submissionDraft() -> OrderDraft {
     let recorder = SubmissionRecorder()
     let orderId = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in
-            await recorder.append("open")
-            return orderId
+        submit: { _, _, _, _, _ in
+            await recorder.append("submit")
+            return [authoritativeLine(
+                orderID: orderId, itemName: "Margherita server",
+                unitPriceCents: 1_050, department: "pizzeria"
+            )]
         },
-        addLines: { _, _ in await recorder.append("add") },
         print: { department, _ in
             let empty = await MainActor.run { draft.isEmpty }
             await recorder.append("print:\(department):empty=\(empty)")
@@ -1513,7 +1770,7 @@ func submissionDraft() -> OrderDraft {
     #expect(outcome.orderId == orderId)
     #expect(outcome.printFailures.isEmpty)
     #expect(await recorder.snapshot() == [
-        "open", "add", "print:pizzeria:empty=true"
+        "submit", "print:pizzeria:empty=true"
     ])
 }
 
@@ -1521,8 +1778,10 @@ func submissionDraft() -> OrderDraft {
     let draft = submissionDraft()
     let orderId = UUID()
     let service = OrderSubmissionService(dependencies: .init(
-        openOrder: { _, _, _ in orderId },
-        addLines: { _, _ in },
+        submit: { _, _, _, _, _ in
+            [authoritativeLine(orderID: orderId, itemName: "Margherita",
+                               unitPriceCents: 1_050, department: "pizzeria")]
+        },
         print: { _, _ in throw SubmissionStubError.printer }
     ))
 
@@ -1554,18 +1813,21 @@ Expected: entrambi FAIL perché i tipi non esistono.
 
 ```swift
 import Foundation
+import EMCore
 import EMHardwareKit
 
 public enum OrderPrintBuilder {
     public static func jobs(tableName: String, waiter: String, time: String,
-                            lines: [OrderDraft.DraftLine]) -> [String: PrintJob] {
+                            lines: [OrderLine]) -> [String: PrintJob] {
         Dictionary(grouping: lines, by: \.department).mapValues { departmentLines in
             var printed: [PrintJob.Line] = []
             let byCourse = Dictionary(grouping: departmentLines, by: \.course)
             for course in byCourse.keys.sorted() {
                 printed.append(.init(text: courseTitle(course), emphasis: .big))
-                for line in (byCourse[course] ?? []).sorted(by: { $0.name < $1.name }) {
-                    printed.append(.init(text: line.name, quantity: line.quantity))
+                for line in (byCourse[course] ?? []).sorted(
+                    by: { $0.itemName < $1.itemName }
+                ) {
+                    printed.append(.init(text: line.itemName, quantity: line.quantity))
                     for variant in line.variants {
                         printed.append(.init(text: variant.name, indented: true))
                     }
@@ -1599,30 +1861,35 @@ import Foundation
 import EMCore
 import EMHardwareKit
 
+public enum OrderSubmissionError: Error, Sendable, Equatable {
+    case inProgress
+    case emptyAuthoritativeResponse
+}
+
 public struct OrderSubmissionDependencies: Sendable {
-    public let openOrder: @Sendable (UUID, Int, UUID?) async throws -> UUID
-    public let addLines: @Sendable (UUID, [NewOrderLine]) async throws -> Void
+    public let submit: @Sendable (
+        UUID, UUID, Int, UUID?, [NewOrderLine]
+    ) async throws -> [OrderLine]
     public let print: @Sendable (String, PrintJob) async throws -> Void
 
     public init(
-        openOrder: @escaping @Sendable (UUID, Int, UUID?) async throws -> UUID,
-        addLines: @escaping @Sendable (UUID, [NewOrderLine]) async throws -> Void,
+        submit: @escaping @Sendable (
+            UUID, UUID, Int, UUID?, [NewOrderLine]
+        ) async throws -> [OrderLine],
         print: @escaping @Sendable (String, PrintJob) async throws -> Void
     ) {
-        self.openOrder = openOrder
-        self.addLines = addLines
+        self.submit = submit
         self.print = print
     }
 
     public static func live(orders: OrderRepository,
                             registry: HardwareRegistry) -> Self {
         Self(
-            openOrder: { tableId, covers, waiterId in
-                try await orders.openOrder(tableId: tableId, covers: covers,
-                                           waiterId: waiterId)
-            },
-            addLines: { orderId, lines in
-                try await orders.addLines(orderId: orderId, lines)
+            submit: { submissionId, tableId, covers, waiterId, lines in
+                try await orders.submitOrder(
+                    submissionId: submissionId, tableId: tableId, covers: covers,
+                    waiterId: waiterId, lines: lines
+                )
             },
             print: { department, job in
                 let printer = try await registry.receiptPrinter(department: department)
@@ -1653,14 +1920,27 @@ public struct OrderSubmissionService: Sendable {
     public func send(draft: OrderDraft, tableId: UUID, tableName: String,
                      covers: Int, waiterId: UUID?, waiterName: String,
                      time: String) async throws -> OrderSubmissionOutcome {
-        let inputs = draft.newLines()
-        let printableLines = draft.items
-        let orderId = try await dependencies.openOrder(tableId, covers, waiterId)
-        try await dependencies.addLines(orderId, inputs)
+        let batch = try draft.beginSubmission()
+        let authoritativeLines: [OrderLine]
+        let orderId: UUID
+        do {
+            authoritativeLines = try await dependencies.submit(
+                batch.id, tableId, covers, waiterId, batch.newLines
+            )
+            guard let authoritativeOrderId = authoritativeLines.first?.orderId else {
+                throw OrderSubmissionError.emptyAuthoritativeResponse
+            }
+            orderId = authoritativeOrderId
+        } catch {
+            draft.cancelSubmission(batch)
+            throw error
+        }
 
-        let jobs = OrderPrintBuilder.jobs(tableName: tableName, waiter: waiterName,
-                                          time: time, lines: printableLines)
-        draft.clear()
+        let jobs = OrderPrintBuilder.jobs(
+            tableName: tableName, waiter: waiterName, time: time,
+            lines: authoritativeLines
+        )
+        draft.completeSubmission(batch)
 
         var failures: [OrderPrintFailure] = []
         for department in jobs.keys.sorted() {
@@ -1684,7 +1964,7 @@ public struct OrderSubmissionService: Sendable {
 
 Run: `cd Packages/OrderTaking && swift test`
 
-Expected: PASS (28 test: 12 bozza, 7 stampa, 9 invio).
+Expected: PASS (37 test: 12 bozza, 7 stampa, 12 invio, 6 stato view).
 
 - [ ] **Step 7: Commit**
 
@@ -1706,6 +1986,8 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `OrderTakingView(tableName:categories:items:draft:isSending:onSend:)`.
 - UI contract: quantità, varianti con delta, nota e portata sono selezionabili prima di aggiungere la riga.
+- Sending contract: mostra esattamente `Invio comanda in corso` e disabilita
+  navigazione, dismiss, configurazione, quantità, rimozione e azione compatta.
 - Constraint: nessuna rete nella view; tutta la logica verificabile resta in `OrderDraft`/`OrderSubmissionService`.
 
 - [ ] **Step 1: Implementa la view di configurazione e presa comanda**
@@ -1749,9 +2031,12 @@ public struct OrderTakingView: View {
             summaryColumn.frame(width: 320)
         }
         .navigationTitle("Tavolo \(tableName)")
+        .navigationBarBackButtonHidden(isSending)
+        .interactiveDismissDisabled(isSending)
         .onAppear { selectedCategoryID = selectedCategoryID ?? categories.first?.id }
         .sheet(item: $configuringItem) { item in
-            DishConfigurationView(item: item) { quantity, variants, note, course in
+            DishConfigurationView(item: item, isSending: isSending) {
+                quantity, variants, note, course in
                 draft.add(item, quantity: quantity, variants: variants,
                           note: note, course: course)
             }
@@ -1805,10 +2090,12 @@ public struct OrderTakingView: View {
                             Button { draft.changeQuantity(line.id, to: line.quantity - 1) } label: {
                                 Image(systemName: "minus.circle")
                             }
+                            .disabled(isSending)
                             Text("\(line.quantity) × \(line.name)")
                             Button { draft.changeQuantity(line.id, to: line.quantity + 1) } label: {
                                 Image(systemName: "plus.circle")
                             }
+                            .disabled(isSending || line.quantity >= 99)
                             Spacer()
                             Text(line.total.formatted())
                         }
@@ -1824,6 +2111,7 @@ public struct OrderTakingView: View {
                     }
                     .swipeActions {
                         Button("Togli", role: .destructive) { draft.remove(line.id) }
+                            .disabled(isSending)
                     }
                 }
             }
@@ -1836,7 +2124,7 @@ public struct OrderTakingView: View {
             .padding(.horizontal)
 
             if isSending {
-                ProgressView("Invio comanda…").padding()
+                ProgressView("Invio comanda in corso").padding()
             } else {
                 EMButton("Invia comanda", action: onSend)
                     .disabled(draft.isEmpty)
@@ -1848,11 +2136,12 @@ public struct OrderTakingView: View {
 
 private struct DishConfigurationView: View {
     let item: MenuItem
+    let isSending: Bool
     let onAdd: (Int, [MenuItem.Variant], String?, Int) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var quantity = 1
-    @State private var selectedVariantNames: Set<String> = []
+    @State private var selectedVariants: Set<MenuItem.Variant> = []
     @State private var note = ""
     @State private var course = 1
 
@@ -1864,14 +2153,14 @@ private struct DishConfigurationView: View {
                 }
                 if !item.variants.isEmpty {
                     Section("Varianti") {
-                        ForEach(item.variants, id: \.name) { variant in
+                        ForEach(item.variants, id: \.self) { variant in
                             Toggle(isOn: Binding(
-                                get: { selectedVariantNames.contains(variant.name) },
+                                get: { selectedVariants.contains(variant) },
                                 set: { selected in
                                     if selected {
-                                        selectedVariantNames.insert(variant.name)
+                                        selectedVariants.insert(variant)
                                     } else {
-                                        selectedVariantNames.remove(variant.name)
+                                        selectedVariants.remove(variant)
                                     }
                                 }
                             )) {
@@ -1879,7 +2168,8 @@ private struct DishConfigurationView: View {
                                     Text(variant.name)
                                     Spacer()
                                     if variant.priceDeltaCents != 0 {
-                                        Text("+\(Money(cents: variant.priceDeltaCents).formatted())")
+                                        let delta = Money(cents: variant.priceDeltaCents).formatted()
+                                        Text(variant.priceDeltaCents > 0 ? "+\(delta)" : delta)
                                             .foregroundStyle(.secondary)
                                     }
                                 }
@@ -1899,22 +2189,26 @@ private struct DishConfigurationView: View {
                     TextField("Es. ben cotta", text: $note, axis: .vertical)
                 }
             }
+            .disabled(isSending)
             .navigationTitle(item.name)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annulla") { dismiss() }
+                        .disabled(isSending)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Aggiungi") {
                         let variants = item.variants.filter {
-                            selectedVariantNames.contains($0.name)
+                            selectedVariants.contains($0)
                         }
                         onAdd(quantity, variants, note, course)
                         dismiss()
                     }
+                    .disabled(isSending)
                 }
             }
         }
+        .interactiveDismissDisabled(isSending)
         .presentationDetents([.medium, .large])
     }
 }
@@ -1930,7 +2224,7 @@ swift build
 swift test
 ```
 
-Expected: build senza errori, 34 test PASS.
+Expected: build senza errori, 37 test PASS.
 
 - [ ] **Step 3: Commit**
 
@@ -1957,7 +2251,10 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 **Interfaces:**
 - Consumes: `FloorPlanManager`, `OrderTaking`, `HardwareComposer`, `DeviceRepository`.
 - Produces: home sala con mappa → comanda → salvataggio → stampa.
-- Guarantee: un errore DB mantiene la bozza e la navigazione; un errore stampa torna alla mappa col tavolo occupato e messaggio esplicito.
+- Guarantee: un errore DB mantiene bozza e navigazione; dopo un salvataggio la
+  mappa viene sempre aggiornata, ma la comanda viene chiusa solo se lo snapshot
+  salvato ha lasciato la bozza vuota. Con righe residue si resta nella comanda e
+  il messaggio esplicita che restano righe da inviare.
 
 - [ ] **Step 1: Collega i package in XcodeGen**
 
@@ -2027,6 +2324,7 @@ final class SalaFlowModel {
             categories = try await loadedCategories
             items = try await loadedItems
             devices = try await loadedDevices
+            lastError = nil
         } catch {
             lastError = "Dati sala non caricati: \(error.localizedDescription)"
         }
@@ -2055,12 +2353,15 @@ final class SalaFlowModel {
                 time: Self.hhmm(Date())
             )
             if outcome.printFailures.isEmpty {
-                lastMessage = "Comanda inviata."
+                lastMessage = draft.isEmpty
+                    ? "Comanda inviata."
+                    : "Comanda salvata. Restano righe da inviare."
             } else {
                 lastError = "Comanda salvata, ma stampa fallita — "
                     + outcome.printFailures
                         .map { "\($0.department): \($0.message)" }
                         .joined(separator: "; ")
+                    + (draft.isEmpty ? "" : ". Restano righe da inviare.")
             }
             return true
         } catch {
@@ -2118,8 +2419,13 @@ struct SalaHomeView: View {
             ) {
                 Task {
                     let saved = await flow.send(draft: draft, table: table)
+                    guard saved else { return }
                     await floor.load(using: TableRepository(client: client))
-                    if saved { selected = nil }
+                    if SalaHomeNavigation.shouldDismissOrder(
+                        saved: saved, draftIsEmpty: draft.isEmpty
+                    ) {
+                        selected = nil
+                    }
                 }
             }
             .overlay(alignment: .bottom) { banner }
@@ -2174,8 +2480,9 @@ EM_IT=1 ./scripts/verify.sh
 I test app devono provare: successo (`true` + messaggio), errore stampa
 (`true` + messaggio esplicito), errore DB (`false`, bozza/navigazione mantenute),
 guardia `sending`, bozza vuota, caricamento e formattazione oraria deterministica.
-Expected: otto test app verdi e `VERIFY OK`, inclusi sei package,
-`BUILD SUCCEEDED`, `DB OK` e test di integrazione.
+Expected: 11 test app verdi e `VERIFY OK`, inclusi sei package,
+`BUILD SUCCEEDED`, `DB OK`, `ORDER DB OK`, harness concorrenza/lock/cleanup
+e i quattro test di integrazione repository.
 
 - [ ] **Step 6: Verifica end-to-end sul simulatore e DB**
 
@@ -2215,8 +2522,12 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 - [ ] Ogni Task 1–7 ha commit e review task-scoped pulita.
 - [ ] Nessun feature package importa l'altro.
 - [ ] Il client non invia nome/prezzo/reparto in `NewOrderLine`.
-- [ ] Concorrenza `open_order`, snapshot variante e privilegi colonna sono provati.
-- [ ] Database failure e printer failure sono provati separatamente.
+- [ ] `submit_order` è atomico e idempotente per UUID batch e restituisce le righe autorevoli.
+- [ ] Concorrenza `open_order` con attesa su lock osservata, snapshot variante e privilegi colonna sono provati.
+- [ ] Coppia variante duplicata, stesso nome con delta diversi, rollback e retry sono provati nel DB.
+- [ ] Database failure e printer failure sono provati separatamente; la stampa usa solo snapshot server-side.
+- [ ] Durante l'invio bozza e navigazione sono bloccate; righe post-snapshot restano visibili e impediscono il dismiss.
+- [ ] Il gate finale esegue tutti e quattro gli harness ordine oltre a `check_db.sh`.
 - [ ] `EM_IT=1 ./scripts/verify.sh` termina con `VERIFY OK`.
 - [ ] Flusso simulatore e riga DB corrispondono ai valori sopra.
 - [ ] Review finale dell'intero branch senza Critical/Important aperti.

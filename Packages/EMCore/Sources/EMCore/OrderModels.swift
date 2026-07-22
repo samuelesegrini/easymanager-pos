@@ -117,6 +117,34 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     public let status: OrderLineStatus
     public let createdAt: Date
 
+    public init(
+        id: UUID,
+        orderId: UUID,
+        menuItemId: UUID,
+        itemName: String,
+        unitPriceCents: Int,
+        department: String,
+        quantity: Int,
+        variants: [OrderVariant],
+        note: String?,
+        course: Int,
+        status: OrderLineStatus,
+        createdAt: Date
+    ) {
+        self.id = id
+        self.orderId = orderId
+        self.menuItemId = menuItemId
+        self.itemName = itemName
+        self.unitPriceCents = unitPriceCents
+        self.department = department
+        self.quantity = quantity
+        self.variants = variants
+        self.note = note
+        self.course = course
+        self.status = status
+        self.createdAt = createdAt
+    }
+
     enum CodingKeys: String, CodingKey {
         case id, department, quantity, variants, note, course, status
         case orderId = "order_id"

@@ -9,6 +9,7 @@ public final class OrderDraft {
     public private(set) var items: [DraftLine] = []
     private var draftTotal = Money.zero
     private var activeSubmissionID: UUID?
+    private var retrySubmissionBatch: SubmissionBatch?
 
     public init() {}
 
@@ -147,6 +148,9 @@ public final class OrderDraft {
     public func clear() {
         items.removeAll()
         draftTotal = .zero
+        if activeSubmissionID == nil {
+            retrySubmissionBatch = nil
+        }
     }
 
     public func newLines() -> [NewOrderLine] {
@@ -160,13 +164,14 @@ public final class OrderDraft {
         guard activeSubmissionID == nil else {
             throw OrderSubmissionError.inProgress
         }
-        let id = UUID()
-        activeSubmissionID = id
-        return SubmissionBatch(id: id, lines: items)
+        let batch = retrySubmissionBatch ?? SubmissionBatch(id: UUID(), lines: items)
+        activeSubmissionID = batch.id
+        return batch
     }
 
     func cancelSubmission(_ batch: SubmissionBatch) {
         guard activeSubmissionID == batch.id else { return }
+        retrySubmissionBatch = batch
         activeSubmissionID = nil
     }
 
@@ -194,6 +199,9 @@ public final class OrderDraft {
         }
         items = remainingItems
         draftTotal = Money(cents: remainingTotalCents)
+        if retrySubmissionBatch?.id == batch.id {
+            retrySubmissionBatch = nil
+        }
         activeSubmissionID = nil
     }
 

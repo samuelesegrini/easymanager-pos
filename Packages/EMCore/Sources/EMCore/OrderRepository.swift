@@ -32,23 +32,44 @@ public struct OrderRepository: Sendable {
         ).execute().value
     }
 
-    public func addLines(orderId: UUID, _ lines: [NewOrderLine]) async throws {
-        struct Row: Encodable {
-            let order_id: UUID
-            let menu_item_id: UUID
-            let quantity: Int
-            let variants: [OrderVariant]
-            let note: String?
-            let course: Int
+    public func submitOrder(
+        submissionId: UUID,
+        tableId: UUID,
+        covers: Int,
+        waiterId: UUID?,
+        lines: [NewOrderLine]
+    ) async throws -> [OrderLine] {
+        struct Params: Encodable {
+            let p_submission_id: UUID
+            let p_table_id: UUID
+            let p_covers: Int
+            let p_waiter_id: UUID?
+            let p_lines: [NewOrderLine]
+
+            func encode(to encoder: Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                try container.encode(p_submission_id, forKey: .p_submission_id)
+                try container.encode(p_table_id, forKey: .p_table_id)
+                try container.encode(p_covers, forKey: .p_covers)
+                try container.encode(p_waiter_id, forKey: .p_waiter_id)
+                try container.encode(p_lines, forKey: .p_lines)
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case p_submission_id, p_table_id, p_covers, p_waiter_id, p_lines
+            }
         }
 
-        let rows = lines.map {
-            Row(order_id: orderId, menu_item_id: $0.menuItemId,
-                quantity: $0.quantity, variants: $0.variants,
-                note: $0.note, course: $0.course)
-        }
-        guard !rows.isEmpty else { return }
-        _ = try await client.from("order_lines").insert(rows).execute()
+        return try await client.rpc(
+            "submit_order",
+            params: Params(
+                p_submission_id: submissionId,
+                p_table_id: tableId,
+                p_covers: covers,
+                p_waiter_id: waiterId,
+                p_lines: lines
+            )
+        ).execute().value
     }
 
     public func lines(orderId: UUID) async throws -> [OrderLine] {

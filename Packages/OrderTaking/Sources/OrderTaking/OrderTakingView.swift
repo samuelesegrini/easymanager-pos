@@ -4,6 +4,12 @@ import EMDesignSystem
 import EMHardwareKit
 
 enum OrderTakingViewState {
+    static let sendingAnnouncement = "Invio comanda in corso"
+
+    static func allowsDraftInteraction(isSending: Bool) -> Bool {
+        !isSending
+    }
+
     static func reconciledCategorySelection(
         _ currentSelection: UUID?, categories: [MenuCategory]
     ) -> UUID? {
@@ -66,6 +72,8 @@ public struct OrderTakingView: View {
             }
         }
         .navigationTitle("Tavolo \(tableName)")
+        .navigationBarBackButtonHidden(isSending)
+        .interactiveDismissDisabled(isSending)
         .onAppear { reconcileCategorySelection(for: categories) }
         .onChange(of: categories) { _, categories in
             reconcileCategorySelection(for: categories)
@@ -75,9 +83,11 @@ public struct OrderTakingView: View {
                 summaryContent
                     .navigationTitle("Comanda")
             }
+            .interactiveDismissDisabled(isSending)
         }
         .sheet(item: $configuringItem) { item in
-            DishConfigurationView(item: item) { quantity, variants, note, course in
+            DishConfigurationView(item: item, isSending: isSending) {
+                quantity, variants, note, course in
                 draft.add(item, quantity: quantity, variants: variants,
                           note: note, course: course)
             }
@@ -172,11 +182,19 @@ public struct OrderTakingView: View {
                             Button { draft.changeQuantity(line.id, to: line.quantity - 1) } label: {
                                 Image(systemName: "minus.circle")
                             }
+                            .disabled(!OrderTakingViewState.allowsDraftInteraction(
+                                isSending: isSending
+                            ))
                             Text("\(line.quantity) × \(line.name)")
                             Button { draft.changeQuantity(line.id, to: line.quantity + 1) } label: {
                                 Image(systemName: "plus.circle")
                             }
-                            .disabled(line.quantity >= 99)
+                            .disabled(
+                                line.quantity >= 99
+                                    || !OrderTakingViewState.allowsDraftInteraction(
+                                        isSending: isSending
+                                    )
+                            )
                             Spacer()
                             Text(line.total.formatted())
                         }
@@ -192,6 +210,9 @@ public struct OrderTakingView: View {
                     }
                     .swipeActions {
                         Button("Togli", role: .destructive) { draft.remove(line.id) }
+                            .disabled(!OrderTakingViewState.allowsDraftInteraction(
+                                isSending: isSending
+                            ))
                     }
                 }
             }
@@ -204,7 +225,7 @@ public struct OrderTakingView: View {
             .padding(.horizontal)
 
             if isSending {
-                ProgressView("Invio comanda…").padding()
+                ProgressView(OrderTakingViewState.sendingAnnouncement).padding()
             } else {
                 EMButton("Invia comanda", action: onSend)
                     .disabled(draft.isEmpty)
@@ -224,6 +245,8 @@ public struct OrderTakingView: View {
                 Spacer()
                 if isSending {
                     ProgressView()
+                    Text(OrderTakingViewState.sendingAnnouncement)
+                        .font(.caption)
                 } else {
                     Text(draft.total.formatted()).font(.headline)
                 }
@@ -232,9 +255,16 @@ public struct OrderTakingView: View {
             .padding()
         }
         .buttonStyle(.borderedProminent)
+        .disabled(!OrderTakingViewState.allowsDraftInteraction(isSending: isSending))
         .padding([.horizontal, .top])
-        .accessibilityLabel("Apri comanda")
-        .accessibilityValue("\(draft.items.count) righe, totale \(draft.total.formatted())")
+        .accessibilityLabel(
+            isSending ? OrderTakingViewState.sendingAnnouncement : "Apri comanda"
+        )
+        .accessibilityValue(
+            isSending
+                ? OrderTakingViewState.sendingAnnouncement
+                : "\(draft.items.count) righe, totale \(draft.total.formatted())"
+        )
     }
 
     private func reconcileCategorySelection(for categories: [MenuCategory]) {
@@ -246,6 +276,7 @@ public struct OrderTakingView: View {
 
 private struct DishConfigurationView: View {
     let item: MenuItem
+    let isSending: Bool
     let onAdd: (Int, [MenuItem.Variant], String?, Int) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -295,10 +326,14 @@ private struct DishConfigurationView: View {
                     TextField("Es. ben cotta", text: $note, axis: .vertical)
                 }
             }
+            .disabled(!OrderTakingViewState.allowsDraftInteraction(isSending: isSending))
             .navigationTitle(item.name)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Annulla") { dismiss() }
+                        .disabled(!OrderTakingViewState.allowsDraftInteraction(
+                            isSending: isSending
+                        ))
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Aggiungi") {
@@ -308,9 +343,13 @@ private struct DishConfigurationView: View {
                         onAdd(quantity, variants, note, course)
                         dismiss()
                     }
+                    .disabled(!OrderTakingViewState.allowsDraftInteraction(
+                        isSending: isSending
+                    ))
                 }
             }
         }
+        .interactiveDismissDisabled(isSending)
         .presentationDetents([.medium, .large])
     }
 }
