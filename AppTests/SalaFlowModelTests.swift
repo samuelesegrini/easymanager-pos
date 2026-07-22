@@ -1,0 +1,459 @@
+import Foundation
+import Testing
+import EMCore
+import EMHardwareKit
+import OrderTaking
+@testable import EasyManager
+
+private enum SalaFlowStubError: LocalizedError {
+    case database
+    case printer
+
+    var errorDescription: String? {
+        switch self {
+        case .database: "database unavailable"
+        case .printer: "printer offline"
+        }
+    }
+}
+
+private actor SalaFlowRecorder {
+    private(set) var events: [String] = []
+    private(set) var jobs: [PrintJob] = []
+
+    func append(_ event: String, job: PrintJob? = nil) {
+        events.append(event)
+        if let job { jobs.append(job) }
+    }
+
+    func snapshot() -> (events: [String], jobs: [PrintJob]) {
+        (events, jobs)
+    }
+}
+
+private actor SalaFlowGate {
+    private var isOpen = false
+
+    func wait(timeout: Duration = .seconds(2)) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        while !isOpen {
+            guard clock.now < deadline else {
+                throw SalaFlowGateError.timeout
+            }
+            try await clock.sleep(for: .milliseconds(10))
+        }
+    }
+
+    func open() {
+        isOpen = true
+    }
+}
+
+private enum SalaFlowGateError: Error, Equatable {
+    case timeout
+}
+
+private actor SalaFlowLoadSequence {
+    private var attempts = 0
+    let menu: ([MenuCategory], [MenuItem])
+
+    init(menu: ([MenuCategory], [MenuItem])) {
+        self.menu = menu
+    }
+
+    func loadMenu() throws -> ([MenuCategory], [MenuItem]) {
+        attempts += 1
+        if attempts == 1 {
+            throw SalaFlowStubError.database
+        }
+        return menu
+    }
+}
+
+@MainActor
+private func makeStaff() -> Staff {
+    let data = Data(#"""
+    {
+        "id":"00000000-0000-0000-0000-000000000111",
+        "name":"Giulia",
+        "permissions":["sala"],
+        "active":true
+    }
+    """#.utf8)
+    return try! JSONDecoder().decode(Staff.self, from: data)
+}
+
+@MainActor
+private func makeTable() -> TableStatus {
+    TableStatus(
+        tableId: UUID(uuidString: "00000000-0000-0000-0000-000000000222")!,
+        roomId: UUID(), name: "1", seats: 4, posX: 0, posY: 0,
+        shape: "square", orderId: nil, covers: 2, openedAt: nil, occupied: false
+    )
+}
+
+@MainActor
+private func makeDraft() -> OrderDraft {
+    let item = MenuItem(
+        id: UUID(), categoryId: UUID(), name: "Margherita", priceCents: 800,
+        vatRate: 10, department: "pizzeria", variants: [], allergens: [],
+        soldOut: false, sort: 0
+    )
+    let draft = OrderDraft()
+    draft.add(item)
+    return draft
+}
+
+private func makeAuthoritativeLine(
+    orderID: UUID = UUID(), itemName: String = "Margherita",
+    department: String = "pizzeria", quantity: Int = 1
+) -> OrderLine {
+    OrderLine(
+        id: UUID(), orderId: orderID, menuItemId: UUID(), itemName: itemName,
+        unitPriceCents: 800, department: department, quantity: quantity,
+        variants: [], note: nil, course: 1, status: .inviata,
+        createdAt: Date(timeIntervalSince1970: 1_000)
+    )
+}
+
+@MainActor
+private func makeModel(
+    service: OrderSubmissionService,
+    now: @escaping @Sendable () -> Date = { Date(timeIntervalSince1970: 55_384) }
+) -> SalaFlowModel {
+    SalaFlowModel(
+        staff: makeStaff(),
+        dependencies: .init(
+            loadMenu: { ([], []) },
+            loadDevices: { [] },
+            makeSubmissionService: { _ in service },
+            now: now,
+            timeZone: { TimeZone(secondsFromGMT: 0)! }
+        )
+    )
+}
+
+@MainActor @Test
+func successfulSendReturnsTrueShowsMessageAndUsesFlowContext() async throws {
+    let recorder = SalaFlowRecorder()
+    let expectedOrderID = UUID()
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, tableID, covers, waiterID, lines in
+            await recorder.append(
+                "submit:\(tableID):\(covers):\(waiterID?.uuidString ?? "nil"):\(lines.count)"
+            )
+            return [makeAuthoritativeLine(orderID: expectedOrderID)]
+        },
+        print: { department, job in
+            await recorder.append("print:\(department)", job: job)
+        }
+    ))
+    let draft = makeDraft()
+    let table = makeTable()
+    let model = makeModel(service: service)
+
+    let saved = await model.send(draft: draft, table: table)
+
+    #expect(saved)
+    #expect(model.lastMessage == "Comanda inviata.")
+    #expect(model.lastError == nil)
+    #expect(!model.sending)
+    #expect(draft.isEmpty)
+    let snapshot = await recorder.snapshot()
+    #expect(snapshot.events == [
+        "submit:\(table.tableId):2:\(makeStaff().id):1",
+        "print:pizzeria",
+    ])
+    #expect(snapshot.jobs.first?.title == "TAVOLO 1")
+    #expect(snapshot.jobs.first?.subtitle == "Giulia · 15:23")
+}
+
+@MainActor @Test
+func printFailureReturnsTrueAndShowsSavedButNotPrintedError() async {
+    let orderID = UUID()
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in [makeAuthoritativeLine(orderID: orderID)] },
+        print: { _, _ in throw SalaFlowStubError.printer }
+    ))
+    let draft = makeDraft()
+    let model = makeModel(service: service)
+
+    let saved = await model.send(draft: draft, table: makeTable())
+
+    #expect(saved)
+    #expect(model.lastMessage == nil)
+    #expect(model.lastError == "Comanda salvata, ma stampa fallita — pizzeria: printer offline")
+    #expect(draft.isEmpty)
+}
+
+@MainActor @Test
+func databaseFailureReturnsFalseAndPreservesDraftForCurrentNavigation() async {
+    let recorder = SalaFlowRecorder()
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in
+            await recorder.append("submit")
+            throw SalaFlowStubError.database
+        },
+        print: { _, _ in await recorder.append("print") }
+    ))
+    let draft = makeDraft()
+    let model = makeModel(service: service)
+
+    let saved = await model.send(draft: draft, table: makeTable())
+
+    #expect(!saved)
+    #expect(model.lastMessage == nil)
+    // Una submit fallita non prova che il server non abbia salvato: il
+    // messaggio non deve spingere la sala a riscrivere e a mandare due volte.
+    let error = try! #require(model.lastError)
+    #expect(error.hasPrefix("Esito incerto: database unavailable"))
+    #expect(error.contains("non crea doppioni"))
+    #expect(!error.contains("NON inviata"))
+    #expect(!draft.isEmpty)
+    #expect(await recorder.snapshot().events == ["submit"])
+}
+
+@MainActor @Test
+func sendingGuardRejectsASecondSendWithoutStartingAnotherSubmission() async throws {
+    let entered = SalaFlowGate()
+    let release = SalaFlowGate()
+    let recorder = SalaFlowRecorder()
+    let orderID = UUID()
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in
+            await recorder.append("submit")
+            await entered.open()
+            try await release.wait()
+            return [makeAuthoritativeLine(orderID: orderID)]
+        },
+        print: { _, _ in }
+    ))
+    let model = makeModel(service: service)
+    let firstDraft = makeDraft()
+    let secondDraft = makeDraft()
+
+    let first = Task { @MainActor in
+        await model.send(draft: firstDraft, table: makeTable())
+    }
+    try await entered.wait()
+    #expect(model.sending)
+
+    let secondSaved = await model.send(draft: secondDraft, table: makeTable())
+
+    #expect(!secondSaved)
+    #expect(!secondDraft.isEmpty)
+    #expect(await recorder.snapshot().events == ["submit"])
+    await release.open()
+    #expect(await first.value)
+    #expect(!model.sending)
+}
+
+@MainActor @Test
+func emptyDraftIsRejectedBeforeSubmissionStarts() async {
+    let recorder = SalaFlowRecorder()
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in
+            await recorder.append("submit")
+            return [makeAuthoritativeLine()]
+        },
+        print: { _, _ in }
+    ))
+    let model = makeModel(service: service)
+
+    let saved = await model.send(draft: OrderDraft(), table: makeTable())
+
+    #expect(!saved)
+    #expect(await recorder.snapshot().events.isEmpty)
+}
+
+@MainActor @Test
+func loadPublishesMenuAndDeviceData() async throws {
+    let category = MenuCategory(id: UUID(), name: "Pizze", sort: 1)
+    let item = MenuItem(
+        id: UUID(), categoryId: category.id, name: "Margherita", priceCents: 800,
+        vatRate: 10, department: "pizzeria", variants: [], allergens: [],
+        soldOut: false, sort: 1
+    )
+    let deviceData = Data(#"""
+    [{
+        "id":"00000000-0000-0000-0000-000000000333",
+        "name":"Pizzeria","kind":"receipt_printer","driver":"epson_epos",
+        "host":"127.0.0.1","department":"pizzeria","active":true
+    }]
+    """#.utf8)
+    let devices = try JSONDecoder().decode([DeviceRow].self, from: deviceData)
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in [makeAuthoritativeLine()] }, print: { _, _ in }
+    ))
+    let model = SalaFlowModel(
+        staff: makeStaff(),
+        dependencies: .init(
+            loadMenu: { ([category], [item]) },
+            loadDevices: { devices },
+            makeSubmissionService: { _ in service },
+            now: Date.init,
+            timeZone: { .current }
+        )
+    )
+
+    await model.load()
+
+    #expect(model.categories == [category])
+    #expect(model.items == [item])
+    #expect(model.devices == devices)
+    #expect(model.lastError == nil)
+}
+
+@MainActor @Test
+func loadFailureShowsExplicitError() async {
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in [makeAuthoritativeLine()] }, print: { _, _ in }
+    ))
+    let model = SalaFlowModel(
+        staff: makeStaff(),
+        dependencies: .init(
+            loadMenu: { throw SalaFlowStubError.database },
+            loadDevices: { [] },
+            makeSubmissionService: { _ in service },
+            now: Date.init,
+            timeZone: { .current }
+        )
+    )
+
+    await model.load()
+
+    #expect(model.lastError == "Dati sala non caricati: database unavailable")
+}
+
+@Test
+func appSubmissionGateTimesOutInsteadOfHanging() async {
+    let gate = SalaFlowGate()
+
+    await #expect(throws: SalaFlowGateError.timeout) {
+        try await gate.wait(timeout: .milliseconds(20))
+    }
+}
+
+@MainActor @Test
+func successfulLoadRetryClearsTheStaleFailure() async {
+    let category = MenuCategory(id: UUID(), name: "Pizze", sort: 0)
+    let menuItem = MenuItem(
+        id: UUID(), categoryId: category.id, name: "Margherita", priceCents: 800,
+        vatRate: 10, department: "pizzeria", variants: [], allergens: [],
+        soldOut: false, sort: 0
+    )
+    let sequence = SalaFlowLoadSequence(menu: ([category], [menuItem]))
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in [makeAuthoritativeLine()] }, print: { _, _ in }
+    ))
+    let model = SalaFlowModel(
+        staff: makeStaff(),
+        dependencies: .init(
+            loadMenu: { try await sequence.loadMenu() },
+            loadDevices: { [] },
+            makeSubmissionService: { _ in service },
+            now: Date.init,
+            timeZone: { .current }
+        )
+    )
+
+    await model.load()
+    #expect(model.lastError == "Dati sala non caricati: database unavailable")
+
+    await model.load()
+
+    #expect(model.categories == [category])
+    #expect(model.items == [menuItem])
+    #expect(model.lastError == nil)
+}
+
+@MainActor @Test
+func savedSubmissionWithPostSnapshotLinesStaysOnOrderAndExplainsRemainingDraft() async throws {
+    let draft = makeDraft()
+    let coffee = MenuItem(
+        id: UUID(), categoryId: UUID(), name: "Caffè", priceCents: 120,
+        vatRate: 10, department: "bar", variants: [], allergens: [],
+        soldOut: false, sort: 0
+    )
+    let entered = SalaFlowGate()
+    let release = SalaFlowGate()
+    let orderID = UUID()
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in
+            await entered.open()
+            try await release.wait()
+            return [makeAuthoritativeLine(orderID: orderID)]
+        },
+        print: { _, _ in }
+    ))
+    let model = makeModel(service: service)
+
+    let send = Task { @MainActor in
+        await model.send(draft: draft, table: makeTable())
+    }
+    try await entered.wait()
+    draft.add(coffee)
+    await release.open()
+    let saved = await send.value
+
+    #expect(saved)
+    #expect(draft.items.map(\.menuItemId) == [coffee.id])
+    #expect(model.lastMessage == "Comanda salvata. Restano righe da inviare.")
+    #expect(!SalaHomeNavigation.shouldDismissOrder(saved: saved, draftIsEmpty: draft.isEmpty))
+    #expect(SalaHomeNavigation.shouldDismissOrder(saved: saved, draftIsEmpty: true))
+}
+
+@Test
+func hhmmFormattingIsDeterministicForAnExplicitTimeZone() {
+    let date = Date(timeIntervalSince1970: 55_384)
+    let utc = TimeZone(secondsFromGMT: 0)!
+
+    #expect(SalaFlowModel.hhmm(date, timeZone: utc) == "15:23")
+}
+
+@MainActor @Test
+func failedPrintCanBeReprintedWithoutSendingTheOrderAgain() async throws {
+    let recorder = SalaFlowRecorder()
+    let shouldFailPrint = SalaFlowPrinterState()
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, lines in
+            await recorder.append("submit")
+            return lines.map {
+                OrderLine(id: UUID(), orderId: UUID(), menuItemId: $0.menuItemId,
+                          itemName: "Caffè", unitPriceCents: 150, department: "bar",
+                          quantity: $0.quantity, variants: [], note: nil,
+                          course: $0.course, status: .inviata, createdAt: Date())
+            }
+        },
+        print: { department, job in
+            if await shouldFailPrint.isFailing {
+                await recorder.append("print-fail:\(department)", job: job)
+                throw SalaFlowStubError.printer
+            }
+            await recorder.append("print-ok:\(department)", job: job)
+        }
+    ))
+    let model = makeModel(service: service)
+
+    let saved = await model.send(draft: makeDraft(), table: makeTable())
+    #expect(saved, "la comanda è a database anche se la carta non esce")
+    #expect(model.lastPrintFailures.count == 1)
+    #expect(model.lastError?.contains("stampa fallita") == true)
+
+    // Carta sostituita, il cameriere tocca "Ristampa".
+    await shouldFailPrint.stopFailing()
+    await model.reprintFailedTickets()
+
+    #expect(model.lastPrintFailures.isEmpty)
+    #expect(model.lastError == nil)
+    #expect(model.lastMessage == "Comanda ristampata.")
+    let events = await recorder.snapshot().events
+    #expect(events == ["submit", "print-fail:bar", "print-ok:bar"],
+            "la ristampa non deve reinviare la comanda")
+}
+
+private actor SalaFlowPrinterState {
+    private(set) var isFailing = true
+    func stopFailing() { isFailing = false }
+}

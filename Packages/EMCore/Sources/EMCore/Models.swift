@@ -31,6 +31,12 @@ public struct MenuCategory: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
     public let name: String
     public let sort: Int
+
+    public init(id: UUID, name: String, sort: Int) {
+        self.id = id
+        self.name = name
+        self.sort = sort
+    }
 }
 
 public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
@@ -45,9 +51,30 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
     public let soldOut: Bool
     public let sort: Int
 
-    public struct Variant: Codable, Sendable, Equatable {
+    public init(id: UUID, categoryId: UUID, name: String, priceCents: Int,
+                vatRate: Double, department: String, variants: [Variant],
+                allergens: [String], soldOut: Bool, sort: Int) {
+        self.id = id
+        self.categoryId = categoryId
+        self.name = name
+        self.priceCents = priceCents
+        self.vatRate = vatRate
+        self.department = department
+        self.variants = variants
+        self.allergens = allergens
+        self.soldOut = soldOut
+        self.sort = sort
+    }
+
+    public struct Variant: Codable, Sendable, Equatable, Hashable {
         public let name: String
         public let priceDeltaCents: Int
+
+        public init(name: String, priceDeltaCents: Int) {
+            self.name = name
+            self.priceDeltaCents = priceDeltaCents
+        }
+
         enum CodingKeys: String, CodingKey {
             case name
             case priceDeltaCents = "price_delta_cents"

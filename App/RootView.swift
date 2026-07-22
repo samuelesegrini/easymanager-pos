@@ -29,6 +29,12 @@ struct RootView: View {
                     .font(.largeTitle.bold())
                 Text("Operatore: \(staff.name)")
 
+                if station.role == .sala {
+                    NavigationLink("Apri sala") {
+                        SalaHomeView(client: model.client, staff: staff)
+                    }
+                }
+
                 if station.role == .admin {
                     NavigationLink("Hardware") {
                         HardwareAdminView(client: model.client)
