@@ -32,10 +32,18 @@
 - Create: `supabase/migrations/00003_orders.sql`
 - Modify: `supabase/seed.sql`
 - Modify: `scripts/check_db.sh`
+- Create: `scripts/check_orders_db.sh`
+- Create: `scripts/check_open_order_concurrency.sh`
+- Create: `scripts/check_order_line_lock.sh`
 
 **Interfaces:**
 - Produces: `rooms`, `tables`, `orders`, `order_lines`; `table_status`; `open_order(uuid,int,uuid) -> uuid`.
-- Guarantees: snapshot menù server-side, varianti validate, righe soltanto su ordini aperti, una comanda aperta per tavolo, update riga limitato a `status`.
+- Guarantees: snapshot menù server-side; il client inserisce soltanto
+  `menu_item_id`, `quantity`, `variants`, `note` e `course`; varianti validate;
+  righe soltanto su ordini aperti; una comanda aperta per tavolo anche sotto
+  concorrenza con lo stesso UUID restituito; update riga limitato a `status`;
+  anche il proprietario della tabella non può mutare i campi snapshot tramite
+  `UPDATE`.
 
 - [ ] **Step 1: Scrivi i controlli DB che falliscono**
 
@@ -173,9 +181,11 @@ alter table order_lines enable row level security;
 
 grant select on rooms, tables to authenticated;
 grant insert, update, delete on rooms, tables to authenticated;
-grant select, insert on orders to authenticated;
+grant select on orders to authenticated;
 grant update (status, closed_at) on orders to authenticated;
-grant select, insert on order_lines to authenticated;
+grant select on order_lines to authenticated;
+grant insert (order_id, menu_item_id, quantity, variants, note, course)
+  on order_lines to authenticated;
 grant update (status) on order_lines to authenticated;
 revoke truncate, trigger, references on rooms, tables, orders, order_lines
   from anon, authenticated;
@@ -189,8 +199,6 @@ create policy admin_write_rooms on rooms for all to authenticated
   using (station_role() = 'admin') with check (station_role() = 'admin');
 create policy admin_write_tables on tables for all to authenticated
   using (station_role() = 'admin') with check (station_role() = 'admin');
-create policy staff_insert_orders on orders for insert to authenticated
-  with check (station_role() in ('sala','cassa','admin'));
 create policy staff_update_orders on orders for update to authenticated
   using (station_role() in ('sala','cassa','admin'))
   with check (station_role() in ('sala','cassa','admin'));
@@ -209,11 +217,15 @@ left join orders o on o.table_id = t.id and o.status = 'aperto';
 grant select on table_status to authenticated;
 
 create or replace function open_order(p_table_id uuid, p_covers int, p_waiter_id uuid)
-returns uuid language plpgsql security invoker
+returns uuid language plpgsql security definer
 set search_path = public, pg_temp as $$
 declare
   result uuid;
 begin
+  if station_role() not in ('sala', 'cassa', 'admin') then
+    raise exception 'ruolo non autorizzato ad aprire comande' using errcode = '42501';
+  end if;
+
   insert into orders (table_id, covers, waiter_id)
   values (p_table_id, p_covers, p_waiter_id)
   on conflict (table_id)
@@ -244,7 +256,10 @@ declare
   delta_total bigint := 0;
   final_price bigint;
 begin
-  if not exists (select 1 from orders where id = new.order_id and status = 'aperto') then
+  perform 1 from orders
+    where id = new.order_id and status = 'aperto'
+    for update;
+  if not found then
     raise exception 'la comanda non e aperta' using errcode = '23514';
   end if;
 
@@ -266,8 +281,15 @@ begin
   end if;
 
   for selected in select value from jsonb_array_elements(new.variants) loop
-    if jsonb_typeof(selected) <> 'object'
-       or jsonb_typeof(selected->'price_delta_cents') <> 'number'
+    if jsonb_typeof(selected) <> 'object' then
+      raise exception 'variante malformata' using errcode = '23514';
+    end if;
+    if (select array_agg(key order by key)
+          from jsonb_object_keys(selected) key) is distinct from
+        array['name', 'price_delta_cents'] then
+      raise exception 'chiavi variante non valide' using errcode = '23514';
+    end if;
+    if jsonb_typeof(selected->'price_delta_cents') <> 'number'
        or coalesce(selected->>'name', '') = '' then
       raise exception 'variante malformata' using errcode = '23514';
     end if;
@@ -297,6 +319,24 @@ revoke execute on function snapshot_order_line() from public, anon, authenticate
 create trigger order_lines_snapshot_menu
   before insert on order_lines
   for each row execute function snapshot_order_line();
+
+create or replace function prevent_order_line_snapshot_change()
+returns trigger language plpgsql security invoker
+set search_path = public, pg_temp as $$
+begin
+  if old.item_name is distinct from new.item_name
+     or old.unit_price_cents is distinct from new.unit_price_cents
+     or old.department is distinct from new.department then
+    raise exception 'i campi snapshot non sono modificabili' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function prevent_order_line_snapshot_change()
+  from public, anon, authenticated;
+create trigger order_lines_prevent_snapshot_change
+  before update on order_lines
+  for each row execute function prevent_order_line_snapshot_change();
 
 alter publication supabase_realtime add table orders;
 alter publication supabase_realtime add table order_lines;
@@ -345,9 +385,13 @@ Run:
 cd /Users/zens/.codex/worktrees/plan-3-sala-comande/easymanager
 supabase db reset
 ./scripts/check_db.sh
+./scripts/check_orders_db.sh
+./scripts/check_open_order_concurrency.sh
+./scripts/check_order_line_lock.sh
 ```
 
-Expected: `DB OK`.
+Expected: `DB OK`, `ORDER DB OK`, `OPEN ORDER CONCURRENCY OK: <uuid>` e
+`ORDER LINE LOCK OK`.
 
 Poi verifica il vincolo unico:
 
@@ -364,7 +408,9 @@ Expected: la seconda insert fallisce con `orders_one_open_per_table`.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add supabase scripts/check_db.sh
+git add supabase scripts/check_db.sh scripts/check_orders_db.sh \
+  scripts/check_open_order_concurrency.sh scripts/check_order_line_lock.sh \
+  docs/superpowers/plans/2026-07-22-easymanager-plan-3-sala-comande.md
 git commit -m "feat(db): schema sala con snapshot economico server-side
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
