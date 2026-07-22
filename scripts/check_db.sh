@@ -51,9 +51,9 @@ assert f "anon NON esegue set_sold_out" \
   "select has_function_privilege('anon','set_sold_out(uuid,boolean)','execute')"
 assert f "authenticated NON legge staff.pin_hash" \
   "select has_column_privilege('authenticated','staff','pin_hash','select')"
-assert t "RLS attiva sulle quattro tabelle" \
+assert t "RLS attiva sulle cinque tabelle" \
   "select bool_and(relrowsecurity) from pg_class
      where relnamespace='public'::regnamespace
-       and relname in ('stations','staff','menu_categories','menu_items')"
+       and relname in ('stations','staff','menu_categories','menu_items','devices')"
 
 echo "DB OK"

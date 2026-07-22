@@ -83,3 +83,10 @@ func sampleReceipt() -> FiscalReceipt {
     try await rt.dailyClose()
     #expect(server.lastBody.contains("printZReport"))
 }
+
+@Test func malformedFiscalHostIsAnErrorInsteadOfACrash() async {
+    let rt = EpsonFiscalRegister(host: "bad host")
+    await #expect(throws: HardwareError.notReachable(host: "bad host")) {
+        _ = try await rt.receipt(sampleReceipt())
+    }
+}

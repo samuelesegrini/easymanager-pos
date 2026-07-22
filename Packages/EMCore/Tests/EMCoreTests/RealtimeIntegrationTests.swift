@@ -15,19 +15,16 @@ struct RealtimeIntegrationTests {
         let caffe = try #require(items.first)
 
         let observer = RealtimeObserver(client: client)
-        let stream = await observer.changes(table: "menu_items")
+        let stream = try await observer.changes(table: "menu_items")
 
-        // Genera un update dopo l'iscrizione.
-        Task {
-            try? await Task.sleep(for: .seconds(1))
-            struct P: Encodable { let p_item_id: UUID; let p_flag: Bool }
-            _ = try? await client.rpc("set_sold_out",
-                params: P(p_item_id: caffe.id, p_flag: !caffe.soldOut)).execute()
-        }
+        // `changes` ritorna solo dopo la subscribe: l'update non può più
+        // perdersi durante il cold start del servizio Realtime.
+        struct P: Encodable { let p_item_id: UUID; let p_flag: Bool }
+        _ = try await client.rpc("set_sold_out",
+            params: P(p_item_id: caffe.id, p_flag: !caffe.soldOut)).execute()
 
-        // L'attesa è a tempo: se il servizio Realtime non è ancora pronto (tipico
-        // subito dopo `supabase start` o un riavvio del container) l'evento non
-        // arriva mai, e un test che si impicca è peggio di un test che fallisce.
+        // L'attesa resta a tempo: anche dopo una subscribe riuscita, una
+        // regressione nel flusso eventi non deve lasciare il test appeso.
         let received = await withTaskGroup(of: Bool.self) { group in
             group.addTask {
                 for await change in stream {
@@ -44,6 +41,8 @@ struct RealtimeIntegrationTests {
             return first
         }
         #expect(received, "Nessun update ricevuto entro 20s: il servizio Realtime è pronto?")
+        _ = try await client.rpc("set_sold_out",
+            params: P(p_item_id: caffe.id, p_flag: caffe.soldOut)).execute()
         await observer.stop()
     }
 }

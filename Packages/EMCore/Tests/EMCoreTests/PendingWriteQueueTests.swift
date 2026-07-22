@@ -61,3 +61,15 @@ func makeWrite(_ kind: String) -> PendingWrite {
     await q2.flush()
     #expect(await sender.sent.map(\.kind) == ["sopravvive"])
 }
+
+@Test func reportsCorruptedQueueInsteadOfSilentlyDroppingIt() async throws {
+    let file = tempFile()
+    let corrupted = Data("not-json".utf8)
+    try corrupted.write(to: file)
+
+    let q = PendingWriteQueue(sender: FakeSender(failing: false), fileURL: file)
+
+    #expect(await q.pendingCount == 0)
+    #expect(await q.lastPersistError != nil)
+    #expect(try Data(contentsOf: file) == corrupted)
+}

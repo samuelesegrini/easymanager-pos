@@ -8,16 +8,20 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
 
     /// Formato da mostrare in sala e da stampare: virgola decimale.
     public func formatted() -> String {
-        let sign = cents < 0 ? "-" : ""
-        let value = Swift.abs(cents)
-        return "\(sign)\(value / 100),\(String(format: "%02d", value % 100))"
+        rendered(decimalSeparator: ",")
     }
 
     /// Formato richiesto dai protocolli Epson: punto decimale.
     public var xmlValue: String {
+        rendered(decimalSeparator: ".")
+    }
+
+    private func rendered(decimalSeparator: Character) -> String {
         let sign = cents < 0 ? "-" : ""
-        let value = Swift.abs(cents)
-        return "\(sign)\(value / 100).\(String(format: "%02d", value % 100))"
+        let value = cents.magnitude
+        let fractional = String(value % 100)
+        let paddedFractional = fractional.count == 1 ? "0\(fractional)" : fractional
+        return "\(sign)\(value / 100)\(decimalSeparator)\(paddedFractional)"
     }
 
     public static func + (a: Money, b: Money) -> Money { Money(cents: a.cents + b.cents) }

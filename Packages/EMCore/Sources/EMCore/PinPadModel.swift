@@ -13,7 +13,7 @@ public final class PinPadModel {
     }
 
     public func tap(_ digit: Int) {
-        guard digits.count < length else { return }
+        guard (0...9).contains(digit), digits.count < length else { return }
         digits.append(digit)
     }
 
