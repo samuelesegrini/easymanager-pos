@@ -30,17 +30,34 @@ insert into staff (name, pin_hash, permissions) values
 
 insert into menu_categories (name, sort) values ('Antipasti', 0), ('Pizze', 1), ('Bar', 2);
 
-insert into menu_items (category_id, name, price_cents, vat_rate, department, sort)
-select c.id, i.name, i.price, 10.00, i.dept, i.sort
+insert into menu_items
+  (category_id, name, price_cents, vat_rate, department, variants, sort)
+select c.id, i.name, i.price, 10.00, i.dept, i.variants::jsonb, i.sort
 from menu_categories c
 join (values
-  ('Antipasti','Bruschetta', 650, 'cucina', 0),
-  ('Antipasti','Tagliere',  1400, 'cucina', 1),
-  ('Pizze','Margherita',     800, 'pizzeria', 0),
-  ('Pizze','Diavola',       1000, 'pizzeria', 1),
-  ('Bar','Caffè',            120, 'bar', 0),
-  ('Bar','Spritz',           700, 'bar', 1)
-) as i(cat, name, price, dept, sort) on i.cat = c.name;
+  ('Antipasti','Bruschetta', 650, 'cucina',   '[]', 0),
+  ('Antipasti','Tagliere',  1400, 'cucina',   '[]', 1),
+  ('Pizze','Margherita',     800, 'pizzeria',
+    '[{"name":"Bufala","price_delta_cents":250},{"name":"Senza basilico","price_delta_cents":0}]', 0),
+  ('Pizze','Diavola',       1000, 'pizzeria',
+    '[{"name":"Poco piccante","price_delta_cents":0}]', 1),
+  ('Bar','Caffè',            120, 'bar',       '[]', 0),
+  ('Bar','Spritz',           700, 'bar',       '[]', 1)
+) as i(cat, name, price, dept, variants, sort) on i.cat = c.name;
+
+insert into rooms (name, sort) values ('Sala', 0), ('Dehors', 1);
+
+insert into tables (room_id, name, seats, pos_x, pos_y, shape)
+select r.id, t.name, t.seats, t.x, t.y, t.shape
+from rooms r
+join (values
+  ('Sala','1',  4,  50.0,  50.0, 'square'),
+  ('Sala','2',  2, 160.0,  50.0, 'round'),
+  ('Sala','3',  6,  50.0, 170.0, 'rect'),
+  ('Sala','4',  4, 160.0, 170.0, 'square'),
+  ('Dehors','D1', 2,  50.0,  50.0, 'round'),
+  ('Dehors','D2', 4, 160.0,  50.0, 'square')
+) as t(room, name, seats, x, y, shape) on t.room = r.name;
 
 insert into devices (name, kind, driver, host, department) values
   ('Stampante cucina',   'receipt_printer', 'epson_epos',   '192.168.1.51', 'cucina'),
