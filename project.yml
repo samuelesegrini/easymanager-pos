@@ -10,6 +10,10 @@ packages:
     path: Packages/EMHardwareKit
   EMEpsonEPOS:
     path: Packages/EMEpsonEPOS
+  FloorPlanManager:
+    path: Packages/FloorPlanManager
+  OrderTaking:
+    path: Packages/OrderTaking
 targets:
   EasyManager:
     type: application
@@ -21,6 +25,8 @@ targets:
       - package: EMDesignSystem
       - package: EMHardwareKit
       - package: EMEpsonEPOS
+      - package: FloorPlanManager
+      - package: OrderTaking
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -29,3 +35,14 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.easymanager.app
+  EasyManagerTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [AppTests]
+    dependencies:
+      - target: EasyManager
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES

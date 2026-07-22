@@ -16,6 +16,11 @@ xcodebuild -project EasyManager.xcodeproj -scheme EasyManager \
 if [ "${EM_IT:-0}" = "1" ]; then
   echo "== DB check =="
   ./scripts/check_db.sh
+  echo "== Order DB harnesses =="
+  ./scripts/check_orders_db.sh
+  ./scripts/check_open_order_concurrency.sh
+  ./scripts/check_order_line_lock.sh
+  ./scripts/check_order_harness_cleanup.sh
   echo "== Integration tests =="
   (cd Packages/EMCore && EM_IT=1 swift test)
 fi

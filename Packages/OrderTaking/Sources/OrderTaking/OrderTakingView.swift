@@ -1,0 +1,390 @@
+import SwiftUI
+import EMCore
+import EMDesignSystem
+import EMHardwareKit
+
+enum OrderTakingViewState {
+    static let sendingAnnouncement = "Invio comanda in corso"
+
+    /// Il cameriere deve sapere che il prossimo tasto rispedisce l'invio
+    /// rimasto in sospeso, non quello che ha davanti adesso.
+    static func pendingSubmissionNotice(_ quantity: Int) -> String {
+        "Invio in sospeso: \(quantity) "
+            + (quantity == 1 ? "riga già partita" : "righe già partite")
+            + " in attesa di conferma. Il prossimo invio rispedisce quelle."
+    }
+
+    static func allowsDraftInteraction(isSending: Bool) -> Bool {
+        !isSending
+    }
+
+    static func reconciledCategorySelection(
+        _ currentSelection: UUID?, categories: [MenuCategory]
+    ) -> UUID? {
+        guard let first = categories.first else { return nil }
+        guard let currentSelection,
+              categories.contains(where: { $0.id == currentSelection }) else {
+            return first.id
+        }
+        return currentSelection
+    }
+
+    static func setting(
+        _ variant: MenuItem.Variant, selected: Bool, in selection: Set<MenuItem.Variant>
+    ) -> Set<MenuItem.Variant> {
+        var updated = selection
+        if selected {
+            updated.insert(variant)
+        } else {
+            updated.remove(variant)
+        }
+        return updated
+    }
+
+    static func formattedVariantDelta(_ priceDeltaCents: Int) -> String {
+        let formatted = Money(cents: priceDeltaCents).formatted()
+        return priceDeltaCents > 0 ? "+\(formatted)" : formatted
+    }
+}
+
+public struct OrderTakingView: View {
+    let tableId: UUID
+    let tableName: String
+    let categories: [MenuCategory]
+    let items: [MenuItem]
+    let draft: OrderDraft
+    let isSending: Bool
+    let onSend: () -> Void
+
+    @State private var selectedCategoryID: UUID?
+    @State private var configuringItem: MenuItem?
+    @State private var isShowingDraftSummary = false
+    @State private var rejectedLineWarning: String?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    public init(tableId: UUID, tableName: String,
+                categories: [MenuCategory], items: [MenuItem],
+                draft: OrderDraft, isSending: Bool,
+                onSend: @escaping () -> Void) {
+        self.tableId = tableId
+        self.tableName = tableName
+        self.categories = categories
+        self.items = items
+        self.draft = draft
+        self.isSending = isSending
+        self.onSend = onSend
+    }
+
+    private var pendingQuantity: Int {
+        draft.pendingSubmissionQuantity(for: tableId)
+    }
+
+    public var body: some View {
+        Group {
+            if horizontalSizeClass == .compact {
+                compactLayout
+            } else {
+                regularLayout
+            }
+        }
+        .navigationTitle("Tavolo \(tableName)")
+        .navigationBarBackButtonHidden(isSending)
+        .interactiveDismissDisabled(isSending)
+        .onAppear { reconcileCategorySelection(for: categories) }
+        .onChange(of: categories) { _, categories in
+            reconcileCategorySelection(for: categories)
+        }
+        .sheet(isPresented: $isShowingDraftSummary) {
+            NavigationStack {
+                summaryContent
+                    .navigationTitle("Comanda")
+            }
+            .interactiveDismissDisabled(isSending)
+        }
+        .sheet(item: $configuringItem) { item in
+            DishConfigurationView(item: item, isSending: isSending) {
+                quantity, variants, note, course in
+                let added = draft.add(item, quantity: quantity, variants: variants,
+                                      note: note, course: course)
+                rejectedLineWarning = added
+                    ? nil
+                    : "\(item.name) non aggiunto: quantità o prezzo non validi."
+            }
+        }
+    }
+
+    private var regularLayout: some View {
+        HStack(spacing: 0) {
+            categoryColumn
+            Divider()
+            dishGrid
+            Divider()
+            summaryColumn.frame(width: 320)
+        }
+    }
+
+    private var compactLayout: some View {
+        VStack(spacing: 0) {
+            compactCategoryPicker
+            Divider()
+            dishGrid
+        }
+        .safeAreaInset(edge: .bottom) {
+            compactDraftSummaryButton
+        }
+    }
+
+    private var categoryColumn: some View {
+        List(categories, selection: $selectedCategoryID) { category in
+            Text(category.name).font(.title3).tag(category.id)
+        }
+        .frame(width: 200)
+    }
+
+    private var compactCategoryPicker: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(categories) { category in
+                    Button(category.name) { selectedCategoryID = category.id }
+                        .buttonStyle(.bordered)
+                        .tint(selectedCategoryID == category.id ? .accentColor : .secondary)
+                        .accessibilityAddTraits(
+                            selectedCategoryID == category.id ? .isSelected : []
+                        )
+                }
+            }
+            .padding()
+        }
+    }
+
+    private var dishGrid: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)],
+                      spacing: 12) {
+                ForEach(items.filter { $0.categoryId == selectedCategoryID }) { item in
+                    Button { configuringItem = item } label: {
+                        VStack(spacing: 4) {
+                            Text(item.name).font(.headline).multilineTextAlignment(.center)
+                            Text(Money(cents: item.priceCents).formatted()).font(.caption)
+                            if !item.variants.isEmpty {
+                                Text("\(item.variants.count) varianti")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            if !item.allergens.isEmpty {
+                                Text(item.allergens.joined(separator: " · "))
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 90)
+                        .background(Color.secondary.opacity(item.soldOut ? 0.05 : 0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: EMTheme.cornerRadius))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(item.soldOut || isSending)
+                    .opacity(item.soldOut ? 0.4 : 1)
+                }
+            }
+            .padding()
+        }
+    }
+
+    private var summaryColumn: some View {
+        summaryContent
+    }
+
+    private var summaryContent: some View {
+        VStack(spacing: 0) {
+            List {
+                ForEach(draft.items) { line in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Button { draft.changeQuantity(line.id, to: line.quantity - 1) } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .disabled(!OrderTakingViewState.allowsDraftInteraction(
+                                isSending: isSending
+                            ))
+                            Text("\(line.quantity) × \(line.name)")
+                            Button { draft.changeQuantity(line.id, to: line.quantity + 1) } label: {
+                                Image(systemName: "plus.circle")
+                            }
+                            .disabled(
+                                line.quantity >= 99
+                                    || !OrderTakingViewState.allowsDraftInteraction(
+                                        isSending: isSending
+                                    )
+                            )
+                            Spacer()
+                            Text(line.total.formatted())
+                        }
+                        ForEach(line.variants, id: \.self) { variant in
+                            Text("  \(variant.name)")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        if let note = line.note {
+                            Text("  \(note)").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Text("portata \(line.course)")
+                            .font(.caption2).foregroundStyle(.tertiary)
+                    }
+                    .swipeActions {
+                        Button("Togli", role: .destructive) { draft.remove(line.id) }
+                            .disabled(!OrderTakingViewState.allowsDraftInteraction(
+                                isSending: isSending
+                            ))
+                    }
+                }
+            }
+
+            HStack {
+                Text("Totale").font(.headline)
+                Spacer()
+                Text(draft.total.formatted()).font(.headline)
+            }
+            .padding(.horizontal)
+
+            if let rejectedLineWarning {
+                Text(rejectedLineWarning)
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal)
+            }
+
+            if pendingQuantity > 0 {
+                Text(OrderTakingViewState.pendingSubmissionNotice(pendingQuantity))
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal)
+                    .accessibilityIdentifier("pendingSubmissionNotice")
+            }
+
+            if isSending {
+                ProgressView(OrderTakingViewState.sendingAnnouncement).padding()
+            } else {
+                EMButton(pendingQuantity > 0 ? "Reinvia comanda" : "Invia comanda",
+                         action: onSend)
+                    .disabled(!draft.hasSomethingToSend(for: tableId))
+                    .padding()
+            }
+        }
+    }
+
+    private var compactDraftSummaryButton: some View {
+        Button { isShowingDraftSummary = true } label: {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text("Comanda")
+                    Text("\(draft.items.count) righe")
+                        .font(.caption)
+                }
+                Spacer()
+                if isSending {
+                    ProgressView()
+                    Text(OrderTakingViewState.sendingAnnouncement)
+                        .font(.caption)
+                } else {
+                    Text(draft.total.formatted()).font(.headline)
+                }
+                Image(systemName: "cart")
+            }
+            .padding()
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(!OrderTakingViewState.allowsDraftInteraction(isSending: isSending))
+        .padding([.horizontal, .top])
+        .accessibilityLabel(
+            isSending ? OrderTakingViewState.sendingAnnouncement : "Apri comanda"
+        )
+        .accessibilityValue(
+            isSending
+                ? OrderTakingViewState.sendingAnnouncement
+                : "\(draft.items.count) righe, totale \(draft.total.formatted())"
+        )
+    }
+
+    private func reconcileCategorySelection(for categories: [MenuCategory]) {
+        selectedCategoryID = OrderTakingViewState.reconciledCategorySelection(
+            selectedCategoryID, categories: categories
+        )
+    }
+}
+
+private struct DishConfigurationView: View {
+    let item: MenuItem
+    let isSending: Bool
+    let onAdd: (Int, [MenuItem.Variant], String?, Int) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var quantity = 1
+    @State private var selectedVariants: Set<MenuItem.Variant> = []
+    @State private var note = ""
+    @State private var course = 1
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Quantità") {
+                    Stepper("\(quantity)", value: $quantity, in: 1...99)
+                }
+                if !item.variants.isEmpty {
+                    Section("Varianti") {
+                        ForEach(item.variants, id: \.self) { variant in
+                            Toggle(isOn: Binding(
+                                get: { selectedVariants.contains(variant) },
+                                set: { selected in
+                                    selectedVariants = OrderTakingViewState.setting(
+                                        variant, selected: selected, in: selectedVariants
+                                    )
+                                }
+                            )) {
+                                HStack {
+                                    Text(variant.name)
+                                    Spacer()
+                                    Text(OrderTakingViewState.formattedVariantDelta(
+                                        variant.priceDeltaCents
+                                    ))
+                                    .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                Section("Portata") {
+                    Picker("Portata", selection: $course) {
+                        Text("1ª").tag(1)
+                        Text("2ª").tag(2)
+                        Text("Dessert").tag(3)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Section("Nota") {
+                    TextField("Es. ben cotta", text: $note, axis: .vertical)
+                }
+            }
+            .disabled(!OrderTakingViewState.allowsDraftInteraction(isSending: isSending))
+            .navigationTitle(item.name)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annulla") { dismiss() }
+                        .disabled(!OrderTakingViewState.allowsDraftInteraction(
+                            isSending: isSending
+                        ))
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Aggiungi") {
+                        let variants = item.variants.filter {
+                            selectedVariants.contains($0)
+                        }
+                        onAdd(quantity, variants, note, course)
+                        dismiss()
+                    }
+                    .disabled(!OrderTakingViewState.allowsDraftInteraction(
+                        isSending: isSending
+                    ))
+                }
+            }
+        }
+        .interactiveDismissDisabled(isSending)
+        .presentationDetents([.medium, .large])
+    }
+}
