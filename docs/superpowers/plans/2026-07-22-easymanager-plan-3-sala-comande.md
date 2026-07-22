@@ -47,6 +47,7 @@
   unico RPC transazionale, senza `INSERT` diretto su `orders`,
   `order_submissions` o `order_lines`; retry dello stesso UUID restituisce le
   stesse righe autorevoli senza duplicarle; varianti validate;
+  batch SQL `NULL` o vuoti rifiutati prima di aprire ordini o consumare UUID;
   righe soltanto su ordini aperti; una comanda aperta per tavolo anche sotto
   concorrenza con lo stesso UUID restituito; update riga limitato a `status`;
   anche il proprietario della tabella non può mutare i campi snapshot tramite
@@ -370,7 +371,9 @@ begin
   if p_submission_id is null or p_table_id is null or p_covers <= 0 then
     raise exception 'parametri submission non validi' using errcode = '23514';
   end if;
-  if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then
+  if p_lines is null
+     or jsonb_typeof(p_lines) <> 'array'
+     or jsonb_array_length(p_lines) = 0 then
     raise exception 'la submission deve contenere righe' using errcode = '23514';
   end if;
 

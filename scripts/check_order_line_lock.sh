@@ -79,13 +79,23 @@ docker exec -i "$CONTAINER" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres -
 line_pid=$!
 
 for _ in $(seq 1 40); do
-  if [ "$(db_query "select count(*) from pg_stat_activity where application_name = 'task1_order_line_lock' and state = 'active' and query like '%pg_sleep%'")" = "1" ]; then
+  if [ "$(db_query "
+    select count(*) from pg_stat_activity
+    where application_name = 'task1_order_line_lock'
+      and state = 'active'
+      and wait_event_type = 'Timeout'
+      and wait_event = 'PgSleep'")" = "1" ]; then
     break
   fi
   sleep 0.05
 done
 
-if [ "$(db_query "select count(*) from pg_stat_activity where application_name = 'task1_order_line_lock' and state = 'active' and query like '%pg_sleep%'")" != "1" ]; then
+if [ "$(db_query "
+  select count(*) from pg_stat_activity
+  where application_name = 'task1_order_line_lock'
+    and state = 'active'
+    and wait_event_type = 'Timeout'
+    and wait_event = 'PgSleep'")" != "1" ]; then
   echo "FAIL: l'inserimento riga non ha acquisito il lock." >&2
   wait "$line_pid" || true
   exit 1

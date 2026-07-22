@@ -273,4 +273,105 @@ end
 \$\$;
 rollback;"
 
+assert_sql_succeeds "batch SQL NULL non consuma identita o apre ordini" "
+begin;
+select set_config('plan3.null_submission_id', gen_random_uuid()::text, true);
+select set_config(
+  'plan3.null_table_id', (select id::text from tables where name = '4'), true
+);
+select set_config(
+  'plan3.null_staff_id', (select id::text from staff where name = 'Mario'), true
+);
+select set_config(
+  'plan3.null_item_id', (select id::text from menu_items where name = 'Bruschetta'), true
+);
+do \$\$
+begin
+  if exists (
+    select 1 from orders
+    where table_id = current_setting('plan3.null_table_id')::uuid
+      and status = 'aperto'
+  ) then
+    raise exception 'fixture tavolo 4 gia occupata';
+  end if;
+end
+\$\$;
+
+select set_config('request.jwt.claims',
+  '{\"app_metadata\":{\"station_role\":\"sala\"}}', true);
+set local role authenticated;
+do \$\$
+begin
+  begin
+    perform submit_order(
+      current_setting('plan3.null_submission_id')::uuid,
+      current_setting('plan3.null_table_id')::uuid,
+      2,
+      current_setting('plan3.null_staff_id')::uuid,
+      null
+    );
+    raise exception 'batch SQL NULL accettato';
+  exception when check_violation then null;
+  end;
+end
+\$\$;
+
+reset role;
+do \$\$
+begin
+  if exists (
+    select 1 from orders
+    where table_id = current_setting('plan3.null_table_id')::uuid
+      and status = 'aperto'
+  ) then
+    raise exception 'batch SQL NULL ha aperto un ordine';
+  end if;
+  if exists (
+    select 1 from order_submissions
+    where id = current_setting('plan3.null_submission_id')::uuid
+  ) then
+    raise exception 'batch SQL NULL ha consumato la submission';
+  end if;
+end
+\$\$;
+
+set local role authenticated;
+do \$\$
+declare
+  v_count int;
+begin
+  select count(*) into v_count
+  from submit_order(
+    current_setting('plan3.null_submission_id')::uuid,
+    current_setting('plan3.null_table_id')::uuid,
+    2,
+    current_setting('plan3.null_staff_id')::uuid,
+    jsonb_build_array(jsonb_build_object(
+      'menu_item_id', current_setting('plan3.null_item_id')::uuid,
+      'quantity', 1,
+      'variants', '[]'::jsonb,
+      'course', 1
+    ))
+  );
+  if v_count <> 1 then
+    raise exception 'retry valido dopo SQL NULL non riuscito';
+  end if;
+end
+\$\$;
+
+reset role;
+do \$\$
+begin
+  if (select count(*) from order_submissions
+      where id = current_setting('plan3.null_submission_id')::uuid) <> 1 then
+    raise exception 'retry valido non ha creato la submission';
+  end if;
+  if (select count(*) from order_lines
+      where submission_id = current_setting('plan3.null_submission_id')::uuid) <> 1 then
+    raise exception 'retry valido non ha creato la riga';
+  end if;
+end
+\$\$;
+rollback;"
+
 echo "ORDER DB OK"

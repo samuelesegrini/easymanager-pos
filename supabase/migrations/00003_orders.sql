@@ -246,7 +246,9 @@ begin
   if p_covers <= 0 then
     raise exception 'coperti non validi' using errcode = '23514';
   end if;
-  if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then
+  if p_lines is null
+     or jsonb_typeof(p_lines) <> 'array'
+     or jsonb_array_length(p_lines) = 0 then
     raise exception 'la submission deve contenere righe' using errcode = '23514';
   end if;
 
