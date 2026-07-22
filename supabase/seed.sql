@@ -41,3 +41,9 @@ join (values
   ('Bar','Caffè',            120, 'bar', 0),
   ('Bar','Spritz',           700, 'bar', 1)
 ) as i(cat, name, price, dept, sort) on i.cat = c.name;
+
+insert into devices (name, kind, driver, host, department) values
+  ('Stampante cucina',   'receipt_printer', 'epson_epos',   '192.168.1.51', 'cucina'),
+  ('Stampante pizzeria', 'receipt_printer', 'epson_epos',   '192.168.1.52', 'pizzeria'),
+  ('Stampante bar',      'receipt_printer', 'epson_epos',   '192.168.1.53', 'bar'),
+  ('Cassa fiscale',      'fiscal_register', 'epson_fiscal', '192.168.1.50', null);

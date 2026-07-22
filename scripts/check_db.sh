@@ -34,6 +34,9 @@ assert() {
 assert 4 "stations seeded"    "select count(*) from stations"
 assert 3 "staff seeded"       "select count(*) from staff"
 assert 6 "menu_items seeded"  "select count(*) from menu_items"
+assert 4 "devices seeded"     "select count(*) from devices"
+assert 1 "un solo registratore fiscale attivo" \
+  "select count(*) from devices where kind='fiscal_register' and active"
 
 # --- verify_pin: crypt() risolvibile dopo il ritorno di pgcrypto in extensions
 assert t "verify_pin PIN corretto" "select verify_pin(id, '1111') from staff where name='Mario'"
