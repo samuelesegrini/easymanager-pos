@@ -429,3 +429,43 @@ func databaseFailurePreservesEditsAndRetriesTheSameSubmissionIdentity() async th
     #expect(outcome.printFailures.map(\.department) == ["pizzeria"])
     #expect(draft.isEmpty)
 }
+
+// `confirmation` è lo strumento di Swift Testing per gli eventi async: invece di
+// contare a mano in un attore, dichiara quante volte un callback deve scattare.
+@MainActor @Test func printsExactlyOncePerDepartmentOnTheHappyPath() async throws {
+    let draft = OrderDraft()
+    draft.add(item("Margherita", 800, "pizzeria"))
+    draft.add(item("Caffè", 120, "bar"))
+    let orderID = UUID()
+
+    try await confirmation("una comanda per reparto", expectedCount: 2) { printed in
+        let service = OrderSubmissionService(dependencies: .init(
+            submit: { _, _, _, _, _ in mixedDepartmentLines(orderID: orderID) },
+            print: { _, _ in printed() }
+        ))
+        let outcome = try await service.send(
+            draft: draft, tableId: UUID(), tableName: "1", covers: 2,
+            waiterId: nil, waiterName: "Mario", time: "20:14"
+        )
+        #expect(outcome.printFailures.isEmpty)
+        #expect(draft.isEmpty)
+    }
+}
+
+@MainActor @Test func reprintReturnsOnlyTheDepartmentsThatFailAgain() async {
+    let job = PrintJob(title: "TAVOLO 5", lines: [.init(text: "Diavola", quantity: 1)])
+    let failures = ["pizzeria", "bar"].map {
+        OrderPrintFailure(department: $0, message: "carta finita", job: job)
+    }
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in [] },
+        print: { department, _ in
+            if department == "bar" { throw HardwareError.paperOut }  // il bar è ancora senza carta
+        }
+    ))
+
+    let stillFailing = await service.reprint(failures)
+
+    #expect(stillFailing.map(\.department) == ["bar"])
+    #expect(stillFailing.first?.message == HardwareError.paperOut.displayMessage)
+}
