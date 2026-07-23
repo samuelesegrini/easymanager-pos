@@ -73,7 +73,9 @@ public struct OrderRepository: Sendable {
     }
 
     public func lines(orderId: UUID) async throws -> [OrderLine] {
-        try await client.from("order_lines").select()
+        let state = signposter.beginInterval("load order lines", id: signposter.makeSignpostID())
+        defer { signposter.endInterval("load order lines", state) }
+        return try await client.from("order_lines").select()
             .eq("order_id", value: orderId)
             .order("course").order("created_at").execute().value
     }

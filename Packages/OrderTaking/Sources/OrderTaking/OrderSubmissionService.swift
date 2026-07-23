@@ -1,6 +1,18 @@
 import Foundation
 import EMCore
 import EMHardwareKit
+import os
+
+/// Segnaposti per il Time Profiler: marcano gli intervalli dell'invio comanda
+/// così in Instruments (Points of Interest) si vede se il tempo se ne va in rete
+/// o in stampa, e si possono confrontare due run con Run Comparison.
+private let signposter = OSSignposter(subsystem: "com.easymanager.ordertaking",
+                                      category: .pointsOfInterest)
+
+/// Log strutturato dell'invio comanda: cattura le uscite che altrimenti sono
+/// mute (persistenza fallita, stampa fallita). Categoria "orders" filtrabile
+/// nella console; tavolo/reparto/ordine in chiaro, niente nomi di persona.
+private let logger = Logger(subsystem: "com.easymanager.ordertaking", category: "orders")
 
 public enum OrderSubmissionError: Error, Sendable, Equatable {
     case inProgress
@@ -67,9 +79,14 @@ public struct OrderSubmissionService: Sendable {
     public func send(draft: OrderDraft, tableId: UUID, tableName: String,
                      covers: Int, waiterId: UUID?, waiterName: String,
                      time: String) async throws -> OrderSubmissionOutcome {
+        // L'operazione che il cameriere aspetta: end-to-end, chiusa su ogni uscita.
+        let sending = signposter.beginInterval("send order", id: signposter.makeSignpostID())
+        defer { signposter.endInterval("send order", sending) }
+
         let batch = try draft.beginSubmission(tableId: tableId)
         let authoritativeLines: [OrderLine]
         let orderId: UUID
+        let persisting = signposter.beginInterval("persist order", id: signposter.makeSignpostID())
         do {
             authoritativeLines = try await dependencies.submit(
                 batch.id, tableId, covers, waiterId, batch.newLines
@@ -79,9 +96,12 @@ public struct OrderSubmissionService: Sendable {
             }
             orderId = authoritativeOrderId
         } catch {
+            signposter.endInterval("persist order", persisting)
+            logger.error("invio comanda fallito tavolo=\(tableName, privacy: .public): \(String(describing: error), privacy: .public)")
             draft.cancelSubmission(batch)
             throw error
         }
+        signposter.endInterval("persist order", persisting)
 
         let jobs = OrderPrintBuilder.jobs(tableName: tableName, waiter: waiterName,
                                           time: time, lines: authoritativeLines)
@@ -90,8 +110,9 @@ public struct OrderSubmissionService: Sendable {
         let ordered = jobs.keys.sorted().compactMap { department in
             jobs[department].map { (department, $0) }
         }
-        return OrderSubmissionOutcome(orderId: orderId,
-                                      printFailures: await print(ordered))
+        let failures = await print(ordered)
+        logger.notice("comanda inviata tavolo=\(tableName, privacy: .public) ordine=\(orderId.uuidString, privacy: .public) reparti=\(ordered.count) falliti=\(failures.count)")
+        return OrderSubmissionOutcome(orderId: orderId, printFailures: failures)
     }
 
     /// Riprova solo le stampe fallite. La comanda è già a database: qui si
@@ -101,14 +122,20 @@ public struct OrderSubmissionService: Sendable {
     }
 
     private func print(_ jobs: [(String, PrintJob)]) async -> [OrderPrintFailure] {
+        // Copre sia la stampa dell'invio sia la ristampa: la carta è I/O hardware,
+        // spesso il pezzo più lento della comanda.
+        let printing = signposter.beginInterval("print jobs", id: signposter.makeSignpostID())
+        defer { signposter.endInterval("print jobs", printing) }
         var failures: [OrderPrintFailure] = []
         for (department, job) in jobs {
             do {
                 try await dependencies.print(department, job)
             } catch let error as HardwareError {
+                logger.error("stampa fallita reparto=\(department, privacy: .public): \(error.displayMessage, privacy: .public)")
                 failures.append(.init(department: department,
                                       message: error.displayMessage, job: job))
             } catch {
+                logger.error("stampa fallita reparto=\(department, privacy: .public): \(String(describing: error), privacy: .public)")
                 failures.append(.init(department: department,
                                       message: error.localizedDescription, job: job))
             }

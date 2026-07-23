@@ -24,6 +24,23 @@ import EMHardwareKit
     }
 }
 
+@Test(arguments: ["DeviceNotFound", "EPTR_AUTOMATICAL"])
+func mapsBusyDeviceCodesToDeviceBusy(_ code: String) {
+    #expect(throws: HardwareError.deviceBusy) {
+        try EPOSResponse.check(#"<response success="false" code="\#(code)" status="0"/>"#)
+    }
+}
+
+@Test func failureWithoutACodeIsStillRejectedNotIgnored() {
+    // Senza codice non si tace: si segnala comunque il rifiuto, con un codice leggibile.
+    #expect {
+        try EPOSResponse.check(#"<response success="false" code="" status="0"/>"#)
+    } throws: { error in
+        guard case let HardwareError.rejected(code, _) = error else { return false }
+        return code == "sconosciuto"
+    }
+}
+
 @Test func garbageResponseIsReportedNotSwallowed() {
     #expect(throws: HardwareError.self) { try EPOSResponse.check("non e' xml") }
 }

@@ -27,6 +27,13 @@ public actor RealtimeObserver {
     public init(client: SupabaseClient) { self.client = client }
 
     public func changes(table: String) async throws -> AsyncStream<TableChange> {
+        // Il cold start del servizio Realtime può pesare: qui si misura, per
+        // tabella (più istanze si iscrivono in parallelo, da qui l'id fresco).
+        let subscribing = signposter.beginInterval("realtime subscribe",
+                                                   id: signposter.makeSignpostID(),
+                                                   "table \(table)")
+        defer { signposter.endInterval("realtime subscribe", subscribing) }
+
         // Una sola channel per istanza: senza questo, una seconda chiamata
         // lascerebbe la precedente iscritta sul server e il suo task appeso.
         await stop()
@@ -43,11 +50,13 @@ public actor RealtimeObserver {
         do {
             try await channel.subscribeWithError()
         } catch {
+            logger.error("realtime subscribe fallito tabella=\(table, privacy: .public): \(String(describing: error), privacy: .public)")
             continuation.finish()
             await client.removeChannel(channel)
             self.channel = nil
             throw error
         }
+        logger.debug("realtime iscritto tabella=\(table, privacy: .public)")
 
         listenTask = Task {
             for await action in actions {

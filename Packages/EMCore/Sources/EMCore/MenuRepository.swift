@@ -6,12 +6,16 @@ public struct MenuRepository: Sendable {
     public init(client: SupabaseClient) { self.client = client }
 
     public func categories() async throws -> [MenuCategory] {
-        try await client.from("menu_categories").select()
+        let state = signposter.beginInterval("load menu categories", id: signposter.makeSignpostID())
+        defer { signposter.endInterval("load menu categories", state) }
+        return try await client.from("menu_categories").select()
             .order("sort").execute().value
     }
 
     public func items() async throws -> [MenuItem] {
-        try await client.from("menu_items").select()
+        let state = signposter.beginInterval("load menu items", id: signposter.makeSignpostID())
+        defer { signposter.endInterval("load menu items", state) }
+        return try await client.from("menu_items").select()
             .order("sort").execute().value
     }
 
