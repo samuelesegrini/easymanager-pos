@@ -2,7 +2,11 @@ import SwiftUI
 import EMCore
 
 struct RootView: View {
-    @State private var model = AppModel()
+    @State private var model: AppModel
+
+    init(model: AppModel = AppModel()) {
+        _model = State(initialValue: model)
+    }
 
     var body: some View {
         Group {
@@ -46,4 +50,22 @@ struct RootView: View {
             }
         }
     }
+}
+
+#Preview("Da configurare") {
+    RootView(model: .preview(.needsSetup))
+}
+
+#Preview("Postazione bloccata") {
+    RootView(model: .preview(.locked(.previewCassa)))
+}
+
+// Ruolo sala: la roleHome mostra il link "Apri sala".
+#Preview("Pronta — sala") {
+    RootView(model: .preview(.ready(.previewSala, .previewMario)))
+}
+
+// Ruolo admin: stessa schermata ma col link "Hardware".
+#Preview("Pronta — admin") {
+    RootView(model: .preview(.ready(.previewAdmin, .previewMario)))
 }

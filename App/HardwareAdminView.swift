@@ -6,10 +6,18 @@ import EMHardwareKit
 struct HardwareAdminView: View {
     let client: SupabaseClient
 
-    @State private var rows: [DeviceRow] = []
-    @State private var health: [String: DeviceHealth] = [:]
+    @State private var rows: [DeviceRow]
+    @State private var health: [String: DeviceHealth]
     @State private var message: String?
     @State private var busy = false
+
+    init(client: SupabaseClient, rows: [DeviceRow] = [],
+         health: [String: DeviceHealth] = [:], message: String? = nil) {
+        self.client = client
+        _rows = State(initialValue: rows)
+        _health = State(initialValue: health)
+        _message = State(initialValue: message)
+    }
 
     var body: some View {
         List {
@@ -50,7 +58,13 @@ struct HardwareAdminView: View {
             }
         }
         .navigationTitle("Hardware")
-        .task { rows = (try? await DeviceRepository(client: client).devices()) ?? [] }
+        .task {
+            // Se la lettura fallisce si tiene la lista attuale: azzerarla a ogni
+            // errore di rete toglierebbe dallo schermo i dispositivi già noti.
+            if let devices = try? await DeviceRepository(client: client).devices() {
+                rows = devices
+            }
+        }
     }
 
     private func refreshHealth() async {
@@ -75,3 +89,32 @@ struct HardwareAdminView: View {
         }
     }
 }
+
+#if DEBUG
+// Il client finto viene dall'AppModel di preview: la `.task` fallisce in
+// silenzio e non sovrascrive le righe iniettate qui.
+#Preview("Dispositivi + salute") {
+    NavigationStack {
+        HardwareAdminView(
+            client: AppModel.preview(.needsSetup).client,
+            rows: DeviceRow.previewList,
+            health: ["cucina": .ok, "bar": .failing("Timeout 192.168.1.51")])
+    }
+}
+
+// Nessun dispositivo configurato: la lista resta vuota, non deve sembrare rotta.
+#Preview("Nessun dispositivo") {
+    NavigationStack {
+        HardwareAdminView(client: AppModel.preview(.needsSetup).client)
+    }
+}
+
+#Preview("Esito stampa di prova") {
+    NavigationStack {
+        HardwareAdminView(
+            client: AppModel.preview(.needsSetup).client,
+            rows: DeviceRow.previewList,
+            message: "Stampa inviata a Stampante Cucina.")
+    }
+}
+#endif

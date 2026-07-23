@@ -74,28 +74,70 @@ struct SalaHomeView: View {
     @ViewBuilder
     private var banner: some View {
         if let error = flow.lastError {
-            VStack(spacing: 8) {
-                Text(error)
-                if !flow.lastPrintFailures.isEmpty {
-                    Button("Ristampa") {
-                        Task { await flow.reprintFailedTickets() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(flow.sending)
-                }
-            }
-            .padding()
-            .background(.red.opacity(0.85))
-            .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .padding()
+            OrderStatusBanner(
+                text: error,
+                isError: true,
+                reprint: flow.lastPrintFailures.isEmpty
+                    ? nil : { Task { await flow.reprintFailedTickets() } },
+                reprintDisabled: flow.sending)
         } else if let message = flow.lastMessage {
-            Text(message)
-                .padding()
-                .background(.green.opacity(0.85))
-                .foregroundStyle(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .padding()
+            OrderStatusBanner(text: message, isError: false)
         }
     }
 }
+
+/// Avviso a comparsa in fondo alla sala: verde per un invio riuscito, rosso per
+/// un errore. Se l'errore è una stampa fallita mostra il pulsante di ristampa.
+struct OrderStatusBanner: View {
+    let text: String
+    let isError: Bool
+    /// Azione di ristampa: presente solo quando c'è una comanda da ristampare.
+    var reprint: (() -> Void)? = nil
+    var reprintDisabled = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(text)
+            if let reprint {
+                Button("Ristampa", action: reprint)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(reprintDisabled)
+            }
+        }
+        .padding()
+        .background((isError ? Color.red : Color.green).opacity(0.85))
+        .foregroundStyle(.white)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .padding()
+    }
+}
+
+#if DEBUG
+// Il banner è l'unico pezzo di UI di SalaHomeView con stati propri, e nella
+// vista intera non è pilotabile (la `.task` sovrascrive lo stato iniettato):
+// estratto qui, le sue varianti si vedono in isolamento e veloci.
+#Preview("Banner — stampa fallita", traits: .sizeThatFitsLayout) {
+    OrderStatusBanner(text: "Comanda salvata, ma stampa fallita — cucina: nessuna risposta.",
+                      isError: true, reprint: {})
+}
+
+#Preview("Banner — esito incerto", traits: .sizeThatFitsLayout) {
+    OrderStatusBanner(text: "Esito incerto: reinvia dallo stesso tavolo, non crea doppioni.",
+                      isError: true)
+}
+
+#Preview("Banner — inviata", traits: .sizeThatFitsLayout) {
+    OrderStatusBanner(text: "Comanda inviata.", isError: false)
+}
+
+// SalaHomeView è un coordinatore: costruisce da sé i modelli dal client e li
+// carica via rete. In preview la rete non risponde, quindi si vede lo stato
+// "senza dati / offline" — quello reale quando il backend non c'è. Gli stati
+// pieni (griglia, comanda) hanno le loro preview in FloorPlanView e
+// OrderTakingView, che sono esattamente ciò che questa schermata mostra.
+#Preview("Sala — senza dati / offline") {
+    NavigationStack {
+        SalaHomeView(client: AppModel.preview(.needsSetup).client, staff: .previewMario)
+    }
+}
+#endif
