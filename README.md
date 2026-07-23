@@ -12,3 +12,13 @@ Gestionale iOS (iPhone/iPad) per un singolo ristorante. Spec: `docs/superpowers/
 - `Packages/` — Swift Package locali (EMCore, EMDesignSystem, feature…)
 - `supabase/` — migrazioni, seed, config del backend
 - `scripts/verify.sh` — build + tutti i test
+- `scripts/docs.sh` — genera la documentazione DocC dei pacchetti
+
+## Documentazione
+Ogni pacchetto è documentato con [DocC](https://www.swift.org/documentation/docc/):
+commenti simbolo sull'API pubblica e un catalogo `.docc` con pagina di apertura e
+argomenti. Il quadro d'insieme dell'architettura è l'articolo *Architettura* nel
+catalogo di EMCore.
+
+- In Xcode: **Product ▸ Build Documentation** (⌃⌥⌘D), poi sfoglia nel Documentation Viewer.
+- Da riga di comando: `scripts/docs.sh` genera un `.doccarchive` per pacchetto sotto `DerivedData/`.

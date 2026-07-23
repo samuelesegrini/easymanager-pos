@@ -1,11 +1,20 @@
 import SwiftUI
 
-/// Tastierino numerico: la logica (limite cifre, codice) vive nel chiamante.
+/// Un tastierino numerico per il PIN, senza stato proprio.
+///
+/// Disegna i pallini di avanzamento e i tasti; la logica — quante cifre servono,
+/// come si compone il codice — vive nel chiamante, di norma un `PinPadModel` di
+/// `EMCore`. La vista comunica solo i tocchi tramite ``init(digitsCount:onDigit:onDelete:)``.
 public struct PinPadView: View {
     let digitsCount: Int
     let onDigit: (Int) -> Void
     let onDelete: () -> Void
 
+    /// Crea il tastierino.
+    /// - Parameters:
+    ///   - digitsCount: Quante cifre sono già state inserite, per riempire i pallini.
+    ///   - onDigit: Chiamata a ogni cifra premuta.
+    ///   - onDelete: Chiamata quando si preme cancella.
     public init(digitsCount: Int, onDigit: @escaping (Int) -> Void,
                 onDelete: @escaping () -> Void) {
         self.digitsCount = digitsCount

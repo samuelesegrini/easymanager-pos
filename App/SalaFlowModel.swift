@@ -4,9 +4,19 @@ import EMCore
 import EMHardwareKit
 import OrderTaking
 
+/// Lo stato osservabile del flusso di sala: menù, dispositivi e invio comande.
+///
+/// Fa da ponte tra la UI di sala e le feature: carica menù e dispositivi,
+/// costruisce al volo il servizio d'invio (`OrderSubmissionService` di
+/// `OrderTaking`) e ne traduce l'esito in messaggi per il cameriere — compreso
+/// il caso spinoso dell'esito incerto, dove invita a reinviare dallo stesso
+/// tavolo perché l'invio è idempotente e non crea doppioni. Le dipendenze sono
+/// iniettabili via ``Dependencies`` per i test.
 @Observable
 @MainActor
 final class SalaFlowModel {
+    /// Le dipendenze iniettabili del flusso di sala: come caricare i dati,
+    /// costruire il servizio d'invio e leggere l'orario.
     struct Dependencies: Sendable {
         let loadMenu: @Sendable () async throws -> ([MenuCategory], [MenuItem])
         let loadDevices: @Sendable () async throws -> [DeviceRow]
@@ -71,6 +81,7 @@ final class SalaFlowModel {
         self.dependencies = dependencies
     }
 
+    /// Carica menù e dispositivi in parallelo; in caso di errore aggiorna ``lastError``.
     func load() async {
         do {
             async let loadedMenu = dependencies.loadMenu()
@@ -85,6 +96,15 @@ final class SalaFlowModel {
         }
     }
 
+    /// Invia la bozza per un tavolo e traduce l'esito in messaggi per la sala.
+    ///
+    /// Ignora l'invito se un invio è già in corso o la bozza è vuota. Su stampa
+    /// fallita conserva i reparti mancati per la ristampa; su esito incerto
+    /// invita a reinviare dallo stesso tavolo, dove l'idempotenza evita i doppioni.
+    /// - Parameters:
+    ///   - draft: La bozza da inviare.
+    ///   - table: Il tavolo servito.
+    /// - Returns: `true` se l'invio è stato tentato e la comanda risulta salvata.
     @discardableResult
     func send(draft: OrderDraft, table: TableStatus) async -> Bool {
         guard !sending, !draft.isEmpty else { return false }

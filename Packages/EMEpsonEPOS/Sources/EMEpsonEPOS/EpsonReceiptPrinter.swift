@@ -1,12 +1,20 @@
 import Foundation
 import EMHardwareKit
 
-/// Stampante termica Epson serie TM, pilotata via ePOS-Print su HTTP.
-/// `host` è "ip" oppure "ip:porta" (la porta serve ai test).
+/// Una stampante termica Epson serie TM, pilotata via ePOS-Print su HTTP.
+///
+/// Implementazione concreta di `ReceiptPrinter` (in `EMHardwareKit`) per le
+/// comande e i preconti. Rende ogni `PrintJob` nel dialetto ePOS-Print con
+/// ``EPOSPrintXML`` e lo invia in POST all'endpoint della stampante; le risposte
+/// passano da ``EPOSResponse`` che le traduce in `HardwareError`.
 public struct EpsonReceiptPrinter: ReceiptPrinter {
     let host: String
     let timeout: TimeInterval
 
+    /// Crea il driver per una stampante raggiungibile a un dato host.
+    /// - Parameters:
+    ///   - host: L'indirizzo come `"ip"` oppure `"ip:porta"` (la porta serve ai test).
+    ///   - timeout: Il timeout di rete in secondi; 10 di default.
     public init(host: String, timeout: TimeInterval = 10) {
         self.host = host
         self.timeout = timeout
@@ -16,11 +24,19 @@ public struct EpsonReceiptPrinter: ReceiptPrinter {
         URL(string: "http://\(host)/cgi-bin/epos/service.cgi?devid=local_printer&timeout=\(Int(timeout * 1000))")
     }
 
+    /// Stampa una comanda o un preconto sulla stampante Epson.
+    /// - Parameter job: Il documento da stampare.
+    /// - Throws: Un `HardwareError` se la stampante non risponde
+    ///   o rifiuta il documento (carta finita, coperchio aperto…).
     public func print(_ job: PrintJob) async throws {
         try await send(EPOSPrintXML.body(for: job))
     }
 
-    /// Documento vuoto senza taglio: la stampante risponde senza consumare carta.
+    /// Verifica che la stampante risponda, senza consumare carta.
+    ///
+    /// Invia un documento vuoto e senza taglio: la stampante conferma di essere
+    /// raggiungibile senza far avanzare il rotolo.
+    /// - Throws: Un `HardwareError` se il dispositivo non risponde.
     public func checkHealth() async throws {
         try await send(EPOSPrintXML.body(for: PrintJob(title: "", lines: [], cutAtEnd: false)))
     }

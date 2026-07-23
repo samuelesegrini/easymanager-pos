@@ -1,13 +1,27 @@
 import Foundation
 import Supabase
 
+/// L'accesso agli ordini su Supabase: apertura, invio righe, chiusura.
+///
+/// Le operazioni di scrittura passano da RPC lato server (`open_order`,
+/// `submit_order`) così la logica di consistenza vive nel database. L'invio è
+/// idempotente per `submissionId`: rispedire la stessa submission non crea una
+/// seconda comanda — è la difesa contro le risposte perse su rete instabile.
 public struct OrderRepository: Sendable {
     let client: SupabaseClient
 
+    /// Crea il repository sul client Supabase condiviso.
     public init(client: SupabaseClient) {
         self.client = client
     }
 
+    /// Apre un nuovo ordine su un tavolo.
+    /// - Parameters:
+    ///   - tableId: Il tavolo da aprire.
+    ///   - covers: Il numero di coperti.
+    ///   - waiterId: Il membro del personale che apre il conto, se noto.
+    /// - Returns: L'identificativo del nuovo ``Order``.
+    /// - Throws: Un errore di rete o dell'RPC se l'apertura fallisce.
     public func openOrder(tableId: UUID, covers: Int, waiterId: UUID?) async throws -> UUID {
         struct Params: Encodable {
             let p_table_id: UUID
@@ -32,6 +46,20 @@ public struct OrderRepository: Sendable {
         ).execute().value
     }
 
+    /// Invia le righe di una comanda al server, in modo idempotente.
+    ///
+    /// La `submissionId` identifica il tentativo: se la risposta si perde e la
+    /// sala reinvia con lo stesso identificativo, il server riconosce il
+    /// duplicato e non crea una seconda comanda. Le righe tornano nella loro
+    /// forma autorevole (con id, prezzi e stato assegnati dal database).
+    /// - Parameters:
+    ///   - submissionId: L'identità stabile del tentativo di invio.
+    ///   - tableId: Il tavolo servito.
+    ///   - covers: Il numero di coperti.
+    ///   - waiterId: Il membro del personale che invia, se noto.
+    ///   - lines: Le righe da salvare (``NewOrderLine``).
+    /// - Returns: Le ``OrderLine`` autorevoli create dal server.
+    /// - Throws: Un errore di rete o dell'RPC se l'invio fallisce.
     public func submitOrder(
         submissionId: UUID,
         tableId: UUID,
@@ -72,6 +100,10 @@ public struct OrderRepository: Sendable {
         ).execute().value
     }
 
+    /// Le righe di un ordine, ordinate per portata e istante di creazione.
+    /// - Parameter orderId: L'ordine di cui leggere le righe.
+    /// - Returns: Le ``OrderLine`` dell'ordine.
+    /// - Throws: Un errore di rete o di decodifica se la query fallisce.
     public func lines(orderId: UUID) async throws -> [OrderLine] {
         let state = signposter.beginInterval("load order lines", id: signposter.makeSignpostID())
         defer { signposter.endInterval("load order lines", state) }
@@ -80,6 +112,9 @@ public struct OrderRepository: Sendable {
             .order("course").order("created_at").execute().value
     }
 
+    /// Chiude un ordine, marcandolo `chiuso` con l'istante corrente.
+    /// - Parameter orderId: L'ordine da chiudere.
+    /// - Throws: Un errore di rete se l'aggiornamento fallisce.
     public func closeOrder(_ orderId: UUID) async throws {
         struct Patch: Encodable {
             let status: String

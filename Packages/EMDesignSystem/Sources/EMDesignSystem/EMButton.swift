@@ -1,11 +1,20 @@
 import SwiftUI
 
-/// Bottone "da sala": grande, alto contrasto, si preme senza guardare.
+/// Un bottone «da sala»: grande, ad alto contrasto, si preme senza guardare.
+///
+/// Occupa tutta la larghezza disponibile e rispetta ``EMTheme/tapTargetMinHeight``,
+/// così resta comodo anche con le dita bagnate e di fretta. Usa lo stile
+/// prominente di sistema; passa `role: .destructive` per le azioni pericolose.
 public struct EMButton: View {
     let title: String
     let role: ButtonRole?
     let action: () -> Void
 
+    /// Crea un bottone da sala.
+    /// - Parameters:
+    ///   - title: L'etichetta del bottone.
+    ///   - role: Il ruolo semantico (per esempio `.destructive`); `nil` di default.
+    ///   - action: L'azione da eseguire al tocco.
     public init(_ title: String, role: ButtonRole? = nil, action: @escaping () -> Void) {
         self.title = title
         self.role = role

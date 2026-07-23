@@ -1,10 +1,14 @@
 import Foundation
 import EMHardwareKit
 
-/// Rende un PrintJob nel dialetto ePOS-Print di Epson (stampanti serie TM).
-/// Costruito a stringa: il documento è piccolo e piatto, e una libreria XML
-/// qui sarebbe una dipendenza in più per zero vantaggio.
+/// Il traduttore da `PrintJob` al dialetto ePOS-Print di Epson (serie TM).
+///
+/// Costruito a stringa: il documento è piccolo e piatto, e una libreria XML qui
+/// sarebbe una dipendenza in più per zero vantaggio. Usato da ``EpsonReceiptPrinter``.
 public enum EPOSPrintXML {
+    /// Rende un documento di stampa nell'XML ePOS-Print completo di envelope SOAP.
+    /// - Parameter job: Il documento da stampare.
+    /// - Returns: Il corpo XML pronto per il POST alla stampante.
     public static func body(for job: PrintJob) -> String {
         var content = text(job.title, emphasis: .big)
         if let subtitle = job.subtitle {

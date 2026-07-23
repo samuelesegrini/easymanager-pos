@@ -1,8 +1,10 @@
 import Foundation
 import EMHardwareKit
 
-/// Dialetto Fiscal ePOS-Print delle stampanti telematiche Epson (serie FP).
-/// Struttura: apertura, una riga per prodotto, i pagamenti, chiusura.
+/// Il traduttore verso il dialetto Fiscal ePOS-Print delle RT Epson (serie FP).
+///
+/// Struttura di uno scontrino: apertura, una riga per prodotto, i pagamenti,
+/// chiusura. Usato da ``EpsonFiscalRegister``.
 public enum FiscalXML {
     /// Codici pagamento della RT: 0 contanti, 2 elettronico, 3 non riscosso.
     static func paymentCode(_ method: PaymentMethod) -> Int {
@@ -21,6 +23,11 @@ public enum FiscalXML {
         }
     }
 
+    /// Serializza uno scontrino fiscale nell'XML Fiscal ePOS-Print.
+    /// - Parameters:
+    ///   - receipt: Le righe e i pagamenti del documento.
+    ///   - operatorID: L'identificativo operatore configurato sulla RT; `"1"` di default.
+    /// - Returns: Il corpo XML pronto per il POST al registratore.
     public static func receipt(_ receipt: FiscalReceipt, operatorID: String = "1") -> String {
         var rows = "<beginFiscalReceipt operator=\"\(operatorID)\" />"
         for line in receipt.lines {
@@ -49,6 +56,9 @@ public enum FiscalXML {
         """
     }
 
+    /// Genera l'XML per la chiusura giornaliera (rapporto Z).
+    /// - Parameter operatorID: L'identificativo operatore; `"1"` di default.
+    /// - Returns: Il corpo XML pronto per il POST al registratore.
     public static func zReport(operatorID: String = "1") -> String {
         """
         <?xml version="1.0" encoding="utf-8"?>

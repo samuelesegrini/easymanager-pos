@@ -1,10 +1,14 @@
 import Foundation
 
+/// Una sala del locale (interno, dehors…), che raggruppa i tavoli sulla mappa.
 public struct Room: Codable, Sendable, Identifiable, Equatable, Hashable {
     public let id: UUID
+    /// Il nome della sala.
     public let name: String
+    /// L'ordine di visualizzazione tra le sale.
     public let sort: Int
 
+    /// Crea una sala.
     public init(id: UUID, name: String, sort: Int) {
         self.id = id
         self.name = name
@@ -12,21 +16,39 @@ public struct Room: Codable, Sendable, Identifiable, Equatable, Hashable {
     }
 }
 
+/// Lo stato di un tavolo sulla mappa della sala: posizione, capienza e occupazione.
+///
+/// È una vista di sola lettura (la tabella `table_status`) che fonde l'anagrafica
+/// del tavolo con l'eventuale ordine aperto. La usa il pacchetto `FloorPlanManager`
+/// per disegnare la sala; ``occupied`` distingue un tavolo libero da uno con un
+/// conto in corso.
 public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable {
+    /// L'identificativo del tavolo. Vale anche come ``id`` (`Identifiable`).
     public let tableId: UUID
+    /// La ``Room`` a cui il tavolo appartiene.
     public let roomId: UUID
+    /// Il nome del tavolo (per esempio `"12"` o `"Bancone"`).
     public let name: String
+    /// Il numero di posti nominali.
     public let seats: Int
+    /// La posizione X sulla mappa della sala.
     public let posX: Double
+    /// La posizione Y sulla mappa della sala.
     public let posY: Double
+    /// La forma del tavolo da disegnare (per esempio `"square"`, `"round"`).
     public let shape: String
+    /// L'ordine aperto sul tavolo, se occupato; `nil` se libero.
     public let orderId: UUID?
+    /// I coperti effettivi, quando il tavolo è occupato.
     public let covers: Int?
+    /// L'istante di apertura del conto, quando il tavolo è occupato.
     public let openedAt: Date?
+    /// `true` se il tavolo ha un conto aperto.
     public let occupied: Bool
 
     public var id: UUID { tableId }
 
+    /// Crea lo stato di un tavolo.
     public init(tableId: UUID, roomId: UUID, name: String, seats: Int,
                 posX: Double, posY: Double, shape: String, orderId: UUID?,
                 covers: Int?, openedAt: Date?, occupied: Bool) {
@@ -54,22 +76,42 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
     }
 }
 
+/// Il canale attraverso cui arriva un ordine.
 public enum OrderChannel: String, Codable, Sendable, CaseIterable {
-    case sala, asporto, delivery
+    /// Consumo al tavolo.
+    case sala
+    /// Asporto.
+    case asporto
+    /// Consegna a domicilio.
+    case delivery
 }
 
+/// Lo stato del ciclo di vita di un ordine.
 public enum OrderStatus: String, Codable, Sendable, CaseIterable {
-    case aperto, chiuso, annullato
+    /// Conto in corso.
+    case aperto
+    /// Conto chiuso e incassato.
+    case chiuso
+    /// Ordine annullato.
+    case annullato
 }
 
+/// Un ordine (il conto di un tavolo o di un asporto), con le sue righe in ``OrderLine``.
 public struct Order: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
+    /// Il tavolo servito, per gli ordini in ``OrderChannel/sala``; `nil` per asporto e delivery.
     public let tableId: UUID?
+    /// Il canale dell'ordine.
     public let channel: OrderChannel
+    /// Il numero di coperti.
     public let covers: Int
+    /// Il membro del personale che ha aperto l'ordine.
     public let waiterId: UUID?
+    /// Lo stato corrente dell'ordine.
     public let status: OrderStatus
+    /// L'istante di apertura.
     public let openedAt: Date
+    /// L'istante di chiusura, quando l'ordine è chiuso.
     public let closedAt: Date?
 
     enum CodingKeys: String, CodingKey {
@@ -81,10 +123,18 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
+/// Una variante scelta su una riga d'ordine, con il suo scarto di prezzo.
+///
+/// La controparte «congelata» di ``MenuItem/Variant``: copia nome e scarto al
+/// momento dell'ordine, così un ritocco successivo al listino non cambia i conti
+/// già battuti.
 public struct OrderVariant: Codable, Sendable, Equatable, Hashable {
+    /// L'etichetta della variante.
     public let name: String
+    /// Lo scarto di prezzo in centesimi applicato alla riga.
     public let priceDeltaCents: Int
 
+    /// Crea una variante d'ordine.
     public init(name: String, priceDeltaCents: Int) {
         self.name = name
         self.priceDeltaCents = priceDeltaCents
@@ -96,25 +146,45 @@ public struct OrderVariant: Codable, Sendable, Equatable, Hashable {
     }
 }
 
+/// L'avanzamento di una riga d'ordine dalla presa al servizio.
 public enum OrderLineStatus: String, Codable, Sendable, CaseIterable {
+    /// Inviata alla cucina o al bar.
     case inviata
+    /// Presa in carico e in preparazione.
     case inPreparazione = "in_preparazione"
+    /// Pronta al passe.
     case pronta
+    /// Servita al tavolo.
     case servita
 }
 
+/// Una riga di un ordine già salvato a database: un piatto con quantità, varianti e stato.
+///
+/// È la versione autorevole restituita dal server dopo l'invio; la controparte
+/// «in bozza», ancora modificabile in sala, è `OrderTaking.OrderDraft.DraftLine`.
 public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
+    /// L'``Order`` a cui la riga appartiene.
     public let orderId: UUID
+    /// Il ``MenuItem`` ordinato.
     public let menuItemId: UUID
+    /// Il nome del piatto, copiato al momento dell'ordine.
     public let itemName: String
+    /// Il prezzo unitario in centesimi, varianti incluse, copiato al momento dell'ordine.
     public let unitPriceCents: Int
+    /// Il reparto di produzione, che indirizza la comanda alla stampante.
     public let department: String
+    /// Il numero di unità ordinate.
     public let quantity: Int
+    /// Le varianti scelte per questa riga.
     public let variants: [OrderVariant]
+    /// Una nota libera per la cucina, se presente.
     public let note: String?
+    /// La portata (1ª, 2ª, dessert…), per raggruppare la comanda.
     public let course: Int
+    /// Lo stato di avanzamento della riga.
     public let status: OrderLineStatus
+    /// L'istante in cui la riga è stata creata.
     public let createdAt: Date
 
     public init(
@@ -155,13 +225,30 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
+/// Una riga d'ordine da inviare al server: il minimo indispensabile per crearla.
+///
+/// A differenza di ``OrderLine`` non porta id, prezzo o stato — quelli li assegna
+/// il database — ma solo cosa ha scelto il cliente. È il payload di
+/// ``OrderRepository/submitOrder(submissionId:tableId:covers:waiterId:lines:)``.
 public struct NewOrderLine: Codable, Sendable, Equatable {
+    /// Il ``MenuItem`` ordinato.
     public let menuItemId: UUID
+    /// Il numero di unità.
     public let quantity: Int
+    /// Le varianti scelte.
     public let variants: [OrderVariant]
+    /// Una nota libera per la cucina, se presente.
     public let note: String?
+    /// La portata di appartenenza.
     public let course: Int
 
+    /// Crea una riga d'ordine da inviare.
+    /// - Parameters:
+    ///   - menuItemId: Il piatto ordinato.
+    ///   - quantity: Il numero di unità.
+    ///   - variants: Le varianti scelte; vuoto di default.
+    ///   - note: Una nota per la cucina; `nil` di default.
+    ///   - course: La portata; `1` di default.
     public init(menuItemId: UUID, quantity: Int,
                 variants: [OrderVariant] = [], note: String? = nil,
                 course: Int = 1) {
@@ -177,3 +264,32 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
         case menuItemId = "menu_item_id"
     }
 }
+
+#if DEBUG
+public extension Room {
+    static let previewSala = Room(id: UUID(), name: "Sala", sort: 0)
+    static let previewDehors = Room(id: UUID(), name: "Dehors", sort: 1)
+}
+
+public extension TableStatus {
+    /// Tavolo finto: `occupied` decide da solo coperti e apertura, così una
+    /// preview non può descrivere un tavolo libero ma con 4 coperti a bordo.
+    static func preview(_ name: String, seats: Int, occupied: Bool,
+                        covers: Int? = nil, room: UUID = Room.previewSala.id) -> TableStatus {
+        TableStatus(
+            tableId: UUID(), roomId: room, name: name, seats: seats,
+            posX: 0, posY: 0, shape: "square",
+            orderId: occupied ? UUID() : nil,
+            covers: occupied ? (covers ?? seats) : nil,
+            openedAt: occupied ? Date() : nil, occupied: occupied)
+    }
+
+    static let previewMix: [TableStatus] = [
+        .preview("1", seats: 2, occupied: false),
+        .preview("2", seats: 4, occupied: true, covers: 3),
+        .preview("3", seats: 4, occupied: false),
+        .preview("4", seats: 6, occupied: true, covers: 6),
+        .preview("5", seats: 2, occupied: false),
+    ]
+}
+#endif

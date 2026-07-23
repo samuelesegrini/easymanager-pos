@@ -3,26 +3,46 @@ import Observation
 import EMCore
 import Supabase
 
+/// Lo stato di primo livello dell'app: quale schermata mostrare e come ci si autentica.
+///
+/// Guida `RootView` attraverso una macchina a stati con quattro ``Phase``:
+/// caricamento, configurazione postazione, blocco con PIN e operatività. La
+/// postazione si accredita una volta (email/password); poi ogni persona sblocca
+/// il proprio turno con il PIN, verificato lato server da `PinService`.
 @Observable
 @MainActor
 final class AppModel {
+    /// La fase corrente dell'app, che determina la schermata mostrata.
     enum Phase: Equatable {
+        /// Avvio: si sta ripristinando la sessione.
         case loading
-        case needsSetup          // nessuna sessione: configurare la postazione
-        case locked(Station)     // postazione nota, serve il PIN di una persona
+        /// Nessuna sessione: va configurata la postazione.
+        case needsSetup
+        /// Postazione nota: serve il PIN di una persona per operare.
+        case locked(Station)
+        /// Operativa: postazione e persona autenticate.
         case ready(Station, Staff)
     }
 
+    /// La fase corrente; la cambiano i metodi di questo modello.
     private(set) var phase: Phase = .loading
+    /// L'ultimo errore da mostrare, `nil` se l'ultima operazione è riuscita.
     var lastError: String?
 
+    /// Il client Supabase condiviso, passato alle feature.
     let client: SupabaseClient
 
+    /// Crea il modello sul client indicato (di default quello di `EMCore`).
     init(client: SupabaseClient = SupabaseConfig.makeClient()) {
         self.client = client
     }
 
+    /// Ripristina la sessione all'avvio: porta a ``Phase/locked(_:)`` se c'è una
+    /// postazione, altrimenti a ``Phase/needsSetup``.
     func start() async {
+        // Gira una volta sola, al primo caricamento: se la fase è già stata
+        // decisa (login, PIN, o una preview che la inietta) non la sovrascrive.
+        guard phase == .loading else { return }
         do {
             _ = try await client.auth.session   // sessione persistita dal SDK
             let station = try await StationRepository(client: client).myStation()
@@ -32,6 +52,10 @@ final class AppModel {
         }
     }
 
+    /// Accredita la postazione con email e password, portandola a ``Phase/locked(_:)``.
+    /// - Parameters:
+    ///   - email: L'email della postazione.
+    ///   - password: La password della postazione.
     func configure(email: String, password: String) async {
         do {
             _ = try await client.auth.signIn(email: email, password: password)
@@ -43,6 +67,13 @@ final class AppModel {
         }
     }
 
+    /// Sblocca il turno di una persona verificandone il PIN, portando a ``Phase/ready(_:_:)``.
+    ///
+    /// Ha effetto solo dalla fase ``Phase/locked(_:)``. Un PIN errato aggiorna
+    /// ``lastError`` senza cambiare fase.
+    /// - Parameters:
+    ///   - staff: La persona che sta sbloccando.
+    ///   - pin: Il PIN digitato.
     func unlock(staff: Staff, pin: String) async {
         guard case .locked(let station) = phase else { return }
         do {
@@ -57,6 +88,7 @@ final class AppModel {
         }
     }
 
+    /// Riblocca la postazione a fine turno, tornando a ``Phase/locked(_:)``.
     func lock() {
         if case .ready(let station, _) = phase { phase = .locked(station) }
     }

@@ -14,17 +14,29 @@ private let signposter = OSSignposter(subsystem: "com.easymanager.ordertaking",
 /// nella console; tavolo/reparto/ordine in chiaro, niente nomi di persona.
 private let logger = Logger(subsystem: "com.easymanager.ordertaking", category: "orders")
 
+/// Gli errori che l'invio di una comanda può sollevare.
 public enum OrderSubmissionError: Error, Sendable, Equatable {
+    /// Un invio per questa bozza è già in corso: attendere il suo esito.
     case inProgress
+    /// Il server ha risposto senza righe autorevoli: non è possibile ricavare l'ordine.
     case emptyAuthoritativeResponse
 }
 
+/// Le dipendenze iniettabili dell'invio comanda: come si salva e come si stampa.
+///
+/// Separa la logica di ``OrderSubmissionService`` dagli oggetti concreti così da
+/// poterla provare con delle chiusure finte. In produzione si costruisce con
+/// ``live(orders:registry:)``.
 public struct OrderSubmissionDependencies: Sendable {
     public let submit: @Sendable (
         UUID, UUID, Int, UUID?, [NewOrderLine]
     ) async throws -> [OrderLine]
     public let print: @Sendable (String, PrintJob) async throws -> Void
 
+    /// Crea le dipendenze da due chiusure (utile nei test).
+    /// - Parameters:
+    ///   - submit: Come salvare la comanda e ottenere le righe autorevoli.
+    ///   - print: Come stampare un `PrintJob` (di `EMHardwareKit`) su un reparto.
     public init(
         submit: @escaping @Sendable (
             UUID, UUID, Int, UUID?, [NewOrderLine]
@@ -35,6 +47,11 @@ public struct OrderSubmissionDependencies: Sendable {
         self.print = print
     }
 
+    /// Le dipendenze reali: salva via `OrderRepository` (di `EMCore`) e stampa
+    /// via `HardwareRegistry` (di `EMHardwareKit`).
+    /// - Parameters:
+    ///   - orders: Il repository degli ordini.
+    ///   - registry: Il registro delle stampanti di reparto.
     public static func live(orders: OrderRepository,
                             registry: HardwareRegistry) -> Self {
         Self(
@@ -55,26 +72,60 @@ public struct OrderSubmissionDependencies: Sendable {
     }
 }
 
+/// Una comanda di reparto che non è riuscita a stampare.
+///
+/// La riga è comunque salvata a database: questo tipo conserva il documento e il
+/// motivo per poter ristampare senza reinviare nulla al server.
 public struct OrderPrintFailure: Sendable, Equatable {
+    /// Il reparto la cui stampa è fallita.
     public let department: String
+    /// Il messaggio d'errore da mostrare in sala.
     public let message: String
     /// La comanda che non è uscita. Tenuta qui per poterla ristampare: la
     /// riga è salvata a database ma senza carta la cucina non la vede.
     public let job: PrintJob
 }
 
+/// L'esito di un invio comanda: l'ordine creato e le eventuali stampe fallite.
 public struct OrderSubmissionOutcome: Sendable, Equatable {
+    /// L'identificativo dell'`Order` (di `EMCore`) salvato.
     public let orderId: UUID
+    /// Le stampe di reparto non riuscite; vuoto se è andato tutto a buon fine.
     public let printFailures: [OrderPrintFailure]
 }
 
+/// Il servizio che invia una comanda: salva le righe e stampa per reparto.
+///
+/// Orchestra l'operazione che il cameriere aspetta, dall'inizio alla fine:
+/// apre la submission sulla ``OrderDraft``, salva via le dipendenze, costruisce
+/// le comande per reparto con ``OrderPrintBuilder`` e le stampa. Se il salvataggio
+/// riesce ma una stampa no, l'ordine resta valido e i reparti falliti tornano
+/// nell'``OrderSubmissionOutcome`` per la ristampa.
 public struct OrderSubmissionService: Sendable {
     private let dependencies: OrderSubmissionDependencies
 
+    /// Crea il servizio con le sue dipendenze.
+    /// - Parameter dependencies: Come salvare e come stampare (vedi ``OrderSubmissionDependencies/live(orders:registry:)``).
     public init(dependencies: OrderSubmissionDependencies) {
         self.dependencies = dependencies
     }
 
+    /// Invia la bozza di un tavolo: la salva e stampa le comande di reparto.
+    ///
+    /// Salva in modo idempotente (vedi `OrderRepository.submitOrder` di `EMCore`);
+    /// se il salvataggio fallisce, la submission viene annullata e l'errore
+    /// rilanciato. Se invece riesce ma qualche stampa no, l'ordine è valido e i
+    /// reparti falliti finiscono in ``OrderSubmissionOutcome/printFailures``.
+    /// - Parameters:
+    ///   - draft: La bozza da inviare.
+    ///   - tableId: Il tavolo servito.
+    ///   - tableName: Il nome del tavolo, stampato sulle comande.
+    ///   - covers: Il numero di coperti.
+    ///   - waiterId: Il cameriere che invia, se noto.
+    ///   - waiterName: Il nome del cameriere, stampato sulle comande.
+    ///   - time: L'orario da stampare sulle comande.
+    /// - Returns: L'esito con l'ordine creato e le eventuali stampe fallite.
+    /// - Throws: ``OrderSubmissionError`` o un errore di rete se il salvataggio non riesce.
     @MainActor
     public func send(draft: OrderDraft, tableId: UUID, tableName: String,
                      covers: Int, waiterId: UUID?, waiterName: String,
@@ -115,8 +166,11 @@ public struct OrderSubmissionService: Sendable {
         return OrderSubmissionOutcome(orderId: orderId, printFailures: failures)
     }
 
-    /// Riprova solo le stampe fallite. La comanda è già a database: qui si
-    /// rifà uscire la carta, non si reinvia niente al server.
+    /// Riprova solo le stampe fallite, senza reinviare la comanda.
+    ///
+    /// La comanda è già a database: qui si rifà uscire la carta e basta.
+    /// - Parameter failures: Le stampe da ritentare (da ``OrderSubmissionOutcome/printFailures``).
+    /// - Returns: Le stampe ancora fallite dopo il tentativo; vuoto se sono uscite tutte.
     public func reprint(_ failures: [OrderPrintFailure]) async -> [OrderPrintFailure] {
         await print(failures.map { ($0.department, $0.job) })
     }

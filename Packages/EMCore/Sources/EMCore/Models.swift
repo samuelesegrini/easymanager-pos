@@ -1,15 +1,32 @@
 import Foundation
 
+/// Il ruolo operativo di una postazione, che ne determina le schermate disponibili.
 public enum StationRole: String, Codable, Sendable, CaseIterable {
-    case cassa, sala, cucina, admin
+    /// Cassa: conti, incassi e chiusure.
+    case cassa
+    /// Sala: presa comande ai tavoli.
+    case sala
+    /// Cucina: monitor delle comande in preparazione.
+    case cucina
+    /// Amministrazione: configurazione di menù, dispositivi e personale.
+    case admin
 }
 
+/// Una postazione fisica del locale (un iPad in cassa, in sala, in cucina…).
+///
+/// Corrisponde a una riga della tabella `stations`. Il suo ``role`` decide cosa
+/// mostra l'app; l'associazione con l'utente di autenticazione è in ``authUserId``.
 public struct Station: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
+    /// Il nome mostrato all'operatore (per esempio `"Cassa 1"`).
     public let name: String
+    /// Il ruolo operativo della postazione.
     public let role: StationRole
+    /// Il reparto di competenza, quando il ruolo ne prevede uno (per esempio la cucina).
     public let department: String?
+    /// L'utente di autenticazione Supabase legato a questa postazione, se accreditata.
     public let authUserId: UUID?
+    /// L'istante di creazione della postazione.
     public let createdAt: Date
 
     enum CodingKeys: String, CodingKey {
@@ -19,19 +36,30 @@ public struct Station: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
+/// Un membro del personale, con i suoi permessi operativi.
+///
+/// Si autentica al proprio turno con un PIN, verificato da ``PinService``. Il PIN
+/// non è mai in questo modello: vive solo lato server.
 // Hashable perché la UnlockView (Task 9) lo usa come tag di un Picker.
 public struct Staff: Codable, Sendable, Identifiable, Hashable {
     public let id: UUID
+    /// Il nome mostrato in sceltapersona e sulle comande.
     public let name: String
+    /// I permessi concessi (per esempio `["cassa"]`, `["sala"]`).
     public let permissions: [String]
+    /// `false` per chi non è più in forza: resta a database ma non compare nelle scelte.
     public let active: Bool
 }
 
+/// Una categoria di menù (Antipasti, Primi…), usata per raggruppare i piatti.
 public struct MenuCategory: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
+    /// Il nome della categoria.
     public let name: String
+    /// L'ordine di visualizzazione; valori più bassi vengono prima.
     public let sort: Int
 
+    /// Crea una categoria di menù.
     public init(id: UUID, name: String, sort: Int) {
         self.id = id
         self.name = name
@@ -39,18 +67,33 @@ public struct MenuCategory: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
+/// Un piatto o una bevanda a listino.
+///
+/// Il prezzo è in centesimi interi (``priceCents``), come tutto il denaro
+/// dell'app; il ``department`` indirizza la comanda alla stampante giusta, e le
+/// ``variants`` ne modificano il prezzo quando vengono scelte.
 public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
+    /// La ``MenuCategory`` a cui appartiene il piatto.
     public let categoryId: UUID
+    /// Il nome del piatto.
     public let name: String
+    /// Il prezzo base in centesimi interi.
     public let priceCents: Int
+    /// L'aliquota IVA come frazione (per esempio `0.1` per il 10%).
     public let vatRate: Double
+    /// Il reparto di produzione (cucina, bar…), che decide la stampante di comanda.
     public let department: String
+    /// Le varianti selezionabili, ciascuna con il proprio scarto di prezzo.
     public let variants: [Variant]
+    /// Gli allergeni dichiarati.
     public let allergens: [String]
+    /// `true` se il piatto è temporaneamente esaurito.
     public let soldOut: Bool
+    /// L'ordine di visualizzazione all'interno della categoria.
     public let sort: Int
 
+    /// Crea un piatto a listino.
     public init(id: UUID, categoryId: UUID, name: String, priceCents: Int,
                 vatRate: Double, department: String, variants: [Variant],
                 allergens: [String], soldOut: Bool, sort: Int) {
@@ -66,10 +109,14 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
         self.sort = sort
     }
 
+    /// Una variante di un piatto (per esempio «senza cipolla», «porzione doppia»).
     public struct Variant: Codable, Sendable, Equatable, Hashable {
+        /// L'etichetta della variante.
         public let name: String
+        /// Lo scarto di prezzo in centesimi, sommato al prezzo base; può essere `0` o negativo.
         public let priceDeltaCents: Int
 
+        /// Crea una variante con la sua etichetta e il suo scarto di prezzo.
         public init(name: String, priceDeltaCents: Int) {
             self.name = name
             self.priceDeltaCents = priceDeltaCents
@@ -97,6 +144,12 @@ public extension Station {
     static let previewCassa = Station(
         id: UUID(), name: "Cassa 1", role: .cassa, department: nil,
         authUserId: nil, createdAt: Date())
+    static let previewSala = Station(
+        id: UUID(), name: "Sala 1", role: .sala, department: nil,
+        authUserId: nil, createdAt: Date())
+    static let previewAdmin = Station(
+        id: UUID(), name: "Admin", role: .admin, department: nil,
+        authUserId: nil, createdAt: Date())
 }
 
 public extension Staff {
@@ -107,6 +160,36 @@ public extension Staff {
         Staff(id: UUID(), name: "Giulia", permissions: ["sala"], active: true),
         Staff(id: UUID(), name: "Ahmed", permissions: ["cucina"], active: true),
     ]
+}
+
+// ID stabili così i piatti puntano alla loro categoria senza inventarsi UUID.
+public extension MenuCategory {
+    static let previewAntipasti = MenuCategory(id: UUID(), name: "Antipasti", sort: 0)
+    static let previewPrimi = MenuCategory(id: UUID(), name: "Primi", sort: 1)
+    static let previewList = [previewAntipasti, previewPrimi]
+}
+
+public extension MenuItem {
+    static let previewList: [MenuItem] = [
+        MenuItem(id: UUID(), categoryId: MenuCategory.previewAntipasti.id,
+                 name: "Bruschetta", priceCents: 600, vatRate: 0.1, department: "cucina",
+                 variants: [], allergens: ["glutine"], soldOut: false, sort: 0),
+        MenuItem(id: UUID(), categoryId: MenuCategory.previewAntipasti.id,
+                 name: "Tagliere misto", priceCents: 1400, vatRate: 0.1, department: "cucina",
+                 variants: [.init(name: "Porzione doppia", priceDeltaCents: 500)],
+                 allergens: ["latte"], soldOut: false, sort: 1),
+        MenuItem(id: UUID(), categoryId: MenuCategory.previewPrimi.id,
+                 name: "Carbonara", priceCents: 1200, vatRate: 0.1, department: "cucina",
+                 variants: [.init(name: "Senza guanciale", priceDeltaCents: 0),
+                            .init(name: "Extra pecorino", priceDeltaCents: 200)],
+                 allergens: ["uovo", "glutine"], soldOut: false, sort: 0),
+        MenuItem(id: UUID(), categoryId: MenuCategory.previewPrimi.id,
+                 name: "Gnocchi (finiti)", priceCents: 1100, vatRate: 0.1, department: "cucina",
+                 variants: [], allergens: [], soldOut: true, sort: 1),
+    ]
+    /// Piatto con varianti, per la scheda di configurazione.
+    static var previewWithVariants: MenuItem { previewList[2] }
+    static var previewPlain: MenuItem { previewList[0] }
 }
 #endif
 

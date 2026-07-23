@@ -2,7 +2,19 @@ import Foundation
 import EMCore
 import EMHardwareKit
 
+/// Il costruttore delle comande di reparto a partire dalle righe di un ordine.
+///
+/// Raggruppa le `OrderLine` (di `EMCore`) per reparto e, dentro ciascuno, per portata,
+/// producendo un `PrintJob` per reparto pronto per la sua
+/// stampante. Varianti e note vanno rientrate sotto il piatto.
 public enum OrderPrintBuilder {
+    /// Costruisce una comanda di stampa per ogni reparto coinvolto nell'ordine.
+    /// - Parameters:
+    ///   - tableName: Il nome del tavolo, in intestazione.
+    ///   - waiter: Il nome del cameriere, nel sottotitolo.
+    ///   - time: L'orario, nel sottotitolo.
+    ///   - lines: Le righe autorevoli dell'ordine da stampare.
+    /// - Returns: Un dizionario reparto → `PrintJob`.
     public static func jobs(tableName: String, waiter: String, time: String,
                             lines: [OrderLine]) -> [String: PrintJob] {
         Dictionary(grouping: lines, by: \.department).mapValues { departmentLines in

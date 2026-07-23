@@ -4,8 +4,11 @@ import Supabase
 /// Un cambiamento riga ricevuto da Realtime per la tabella osservata.
 /// Chi consuma decodifica il JSONObject nel proprio modello.
 public enum TableChange: Sendable {
+    /// Riga inserita; il payload è il nuovo record.
     case insert(JSONObject)
+    /// Riga aggiornata; il payload è il record dopo la modifica.
     case update(JSONObject)
+    /// Riga cancellata.
     case delete
 }
 
@@ -24,8 +27,17 @@ public actor RealtimeObserver {
     private var channel: RealtimeChannelV2?
     private var listenTask: Task<Void, Never>?
 
+    /// Crea un observer sul client Supabase condiviso.
     public init(client: SupabaseClient) { self.client = client }
 
+    /// Si iscrive ai cambiamenti di una tabella e li consegna come flusso.
+    ///
+    /// Chiude l'eventuale iscrizione precedente (una sola channel per istanza) e
+    /// ritorna solo a iscrizione completata. Ogni evento è un ``TableChange`` con
+    /// il record grezzo, che il chiamante decodifica nel proprio modello.
+    /// - Parameter table: Il nome della tabella da osservare.
+    /// - Returns: Un `AsyncStream` di ``TableChange`` che termina allo ``stop()``.
+    /// - Throws: L'errore di `subscribe` se l'iscrizione non va a buon fine.
     public func changes(table: String) async throws -> AsyncStream<TableChange> {
         // Il cold start del servizio Realtime può pesare: qui si misura, per
         // tabella (più istanze si iscrivono in parallelo, da qui l'id fresco).

@@ -2,10 +2,19 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 
+/// La mappa della sala: una griglia di tavoli per la sala selezionata.
+///
+/// Mostra il selettore di sala (solo con più di una sala), la griglia dei tavoli
+/// colorati per stato di occupazione e un riepilogo degli occupati. Legge tutto
+/// da un ``FloorPlanModel`` e notifica il tavolo toccato al chiamante.
 public struct FloorPlanView: View {
     let model: FloorPlanModel
     let onSelectTable: (TableStatus) -> Void
 
+    /// Crea la mappa della sala.
+    /// - Parameters:
+    ///   - model: Lo stato osservabile di sale e tavoli.
+    ///   - onSelectTable: Chiamata con il `TableStatus` del tavolo toccato.
     public init(model: FloorPlanModel,
                 onSelectTable: @escaping (TableStatus) -> Void) {
         self.model = model
@@ -72,3 +81,37 @@ public struct FloorPlanView: View {
         }
     }
 }
+
+#if DEBUG
+@MainActor
+private func previewModel(rooms: [Room], tables: [TableStatus],
+                          error: String? = nil) -> FloorPlanModel {
+    let model = FloorPlanModel()
+    model.apply(rooms: rooms, tables: tables)
+    model.lastError = error
+    return model
+}
+
+#Preview("Sala mista") {
+    FloorPlanView(model: previewModel(rooms: [.previewSala], tables: TableStatus.previewMix)) { _ in }
+}
+
+// Più di una sala: qui compare il Picker segmentato, che con una sala sola resta nascosto.
+#Preview("Due sale") {
+    FloorPlanView(model: previewModel(
+        rooms: [.previewSala, .previewDehors],
+        tables: TableStatus.previewMix + [.preview("D1", seats: 2, occupied: true,
+                                                    room: Room.previewDehors.id)])) { _ in }
+}
+
+// Nessun dato: deve uscire il ContentUnavailableView, non una griglia vuota muta.
+#Preview("Nessuna sala") {
+    FloorPlanView(model: FloorPlanModel()) { _ in }
+}
+
+// Errore di rete con tavoli già a schermo: la riga arancione non deve mangiarsi la griglia.
+#Preview("Errore di rete") {
+    FloorPlanView(model: previewModel(rooms: [.previewSala], tables: TableStatus.previewMix,
+                                      error: "Sala non aggiornata: rete assente")) { _ in }
+}
+#endif

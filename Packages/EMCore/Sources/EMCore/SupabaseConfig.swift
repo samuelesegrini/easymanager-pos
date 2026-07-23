@@ -1,6 +1,12 @@
 import Foundation
 import Supabase
 
+/// La fabbrica del client Supabase condiviso dall'app.
+///
+/// Costruisce il `SupabaseClient` puntando al backend locale di default e agli
+/// endpoint di produzione via variabili d'ambiente. Gestisce anche gli ambienti
+/// «sandboxed» (test d'integrazione, preview di Xcode) dove il Keychain può
+/// bloccarsi, sostituendolo con uno storage in memoria.
 public enum SupabaseConfig {
     /// Valori del Supabase locale (`supabase start`); la chiave anon locale è
     /// la demo-key fissa del CLI. In produzione si sovrascrive via variabili

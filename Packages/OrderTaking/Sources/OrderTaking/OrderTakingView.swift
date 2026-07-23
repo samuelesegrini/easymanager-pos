@@ -47,6 +47,12 @@ enum OrderTakingViewState {
     }
 }
 
+/// La schermata di presa comanda per un tavolo.
+///
+/// Mostra le categorie e i piatti del menù e la bozza corrente, adattandosi tra
+/// layout compatto e esteso. Modifica una ``OrderDraft`` e delega l'invio al
+/// chiamante con `onSend`; segnala anche gli invii rimasti in sospeso per il
+/// tavolo, così un reinvio non sorprende il cameriere.
 public struct OrderTakingView: View {
     let tableId: UUID
     let tableName: String
@@ -62,6 +68,15 @@ public struct OrderTakingView: View {
     @State private var rejectedLineWarning: String?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
+    /// Crea la schermata di presa comanda.
+    /// - Parameters:
+    ///   - tableId: Il tavolo servito.
+    ///   - tableName: Il nome del tavolo, in intestazione.
+    ///   - categories: Le categorie del menù.
+    ///   - items: I piatti del menù.
+    ///   - draft: La bozza da comporre.
+    ///   - isSending: `true` mentre un invio è in corso, per bloccare l'interazione.
+    ///   - onSend: Chiamata quando il cameriere conferma l'invio.
     public init(tableId: UUID, tableName: String,
                 categories: [MenuCategory], items: [MenuItem],
                 draft: OrderDraft, isSending: Bool,
@@ -388,3 +403,55 @@ private struct DishConfigurationView: View {
         .presentationDetents([.medium, .large])
     }
 }
+
+#if DEBUG
+@MainActor
+private func previewDraft(filled: Bool) -> OrderDraft {
+    let draft = OrderDraft()
+    if filled {
+        _ = draft.add(.previewWithVariants, quantity: 2)
+        _ = draft.add(MenuItem.previewList[1], quantity: 1,
+                      variants: [.init(name: "Porzione doppia", priceDeltaCents: 500)])
+    }
+    return draft
+}
+
+@MainActor
+private func previewOrder(draft: OrderDraft, isSending: Bool) -> some View {
+    NavigationStack {
+        OrderTakingView(
+            tableId: UUID(), tableName: "12",
+            categories: MenuCategory.previewList, items: MenuItem.previewList,
+            draft: draft, isSending: isSending) {}
+    }
+}
+
+#Preview("Comanda vuota") {
+    previewOrder(draft: previewDraft(filled: false), isSending: false)
+}
+
+#Preview("Comanda con righe") {
+    previewOrder(draft: previewDraft(filled: true), isSending: false)
+}
+
+// In invio: tasti bloccati, ProgressView, niente back. Lo stato in cui è più
+// facile fare danni toccando lo schermo per sbaglio.
+#Preview("Invio in corso") {
+    previewOrder(draft: previewDraft(filled: true), isSending: true)
+}
+
+// Su iPad la vista passa al layout a 3 colonne: la size class regular lo forza
+// senza dover scegliere un device nel canvas.
+#Preview("iPad — 3 colonne") {
+    previewOrder(draft: previewDraft(filled: true), isSending: false)
+        .environment(\.horizontalSizeClass, .regular)
+}
+
+#Preview("Scheda piatto — con varianti") {
+    DishConfigurationView(item: .previewWithVariants, isSending: false) { _, _, _, _ in }
+}
+
+#Preview("Scheda piatto — senza varianti") {
+    DishConfigurationView(item: .previewPlain, isSending: false) { _, _, _, _ in }
+}
+#endif

@@ -3,9 +3,21 @@ import Observation
 import EMCore
 import EMHardwareKit
 
+/// La bozza di comanda in sala: le righe scelte prima dell'invio.
+///
+/// Accumula i piatti scelti come ``DraftLine``, sommandone il totale in `Money`
+/// (di `EMHardwareKit`) con controlli di overflow a ogni passo: una quantità
+/// assurda non manda in crash il conto, viene rifiutata. Righe identiche si
+/// fondono in una sola con quantità maggiore.
+///
+/// Il pezzo delicato è l'invio: una submission parte con un'identità stabile e,
+/// se la risposta del server si perde, quelle righe restano «in sospeso» per il
+/// tavolo così il reinvio non crea un doppione. Vedi ``pendingSubmissionQuantity(for:)``
+/// e ``hasSomethingToSend(for:)``.
 @Observable
 @MainActor
 public final class OrderDraft {
+    /// Le righe correnti della bozza, nell'ordine di inserimento.
     public private(set) var items: [DraftLine] = []
     private var draftTotal = Money.zero
     private var activeSubmissionID: UUID?
@@ -18,18 +30,33 @@ public final class OrderDraft {
     /// sopravvivere a un crash dell'app, va su disco come PendingWriteQueue.
     private var pendingBatches: [UUID: SubmissionBatch] = [:]
 
+    /// Crea una bozza vuota.
     public init() {}
 
+    /// Una riga della bozza: un piatto con la sua quantità, le varianti e il totale.
+    ///
+    /// La controparte «modificabile» di `OrderLine` (di `EMCore`): qui quantità e
+    /// totale cambiano finché la comanda non parte; il prezzo unitario è già
+    /// comprensivo delle varianti scelte.
     public struct DraftLine: Identifiable, Sendable, Equatable {
         public let id: UUID
+        /// Il `MenuItem` ordinato.
         public let menuItemId: UUID
+        /// Il nome del piatto.
         public let name: String
+        /// Il prezzo unitario in centesimi, varianti incluse.
         public let unitPriceCents: Int
+        /// Il reparto di produzione, che indirizza la comanda alla stampante.
         public let department: String
+        /// Il numero di unità di questa riga.
         public fileprivate(set) var quantity: Int
+        /// Il totale della riga (prezzo unitario per quantità).
         public fileprivate(set) var total: Money
+        /// Le varianti scelte per la riga.
         public let variants: [OrderVariant]
+        /// Una nota libera per la cucina, se presente.
         public let note: String?
+        /// La portata di appartenenza.
         public let course: Int
     }
 
@@ -46,16 +73,29 @@ public final class OrderDraft {
         }
     }
 
+    /// Il totale corrente della bozza.
     public var total: Money {
         draftTotal
     }
 
+    /// `true` se la bozza non ha righe.
     public var isEmpty: Bool {
         items.isEmpty
     }
 
-    /// `false` se la riga non è entrata in bozza (quantità o prezzo non validi):
-    /// il chiamante deve dirlo, un tap che non fa niente sembra un tablet rotto.
+    /// Aggiunge un piatto alla bozza, fondendolo con una riga identica se esiste.
+    ///
+    /// Applica gli scarti delle varianti al prezzo base e ricalcola i totali con
+    /// controlli di overflow: se qualcosa non torna (quantità o prezzo non
+    /// validi, overflow) la riga non entra e il metodo ritorna `false` — il
+    /// chiamante deve dirlo, un tap che non fa niente sembra un tablet rotto.
+    /// - Parameters:
+    ///   - item: Il `MenuItem` da aggiungere.
+    ///   - quantity: Il numero di unità; deve essere positivo. `1` di default.
+    ///   - variants: Le varianti scelte; vuoto di default.
+    ///   - note: Una nota per la cucina; `nil` di default.
+    ///   - course: La portata; deve essere positiva. `1` di default.
+    /// - Returns: `true` se la riga è entrata in bozza, `false` se è stata rifiutata.
     @discardableResult
     public func add(_ item: MenuItem, quantity: Int = 1,
                     variants: [MenuItem.Variant] = [], note: String? = nil,
@@ -122,6 +162,8 @@ public final class OrderDraft {
         return true
     }
 
+    /// Rimuove una riga dalla bozza.
+    /// - Parameter id: L'identificativo della ``DraftLine`` da togliere.
     public func remove(_ id: DraftLine.ID) {
         let prospectiveItems = items.filter { $0.id != id }
         guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems) else {
@@ -131,6 +173,10 @@ public final class OrderDraft {
         draftTotal = prospectiveTotal
     }
 
+    /// Cambia la quantità di una riga, rimuovendola se la nuova quantità è nulla o negativa.
+    /// - Parameters:
+    ///   - id: L'identificativo della ``DraftLine`` da aggiornare.
+    ///   - quantity: La nuova quantità; `0` o meno rimuove la riga.
     public func changeQuantity(_ id: DraftLine.ID, to quantity: Int) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
 
@@ -165,6 +211,8 @@ public final class OrderDraft {
         draftTotal = .zero
     }
 
+    /// Le righe correnti nella forma da inviare al server.
+    /// - Returns: Un `NewOrderLine` (di `EMCore`) per ogni riga della bozza.
     public func newLines() -> [NewOrderLine] {
         items.map {
             NewOrderLine(menuItemId: $0.menuItemId, quantity: $0.quantity,

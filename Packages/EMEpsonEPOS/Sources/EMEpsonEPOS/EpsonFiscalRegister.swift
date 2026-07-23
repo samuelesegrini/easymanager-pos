@@ -1,11 +1,20 @@
 import Foundation
 import EMHardwareKit
 
-/// Registratore telematico Epson (FP-81 II RT e simili) via Fiscal ePOS-Print.
+/// Un registratore telematico Epson (FP-81 II RT e simili), via Fiscal ePOS-Print.
+///
+/// Implementazione concreta di `FiscalRegister` (in `EMHardwareKit`). Serializza
+/// il `FiscalReceipt` in XML con ``FiscalXML``, lo invia
+/// all'endpoint `fpmate.cgi` del dispositivo e ne legge il numero di documento;
+/// se manca, solleva un errore invece di dare per buono uno scontrino fantasma.
 public struct EpsonFiscalRegister: FiscalRegister {
     let host: String
     let timeout: TimeInterval
 
+    /// Crea il driver per un registratore telematico raggiungibile a un dato host.
+    /// - Parameters:
+    ///   - host: L'indirizzo come `"ip"` oppure `"ip:porta"`.
+    ///   - timeout: Il timeout di rete in secondi; 15 di default, la RT è più lenta.
     public init(host: String, timeout: TimeInterval = 15) {
         self.host = host
         self.timeout = timeout
@@ -15,6 +24,12 @@ public struct EpsonFiscalRegister: FiscalRegister {
         URL(string: "http://\(host)/cgi-bin/fpmate.cgi?devid=local_printer&timeout=\(Int(timeout * 1000))")
     }
 
+    /// Batte uno scontrino fiscale sul registratore telematico.
+    /// - Parameter receipt: Le righe e i pagamenti del documento commerciale.
+    /// - Returns: L'esito con il numero di documento (e il numero Z, se presente).
+    /// - Throws: Un `HardwareError` (di `EMHardwareKit`): `malformedResponse` se
+    ///   la RT non riporta il numero di documento, un altro caso se rifiuta o
+    ///   non risponde.
     public func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
         let body = try await send(FiscalXML.receipt(receipt))
         // Senza numero di documento l'incasso non e' tracciabile: meglio un
@@ -25,10 +40,14 @@ public struct EpsonFiscalRegister: FiscalRegister {
         return FiscalOutcome(documentNumber: number, zNumber: element("zRepNumber", in: body))
     }
 
+    /// Esegue la chiusura giornaliera stampando il rapporto Z.
+    /// - Throws: Un `HardwareError` se la chiusura non va a buon fine.
     public func dailyClose() async throws {
         _ = try await send(FiscalXML.zReport())
     }
 
+    /// Verifica che la RT risponda, senza emettere alcun documento.
+    /// - Throws: Un `HardwareError` se il dispositivo non risponde.
     public func checkHealth() async throws {
         _ = try await send("""
         <?xml version="1.0" encoding="utf-8"?>
