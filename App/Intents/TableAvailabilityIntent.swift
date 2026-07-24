@@ -1,0 +1,36 @@
+import Foundation
+import AppIntents
+import EMCore
+
+/// Riassume in una frase quanti tavoli sono liberi, per la risposta vocale di Siri
+/// e per lo snippet delle Scorciatoie. Estratto qui, puro e sincrono, perché è la
+/// logica che vale la pena testare: il resto dell'intent è solo I/O.
+///
+/// Regole: nessun tavolo → lo dice; tutti occupati → lo dice; altrimenti conta i
+/// liberi sul totale e somma i posti, con singolare/plurale corretti.
+func tableAvailabilitySummary(_ statuses: [TableStatus]) -> String {
+    guard !statuses.isEmpty else { return "Nessun tavolo configurato." }
+    let free = statuses.filter { !$0.occupied }
+    guard !free.isEmpty else { return "Nessun tavolo libero: sono tutti occupati." }
+    let seats = free.reduce(0) { $0 + $1.seats }
+    func p(_ n: Int, _ one: String, _ many: String) -> String { n == 1 ? one : many }
+    return "\(free.count) \(p(free.count, "tavolo", "tavoli")) \(p(free.count, "libero", "liberi")) su \(statuses.count) (\(seats) \(p(seats, "posto", "posti")))."
+}
+
+/// «Ehi Siri, quanti tavoli liberi?» — legge lo stato dei tavoli e risponde a voce.
+///
+/// Sola lettura: interroga la stessa vista `table_status` che usa la sala, tramite
+/// la sessione Supabase già persistita. Se la postazione non è ancora accreditata,
+/// la query fallisce e il sistema mostra l'errore: non finge un risultato.
+struct TableAvailabilityIntent: AppIntent {
+    static let title: LocalizedStringResource = "Tavoli liberi"
+    static let description = IntentDescription(
+        "Dice quanti tavoli sono liberi in sala.",
+        categoryName: "Sala"
+    )
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let statuses = try await TableRepository(client: SupabaseConfig.makeClient()).tableStatus()
+        return .result(dialog: IntentDialog(stringLiteral: tableAvailabilitySummary(statuses)))
+    }
+}

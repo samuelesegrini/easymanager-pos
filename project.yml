@@ -18,7 +18,7 @@ targets:
   EasyManager:
     type: application
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "27.0"
     sources: [App]
     dependencies:
       - package: EMCore
@@ -30,6 +30,7 @@ targets:
     settings:
       base:
         SWIFT_VERSION: "6.0"
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -38,11 +39,12 @@ targets:
   EasyManagerTests:
     type: bundle.unit-test
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "27.0"
     sources: [AppTests]
     dependencies:
       - target: EasyManager
     settings:
       base:
         SWIFT_VERSION: "6.0"
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
         GENERATE_INFOPLIST_FILE: YES

@@ -48,3 +48,31 @@ public enum OrderPrintBuilder {
         }
     }
 }
+
+#if DEBUG
+import Playgrounds
+
+// #Playground (Xcode 26): vede il raggruppamento reparto/portata e il testo
+// della comanda senza una stampante né il giro completo dell'invio.
+#Playground {
+    let orderId = UUID()
+    func line(_ name: String, dept: String, course: Int,
+              variants: [OrderVariant] = [], note: String? = nil) -> OrderLine {
+        OrderLine(id: UUID(), orderId: orderId, menuItemId: UUID(), itemName: name,
+                  unitPriceCents: 1000, department: dept, quantity: 1,
+                  variants: variants, note: note, course: course,
+                  status: .inviata, createdAt: Date())
+    }
+    let jobs = OrderPrintBuilder.jobs(
+        tableName: "12", waiter: "Mario", time: "20:15",
+        lines: [
+            line("Carbonara", dept: "cucina", course: 1,
+                 variants: [OrderVariant(name: "Extra pecorino", priceDeltaCents: 200)]),
+            line("Tiramisù", dept: "cucina", course: 3),
+            line("Vino rosso", dept: "bar", course: 1, note: "freddo"),
+        ])
+    print("reparti:", jobs.keys.sorted())                       // ["bar", "cucina"]
+    print("cucina:", jobs["cucina"]?.lines.map(\.text) ?? [])   // portate + piatti + varianti
+    print("bar:", jobs["bar"]?.subtitle ?? "")                  // "Mario · 20:15"
+}
+#endif

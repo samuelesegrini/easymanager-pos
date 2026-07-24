@@ -58,3 +58,17 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
     /// Ordina due importi confrontandone i centesimi.
     public static func < (a: Money, b: Money) -> Bool { a.cents < b.cents }
 }
+
+#if DEBUG
+import Playgrounds
+
+// #Playground (Xcode 26): prova aritmetica e formattazione nel canvas, senza
+// avviare l'app. Le espressioni finali mostrano il loro valore a lato.
+#Playground {
+    let prezzo = Money(cents: 1250)
+    let totale = prezzo + prezzo - Money(cents: 300)
+    print("prezzo:", prezzo.formatted())                  // 12,50
+    print("totale:", totale.formatted(), totale.xmlValue) // 22,00  22.00
+    print("negativo:", Money(cents: -99).formatted())     // -0,99  (segno + padding)
+}
+#endif

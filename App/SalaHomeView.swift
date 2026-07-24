@@ -105,9 +105,9 @@ struct OrderStatusBanner: View {
             }
         }
         .padding()
-        .background((isError ? Color.red : Color.green).opacity(0.85))
         .foregroundStyle(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .glassEffect(.regular.tint(isError ? .red : .green),
+                     in: RoundedRectangle(cornerRadius: 10))
         .padding()
     }
 }

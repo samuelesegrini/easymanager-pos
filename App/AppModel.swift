@@ -24,8 +24,11 @@ final class AppModel {
         case ready(Station, Staff)
     }
 
-    /// La fase corrente; la cambiano i metodi di questo modello.
-    private(set) var phase: Phase = .loading
+    /// La fase corrente; la cambiano i metodi di questo modello. A ogni cambio
+    /// attribuisce le metriche allo stato (no-op prima di iOS 27, vedi ``Metrics``).
+    private(set) var phase: Phase = .loading {
+        didSet { Metrics.report(phase.metricState) }
+    }
     /// L'ultimo errore da mostrare, `nil` se l'ultima operazione è riuscita.
     var lastError: String?
 
@@ -91,6 +94,18 @@ final class AppModel {
     /// Riblocca la postazione a fine turno, tornando a ``Phase/locked(_:)``.
     func lock() {
         if case .ready(let station, _) = phase { phase = .locked(station) }
+    }
+}
+
+extension AppModel.Phase {
+    /// Lo stato grossolano corrispondente, per l'attribuzione delle metriche.
+    var metricState: AppState {
+        switch self {
+        case .loading: .loading
+        case .needsSetup: .setup
+        case .locked: .locked
+        case .ready: .ready
+        }
     }
 }
 

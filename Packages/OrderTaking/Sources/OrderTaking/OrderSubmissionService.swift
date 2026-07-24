@@ -2,6 +2,9 @@ import Foundation
 import EMCore
 import EMHardwareKit
 import os
+#if canImport(MetricKit)
+import MetricKit
+#endif
 
 /// Segnaposti per il Time Profiler: marcano gli intervalli dell'invio comanda
 /// così in Instruments (Points of Interest) si vede se il tempo se ne va in rete
@@ -13,6 +16,13 @@ private let signposter = OSSignposter(subsystem: "com.easymanager.ordertaking",
 /// mute (persistenza fallita, stampa fallita). Categoria "orders" filtrabile
 /// nella console; tavolo/reparto/ordine in chiaro, niente nomi di persona.
 private let logger = Logger(subsystem: "com.easymanager.ordertaking", category: "orders")
+
+#if canImport(MetricKit)
+/// Handle persistente di MetricKit: i signpost emessi qui vengono aggregati dal
+/// sistema (tempo CPU, memoria, scritture logiche, durata) nella metrica
+/// giornaliera `MXSignpostMetric`, così l'invio e la stampa hanno un costo misurato.
+private let metricLog = MXMetricManager.makeLogHandle(category: "orders")
+#endif
 
 /// Gli errori che l'invio di una comanda può sollevare.
 public enum OrderSubmissionError: Error, Sendable, Equatable {
@@ -133,6 +143,10 @@ public struct OrderSubmissionService: Sendable {
         // L'operazione che il cameriere aspetta: end-to-end, chiusa su ogni uscita.
         let sending = signposter.beginInterval("send order", id: signposter.makeSignpostID())
         defer { signposter.endInterval("send order", sending) }
+        #if canImport(MetricKit)
+        mxSignpost(.begin, log: metricLog, name: "send order")
+        defer { mxSignpost(.end, log: metricLog, name: "send order") }
+        #endif
 
         let batch = try draft.beginSubmission(tableId: tableId)
         let authoritativeLines: [OrderLine]
@@ -180,6 +194,10 @@ public struct OrderSubmissionService: Sendable {
         // spesso il pezzo più lento della comanda.
         let printing = signposter.beginInterval("print jobs", id: signposter.makeSignpostID())
         defer { signposter.endInterval("print jobs", printing) }
+        #if canImport(MetricKit)
+        mxSignpost(.begin, log: metricLog, name: "print jobs")
+        defer { mxSignpost(.end, log: metricLog, name: "print jobs") }
+        #endif
         var failures: [OrderPrintFailure] = []
         for (department, job) in jobs {
             do {

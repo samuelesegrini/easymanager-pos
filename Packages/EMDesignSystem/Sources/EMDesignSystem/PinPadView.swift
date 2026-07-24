@@ -5,6 +5,9 @@ import SwiftUI
 /// Disegna i pallini di avanzamento e i tasti; la logica — quante cifre servono,
 /// come si compone il codice — vive nel chiamante, di norma un `PinPadModel` di
 /// `EMCore`. La vista comunica solo i tocchi tramite ``init(digitsCount:onDigit:onDelete:)``.
+///
+/// I tasti usano il materiale Liquid Glass interattivo (iOS 26+): un unico
+/// ``SwiftUI/GlassEffectContainer`` li fa fondere e rispondere al tocco insieme.
 public struct PinPadView: View {
     let digitsCount: Int
     let onDigit: (Int) -> Void
@@ -23,26 +26,28 @@ public struct PinPadView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 16) {
-            HStack(spacing: 12) {
-                ForEach(0..<4, id: \.self) { i in
-                    Circle()
-                        .fill(i < digitsCount ? Color.primary : Color.secondary.opacity(0.25))
-                        .frame(width: 14, height: 14)
+        GlassEffectContainer(spacing: 12) {
+            VStack(spacing: 16) {
+                HStack(spacing: 12) {
+                    ForEach(0..<4, id: \.self) { i in
+                        Circle()
+                            .fill(i < digitsCount ? Color.primary : Color.secondary.opacity(0.25))
+                            .frame(width: 14, height: 14)
+                    }
                 }
-            }
-            let rows: [[Int?]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [nil, 0, -1]]
-            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                ForEach(rows.indices, id: \.self) { r in
-                    GridRow {
-                        ForEach(rows[r].indices, id: \.self) { c in
-                            switch rows[r][c] {
-                            case .some(-1):
-                                key("⌫", action: onDelete)
-                            case .some(let d):
-                                key("\(d)") { onDigit(d) }
-                            case nil:
-                                Color.clear.frame(width: 72, height: 72)
+                let rows: [[Int?]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [nil, 0, -1]]
+                Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                    ForEach(rows.indices, id: \.self) { r in
+                        GridRow {
+                            ForEach(rows[r].indices, id: \.self) { c in
+                                switch rows[r][c] {
+                                case .some(-1):
+                                    key("⌫", action: onDelete)
+                                case .some(let d):
+                                    key("\(d)") { onDigit(d) }
+                                case nil:
+                                    Color.clear.frame(width: 72, height: 72)
+                                }
                             }
                         }
                     }
@@ -55,8 +60,9 @@ public struct PinPadView: View {
         Button(action: action) {
             Text(label).font(.title)
                 .frame(width: 72, height: 72)
-                .background(Circle().fill(Color.secondary.opacity(0.15)))
-        }.buttonStyle(.plain)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
     }
 }
 
