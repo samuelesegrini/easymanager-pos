@@ -27,6 +27,7 @@ targets:
       - package: EMEpsonEPOS
       - package: FloorPlanManager
       - package: OrderTaking
+      - target: EasyManagerWidgets
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -36,6 +37,7 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.easymanager.app
+        CODE_SIGN_ENTITLEMENTS: App/EasyManager.entitlements
   EasyManagerTests:
     type: bundle.unit-test
     platform: iOS
@@ -48,3 +50,22 @@ targets:
         SWIFT_VERSION: "6.0"
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         GENERATE_INFOPLIST_FILE: YES
+  EasyManagerWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "27.0"
+    sources: [Widgets]
+    dependencies:
+      - package: EMCore
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: EasyManager
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.easymanager.app.widgets
+        CODE_SIGN_ENTITLEMENTS: Widgets/EasyManagerWidgets.entitlements

@@ -21,7 +21,7 @@ struct RootView: View {
                 roleHome(station: station, staff: staff)
             }
         }
-        .task { await model.start() }
+        .task { await Metrics.trackLaunch(id: "restore-session") { await model.start() } }
     }
 
     /// Placeholder per ruolo: i piani 2-8 li sostituiscono coi moduli veri.

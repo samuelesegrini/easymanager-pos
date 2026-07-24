@@ -69,6 +69,11 @@ struct SalaHomeView: View {
             await floor.load(using: TableRepository(client: client))
             await flow.load()
         }
+        .onAppear { Metrics.report(.sala) }
+        .onDisappear { Metrics.report(.home) }
+        .onChange(of: selected == nil) { _, atSala in
+            Metrics.report(atSala ? .sala : .ordertaking)
+        }
     }
 
     @ViewBuilder

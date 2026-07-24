@@ -125,4 +125,17 @@ public struct OrderRepository: Sendable {
             .update(Patch(status: "chiuso", closed_at: ISO8601DateFormatter().string(from: Date())))
             .eq("id", value: orderId).execute()
     }
+
+    /// L'incasso di oggi in centesimi: la somma delle righe degli ordini chiusi
+    /// nella giornata locale.
+    ///
+    /// Delega all'RPC `revenue_today`, così "oggi" e il fuso restano una decisione
+    /// del database (vedi la migrazione `00005_revenue.sql`).
+    /// - Parameter timeZone: Il fuso con cui delimitare la giornata (default `Europe/Rome`).
+    /// - Returns: L'incasso in centesimi interi; `0` se non c'è ancora nulla di chiuso.
+    /// - Throws: Un errore di rete o dell'RPC se la query fallisce.
+    public func todayRevenueCents(timeZone: String = "Europe/Rome") async throws -> Int {
+        struct Params: Encodable { let p_tz: String }
+        return try await client.rpc("revenue_today", params: Params(p_tz: timeZone)).execute().value
+    }
 }

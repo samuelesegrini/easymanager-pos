@@ -15,5 +15,23 @@ struct EasyManagerShortcuts: AppShortcutsProvider {
             shortTitle: "Tavoli liberi",
             systemImageName: "tablecells"
         )
+        AppShortcut(
+            intent: MarkSoldOutIntent(),
+            phrases: [
+                "Segna esaurito in \(.applicationName)",
+                "Piatto esaurito in \(.applicationName)",
+            ],
+            shortTitle: "Segna esaurito",
+            systemImageName: "xmark.circle"
+        )
+        AppShortcut(
+            intent: TodayRevenueIntent(),
+            phrases: [
+                "Incasso di oggi in \(.applicationName)",
+                "Quanto ho incassato in \(.applicationName)",
+            ],
+            shortTitle: "Incasso di oggi",
+            systemImageName: "eurosign.circle"
+        )
     }
 }

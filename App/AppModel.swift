@@ -38,6 +38,7 @@ final class AppModel {
     /// Crea il modello sul client indicato (di default quello di `EMCore`).
     init(client: SupabaseClient = SupabaseConfig.makeClient()) {
         self.client = client
+        Metrics.setClient(client)   // per l'upload dei report su Supabase
     }
 
     /// Ripristina la sessione all'avvio: porta a ``Phase/locked(_:)`` se c'è una

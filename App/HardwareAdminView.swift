@@ -58,6 +58,8 @@ struct HardwareAdminView: View {
             }
         }
         .navigationTitle("Hardware")
+        .onAppear { Metrics.report(.hardwareAdmin) }
+        .onDisappear { Metrics.report(.home) }
         .task {
             // Se la lettura fallisce si tiene la lista attuale: azzerarla a ogni
             // errore di rete toglierebbe dallo schermo i dispositivi già noti.

@@ -1,5 +1,6 @@
 import Foundation
 import AppIntents
+import WidgetKit
 import EMCore
 
 /// Riassume in una frase quanti tavoli sono liberi, per la risposta vocale di Siri
@@ -31,6 +32,9 @@ struct TableAvailabilityIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let statuses = try await TableRepository(client: SupabaseConfig.makeClient()).tableStatus()
+        // Pubblica l'istantanea per il widget: così «tavoli liberi» via Siri lo aggiorna.
+        SalaSnapshotStore.write(SalaSnapshotStore.snapshot(from: statuses, now: Date()))
+        WidgetCenter.shared.reloadTimelines(ofKind: "SalaWidget")
         return .result(dialog: IntentDialog(stringLiteral: tableAvailabilitySummary(statuses)))
     }
 }
