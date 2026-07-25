@@ -143,12 +143,26 @@ final class StateMetrics: @unchecked Sendable {
     }
 
     private func handle(diagnostic report: DiagnosticReport) async {
+        // Contesto allo scatto dell'evento: lo stato attivo e — cruciale — i
+        // signpost aperti in quel momento. Un hang mentre "print jobs" è attivo
+        // punta il dito sul percorso di stampa Epson, non solo sullo stack.
+        let env = report.environment
+        let signposts = env.signpostData.map(\.name).joined(separator: ", ")
+        let ctx = "stati=\(String(describing: env.states)) signpost=[\(signposts)]"
         switch report.result {
-        case let .hang(diagnostic):
-            log.error("HANG \(diagnostic.hangDuration.description, privacy: .public) stati=\(String(describing: report.environment.states), privacy: .public)")
-        case let .crash(diagnostic):
-            log.fault("CRASH \(String(describing: diagnostic.terminationReason), privacy: .public)")
-        default:
+        case let .hang(d):
+            log.error("HANG \(d.hangDuration.description, privacy: .public) \(ctx, privacy: .public)")
+        case let .crash(d):
+            log.fault("CRASH \(String(describing: d.terminationReason), privacy: .public) \(ctx, privacy: .public)")
+        case let .cpuException(d):
+            log.error("CPU \(d.totalCPUTime.description, privacy: .public) su \(d.totalSampledTime.description, privacy: .public) \(ctx, privacy: .public)")
+        case let .diskWriteException(d):
+            log.error("SCRITTURE \(d.totalBytesWritten.description, privacy: .public) \(ctx, privacy: .public)")
+        case let .appLaunch(d):
+            log.error("AVVIO LENTO \(d.launchDuration.description, privacy: .public) \(ctx, privacy: .public)")
+        case .memoryException:
+            log.error("MEMORIA: terminato per limite \(ctx, privacy: .public)")
+        @unknown default:
             break
         }
         if let data = try? JSONEncoder().encode(report) { MetricsStore.save(data, kind: "diagnostic") }

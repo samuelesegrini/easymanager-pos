@@ -1,0 +1,67 @@
+import SwiftUI
+import EMCore
+
+/// Le comande aperte: i tavoli occupati, con i coperti e da quanto sono aperti.
+///
+/// Sola lettura sulla vista `table_status` (la stessa della sala), filtrata sugli
+/// occupati. Se la rete non risponde tiene la lista attuale, non la azzera.
+struct ComandeAperteView: View {
+    let client: SupabaseClient
+    @State private var tables: [TableStatus] = []
+
+    init(client: SupabaseClient, tables: [TableStatus] = []) {
+        self.client = client
+        _tables = State(initialValue: tables)
+    }
+
+    var body: some View {
+        List(tables) { table in
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(table.name).font(.headline)
+                    if let covers = table.covers {
+                        Text("\(covers) coperti").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                if let openedAt = table.openedAt {
+                    Text(openedAt, style: .relative).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .overlay {
+            if tables.isEmpty {
+                ContentUnavailableView("Nessuna comanda aperta", systemImage: "checkmark.circle")
+            }
+        }
+        .navigationTitle("Comande")
+        .task {
+            if let all = try? await TableRepository(client: client).tableStatus() {
+                tables = all.filter(\.occupied)
+            }
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Comande aperte") {
+    NavigationStack {
+        ComandeAperteView(
+            client: AppModel.preview(.needsSetup).client,
+            tables: [
+                TableStatus(tableId: UUID(), roomId: UUID(), name: "12", seats: 4,
+                            posX: 0, posY: 0, shape: "square", orderId: UUID(),
+                            covers: 3, openedAt: Date().addingTimeInterval(-1800), occupied: true),
+                TableStatus(tableId: UUID(), roomId: UUID(), name: "Bancone", seats: 2,
+                            posX: 0, posY: 0, shape: "round", orderId: UUID(),
+                            covers: 2, openedAt: Date().addingTimeInterval(-600), occupied: true),
+            ])
+    }
+}
+
+#Preview("Comande — nessuna") {
+    NavigationStack {
+        ComandeAperteView(client: AppModel.preview(.needsSetup).client)
+    }
+}
+#endif
