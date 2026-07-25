@@ -113,7 +113,7 @@ struct OrderRepositoryIntegrationTests {
     @Test func kitchenLinesShowDepartmentWorkAndClearWhenServed() async throws {
         let client = try await loggedClient()
         let table = try #require(try await TableRepository(client: client)
-            .tableStatus().first { $0.name == "5" })
+            .tableStatus().first { $0.name == "4" })
         let margherita = try #require(try await MenuRepository(client: client)
             .items().first { $0.name == "Margherita" })
         let repo = OrderRepository(client: client)
@@ -126,7 +126,7 @@ struct OrderRepositoryIntegrationTests {
         let active = try await repo.activeKitchenLines(department: line.department)
         let mine = try #require(active.first { $0.id == line.id })
         #expect(mine.itemName == "Margherita")
-        #expect(mine.tableName == "5")
+        #expect(mine.tableName == "4")
         #expect(mine.channel == .sala)
         #expect(mine.status == .inviata)
 

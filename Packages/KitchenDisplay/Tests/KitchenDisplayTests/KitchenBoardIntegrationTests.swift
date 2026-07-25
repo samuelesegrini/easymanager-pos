@@ -17,7 +17,7 @@ struct KitchenBoardIntegrationTests {
     @Test func loadsDepartmentWorkAndClearsOnAdvanceToServed() async throws {
         let client = try await loggedClient()
         let table = try #require(try await TableRepository(client: client)
-            .tableStatus().first { $0.name == "5" })
+            .tableStatus().first { $0.name == "D2" })
         let item = try #require(try await MenuRepository(client: client)
             .items().first { $0.name == "Margherita" })
         let repo = OrderRepository(client: client)
