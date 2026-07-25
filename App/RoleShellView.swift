@@ -6,11 +6,23 @@ import EMCore
 /// Guidano lo shell adattivo: in basso come tab su iPhone, di lato come sidebar
 /// su iPad (``TabView`` con `.sidebarAdaptable`). Aggiungere una sezione = un
 /// `case` qui e una riga in ``forRole(_:)``.
-enum RoleSection: Hashable, Identifiable, CaseIterable {
-    case sala, comandeAperte           // ruolo sala
-    case hardware, menu, personale     // ruolo admin
-    case incasso                       // ruolo cassa
-    case cucina                        // ruolo cucina
+/// Il valore grezzo è l'identificativo stabile usato nei deep link
+/// (`easymanager://<raw>`) e nel ripristino di scena: è un contratto verso
+/// l'esterno, non cambiarlo alla leggera o i link già in giro puntano nel vuoto.
+enum RoleSection: String, Hashable, Identifiable, CaseIterable {
+    // ruolo sala
+    case sala = "sala"
+    case comandeAperte = "comande"
+    // ruolo admin
+    case hardware = "hardware"
+    case menu = "menu"
+    case personale = "personale"
+    // ruolo cassa
+    case incasso = "incasso"
+    // ruolo cucina
+    case cucina = "cucina"
+    // ricerca menù (sala e admin)
+    case cerca = "cerca"
 
     var id: Self { self }
 
@@ -23,6 +35,7 @@ enum RoleSection: Hashable, Identifiable, CaseIterable {
         case .personale: "Personale"
         case .incasso: "Incasso"
         case .cucina: "Cucina"
+        case .cerca: "Cerca"
         }
     }
 
@@ -35,17 +48,32 @@ enum RoleSection: Hashable, Identifiable, CaseIterable {
         case .personale: "person.2"
         case .incasso: "eurosign.circle"
         case .cucina: "flame"
+        case .cerca: "magnifyingglass"
         }
     }
+
+    /// Il ruolo del tab: la ricerca ne ha uno di sistema, così iOS e iPadOS la
+    /// presentano al posto giusto (in fondo alla sidebar, con il campo di ricerca).
+    var tabRole: TabRole? { self == .cerca ? .search : nil }
 
     /// Le sezioni disponibili per un ruolo, nell'ordine in cui compaiono.
     static func forRole(_ role: StationRole) -> [RoleSection] {
         switch role {
-        case .sala: [.sala, .comandeAperte]
-        case .admin: [.hardware, .menu, .personale]
+        case .sala: [.sala, .comandeAperte, .cerca]
+        case .admin: [.hardware, .menu, .personale, .cerca]
         case .cassa: [.incasso]
         case .cucina: [.cucina]
         }
+    }
+
+    /// La sezione da aprire, dato quanto ripristinato dalla scena e il ruolo della
+    /// postazione. Ciò che non è ripristinabile — mai salvato, o salvato quando la
+    /// postazione aveva un altro ruolo — decade sulla prima sezione del ruolo.
+    static func restored(_ stored: String, role: StationRole) -> RoleSection {
+        let available = forRole(role)
+        guard let section = RoleSection(rawValue: stored), available.contains(section)
+        else { return available.first ?? .sala }
+        return section
     }
 }
 
@@ -60,19 +88,28 @@ struct RoleShellView: View {
     let station: Station
     let staff: Staff
 
-    @State private var selection: RoleSection
+    /// La sezione aperta, ricordata per scena: riaprendo l'app (o la finestra su
+    /// iPad) si ritrova la sezione di prima, non sempre la prima della lista.
+    /// Tenuta come stringa perché è ciò che il ripristino di scena sa persistere.
+    @SceneStorage("shell.section") private var storedSection = ""
 
-    init(model: AppModel, station: Station, staff: Staff) {
-        self.model = model
-        self.station = station
-        self.staff = staff
-        _selection = State(initialValue: RoleSection.forRole(station.role).first ?? .sala)
+    private var sections: [RoleSection] { RoleSection.forRole(station.role) }
+
+    /// L'unica fonte di verità della selezione: legge dal ripristino di scena e ci
+    /// riscrive. Una sezione ripristinata che non appartiene al ruolo di questa
+    /// postazione (postazione riconfigurata) decade sulla prima disponibile.
+    private var selection: Binding<RoleSection> {
+        Binding(
+            get: { RoleSection.restored(storedSection, role: station.role) },
+            set: { storedSection = $0.rawValue }
+        )
     }
 
     var body: some View {
-        TabView(selection: $selection) {
-            ForEach(RoleSection.forRole(station.role)) { section in
-                Tab(section.title, systemImage: section.icon, value: section) {
+        TabView(selection: selection) {
+            ForEach(sections) { section in
+                Tab(section.title, systemImage: section.icon,
+                    value: section, role: section.tabRole) {
                     NavigationStack {
                         content(for: section)
                             .toolbar { OperatorMenu(model: model, station: station, staff: staff) }
@@ -85,9 +122,9 @@ struct RoleShellView: View {
             // Deep link (widget, Siri, futuri universal link): salta alla sezione,
             // ma solo se è tra quelle del ruolo di questa postazione.
             guard case .section(let target)? = Deeplink(url: url),
-                  RoleSection.forRole(station.role).contains(target)
+                  sections.contains(target)
             else { return }
-            selection = target
+            selection.wrappedValue = target
         }
     }
 
@@ -101,6 +138,7 @@ struct RoleShellView: View {
         case .personale: PersonaleView(client: model.client)
         case .incasso: IncassoView(client: model.client)
         case .cucina: ComingSoonView(title: "Cucina")
+        case .cerca: MenuSearchView(client: model.client)
         }
     }
 

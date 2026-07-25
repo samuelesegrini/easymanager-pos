@@ -1,28 +1,13 @@
 import Foundation
 
 extension RoleSection {
-    /// L'identificativo stabile nei deep link (`easymanager://<id>`).
-    ///
-    /// È un contratto verso l'esterno (widget, Siri, link salvati): non cambiarlo
-    /// alla leggera, o i link già in giro puntano nel vuoto.
-    var deeplinkID: String {
-        switch self {
-        case .sala: "sala"
-        case .comandeAperte: "comande"
-        case .hardware: "hardware"
-        case .menu: "menu"
-        case .personale: "personale"
-        case .incasso: "incasso"
-        case .cucina: "cucina"
-        }
-    }
+    /// L'identificativo stabile nei deep link (`easymanager://<id>`): il valore
+    /// grezzo del `case`. Il nome dice a cosa serve — è un contratto verso
+    /// l'esterno (widget, Siri, link salvati), non un dettaglio interno.
+    var deeplinkID: String { rawValue }
 
     /// Ricostruisce la sezione dal suo ``deeplinkID``; `nil` se non corrisponde.
-    init?(deeplinkID: String) {
-        guard let match = RoleSection.allCases.first(where: { $0.deeplinkID == deeplinkID })
-        else { return nil }
-        self = match
-    }
+    init?(deeplinkID: String) { self.init(rawValue: deeplinkID) }
 }
 
 /// Un punto d'ingresso via URL (`easymanager://…`): dal widget, da Siri, o da un
