@@ -109,4 +109,35 @@ struct OrderRepositoryIntegrationTests {
         try await repo.closeOrder(line.orderId)
         #expect(try await tableRepo.tableStatus().first { $0.name == "D1" }?.occupied == false)
     }
+
+    @Test func kitchenLinesShowDepartmentWorkAndClearWhenServed() async throws {
+        let client = try await loggedClient()
+        let table = try #require(try await TableRepository(client: client)
+            .tableStatus().first { $0.name == "5" })
+        let margherita = try #require(try await MenuRepository(client: client)
+            .items().first { $0.name == "Margherita" })
+        let repo = OrderRepository(client: client)
+
+        let submitted = try await repo.submitOrder(
+            submissionId: UUID(), tableId: table.tableId, covers: 2, waiterId: nil,
+            lines: [NewOrderLine(menuItemId: margherita.id, quantity: 1)])
+        let line = try #require(submitted.first)
+
+        let active = try await repo.activeKitchenLines(department: line.department)
+        let mine = try #require(active.first { $0.id == line.id })
+        #expect(mine.itemName == "Margherita")
+        #expect(mine.tableName == "5")
+        #expect(mine.channel == .sala)
+        #expect(mine.status == .inviata)
+
+        try await repo.advanceLine(line.id, to: .inPreparazione)
+        let cooking = try await repo.activeKitchenLines(department: line.department)
+        #expect(cooking.first { $0.id == line.id }?.status == .inPreparazione)
+
+        try await repo.advanceLine(line.id, to: .servita)
+        let served = try await repo.activeKitchenLines(department: line.department)
+        #expect(served.first { $0.id == line.id } == nil)
+
+        try await repo.closeOrder(line.orderId)
+    }
 }

@@ -112,6 +112,31 @@ public struct OrderRepository: Sendable {
             .order("course").order("created_at").execute().value
     }
 
+    /// Le righe vive di un reparto, per il Kitchen Display: ordini aperti, righe
+    /// non ancora servite, dalla più vecchia (la prima da evadere) in giù.
+    /// - Parameter department: Il reparto della postazione (es. `"cucina"`, `"pizzeria"`).
+    /// - Returns: Le ``KitchenLine`` del reparto, ordinate per creazione.
+    /// - Throws: Un errore di rete o di decodifica se la query fallisce.
+    public func activeKitchenLines(department: String) async throws -> [KitchenLine] {
+        try await client.from("kitchen_lines").select()
+            .eq("department", value: department)
+            .order("created_at")
+            .execute().value
+    }
+
+    /// Avanza lo stato di una riga con un tap al passe. Aggiorna solo `status`,
+    /// l'unico campo che la cucina può toccare (RLS `staff_update_line_status`).
+    /// - Parameters:
+    ///   - id: La riga da avanzare.
+    ///   - status: Il nuovo stato.
+    /// - Throws: Un errore di rete se l'aggiornamento fallisce.
+    public func advanceLine(_ id: UUID, to status: OrderLineStatus) async throws {
+        struct Patch: Encodable { let status: String }
+        _ = try await client.from("order_lines")
+            .update(Patch(status: status.rawValue))
+            .eq("id", value: id).execute()
+    }
+
     /// Chiude un ordine, marcandolo `chiuso` con l'istante corrente.
     /// - Parameter orderId: L'ordine da chiudere.
     /// - Throws: Un errore di rete se l'aggiornamento fallisce.
