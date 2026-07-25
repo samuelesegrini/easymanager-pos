@@ -29,7 +29,14 @@ struct PersonaleView: View {
             }
         }
         .navigationTitle("Personale")
-        .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
+        .toolbar {
+            RefreshButton(isLoading: loading) { Task { await load() } }
+            // Conteggio a colpo d'occhio, come i coperti in Comande.
+            ToolbarItem(placement: .bottomBar) {
+                Text("\(staff.count) persone")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
         .task { await load() }
     }
 
