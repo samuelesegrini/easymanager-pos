@@ -1,0 +1,158 @@
+import SwiftUI
+import EMCore
+
+/// "3m 05s" o "45s": l'attesa in forma compatta.
+func waitText(_ seconds: TimeInterval) -> String {
+    let total = Int(max(0, seconds))
+    let m = total / 60, s = total % 60
+    return m > 0 ? "\(m)m \(String(format: "%02d", s))s" : "\(s)s"
+}
+
+/// La barra di riepilogo, sempre in cima: ticket aperti, attesa più vecchia,
+/// conteggio per stato.
+struct KitchenOverviewBar: View {
+    let overview: KitchenOverview
+    var body: some View {
+        HStack(spacing: 16) {
+            Label("\(overview.ticketCount)", systemImage: "rectangle.stack")
+            Label(waitText(overview.oldestWaitSeconds), systemImage: "clock")
+                .monospacedDigit()
+            Spacer()
+            Text("\(overview.inviate) inviate · \(overview.inPreparazione) in corso · \(overview.pronte) pronte")
+                .foregroundStyle(.secondary)
+        }
+        .font(.headline)
+        .padding()
+        .background(.bar)
+    }
+}
+
+/// La vista a ticket: una colonna per ordine, scroll orizzontale.
+struct KitchenTicketBoard: View {
+    let tickets: [KitchenTicket]
+    let now: Date
+    let thresholds: WaitThresholds
+    let onTap: (KitchenLine) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(tickets) { ticket in
+                    KitchenTicketColumn(ticket: ticket, now: now,
+                                        thresholds: thresholds, onTap: onTap)
+                }
+            }
+            .padding()
+        }
+        .overlay {
+            if tickets.isEmpty {
+                ContentUnavailableView("Nessuna comanda", systemImage: "checkmark.circle")
+            }
+        }
+    }
+}
+
+struct KitchenTicketColumn: View {
+    let ticket: KitchenTicket
+    let now: Date
+    let thresholds: WaitThresholds
+    let onTap: (KitchenLine) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(ticket.tableName.map { "Tavolo \($0)" }
+                     ?? ticket.channel.rawValue.capitalized)
+                    .font(.headline)
+                Spacer()
+                Text(waitText(now.timeIntervalSince(ticket.openedAt)))
+                    .monospacedDigit().foregroundStyle(.secondary)
+            }
+            Divider()
+            ForEach(ticket.lines) { line in
+                Button { onTap(line) } label: {
+                    KitchenLineRow(line: line, now: now, thresholds: thresholds)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding()
+        .frame(width: 240, alignment: .leading)
+        .background(.quaternary, in: .rect(cornerRadius: 12))
+    }
+}
+
+struct KitchenLineRow: View {
+    let line: KitchenLine
+    let now: Date
+    let thresholds: WaitThresholds
+
+    var body: some View {
+        let level = WaitLevel.of(ageSeconds: now.timeIntervalSince(line.createdAt),
+                                 thresholds: thresholds)
+        HStack(alignment: .top) {
+            Text("\(line.quantity)×").monospacedDigit().bold()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(line.itemName).strikethrough(line.status == .pronta)
+                if !line.variants.isEmpty {
+                    Text(line.variants.map(\.name).joined(separator: ", "))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let note = line.note, !note.isEmpty {
+                    Text(note).font(.caption).italic().foregroundStyle(.orange)
+                }
+            }
+            Spacer()
+            Circle().fill(level.color).frame(width: 12, height: 12)
+        }
+        .padding(6)
+        .background(line.status == .inPreparazione ? Color.blue.opacity(0.12) : .clear)
+    }
+}
+
+/// La vista aggregata: "8× Frittura", il piatto più vecchio in cima.
+struct KitchenAggregateBoard: View {
+    let aggregates: [KitchenAggregate]
+    let now: Date
+    let thresholds: WaitThresholds
+
+    var body: some View {
+        List(aggregates) { agg in
+            let level = WaitLevel.of(ageSeconds: now.timeIntervalSince(agg.oldestCreatedAt),
+                                     thresholds: thresholds)
+            HStack {
+                Text("\(agg.totalQuantity)×").font(.title2).bold().monospacedDigit()
+                VStack(alignment: .leading) {
+                    Text(agg.itemName).font(.headline)
+                    if !agg.variants.isEmpty {
+                        Text(agg.variants.map(\.name).joined(separator: ", "))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Circle().fill(level.color).frame(width: 14, height: 14)
+            }
+        }
+        .overlay {
+            if aggregates.isEmpty {
+                ContentUnavailableView("Niente da preparare", systemImage: "checkmark.circle")
+            }
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Ticket") {
+    KitchenTicketBoard(tickets: kitchenTickets(from: KitchenLine.previewList),
+                       now: Date(), thresholds: .standard) { _ in }
+}
+
+#Preview("Aggregata") {
+    KitchenAggregateBoard(aggregates: kitchenAggregates(from: KitchenLine.previewList),
+                          now: Date(), thresholds: .standard)
+}
+
+#Preview("Riepilogo") {
+    KitchenOverviewBar(overview: kitchenOverview(from: KitchenLine.previewList, now: Date()))
+}
+#endif

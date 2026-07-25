@@ -225,6 +225,65 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
+/// Una riga viva vista dal Kitchen Display: la riga d'ordine più il contesto che
+/// serve al passe (tavolo, canale, apertura). Sola lettura dalla vista
+/// `kitchen_lines`, che esclude già le righe servite e gli ordini chiusi.
+public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
+    public let id: UUID
+    /// L'``Order`` a cui la riga appartiene: è anche la chiave del "ticket".
+    public let orderId: UUID
+    /// Il nome del piatto, congelato al momento dell'ordine.
+    public let itemName: String
+    /// Il numero di unità.
+    public let quantity: Int
+    /// Le varianti scelte per la riga.
+    public let variants: [OrderVariant]
+    /// La nota libera per la cucina, se presente.
+    public let note: String?
+    /// Il reparto di produzione: è il filtro della board.
+    public let department: String
+    /// La portata (1ª, 2ª, dessert…).
+    public let course: Int
+    /// Lo stato di avanzamento.
+    public let status: OrderLineStatus
+    /// L'istante in cui la riga è stata inviata: la base dell'età/escalation.
+    public let createdAt: Date
+    /// Il canale dell'ordine (sala/asporto/delivery).
+    public let channel: OrderChannel
+    /// L'apertura dell'ordine, per l'età del ticket.
+    public let orderOpenedAt: Date
+    /// Il nome del tavolo, se l'ordine è al tavolo; `nil` per asporto/delivery.
+    public let tableName: String?
+
+    public init(id: UUID, orderId: UUID, itemName: String, quantity: Int,
+                variants: [OrderVariant], note: String?, department: String,
+                course: Int, status: OrderLineStatus, createdAt: Date,
+                channel: OrderChannel, orderOpenedAt: Date, tableName: String?) {
+        self.id = id
+        self.orderId = orderId
+        self.itemName = itemName
+        self.quantity = quantity
+        self.variants = variants
+        self.note = note
+        self.department = department
+        self.course = course
+        self.status = status
+        self.createdAt = createdAt
+        self.channel = channel
+        self.orderOpenedAt = orderOpenedAt
+        self.tableName = tableName
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, quantity, variants, note, department, course, status, channel
+        case orderId = "order_id"
+        case itemName = "item_name"
+        case createdAt = "created_at"
+        case orderOpenedAt = "order_opened_at"
+        case tableName = "table_name"
+    }
+}
+
 /// Una riga d'ordine da inviare al server: il minimo indispensabile per crearla.
 ///
 /// A differenza di ``OrderLine`` non porta id, prezzo o stato — quelli li assegna
@@ -291,5 +350,33 @@ public extension TableStatus {
         .preview("4", seats: 6, occupied: true, covers: 6),
         .preview("5", seats: 2, occupied: false),
     ]
+}
+
+public extension KitchenLine {
+    /// Una riga finta per le preview della board. `ageSeconds` sposta la creazione
+    /// indietro nel tempo così l'escalation cromatica si vede senza aspettare.
+    static func preview(_ item: String, qty: Int = 1,
+                        status: OrderLineStatus = .inviata, course: Int = 1,
+                        ageSeconds: TimeInterval = 0, table: String? = "12",
+                        note: String? = nil, department: String = "cucina",
+                        order: UUID = UUID()) -> KitchenLine {
+        KitchenLine(id: UUID(), orderId: order, itemName: item, quantity: qty,
+                    variants: [], note: note, department: department, course: course,
+                    status: status, createdAt: Date(timeIntervalSinceNow: -ageSeconds),
+                    channel: .sala, orderOpenedAt: Date(timeIntervalSinceNow: -ageSeconds),
+                    tableName: table)
+    }
+
+    /// Un mix pensato per le preview: due tavoli, stati e attese diverse.
+    static let previewList: [KitchenLine] = {
+        let t12 = UUID(), t7 = UUID()
+        return [
+            .preview("Margherita", qty: 2, status: .inviata, ageSeconds: 30, table: "12", order: t12),
+            .preview("Diavola", status: .inPreparazione, ageSeconds: 520, table: "12",
+                     note: "poco piccante", order: t12),
+            .preview("Frittura", qty: 3, status: .inviata, course: 1, ageSeconds: 950, table: "7", order: t7),
+            .preview("Tiramisù", status: .pronta, course: 2, ageSeconds: 60, table: "7", order: t7),
+        ]
+    }()
 }
 #endif

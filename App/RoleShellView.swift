@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import KitchenDisplay
 
 /// Le sezioni di lavoro di una postazione, secondo il suo ruolo.
 ///
@@ -137,7 +138,8 @@ struct RoleShellView: View {
         case .menu: MenuListView(client: model.client)
         case .personale: PersonaleView(client: model.client)
         case .incasso: IncassoView(client: model.client)
-        case .cucina: ComingSoonView(title: "Cucina")
+        case .cucina:
+            KitchenBoardView(client: model.client, department: station.department ?? "cucina")
         case .cerca: MenuSearchView(client: model.client)
         }
     }

@@ -14,6 +14,8 @@ packages:
     path: Packages/FloorPlanManager
   OrderTaking:
     path: Packages/OrderTaking
+  KitchenDisplay:
+    path: Packages/KitchenDisplay
 targets:
   EasyManager:
     type: application
@@ -27,6 +29,7 @@ targets:
       - package: EMEpsonEPOS
       - package: FloorPlanManager
       - package: OrderTaking
+      - package: KitchenDisplay
       - target: EasyManagerWidgets
     info:
       path: App/Info.plist
