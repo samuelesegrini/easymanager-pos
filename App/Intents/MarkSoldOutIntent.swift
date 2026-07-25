@@ -6,8 +6,8 @@ import EMCore
 /// Pura e sincrona perché è l'unica logica che vale la pena testare.
 func soldOutConfirmation(item: String, soldOut: Bool) -> String {
     soldOut
-        ? "Segnato «\(item)» come esaurito."
-        : "«\(item)» è di nuovo disponibile."
+        ? String(localized: "Segnato «\(item)» come esaurito.")
+        : String(localized: "«\(item)» è di nuovo disponibile.")
 }
 
 /// Filtra i piatti per nome (contiene, senza distinzione di maiuscole), per la

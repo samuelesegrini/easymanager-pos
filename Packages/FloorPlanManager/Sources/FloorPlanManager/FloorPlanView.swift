@@ -49,11 +49,14 @@ public struct FloorPlanView: View {
                     }
                     .padding()
                 }
-                Text("\(model.occupiedCount(in: room.id)) occupati su \(model.tables(in: room.id).count)")
+                Text("\(model.occupiedCount(in: room.id)) occupati su \(model.tables(in: room.id).count)",
+                     bundle: .module)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                ContentUnavailableView("Nessuna sala configurata",
+                // Il testo va cercato nel bundle del pacchetto: `.module`. Senza,
+                // SwiftUI guarda in `Bundle.main` e mostra la chiave grezza.
+                ContentUnavailableView(String(localized: "Nessuna sala configurata", bundle: .module),
                                        systemImage: "square.grid.2x2")
             }
 
@@ -66,9 +69,10 @@ public struct FloorPlanView: View {
     private func tile(_ table: TableStatus) -> some View {
         VStack(spacing: 6) {
             Text(table.name).font(.title2.bold())
-            Text("\(table.seats) posti").font(.caption)
+            Text("\(table.seats) posti", bundle: .module).font(.caption)
             if table.occupied {
-                Label("\(table.covers ?? 0) coperti", systemImage: "person.2.fill")
+                Label(String(localized: "\(table.covers ?? 0) coperti", bundle: .module),
+                      systemImage: "person.2.fill")
                     .font(.caption2)
             }
         }

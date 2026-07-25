@@ -10,12 +10,13 @@ import EMCore
 /// Regole: nessun tavolo → lo dice; tutti occupati → lo dice; altrimenti conta i
 /// liberi sul totale e somma i posti, con singolare/plurale corretti.
 func tableAvailabilitySummary(_ statuses: [TableStatus]) -> String {
-    guard !statuses.isEmpty else { return "Nessun tavolo configurato." }
+    guard !statuses.isEmpty else { return String(localized: "Nessun tavolo configurato.") }
     let free = statuses.filter { !$0.occupied }
-    guard !free.isEmpty else { return "Nessun tavolo libero: sono tutti occupati." }
+    guard !free.isEmpty else { return String(localized: "Nessun tavolo libero: sono tutti occupati.") }
     let seats = free.reduce(0) { $0 + $1.seats }
-    func p(_ n: Int, _ one: String, _ many: String) -> String { n == 1 ? one : many }
-    return "\(free.count) \(p(free.count, "tavolo", "tavoli")) \(p(free.count, "libero", "liberi")) su \(statuses.count) (\(seats) \(p(seats, "posto", "posti")))."
+    // Singolare e plurale li decide il catalogo (`Localizable.xcstrings`), non
+    // il codice: ogni lingua ha le sue regole, e qui ne bastavano due.
+    return String(localized: "\(free.count) tavoli liberi su \(statuses.count) (\(seats) posti).")
 }
 
 /// «Ehi Siri, quanti tavoli liberi?» — legge lo stato dei tavoli e risponde a voce.

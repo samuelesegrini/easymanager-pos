@@ -41,8 +41,9 @@ struct SalaWidgetView: View {
                 Text("\(s.freeTables)")
                     .font(.system(size: 44, weight: .bold, design: .rounded))
                     .contentTransition(.numericText())
-                Text(s.freeTables == 1 ? "tavolo libero su \(s.totalTables)"
-                                       : "tavoli liberi su \(s.totalTables)")
+                // Il conteggio sceglie singolare/plurale nel catalogo ma non si
+                // ripete qui: è già il numero grande qui sopra.
+                Text("\(s.freeTables) tavoli liberi su \(s.totalTables)")
                     .font(.caption)
             } else {
                 Text("—").font(.system(size: 44, weight: .bold, design: .rounded))

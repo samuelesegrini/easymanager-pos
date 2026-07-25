@@ -25,16 +25,27 @@ public enum HardwareError: Error, Sendable, Equatable {
     /// La risposta del dispositivo non è nel formato atteso e non è interpretabile.
     case malformedResponse(String)
 
-    /// Il messaggio da mostrare all'operatore per questo errore, in italiano.
+    /// Il messaggio da mostrare all'operatore per questo errore, nella lingua
+    /// del dispositivo (italiano e inglese; vedi `Localizable.xcstrings`).
+    ///
+    /// Il testo va cercato nel bundle del pacchetto (`.module`): `Bundle.main` è
+    /// quello dell'app e qui restituirebbe la chiave grezza.
     public var displayMessage: String {
         switch self {
-        case .notReachable(let host): "Dispositivo non raggiungibile (\(host))"
-        case .misconfigured(let host): "Indirizzo dispositivo non valido (\(host)): correggilo in Dispositivi"
-        case .paperOut: "Carta finita"
-        case .coverOpen: "Coperchio aperto"
-        case .deviceBusy: "Dispositivo occupato"
-        case .rejected(let code, let message): "Rifiutato dal dispositivo [\(code)]: \(message)"
-        case .malformedResponse(let detail): "Risposta non comprensibile: \(detail)"
+        case .notReachable(let host):
+            String(localized: "Dispositivo non raggiungibile (\(host))", bundle: .module)
+        case .misconfigured(let host):
+            String(localized: "Indirizzo dispositivo non valido (\(host)): correggilo in Dispositivi", bundle: .module)
+        case .paperOut:
+            String(localized: "Carta finita", bundle: .module)
+        case .coverOpen:
+            String(localized: "Coperchio aperto", bundle: .module)
+        case .deviceBusy:
+            String(localized: "Dispositivo occupato", bundle: .module)
+        case .rejected(let code, let message):
+            String(localized: "Rifiutato dal dispositivo [\(code)]: \(message)", bundle: .module)
+        case .malformedResponse(let detail):
+            String(localized: "Risposta non comprensibile: \(detail)", bundle: .module)
         }
     }
 }

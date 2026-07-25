@@ -1,6 +1,21 @@
 name: EasyManager
 options:
   bundleIdPrefix: com.easymanager
+# I test verificano le frasi italiane (singolari e plurali del catalogo): senza
+# fissare la lingua, su un simulatore inglese `String(localized:)` restituirebbe
+# l'inglese e le asserzioni fallirebbero per il motivo sbagliato.
+schemes:
+  EasyManager:
+    build:
+      targets:
+        EasyManager: all
+    run:
+      language: it
+      region: IT
+    test:
+      language: it
+      region: IT
+      targets: [EasyManagerTests]
 packages:
   EMCore:
     path: Packages/EMCore

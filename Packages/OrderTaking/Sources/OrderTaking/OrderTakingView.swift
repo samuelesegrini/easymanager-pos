@@ -102,7 +102,7 @@ public struct OrderTakingView: View {
                 regularLayout
             }
         }
-        .navigationTitle("Tavolo \(tableName)")
+        .navigationTitle(String(localized: "Tavolo \(tableName)", bundle: .module))
         .navigationBarBackButtonHidden(isSending)
         .interactiveDismissDisabled(isSending)
         .onAppear { reconcileCategorySelection(for: categories) }
@@ -112,7 +112,7 @@ public struct OrderTakingView: View {
         .sheet(isPresented: $isShowingDraftSummary) {
             NavigationStack {
                 summaryContent
-                    .navigationTitle("Comanda")
+                    .navigationTitle(String(localized: "Comanda", bundle: .module))
             }
             .interactiveDismissDisabled(isSending)
         }
@@ -182,7 +182,7 @@ public struct OrderTakingView: View {
                             Text(item.name).font(.headline).multilineTextAlignment(.center)
                             Text(Money(cents: item.priceCents).formatted()).font(.caption)
                             if !item.variants.isEmpty {
-                                Text("\(item.variants.count) varianti")
+                                Text("\(item.variants.count) varianti", bundle: .module)
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                             if !item.allergens.isEmpty {
@@ -239,11 +239,11 @@ public struct OrderTakingView: View {
                         if let note = line.note {
                             Text("  \(note)").font(.caption).foregroundStyle(.secondary)
                         }
-                        Text("portata \(line.course)")
+                        Text("portata \(line.course)", bundle: .module)
                             .font(.caption2).foregroundStyle(.tertiary)
                     }
                     .swipeActions {
-                        Button("Togli", role: .destructive) { draft.remove(line.id) }
+                        Button(String(localized: "Togli", bundle: .module), role: .destructive) { draft.remove(line.id) }
                             .disabled(!OrderTakingViewState.allowsDraftInteraction(
                                 isSending: isSending
                             ))
@@ -252,7 +252,7 @@ public struct OrderTakingView: View {
             }
 
             HStack {
-                Text("Totale").font(.headline)
+                Text("Totale", bundle: .module).font(.headline)
                 Spacer()
                 Text(draft.total.formatted()).font(.headline)
             }
@@ -288,8 +288,8 @@ public struct OrderTakingView: View {
         Button { isShowingDraftSummary = true } label: {
             HStack {
                 VStack(alignment: .leading) {
-                    Text("Comanda")
-                    Text("\(draft.items.count) righe")
+                    Text("Comanda", bundle: .module)
+                    Text("\(draft.items.count) righe", bundle: .module)
                         .font(.caption)
                 }
                 Spacer()
@@ -338,11 +338,11 @@ private struct DishConfigurationView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Quantità") {
+                Section(String(localized: "Quantità", bundle: .module)) {
                     Stepper("\(quantity)", value: $quantity, in: 1...99)
                 }
                 if !item.variants.isEmpty {
-                    Section("Varianti") {
+                    Section(String(localized: "Varianti", bundle: .module)) {
                         ForEach(item.variants, id: \.self) { variant in
                             Toggle(isOn: Binding(
                                 get: { selectedVariants.contains(variant) },
@@ -364,15 +364,15 @@ private struct DishConfigurationView: View {
                         }
                     }
                 }
-                Section("Portata") {
-                    Picker("Portata", selection: $course) {
-                        Text("1ª").tag(1)
-                        Text("2ª").tag(2)
-                        Text("Dessert").tag(3)
+                Section(String(localized: "Portata", bundle: .module)) {
+                    Picker(String(localized: "Portata", bundle: .module), selection: $course) {
+                        Text("1ª", bundle: .module).tag(1)
+                        Text("2ª", bundle: .module).tag(2)
+                        Text("Dessert", bundle: .module).tag(3)
                     }
                     .pickerStyle(.segmented)
                 }
-                Section("Nota") {
+                Section(String(localized: "Nota", bundle: .module)) {
                     TextField("Es. ben cotta", text: $note, axis: .vertical)
                 }
             }
@@ -380,13 +380,13 @@ private struct DishConfigurationView: View {
             .navigationTitle(item.name)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annulla") { dismiss() }
+                    Button(String(localized: "Annulla", bundle: .module)) { dismiss() }
                         .disabled(!OrderTakingViewState.allowsDraftInteraction(
                             isSending: isSending
                         ))
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Aggiungi") {
+                    Button(String(localized: "Aggiungi", bundle: .module)) {
                         let variants = item.variants.filter {
                             selectedVariants.contains($0)
                         }

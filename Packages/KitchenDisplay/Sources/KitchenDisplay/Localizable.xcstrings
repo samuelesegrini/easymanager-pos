@@ -1,0 +1,68 @@
+{
+  "sourceLanguage" : "it",
+  "strings" : {
+    "%lld inviate · %lld in corso · %lld pronte" : {
+      "comment" : "Barra di riepilogo della cucina: righe per stato. In italiano gli aggettivi si accordano al numero; in inglese no.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : { "state" : "translated", "value" : "%1$lld sent · %2$lld in progress · %3$lld ready" }
+        },
+        "it" : {
+          "stringUnit" : { "state" : "translated", "value" : "%#@arg1@ · %2$lld in corso · %#@arg3@" },
+          "substitutions" : {
+            "arg1" : {
+              "argNum" : 1, "formatSpecifier" : "lld",
+              "variations" : { "plural" : {
+                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 inviata" } },
+                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 inviate" } }
+              } }
+            },
+            "arg3" : {
+              "argNum" : 3, "formatSpecifier" : "lld",
+              "variations" : { "plural" : {
+                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg3 pronta" } },
+                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg3 pronte" } }
+              } }
+            }
+          }
+        }
+      }
+    },
+    "Cucina · %@" : {
+      "comment" : "Titolo del monitor di cucina; %@ è il reparto.",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Kitchen · %@" } }
+      }
+    },
+    "Nessuna comanda" : {
+      "comment" : "Nessun ticket aperto per questo reparto.",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No orders" } }
+      }
+    },
+    "Niente da preparare" : {
+      "comment" : "Vista aggregata vuota: nessun piatto da preparare.",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing to prepare" } }
+      }
+    },
+    "Per piatto" : {
+      "comment" : "Modo di visualizzazione: raggruppa per piatto invece che per ticket.",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "By dish" } }
+      }
+    },
+    "Tavolo %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Table %@" } }
+      }
+    },
+    "Ticket" : {
+      "comment" : "Modo di visualizzazione: un riquadro per comanda.",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ticket" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

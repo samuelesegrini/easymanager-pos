@@ -1,0 +1,62 @@
+{
+  "sourceLanguage" : "it",
+  "strings" : {
+    "Carta finita" : {
+      "comment" : "Guasto stampante: rotolo esaurito.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : { "state" : "translated", "value" : "Out of paper" }
+        }
+      }
+    },
+    "Coperchio aperto" : {
+      "comment" : "Guasto stampante: coperchio aperto.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : { "state" : "translated", "value" : "Cover open" }
+        }
+      }
+    },
+    "Dispositivo non raggiungibile (%@)" : {
+      "comment" : "Il dispositivo non risponde; %@ è l'indirizzo.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : { "state" : "translated", "value" : "Device unreachable (%@)" }
+        }
+      }
+    },
+    "Dispositivo occupato" : {
+      "comment" : "Il dispositivo sta già eseguendo un'altra operazione.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : { "state" : "translated", "value" : "Device busy" }
+        }
+      }
+    },
+    "Indirizzo dispositivo non valido (%@): correggilo in Dispositivi" : {
+      "comment" : "Errore di anagrafica, non un guasto: manda a correggere la riga in Dispositivi.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : { "state" : "translated", "value" : "Invalid device address (%@): fix it in Devices" }
+        }
+      }
+    },
+    "Rifiutato dal dispositivo [%@]: %@" : {
+      "comment" : "Il dispositivo ha rifiutato il documento; primo %@ è il codice, secondo il messaggio.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : { "state" : "translated", "value" : "Rejected by the device [%1$@]: %2$@" }
+        }
+      }
+    },
+    "Risposta non comprensibile: %@" : {
+      "comment" : "La risposta del dispositivo non è nel formato atteso.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : { "state" : "translated", "value" : "Unreadable response: %@" }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

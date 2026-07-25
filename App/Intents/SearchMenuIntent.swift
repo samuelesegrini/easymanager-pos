@@ -4,11 +4,11 @@ import EMCore
 
 /// Riassume i risultati della ricerca per la risposta vocale. Puro e testabile.
 func menuSearchSummary(query: String, results: [MenuItem]) -> String {
-    guard !results.isEmpty else { return "Nessun piatto trovato per «\(query)»." }
+    guard !results.isEmpty else { return String(localized: "Nessun piatto trovato per «\(query)»." ) }
     let names = results.prefix(5).map(\.name).joined(separator: ", ")
     return results.count == 1
-        ? "Ho trovato: \(names)."
-        : "Ho trovato \(results.count) piatti: \(names)."
+        ? String(localized: "Ho trovato: \(names).")
+        : String(localized: "Ho trovato \(results.count) piatti: \(names).")
 }
 
 /// «Ehi Siri, cerca nel menù primi senza glutine sotto 12 euro» — interpreta la

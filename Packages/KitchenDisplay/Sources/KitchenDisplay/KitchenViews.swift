@@ -18,7 +18,7 @@ struct KitchenOverviewBar: View {
             Label(waitText(overview.oldestWaitSeconds), systemImage: "clock")
                 .monospacedDigit()
             Spacer()
-            Text("\(overview.inviate) inviate · \(overview.inPreparazione) in corso · \(overview.pronte) pronte")
+            Text("\(overview.inviate) inviate · \(overview.inPreparazione) in corso · \(overview.pronte) pronte", bundle: .module)
                 .foregroundStyle(.secondary)
         }
         .font(.headline)
@@ -46,7 +46,7 @@ struct KitchenTicketBoard: View {
         }
         .overlay {
             if tickets.isEmpty {
-                ContentUnavailableView("Nessuna comanda", systemImage: "checkmark.circle")
+                ContentUnavailableView(String(localized: "Nessuna comanda", bundle: .module), systemImage: "checkmark.circle")
             }
         }
     }
@@ -61,7 +61,7 @@ struct KitchenTicketColumn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(ticket.tableName.map { "Tavolo \($0)" }
+                Text(ticket.tableName.map { String(localized: "Tavolo \($0)", bundle: .module) }
                      ?? ticket.channel.rawValue.capitalized)
                     .font(.headline)
                 Spacer()
@@ -135,7 +135,7 @@ struct KitchenAggregateBoard: View {
         }
         .overlay {
             if aggregates.isEmpty {
-                ContentUnavailableView("Niente da preparare", systemImage: "checkmark.circle")
+                ContentUnavailableView(String(localized: "Niente da preparare", bundle: .module), systemImage: "checkmark.circle")
             }
         }
     }

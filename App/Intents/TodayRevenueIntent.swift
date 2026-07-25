@@ -6,7 +6,7 @@ import EMHardwareKit
 /// La frase con l'incasso di oggi, centesimi → euro con la formattazione di sala
 /// (``Money``, virgola decimale). È l'unica logica dell'intent: il resto è I/O.
 func revenueSummary(cents: Int) -> String {
-    "Incasso di oggi: € \(Money(cents: cents).formatted())."
+    String(localized: "Incasso di oggi: € \(Money(cents: cents).formatted()).")
 }
 
 /// «Ehi Siri, quanto ho incassato oggi?» — legge l'incasso di giornata e risponde.

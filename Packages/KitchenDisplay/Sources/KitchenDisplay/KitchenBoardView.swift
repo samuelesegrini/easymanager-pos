@@ -30,8 +30,8 @@ public struct KitchenBoardView: View {
             VStack(spacing: 0) {
                 KitchenOverviewBar(overview: board.overview(now: context.date))
                 Picker("Vista", selection: $mode) {
-                    Text("Ticket").tag(Mode.ticket)
-                    Text("Per piatto").tag(Mode.aggregata)
+                    Text("Ticket", bundle: .module).tag(Mode.ticket)
+                    Text("Per piatto", bundle: .module).tag(Mode.aggregata)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
@@ -48,7 +48,7 @@ public struct KitchenBoardView: View {
                 }
             }
         }
-        .navigationTitle("Cucina · \(board.department)")
+        .navigationTitle(String(localized: "Cucina · \(board.department)", bundle: .module))
         .task { await board.start() }
         .onDisappear { Task { await board.stop() } }
         .onChange(of: board.arrivals) { _, _ in

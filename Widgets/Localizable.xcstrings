@@ -1,0 +1,58 @@
+{
+  "sourceLanguage" : "it",
+  "strings" : {
+    "%lld tavoli liberi su %lld" : {
+      "comment" : "Sotto il numero grande del widget. Il primo valore sceglie singolare/plurale ma non si mostra: è già il numero grande sopra.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : { "state" : "translated", "value" : "%#@arg1@ of %2$lld" },
+          "substitutions" : {
+            "arg1" : {
+              "argNum" : 1, "formatSpecifier" : "lld",
+              "variations" : { "plural" : {
+                "one" : { "stringUnit" : { "state" : "translated", "value" : "free table" } },
+                "other" : { "stringUnit" : { "state" : "translated", "value" : "free tables" } }
+              } }
+            }
+          }
+        },
+        "it" : {
+          "stringUnit" : { "state" : "translated", "value" : "%#@arg1@ su %2$lld" },
+          "substitutions" : {
+            "arg1" : {
+              "argNum" : 1, "formatSpecifier" : "lld",
+              "variations" : { "plural" : {
+                "one" : { "stringUnit" : { "state" : "translated", "value" : "tavolo libero" } },
+                "other" : { "stringUnit" : { "state" : "translated", "value" : "tavoli liberi" } }
+              } }
+            }
+          }
+        }
+      }
+    },
+    "Apri l'app per aggiornare" : {
+      "comment" : "Nessuna istantanea disponibile: il widget invita ad aprire l'app.",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open the app to refresh" } }
+      }
+    },
+    "Quanti tavoli sono liberi in sala." : {
+      "comment" : "Descrizione del widget nella galleria.",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "How many tables are free." } }
+      }
+    },
+    "Sala" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dining room" } }
+      }
+    },
+    "Tavoli liberi" : {
+      "comment" : "Nome del widget nella galleria.",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Free tables" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}
