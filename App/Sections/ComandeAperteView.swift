@@ -9,14 +9,22 @@ struct ComandeAperteView: View {
     let client: SupabaseClient
     @State private var tables: [TableStatus] = []
     @State private var loading = false
+    @State private var newestFirst = true
 
     init(client: SupabaseClient, tables: [TableStatus] = []) {
         self.client = client
         _tables = State(initialValue: tables)
     }
 
+    private var shown: [TableStatus] {
+        newestFirst
+            ? tables.sorted { ($0.openedAt ?? .distantPast) > ($1.openedAt ?? .distantPast) }
+            : tables.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+    private var totalCovers: Int { tables.reduce(0) { $0 + ($1.covers ?? 0) } }
+
     var body: some View {
-        List(tables) { table in
+        List(shown) { table in
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(table.name).font(.headline)
@@ -36,7 +44,20 @@ struct ComandeAperteView: View {
             }
         }
         .navigationTitle("Comande")
-        .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
+        .toolbar {
+            RefreshButton(isLoading: loading) { Task { await load() } }
+            // Un gruppo Liquid Glass separato dal refresh: lo split lo fa il ToolbarSpacer.
+            ToolbarSpacer(.fixed, placement: .topBarLeading)
+            ToolbarItem(placement: .topBarLeading) {
+                Button(newestFirst ? "Per apertura" : "Per nome",
+                       systemImage: "arrow.up.arrow.down") { newestFirst.toggle() }
+            }
+            // Riepilogo a colpo d'occhio in fondo, comodo col pollice su iPhone.
+            ToolbarItem(placement: .bottomBar) {
+                Text("\(tables.count) tavoli · \(totalCovers) coperti")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
         .task { await load() }
     }
 

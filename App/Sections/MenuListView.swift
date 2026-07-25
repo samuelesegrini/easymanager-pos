@@ -11,6 +11,7 @@ struct MenuListView: View {
     @State private var categories: [MenuCategory] = []
     @State private var items: [MenuItem] = []
     @State private var loading = false
+    @State private var showOnlySoldOut = false
 
     init(client: SupabaseClient, categories: [MenuCategory] = [], items: [MenuItem] = []) {
         self.client = client
@@ -22,7 +23,7 @@ struct MenuListView: View {
         List {
             ForEach(categories) { category in
                 Section(category.name) {
-                    ForEach(items.filter { $0.categoryId == category.id }) { item in
+                    ForEach(items.filter { $0.categoryId == category.id && (!showOnlySoldOut || $0.soldOut) }) { item in
                         HStack {
                             Text(item.name)
                             if item.soldOut {
@@ -44,7 +45,22 @@ struct MenuListView: View {
             }
         }
         .navigationTitle("Menù")
-        .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
+        // Toolbar personalizzabile: su iPad si tiene premuto per riordinare o
+        // nascondere gli item. Adatta all'admin che sfoglia il listino; nelle
+        // postazioni a flusso fisso (cassa, sala) si preferisce la toolbar fissa.
+        .toolbar(id: "menu-actions") {
+            ToolbarItem(id: "refresh", placement: .primaryAction) {
+                Button("Aggiorna", systemImage: "arrow.clockwise") { Task { await load() } }
+                    .disabled(loading)
+            }
+            ToolbarItem(id: "sold-out", placement: .primaryAction) {
+                Button("Solo esauriti",
+                       systemImage: showOnlySoldOut ? "line.3.horizontal.decrease.circle.fill"
+                                                    : "line.3.horizontal.decrease.circle") {
+                    showOnlySoldOut.toggle()
+                }
+            }
+        }
         .task { await load() }
     }
 
