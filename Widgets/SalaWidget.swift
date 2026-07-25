@@ -59,6 +59,7 @@ struct SalaWidget: Widget {
         StaticConfiguration(kind: "SalaWidget", provider: SalaProvider()) { entry in
             SalaWidgetView(entry: entry)
                 .containerBackground(.fill.tertiary, for: .widget)
+                .widgetURL(URL(string: "easymanager://sala"))
         }
         .configurationDisplayName("Tavoli liberi")
         .description("Quanti tavoli sono liberi in sala.")

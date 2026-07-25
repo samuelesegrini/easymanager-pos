@@ -81,6 +81,14 @@ struct RoleShellView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .onOpenURL { url in
+            // Deep link (widget, Siri, futuri universal link): salta alla sezione,
+            // ma solo se è tra quelle del ruolo di questa postazione.
+            guard case .section(let target)? = Deeplink(url: url),
+                  RoleSection.forRole(station.role).contains(target)
+            else { return }
+            selection = target
+        }
     }
 
     @ViewBuilder
