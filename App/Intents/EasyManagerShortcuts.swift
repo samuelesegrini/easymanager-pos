@@ -33,5 +33,14 @@ struct EasyManagerShortcuts: AppShortcutsProvider {
             shortTitle: "Incasso di oggi",
             systemImageName: "eurosign.circle"
         )
+        AppShortcut(
+            intent: SearchMenuIntent(),
+            phrases: [
+                "Cerca nel menù di \(.applicationName)",
+                "Cerca un piatto in \(.applicationName)",
+            ],
+            shortTitle: "Cerca nel menù",
+            systemImageName: "magnifyingglass"
+        )
     }
 }

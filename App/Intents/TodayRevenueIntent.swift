@@ -25,3 +25,4 @@ struct TodayRevenueIntent: AppIntent {
         return .result(dialog: IntentDialog(stringLiteral: revenueSummary(cents: cents)))
     }
 }
+
