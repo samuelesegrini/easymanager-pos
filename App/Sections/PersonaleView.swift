@@ -6,6 +6,7 @@ import EMCore
 struct PersonaleView: View {
     let client: SupabaseClient
     @State private var staff: [Staff] = []
+    @State private var loading = false
 
     init(client: SupabaseClient, staff: [Staff] = []) {
         self.client = client
@@ -28,8 +29,14 @@ struct PersonaleView: View {
             }
         }
         .navigationTitle("Personale")
-        .task {
-            staff = (try? await StaffRepository(client: client).activeStaff()) ?? []
+        .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
+        .task { await load() }
+    }
+
+    private func load() async {
+        loading = true; defer { loading = false }
+        if let active = try? await StaffRepository(client: client).activeStaff() {
+            staff = active
         }
     }
 }

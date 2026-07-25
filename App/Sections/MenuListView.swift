@@ -10,6 +10,7 @@ struct MenuListView: View {
     let client: SupabaseClient
     @State private var categories: [MenuCategory] = []
     @State private var items: [MenuItem] = []
+    @State private var loading = false
 
     init(client: SupabaseClient, categories: [MenuCategory] = [], items: [MenuItem] = []) {
         self.client = client
@@ -43,13 +44,17 @@ struct MenuListView: View {
             }
         }
         .navigationTitle("Menù")
-        .task {
-            let repo = MenuRepository(client: client)
-            async let loadedCategories = repo.categories()
-            async let loadedItems = repo.items()
-            categories = (try? await loadedCategories) ?? []
-            items = (try? await loadedItems) ?? []
-        }
+        .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
+        .task { await load() }
+    }
+
+    private func load() async {
+        loading = true; defer { loading = false }
+        let repo = MenuRepository(client: client)
+        async let loadedCategories = repo.categories()
+        async let loadedItems = repo.items()
+        categories = (try? await loadedCategories) ?? categories
+        items = (try? await loadedItems) ?? items
     }
 }
 

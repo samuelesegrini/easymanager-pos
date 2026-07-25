@@ -30,14 +30,7 @@ struct IncassoView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Incasso")
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("Aggiorna", systemImage: "arrow.clockwise") {
-                    Task { await load() }
-                }
-                .disabled(loading)
-            }
-        }
+        .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
         .task { await load() }
     }
 

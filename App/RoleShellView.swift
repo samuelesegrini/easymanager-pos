@@ -75,7 +75,7 @@ struct RoleShellView: View {
                 Tab(section.title, systemImage: section.icon, value: section) {
                     NavigationStack {
                         content(for: section)
-                            .toolbar { operatorMenu }
+                            .toolbar { OperatorMenu(model: model, station: station, staff: staff) }
                     }
                 }
             }
@@ -96,19 +96,6 @@ struct RoleShellView: View {
         }
     }
 
-    @ToolbarContentBuilder
-    private var operatorMenu: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Menu {
-                Section(staff.name) {
-                    Label("Postazione \(station.name)", systemImage: "ipad")
-                }
-                Button("Blocca turno", systemImage: "lock") { model.lock() }
-            } label: {
-                Label(staff.name, systemImage: "person.crop.circle")
-            }
-        }
-    }
 }
 
 /// Un segnaposto onesto per le sezioni non ancora costruite: dice che arriva,

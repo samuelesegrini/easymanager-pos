@@ -8,6 +8,7 @@ import EMCore
 struct ComandeAperteView: View {
     let client: SupabaseClient
     @State private var tables: [TableStatus] = []
+    @State private var loading = false
 
     init(client: SupabaseClient, tables: [TableStatus] = []) {
         self.client = client
@@ -35,10 +36,14 @@ struct ComandeAperteView: View {
             }
         }
         .navigationTitle("Comande")
-        .task {
-            if let all = try? await TableRepository(client: client).tableStatus() {
-                tables = all.filter(\.occupied)
-            }
+        .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
+        .task { await load() }
+    }
+
+    private func load() async {
+        loading = true; defer { loading = false }
+        if let all = try? await TableRepository(client: client).tableStatus() {
+            tables = all.filter(\.occupied)
         }
     }
 }
