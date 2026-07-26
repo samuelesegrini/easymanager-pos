@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Checkout",
+    defaultLocalization: "it",
     platforms: [.iOS("27.0"), .macOS("27.0")],
     products: [.library(name: "Checkout", targets: ["Checkout"])],
     dependencies: [

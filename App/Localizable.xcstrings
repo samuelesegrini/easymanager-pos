@@ -1,349 +1,1012 @@
 {
-  "sourceLanguage" : "it",
-  "strings" : {
-    "%lld coperti" : {
-      "comment" : "Coperti di un tavolo occupato.",
-      "localizations" : {
-        "en" : {
-          "variations" : { "plural" : {
-            "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld cover" } },
-            "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld covers" } }
-          } }
+  "sourceLanguage": "it",
+  "strings": {
+    "%lld coperti": {
+      "comment": "Coperti di un tavolo occupato.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cover"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld covers"
+                }
+              }
+            }
+          }
         },
-        "it" : {
-          "variations" : { "plural" : {
-            "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld coperto" } },
-            "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld coperti" } }
-          } }
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld coperto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld coperti"
+                }
+              }
+            }
+          }
         }
       }
     },
-    "%lld persone" : {
-      "comment" : "Conteggio del personale attivo, in fondo alla sezione Personale.",
-      "localizations" : {
-        "en" : {
-          "variations" : { "plural" : {
-            "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld person" } },
-            "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld people" } }
-          } }
+    "%lld persone": {
+      "comment": "Conteggio del personale attivo, in fondo alla sezione Personale.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld person"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld people"
+                }
+              }
+            }
+          }
         },
-        "it" : {
-          "variations" : { "plural" : {
-            "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld persona" } },
-            "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld persone" } }
-          } }
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld persona"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld persone"
+                }
+              }
+            }
+          }
         }
       }
     },
-    "%lld tavoli · %lld coperti" : {
-      "comment" : "Riepilogo in bottomBar delle comande aperte: tavoli e coperti.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "%#@arg1@ · %#@arg2@" },
-          "substitutions" : {
-            "arg1" : {
-              "argNum" : 1, "formatSpecifier" : "lld",
-              "variations" : { "plural" : {
-                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 table" } },
-                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 tables" } }
-              } }
+    "%lld tavoli liberi su %lld (%lld posti).": {
+      "comment": "Risposta di Siri: quanti tavoli liberi sul totale e quanti posti.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@arg1@ of %2$lld (%#@arg3@)."
+          },
+          "substitutions": {
+            "arg1": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 free table"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 free tables"
+                    }
+                  }
+                }
+              }
             },
-            "arg2" : {
-              "argNum" : 2, "formatSpecifier" : "lld",
-              "variations" : { "plural" : {
-                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg2 cover" } },
-                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg2 covers" } }
-              } }
+            "arg3": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg3 seat"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg3 seats"
+                    }
+                  }
+                }
+              }
             }
           }
         },
-        "it" : {
-          "stringUnit" : { "state" : "translated", "value" : "%#@arg1@ · %#@arg2@" },
-          "substitutions" : {
-            "arg1" : {
-              "argNum" : 1, "formatSpecifier" : "lld",
-              "variations" : { "plural" : {
-                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 tavolo" } },
-                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 tavoli" } }
-              } }
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@arg1@ su %2$lld (%#@arg3@)."
+          },
+          "substitutions": {
+            "arg1": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 tavolo libero"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 tavoli liberi"
+                    }
+                  }
+                }
+              }
             },
-            "arg2" : {
-              "argNum" : 2, "formatSpecifier" : "lld",
-              "variations" : { "plural" : {
-                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg2 coperto" } },
-                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg2 coperti" } }
-              } }
+            "arg3": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg3 posto"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg3 posti"
+                    }
+                  }
+                }
+              }
             }
           }
         }
       }
     },
-    "%lld tavoli liberi su %lld (%lld posti)." : {
-      "comment" : "Risposta di Siri: quanti tavoli liberi sul totale e quanti posti.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "%#@arg1@ of %2$lld (%#@arg3@)." },
-          "substitutions" : {
-            "arg1" : {
-              "argNum" : 1, "formatSpecifier" : "lld",
-              "variations" : { "plural" : {
-                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 free table" } },
-                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 free tables" } }
-              } }
+    "%lld tavoli · %lld coperti": {
+      "comment": "Riepilogo in bottomBar delle comande aperte: tavoli e coperti.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@arg1@ · %#@arg2@"
+          },
+          "substitutions": {
+            "arg1": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 table"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 tables"
+                    }
+                  }
+                }
+              }
             },
-            "arg3" : {
-              "argNum" : 3, "formatSpecifier" : "lld",
-              "variations" : { "plural" : {
-                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg3 seat" } },
-                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg3 seats" } }
-              } }
+            "arg2": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg2 cover"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg2 covers"
+                    }
+                  }
+                }
+              }
             }
           }
         },
-        "it" : {
-          "stringUnit" : { "state" : "translated", "value" : "%#@arg1@ su %2$lld (%#@arg3@)." },
-          "substitutions" : {
-            "arg1" : {
-              "argNum" : 1, "formatSpecifier" : "lld",
-              "variations" : { "plural" : {
-                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 tavolo libero" } },
-                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 tavoli liberi" } }
-              } }
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@arg1@ · %#@arg2@"
+          },
+          "substitutions": {
+            "arg1": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 tavolo"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 tavoli"
+                    }
+                  }
+                }
+              }
             },
-            "arg3" : {
-              "argNum" : 3, "formatSpecifier" : "lld",
-              "variations" : { "plural" : {
-                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg3 posto" } },
-                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg3 posti" } }
-              } }
+            "arg2": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg2 coperto"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg2 coperti"
+                    }
+                  }
+                }
+              }
             }
           }
         }
       }
     },
-    "Accesso postazione fallito: %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Station sign-in failed: %@" } } }
+    "Accesso postazione fallito: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station sign-in failed: %@"
+          }
+        }
+      }
     },
-    "Aggiorna" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Refresh" } } }
+    "Aggiorna": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
+          }
+        }
+      }
     },
-    "Attendere…" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Please wait…" } } }
+    "Aggiungi una RT in Hardware per battere gli scontrini.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a fiscal register in Hardware to print receipts."
+          }
+        }
+      }
     },
-    "Blocca turno" : {
-      "comment" : "Chiude il turno della persona e riblocca la postazione.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Lock shift" } } }
+    "Attendere…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please wait…"
+          }
+        }
+      }
     },
-    "Cassa" : {
-      "comment" : "Categoria delle scorciatoie Siri di cassa.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Till" } } }
+    "Blocca turno": {
+      "comment": "Chiude il turno della persona e riblocca la postazione.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock shift"
+          }
+        }
+      }
     },
-    "Cerca" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Search" } } }
+    "Cassa": {
+      "comment": "Categoria delle scorciatoie Siri di cassa.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Till"
+          }
+        }
+      }
     },
-    "Cerca nel menù" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Search the menu" } } }
+    "Cerca": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search"
+          }
+        }
+      }
     },
-    "Cerca piatti descrivendoli a parole (categoria, prezzo, allergeni)." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Find dishes by describing them (category, price, allergens)." } } }
+    "Cerca nel menù": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search the menu"
+          }
+        }
+      }
     },
-    "Chi sei?" : {
-      "comment" : "Scelta della persona che sblocca il turno.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Who are you?" } } }
+    "Cerca piatti descrivendoli a parole (categoria, prezzo, allergeni).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find dishes by describing them (category, price, allergens)."
+          }
+        }
+      }
     },
-    "Collega postazione" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Connect station" } } }
+    "Chi sei?": {
+      "comment": "Scelta della persona che sblocca il turno.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who are you?"
+          }
+        }
+      }
     },
-    "Comanda inviata." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Order sent." } } }
+    "Collega postazione": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect station"
+          }
+        }
+      }
     },
-    "Comanda ristampata." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Order reprinted." } } }
+    "Comanda inviata.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Order sent."
+          }
+        }
+      }
     },
-    "Comanda salvata. Restano righe da inviare." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Order saved. Some lines still need sending." } } }
+    "Comanda ristampata.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Order reprinted."
+          }
+        }
+      }
     },
-    "Comande" : {
-      "comment" : "Sezione con le comande aperte.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Orders" } } }
+    "Comanda salvata. Restano righe da inviare.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Order saved. Some lines still need sending."
+          }
+        }
+      }
     },
-    "Configura postazione" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Set up station" } } }
+    "Comande": {
+      "comment": "Sezione con le comande aperte.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orders"
+          }
+        }
+      }
     },
-    "Cosa cerchi" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "What are you looking for" } } }
+    "Configura postazione": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up station"
+          }
+        }
+      }
     },
-    "Cucina" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Kitchen" } } }
+    "Conti": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bills"
+          }
+        }
+      }
     },
-    "Dati sala non caricati: %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Dining room data not loaded: %@" } } }
+    "Cosa cerchi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What are you looking for"
+          }
+        }
+      }
     },
-    "Descrivi cosa cerchi: categoria, prezzo massimo, allergeni da evitare." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Describe what you want: category, maximum price, allergens to avoid." } } }
+    "Cucina": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kitchen"
+          }
+        }
+      }
     },
-    "Dice quanti tavoli sono liberi in sala." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Tells you how many tables are free." } } }
+    "Dati sala non caricati: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dining room data not loaded: %@"
+          }
+        }
+      }
     },
-    "Dice quanto si è incassato oggi." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Tells you how much you took today." } } }
+    "Descrivi cosa cerchi: categoria, prezzo massimo, allergeni da evitare.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Describe what you want: category, maximum price, allergens to avoid."
+          }
+        }
+      }
     },
-    "Dispositivi" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Devices" } } }
+    "Dice quanti tavoli sono liberi in sala.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tells you how many tables are free."
+          }
+        }
+      }
     },
-    "Email postazione" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Station email" } } }
+    "Dice quanto si è incassato oggi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tells you how much you took today."
+          }
+        }
+      }
     },
-    "esaurito" : {
-      "comment" : "Etichetta accanto a un piatto non disponibile.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "sold out" } } }
+    "Dispositivi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Devices"
+          }
+        }
+      }
     },
-    "Esaurito" : {
-      "comment" : "Parametro dell'intent: segnare esaurito sì/no.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sold out" } } }
+    "Email postazione": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station email"
+          }
+        }
+      }
     },
-    "Esito incerto: reinvia dallo stesso tavolo, non crea doppioni." : {
-      "comment" : "L'invio potrebbe essere arrivato: il reinvio è idempotente.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Outcome unclear: resend from the same table, it will not duplicate." } } }
+    "Esaurito": {
+      "comment": "Parametro dell'intent: segnare esaurito sì/no.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sold out"
+          }
+        }
+      }
     },
-    "Hardware" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Hardware" } } }
+    "Esito incerto: reinvia dallo stesso tavolo, non crea doppioni.": {
+      "comment": "L'invio potrebbe essere arrivato: il reinvio è idempotente.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outcome unclear: resend from the same table, it will not duplicate."
+          }
+        }
+      }
     },
-    "Ho trovato %lld piatti: %@." : {
-      "comment" : "Risposta di Siri alla ricerca nel menù.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "I found %#@arg1@: %2$@." },
-          "substitutions" : {
-            "arg1" : {
-              "argNum" : 1, "formatSpecifier" : "lld",
-              "variations" : { "plural" : {
-                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 dish" } },
-                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 dishes" } }
-              } }
+    "Hardware": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardware"
+          }
+        }
+      }
+    },
+    "Ho trovato %lld piatti: %@.": {
+      "comment": "Risposta di Siri alla ricerca nel menù.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I found %#@arg1@: %2$@."
+          },
+          "substitutions": {
+            "arg1": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 dish"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 dishes"
+                    }
+                  }
+                }
+              }
             }
           }
         },
-        "it" : {
-          "stringUnit" : { "state" : "translated", "value" : "Ho trovato %#@arg1@: %2$@." },
-          "substitutions" : {
-            "arg1" : {
-              "argNum" : 1, "formatSpecifier" : "lld",
-              "variations" : { "plural" : {
-                "one" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 piatto" } },
-                "other" : { "stringUnit" : { "state" : "translated", "value" : "%arg1 piatti" } }
-              } }
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ho trovato %#@arg1@: %2$@."
+          },
+          "substitutions": {
+            "arg1": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 piatto"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 piatti"
+                    }
+                  }
+                }
+              }
             }
           }
         }
       }
     },
-    "Ho trovato: %@." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "I found: %@." } } }
+    "Ho trovato: %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I found: %@."
+          }
+        }
+      }
     },
-    "In arrivo" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Coming soon" } } }
+    "In arrivo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coming soon"
+          }
+        }
+      }
     },
-    "Incasso" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Revenue" } } }
+    "Incasso": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revenue"
+          }
+        }
+      }
     },
-    "Incasso di oggi" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's revenue" } } }
+    "Incasso di oggi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today's revenue"
+          }
+        }
+      }
     },
-    "Incasso di oggi: € %@." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Today's revenue: € %@." } } }
+    "Incasso di oggi: € %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today's revenue: € %@."
+          }
+        }
+      }
     },
-    "Invio già in corso: attendi." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "A send is already in progress: please wait." } } }
+    "Invio già in corso: attendi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A send is already in progress: please wait."
+          }
+        }
+      }
     },
-    "La sezione %@ arriva a breve." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The %@ section is coming soon." } } }
+    "La sezione %@ arriva a breve.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The %@ section is coming soon."
+          }
+        }
+      }
     },
-    "Menù" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Menu" } } }
+    "Menù": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu"
+          }
+        }
+      }
     },
-    "Menù vuoto" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Menu is empty" } } }
+    "Menù vuoto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu is empty"
+          }
+        }
+      }
     },
-    "Nessun piatto trovato per «%@»." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No dish found for “%@”." } } }
+    "Nessun conto aperto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No open bills"
+          }
+        }
+      }
     },
-    "Nessun tavolo configurato." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No tables set up." } } }
+    "Nessun piatto trovato per «%@».": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No dish found for “%@”."
+          }
+        }
+      }
     },
-    "Nessun tavolo libero: sono tutti occupati." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No free tables: they are all taken." } } }
+    "Nessun tavolo configurato.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tables set up."
+          }
+        }
+      }
     },
-    "Nessuna comanda aperta" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No open orders" } } }
+    "Nessun tavolo libero: sono tutti occupati.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No free tables: they are all taken."
+          }
+        }
+      }
     },
-    "Nessuna persona" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "No staff" } } }
+    "Nessuna comanda aperta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No open orders"
+          }
+        }
+      }
     },
-    "Per apertura" : {
-      "comment" : "Ordina le comande dalla più recente.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "By time opened" } } }
+    "Nessuna persona": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No staff"
+          }
+        }
+      }
     },
-    "Per nome" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "By name" } } }
+    "PIN errato": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrong PIN"
+          }
+        }
+      }
     },
-    "Personale" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Staff" } } }
+    "Per apertura": {
+      "comment": "Ordina le comande dalla più recente.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By time opened"
+          }
+        }
+      }
     },
-    "Piatto" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Dish" } } }
+    "Per nome": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By name"
+          }
+        }
+      }
     },
-    "PIN errato" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Wrong PIN" } } }
+    "Personale": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Staff"
+          }
+        }
+      }
     },
-    "Postazione %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Station %@" } } }
+    "Piatto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dish"
+          }
+        }
+      }
     },
-    "Raggiungibile" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reachable" } } }
+    "Postazione %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station %@"
+          }
+        }
+      }
     },
-    "Ristampa" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Reprint" } } }
+    "Raggiungibile": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reachable"
+          }
+        }
+      }
     },
-    "Sala" : {
-      "comment" : "La sala del locale: piantina dei tavoli.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Dining room" } } }
+    "Registratore fiscale non configurato": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No fiscal register configured"
+          }
+        }
+      }
     },
-    "Segna piatto esaurito" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Mark dish sold out" } } }
+    "Ristampa": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprint"
+          }
+        }
+      }
     },
-    "Segna un piatto come esaurito o di nuovo disponibile." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Mark a dish as sold out or available again." } } }
+    "Sala": {
+      "comment": "La sala del locale: piantina dei tavoli.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dining room"
+          }
+        }
+      }
     },
-    "Segnato «%@» come esaurito." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Marked “%@” as sold out." } } }
+    "Segna piatto esaurito": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark dish sold out"
+          }
+        }
+      }
     },
-    "Solo esauriti" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Sold out only" } } }
+    "Segna un piatto come esaurito o di nuovo disponibile.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark a dish as sold out or available again."
+          }
+        }
+      }
     },
-    "Stampa di prova — %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Test print — %@" } } }
+    "Segnato «%@» come esaurito.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marked “%@” as sold out."
+          }
+        }
+      }
     },
-    "Stampa inviata a %@." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Print sent to %@." } } }
+    "Solo esauriti": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sold out only"
+          }
+        }
+      }
     },
-    "Su questo dispositivo la ricerca è per nome: l'intelligenza on-device non è disponibile." : {
-      "comment" : "Apple Intelligence non disponibile: si ripiega sulla ricerca testuale.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "On this device search is by name: on-device intelligence isn’t available." } } }
+    "Stampa di prova — %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test print — %@"
+          }
+        }
+      }
     },
-    "Tavoli liberi" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Free tables" } } }
+    "Stampa inviata a %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Print sent to %@."
+          }
+        }
+      }
     },
-    "Verifica PIN fallita: %@" : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "PIN check failed: %@" } } }
+    "Su questo dispositivo la ricerca è per nome: l'intelligenza on-device non è disponibile.": {
+      "comment": "Apple Intelligence non disponibile: si ripiega sulla ricerca testuale.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this device search is by name: on-device intelligence isn’t available."
+          }
+        }
+      }
     },
-    "Verifica stato" : {
-      "comment" : "Interroga i dispositivi per sapere se rispondono.",
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Check status" } } }
+    "Tavoli liberi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free tables"
+          }
+        }
+      }
     },
-    "«%@» è di nuovo disponibile." : {
-      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "“%@” is available again." } } }
+    "Verifica PIN fallita: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN check failed: %@"
+          }
+        }
+      }
+    },
+    "Verifica stato": {
+      "comment": "Interroga i dispositivi per sapere se rispondono.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check status"
+          }
+        }
+      }
+    },
+    "esaurito": {
+      "comment": "Etichetta accanto a un piatto non disponibile.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sold out"
+          }
+        }
+      }
+    },
+    "«%@» è di nuovo disponibile.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is available again."
+          }
+        }
+      }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }
