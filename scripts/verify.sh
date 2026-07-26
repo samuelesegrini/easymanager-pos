@@ -28,5 +28,6 @@ if [ "${EM_IT:-0}" = "1" ]; then
   echo "== Integration tests =="
   (cd Packages/EMCore && EM_IT=1 swift test)
   (cd Packages/KitchenDisplay && EM_IT=1 swift test)
+  (cd Packages/Checkout && EM_IT=1 swift test)
 fi
 echo "VERIFY OK"
