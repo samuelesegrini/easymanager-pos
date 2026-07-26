@@ -702,6 +702,16 @@
         }
       }
     },
+    "Magazzino": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inventory"
+          }
+        }
+      }
+    },
     "Menù": {
       "localizations": {
         "en": {
