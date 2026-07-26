@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import InventoryManager
 import KitchenDisplay
 
 /// Le sezioni di lavoro di una postazione, secondo il suo ruolo.
@@ -18,6 +19,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     case hardware = "hardware"
     case menu = "menu"
     case personale = "personale"
+    case magazzino = "magazzino"
     // ruolo cassa
     case incasso = "incasso"
     case conti = "conti"
@@ -35,6 +37,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .hardware: "Hardware"
         case .menu: "Menù"
         case .personale: "Personale"
+        case .magazzino: "Magazzino"
         case .incasso: "Incasso"
         case .conti: "Conti"
         case .cucina: "Cucina"
@@ -49,6 +52,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .hardware: "printer"
         case .menu: "fork.knife"
         case .personale: "person.2"
+        case .magazzino: "shippingbox"
         case .incasso: "eurosign.circle"
         case .conti: "creditcard"
         case .cucina: "flame"
@@ -64,7 +68,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     static func forRole(_ role: StationRole) -> [RoleSection] {
         switch role {
         case .sala: [.sala, .comandeAperte, .cerca]
-        case .admin: [.hardware, .menu, .personale, .cerca]
+        case .admin: [.hardware, .menu, .personale, .magazzino, .cerca]
         case .cassa: [.incasso, .conti]
         case .cucina: [.cucina]
         }
@@ -140,6 +144,9 @@ struct RoleShellView: View {
         case .hardware: HardwareAdminView(client: model.client)
         case .menu: MenuListView(client: model.client)
         case .personale: PersonaleView(client: model.client)
+        case .magazzino:
+            MagazzinoView(client: model.client, staffId: staff.id,
+                          scanner: CameraBarcodeSource.isAvailable ? CameraBarcodeSource() : nil)
         case .incasso: IncassoView(client: model.client)
         case .conti: ContiView(client: model.client, staff: staff)
         case .cucina:

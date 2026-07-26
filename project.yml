@@ -33,6 +33,8 @@ packages:
     path: Packages/KitchenDisplay
   Checkout:
     path: Packages/Checkout
+  InventoryManager:
+    path: Packages/InventoryManager
 targets:
   EasyManager:
     type: application
@@ -48,11 +50,13 @@ targets:
       - package: OrderTaking
       - package: KitchenDisplay
       - package: Checkout
+      - package: InventoryManager
       - target: EasyManagerWidgets
     info:
       path: App/Info.plist
       properties:
         UILaunchScreen: {}
+        NSCameraUsageDescription: La fotocamera serve a leggere i codici a barre dei prodotti in magazzino.
         CFBundleURLTypes:
           - CFBundleURLName: com.easymanager.app
             CFBundleURLSchemes: [easymanager]
