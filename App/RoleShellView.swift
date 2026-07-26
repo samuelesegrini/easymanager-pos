@@ -142,7 +142,7 @@ struct RoleShellView: View {
             KitchenBoardView(client: model.client, department: station.department ?? "cucina")
         case .cerca: MenuSearchView(client: model.client)
         }
-    }
+    } 
 
 }
 
