@@ -2,16 +2,16 @@ import Foundation
 import EMCore
 import EMHardwareKit
 
-/// L'aliquota IVA (dato) mappata sul reparto fiscale della RT (configurazione del
-/// dispositivo). Le aliquote italiane comuni per la ristorazione; il default cade
-/// sul 22%.
+/// L'aliquota IVA **in percentuale** (come in `menu_items.vat_rate`, es. `10.00`,
+/// `22.00`) mappata sul reparto fiscale della RT (configurazione del dispositivo).
+/// Aliquote italiane comuni per la ristorazione; il default cade sul 22%.
 // ponytail: mappa fissa v1; se il locale configura reparti diversi, renderla un dato di postazione.
 public func fiscalDepartment(forVat vat: Double) -> Int {
     switch vat {
-    case 0.04: 1
-    case 0.10: 2
-    case 0.22: 3
-    default:   3
+    case 4.00:  1
+    case 10.00: 2
+    case 22.00: 3
+    default:    3
     }
 }
 

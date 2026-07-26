@@ -4,7 +4,7 @@ import EMCore
 import EMHardwareKit
 @testable import Checkout
 
-private func line(_ name: String, cents: Int, qty: Int, vat: Double = 0.10) -> OrderLine {
+private func line(_ name: String, cents: Int, qty: Int, vat: Double = 10.00) -> OrderLine {
     OrderLine(id: UUID(), orderId: UUID(), menuItemId: UUID(), itemName: name,
               unitPriceCents: cents, department: "cucina", vatRate: vat, quantity: qty,
               variants: [], note: nil, course: 1, status: .inviata, createdAt: Date())
@@ -45,14 +45,14 @@ struct SplitTests {
 
 struct FiscalTests {
     @Test func mapsVatToDepartmentAndMethods() {
-        #expect(fiscalDepartment(forVat: 0.10) == 2)
-        #expect(fiscalDepartment(forVat: 0.22) == 3)
+        #expect(fiscalDepartment(forVat: 10.00) == 2)
+        #expect(fiscalDepartment(forVat: 22.00) == 3)
         #expect(fiscalMethod(.contanti) == .contanti)
         #expect(fiscalMethod(.pos) == .elettronico)
         #expect(fiscalMethod(.altro) == .nonRiscosso)
     }
     @Test func buildsReceiptFromBillAndPayments() {
-        let bill = Bill(lines: [line("Margherita", cents: 800, qty: 2, vat: 0.10)])
+        let bill = Bill(lines: [line("Margherita", cents: 800, qty: 2, vat: 10.00)])
         let receipt = buildFiscalReceipt(bill: bill, payments: [pay(1600, .pos)])
         #expect(receipt.total == Money(cents: 1600))
         #expect(receipt.lines.first?.department == 2)
