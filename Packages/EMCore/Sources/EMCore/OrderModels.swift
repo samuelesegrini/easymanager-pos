@@ -174,6 +174,8 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     public let unitPriceCents: Int
     /// Il reparto di produzione, che indirizza la comanda alla stampante.
     public let department: String
+    /// L'aliquota IVA (es. `0.10`), congelata al momento dell'ordine per lo scontrino.
+    public let vatRate: Double
     /// Il numero di unità ordinate.
     public let quantity: Int
     /// Le varianti scelte per questa riga.
@@ -194,6 +196,7 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         itemName: String,
         unitPriceCents: Int,
         department: String,
+        vatRate: Double = 0,
         quantity: Int,
         variants: [OrderVariant],
         note: String?,
@@ -207,6 +210,7 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         self.itemName = itemName
         self.unitPriceCents = unitPriceCents
         self.department = department
+        self.vatRate = vatRate
         self.quantity = quantity
         self.variants = variants
         self.note = note
@@ -221,6 +225,7 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         case menuItemId = "menu_item_id"
         case itemName = "item_name"
         case unitPriceCents = "unit_price_cents"
+        case vatRate = "vat_rate"
         case createdAt = "created_at"
     }
 }
@@ -321,6 +326,58 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case quantity, variants, note, course
         case menuItemId = "menu_item_id"
+    }
+}
+
+/// Il metodo di un ``Payment`` come persistito (schema §5). Distinto dal
+/// `PaymentMethod` fiscale di EMHardwareKit: qui è il dato, là è come lo batte la RT.
+public enum PaymentMethodDB: String, Codable, Sendable, CaseIterable {
+    case contanti, pos, altro
+}
+
+/// Un pagamento registrato su un ordine: metodo, importo, e i riferimenti che
+/// rendono l'incasso tracciabile (transazione POS, numero documento fiscale).
+public struct Payment: Codable, Sendable, Identifiable, Equatable {
+    public let id: UUID
+    /// L'``Order`` incassato.
+    public let orderId: UUID
+    /// Come è stato pagato.
+    public let method: PaymentMethodDB
+    /// La quota saldata con questo pagamento, in centesimi.
+    public let amountCents: Int
+    /// Il riferimento della transazione POS, se elettronico.
+    public let posReference: String?
+    /// Il numero del documento fiscale, quando battuto.
+    public let fiscalDocument: String?
+    /// Il cliente loyalty, se associato (Piano 7).
+    public let customerId: UUID?
+    /// Chi ha incassato.
+    public let staffId: UUID?
+    public let createdAt: Date
+
+    public init(id: UUID, orderId: UUID, method: PaymentMethodDB, amountCents: Int,
+                posReference: String?, fiscalDocument: String?, customerId: UUID?,
+                staffId: UUID?, createdAt: Date) {
+        self.id = id
+        self.orderId = orderId
+        self.method = method
+        self.amountCents = amountCents
+        self.posReference = posReference
+        self.fiscalDocument = fiscalDocument
+        self.customerId = customerId
+        self.staffId = staffId
+        self.createdAt = createdAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, method
+        case orderId = "order_id"
+        case amountCents = "amount_cents"
+        case posReference = "pos_reference"
+        case fiscalDocument = "fiscal_document"
+        case customerId = "customer_id"
+        case staffId = "staff_id"
+        case createdAt = "created_at"
     }
 }
 
