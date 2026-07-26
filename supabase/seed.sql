@@ -64,3 +64,18 @@ insert into devices (name, kind, driver, host, department) values
   ('Stampante pizzeria', 'receipt_printer', 'epson_epos',   '192.168.1.52', 'pizzeria'),
   ('Stampante bar',      'receipt_printer', 'epson_epos',   '192.168.1.53', 'bar'),
   ('Cassa fiscale',      'fiscal_register', 'epson_fiscal', '192.168.1.50', null);
+
+insert into products (barcode, name, unit, min_stock) values
+  ('8001234567890', 'Farina',   'kg', 5),
+  ('8009876543210', 'Pomodoro', 'kg', 3);
+
+-- Una ricetta sola: la Margherita scarica farina. Gli altri piatti restano senza
+-- distinta base, cosi' si prova anche il caso "nessuna ricetta = nessuno scarico".
+insert into recipe_items (menu_item_id, product_id, quantity)
+select mi.id, p.id, 0.2 from menu_items mi, products p
+  where mi.name = 'Margherita' and p.name = 'Farina';
+
+-- Carico iniziale: la farina parte sopra soglia (il pomodoro no, cosi' finisce
+-- in lista della spesa).
+insert into stock_movements (product_id, quantity, kind, expiry)
+select id, 10, 'carico', current_date + 20 from products where name = 'Farina';
