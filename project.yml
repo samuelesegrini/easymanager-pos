@@ -16,6 +16,8 @@ packages:
     path: Packages/OrderTaking
   KitchenDisplay:
     path: Packages/KitchenDisplay
+  Checkout:
+    path: Packages/Checkout
 targets:
   EasyManager:
     type: application
@@ -30,6 +32,7 @@ targets:
       - package: FloorPlanManager
       - package: OrderTaking
       - package: KitchenDisplay
+      - package: Checkout
       - target: EasyManagerWidgets
     info:
       path: App/Info.plist

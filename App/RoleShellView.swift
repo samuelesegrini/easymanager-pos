@@ -20,6 +20,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     case personale = "personale"
     // ruolo cassa
     case incasso = "incasso"
+    case conti = "conti"
     // ruolo cucina
     case cucina = "cucina"
     // ricerca menù (sala e admin)
@@ -35,6 +36,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .menu: "Menù"
         case .personale: "Personale"
         case .incasso: "Incasso"
+        case .conti: "Conti"
         case .cucina: "Cucina"
         case .cerca: "Cerca"
         }
@@ -48,6 +50,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .menu: "fork.knife"
         case .personale: "person.2"
         case .incasso: "eurosign.circle"
+        case .conti: "creditcard"
         case .cucina: "flame"
         case .cerca: "magnifyingglass"
         }
@@ -62,7 +65,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         switch role {
         case .sala: [.sala, .comandeAperte, .cerca]
         case .admin: [.hardware, .menu, .personale, .cerca]
-        case .cassa: [.incasso]
+        case .cassa: [.incasso, .conti]
         case .cucina: [.cucina]
         }
     }
@@ -138,6 +141,7 @@ struct RoleShellView: View {
         case .menu: MenuListView(client: model.client)
         case .personale: PersonaleView(client: model.client)
         case .incasso: IncassoView(client: model.client)
+        case .conti: ContiView(client: model.client, staff: staff)
         case .cucina:
             KitchenBoardView(client: model.client, department: station.department ?? "cucina")
         case .cerca: MenuSearchView(client: model.client)
