@@ -1,6 +1,22 @@
 {
   "sourceLanguage" : "it",
   "strings" : {
+    "  %@" : {
+
+    },
+    "%lld" : {
+
+    },
+    "%lld × %@" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld × %2$@"
+          }
+        }
+      }
+    },
     "%lld righe" : {
       "comment" : "Quante righe ha la bozza di comanda.",
       "localizations" : {
@@ -8,10 +24,16 @@
           "variations" : {
             "plural" : {
               "one" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld line" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld line"
+                }
               },
               "other" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld lines" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld lines"
+                }
               }
             }
           }
@@ -20,10 +42,16 @@
           "variations" : {
             "plural" : {
               "one" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld riga" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld riga"
+                }
               },
               "other" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld righe" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld righe"
+                }
               }
             }
           }
@@ -37,10 +65,16 @@
           "variations" : {
             "plural" : {
               "one" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld option" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld option"
+                }
               },
               "other" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld options" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld options"
+                }
               }
             }
           }
@@ -49,10 +83,16 @@
           "variations" : {
             "plural" : {
               "one" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld variante" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld variante"
+                }
               },
               "other" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld varianti" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld varianti"
+                }
               }
             }
           }
@@ -63,7 +103,10 @@
       "comment" : "Prima portata; abbreviazione ordinale.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "1st" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1st"
+          }
         }
       }
     },
@@ -71,21 +114,30 @@
       "comment" : "Seconda portata; abbreviazione ordinale.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "2nd" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2nd"
+          }
         }
       }
     },
     "Aggiungi" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Add" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
         }
       }
     },
     "Annulla" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Cancel" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
         }
       }
     },
@@ -93,22 +145,44 @@
       "comment" : "La comanda in corso: le righe scelte per il tavolo.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Order" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order"
+          }
         }
       }
     },
     "Dessert" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Dessert" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessert"
+          }
         }
       }
+    },
+    "Es. ben cotta" : {
+
     },
     "Nota" : {
       "comment" : "Nota libera per la cucina.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Note" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        }
+      }
+    },
+    "Portata" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Course"
+          }
         }
       }
     },
@@ -116,21 +190,20 @@
       "comment" : "La portata di una riga (1ª, 2ª, dessert…).",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "course %lld" }
-        }
-      }
-    },
-    "Portata" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Course" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "course %lld"
+          }
         }
       }
     },
     "Quantità" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Quantity" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quantity"
+          }
         }
       }
     },
@@ -138,7 +211,10 @@
       "comment" : "Titolo della presa comanda: il tavolo servito.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Table %@" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Table %@"
+          }
         }
       }
     },
@@ -146,21 +222,30 @@
       "comment" : "Rimuove una riga dalla comanda.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Remove" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
         }
       }
     },
     "Totale" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Total" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
+          }
         }
       }
     },
     "Varianti" : {
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Options" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options"
+          }
         }
       }
     }

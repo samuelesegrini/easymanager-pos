@@ -8,10 +8,16 @@
           "variations" : {
             "plural" : {
               "one" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld cover" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cover"
+                }
               },
               "other" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld covers" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld covers"
+                }
               }
             }
           }
@@ -20,10 +26,16 @@
           "variations" : {
             "plural" : {
               "one" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld coperto" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld coperto"
+                }
               },
               "other" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld coperti" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld coperti"
+                }
               }
             }
           }
@@ -34,7 +46,10 @@
       "comment" : "Riepilogo in fondo alla sala: quanti tavoli occupati sul totale.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "%#@arg1@ of %2$lld" },
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@arg1@ of %2$lld"
+          },
           "substitutions" : {
             "arg1" : {
               "argNum" : 1,
@@ -42,10 +57,16 @@
               "variations" : {
                 "plural" : {
                   "one" : {
-                    "stringUnit" : { "state" : "translated", "value" : "%arg1 occupied" }
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg1 occupied"
+                    }
                   },
                   "other" : {
-                    "stringUnit" : { "state" : "translated", "value" : "%arg1 occupied" }
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg1 occupied"
+                    }
                   }
                 }
               }
@@ -53,7 +74,10 @@
           }
         },
         "it" : {
-          "stringUnit" : { "state" : "translated", "value" : "%#@arg1@ su %2$lld" },
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@arg1@ su %2$lld"
+          },
           "substitutions" : {
             "arg1" : {
               "argNum" : 1,
@@ -61,10 +85,16 @@
               "variations" : {
                 "plural" : {
                   "one" : {
-                    "stringUnit" : { "state" : "translated", "value" : "%arg1 occupato" }
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg1 occupato"
+                    }
                   },
                   "other" : {
-                    "stringUnit" : { "state" : "translated", "value" : "%arg1 occupati" }
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg1 occupati"
+                    }
                   }
                 }
               }
@@ -80,10 +110,16 @@
           "variations" : {
             "plural" : {
               "one" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld seat" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seat"
+                }
               },
               "other" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld seats" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seats"
+                }
               }
             }
           }
@@ -92,10 +128,16 @@
           "variations" : {
             "plural" : {
               "one" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld posto" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld posto"
+                }
               },
               "other" : {
-                "stringUnit" : { "state" : "translated", "value" : "%lld posti" }
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld posti"
+                }
               }
             }
           }
@@ -106,9 +148,15 @@
       "comment" : "Stato vuoto della piantina: non ci sono sale a database.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "No dining room set up" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No dining room set up"
+          }
         }
       }
+    },
+    "Sala" : {
+
     }
   },
   "version" : "1.0"
