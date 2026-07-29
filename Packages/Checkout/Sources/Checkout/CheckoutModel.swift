@@ -17,10 +17,17 @@ public final class CheckoutModel {
     public private(set) var payments: [Payment] = []
     public private(set) var lastError: String?
 
+    /// Il cliente loyalty agganciato al conto: i pagamenti lo portano con sé, così
+    /// i punti maturano sul database senza che la cassa debba ricordarsene.
+    public private(set) var customer: CustomerPoints?
+    /// Le regole punti configurate, per sapere quanto vale un punto in sconto.
+    public private(set) var loyaltySettings: LoyaltySettings = .standard
+
     private let orderId: UUID
     private let staffId: UUID?
     private let orders: OrderRepository
     private let checkout: CheckoutRepository
+    private let loyalty: LoyaltyRepository
     private let fiscal: any FiscalRegister
     private let terminal: (any PaymentTerminal)?
 
@@ -30,6 +37,7 @@ public final class CheckoutModel {
         self.staffId = staffId
         self.orders = OrderRepository(client: client)
         self.checkout = CheckoutRepository(client: client)
+        self.loyalty = LoyaltyRepository(client: client)
         self.fiscal = fiscal
         self.terminal = terminal
     }
@@ -37,11 +45,55 @@ public final class CheckoutModel {
     /// Quanto resta da incassare.
     public var outstanding: Money { Checkout.outstanding(total: bill.total, payments: payments) }
 
-    /// Carica righe e pagamenti dell'ordine.
+    /// Carica righe, pagamenti e regole punti dell'ordine.
     public func load() async {
         do {
             bill = Bill(lines: try await orders.lines(orderId: orderId))
             payments = try await checkout.payments(orderId: orderId)
+            loyaltySettings = (try? await loyalty.settings()) ?? .standard
+        } catch { lastError = String(describing: error) }
+    }
+
+    /// Aggancia (o stacca, con `nil`) il cliente loyalty al conto.
+    public func attachCustomer(_ customer: CustomerPoints?) {
+        self.customer = customer
+    }
+
+    /// Cerca la tessera e la aggancia al conto; `false` se non è censita.
+    @discardableResult
+    public func attachCard(_ code: String) async -> Bool {
+        do {
+            guard let found = try await loyalty.byCard(code) else { return false }
+            customer = found
+            return true
+        } catch {
+            lastError = String(describing: error)
+            return false
+        }
+    }
+
+    /// Quanti punti si possono riscattare adesso: mai più del saldo, mai più di
+    /// quanto resta da pagare (uno sconto oltre il conto darebbe resto in regalo).
+    ///
+    /// La stessa regola vive in `Loyalty.maxRedeemable`, che è la versione
+    /// canonica: qui è ripetuta in due righe perché i pacchetti feature non si
+    /// importano fra loro (spec §4), e spostarla in `EMCore` per due righe
+    /// sarebbe peggio del duplicato.
+    public var redeemablePoints: Int {
+        guard let customer, loyaltySettings.pointValueCents > 0, outstanding > .zero else { return 0 }
+        return min(customer.punti, outstanding.cents / loyaltySettings.pointValueCents)
+    }
+
+    /// Riscatta punti: scala il saldo sul database e registra lo sconto come
+    /// importo non riscosso, che sul documento fiscale diventa `nonRiscosso`.
+    public func redeem(points: Int) async {
+        guard let customer, points > 0 else { return }
+        do {
+            let cents = try await loyalty.redeem(customerId: customer.id, points: points)
+            guard cents > 0 else { return }
+            await record(method: .altro, amount: Money(cents: cents), posReference: nil)
+            // Ricarica il saldo: dopo il riscatto il cliente ha meno punti.
+            self.customer = try await loyalty.byId(customer.id)
         } catch { lastError = String(describing: error) }
     }
 
@@ -85,7 +137,7 @@ public final class CheckoutModel {
             _ = try await checkout.recordPayment(
                 orderId: orderId, method: method, amountCents: amount.cents,
                 posReference: posReference, fiscalDocument: nil,
-                staffId: staffId, customerId: nil)
+                staffId: staffId, customerId: customer?.id)
             payments = try await checkout.payments(orderId: orderId)
         } catch { lastError = String(describing: error) }
     }

@@ -2,6 +2,8 @@ import SwiftUI
 import EMCore
 import InventoryManager
 import KitchenDisplay
+import Loyalty
+import Reservations
 
 /// Le sezioni di lavoro di una postazione, secondo il suo ruolo.
 ///
@@ -23,6 +25,8 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     // ruolo cassa
     case incasso = "incasso"
     case conti = "conti"
+    case agenda = "agenda"
+    case clienti = "clienti"
     // ruolo cucina
     case cucina = "cucina"
     // ricerca menù (sala e admin)
@@ -40,6 +44,8 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .magazzino: "Magazzino"
         case .incasso: "Incasso"
         case .conti: "Conti"
+        case .agenda: "Agenda"
+        case .clienti: "Clienti"
         case .cucina: "Cucina"
         case .cerca: "Cerca"
         }
@@ -55,6 +61,8 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .magazzino: "shippingbox"
         case .incasso: "eurosign.circle"
         case .conti: "creditcard"
+        case .agenda: "calendar"
+        case .clienti: "person.text.rectangle"
         case .cucina: "flame"
         case .cerca: "magnifyingglass"
         }
@@ -68,8 +76,8 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     static func forRole(_ role: StationRole) -> [RoleSection] {
         switch role {
         case .sala: [.sala, .comandeAperte, .cerca]
-        case .admin: [.hardware, .menu, .personale, .magazzino, .cerca]
-        case .cassa: [.incasso, .conti]
+        case .admin: [.hardware, .menu, .personale, .magazzino, .agenda, .clienti, .cerca]
+        case .cassa: [.incasso, .conti, .agenda, .clienti]
         case .cucina: [.cucina]
         }
     }
@@ -149,6 +157,10 @@ struct RoleShellView: View {
                           scanner: CameraBarcodeSource.isAvailable ? CameraBarcodeSource() : nil)
         case .incasso: IncassoView(client: model.client)
         case .conti: ContiView(client: model.client, staff: staff)
+        case .agenda: AgendaView(client: model.client, staffId: staff.id)
+        case .clienti:
+            ClientiView(client: model.client,
+                        scanner: CameraBarcodeSource.isAvailable ? CameraBarcodeSource() : nil)
         case .cucina:
             KitchenBoardView(client: model.client, department: station.department ?? "cucina")
         case .cerca: MenuSearchView(client: model.client)

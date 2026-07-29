@@ -73,14 +73,25 @@ rollback;"
 assert_sql_succeeds "lista spesa mostra i prodotti sotto soglia" "
 begin;
 select set_config('request.jwt.claims','{\"app_metadata\":{\"station_role\":\"admin\"}}', true);
+-- Le condizioni se le crea l'harness, dentro la transazione: la giacenza di seed
+-- deriva coi run (ogni comanda con ricetta scarica davvero), e un assert legato a
+-- quel valore fallirebbe col tempo pur essendo corretta la vista. Qui si porta la
+-- farina sopra soglia e si azzera il pomodoro, poi si verifica. Il rollback pulisce.
+insert into stock_movements (product_id, quantity, kind)
+  select id, min_stock + 1000, 'carico' from products where name = 'Farina';
+insert into stock_movements (product_id, quantity, kind)
+  select id, -(select coalesce(giacenza,0) from product_stock where name = 'Pomodoro'),
+         'rettifica'
+  from products where name = 'Pomodoro'
+    and (select coalesce(giacenza,0) from product_stock where name = 'Pomodoro') <> 0;
 set local role authenticated;
 do \$\$
 begin
-  -- Pomodoro: min_stock 3, nessun carico di seed -> giacenza 0 -> in lista.
+  -- Pomodoro a giacenza 0 con soglia 3 -> deve comparire in lista.
   if not exists (select 1 from shopping_list where name = 'Pomodoro') then
     raise exception 'Pomodoro non e in lista della spesa';
   end if;
-  -- Farina: carico di seed 10 > min_stock 5 -> NON in lista.
+  -- Farina appena caricata ben oltre la soglia -> NON deve comparire.
   if exists (select 1 from shopping_list where name = 'Farina') then
     raise exception 'Farina in lista pur essendo sopra soglia';
   end if;

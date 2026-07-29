@@ -8,11 +8,28 @@ public struct CheckoutView: View {
     @State private var model: CheckoutModel
     @State private var splitWays = 2
     @State private var showSettled = false
+    @State private var showCardEntry = false
+    @State private var cardCode = ""
+    @State private var pointsToRedeem = 0
+    /// Il lettore per la tessera fedeltà. Senza (simulatore, o lettore assente) il
+    /// codice si digita: la strada è la stessa, cambia solo l'ingresso.
+    private let scanner: (any BarcodeSource)?
 
     public init(client: SupabaseClient, orderId: UUID, staffId: UUID?,
-                fiscal: any FiscalRegister, terminal: (any PaymentTerminal)?) {
+                fiscal: any FiscalRegister, terminal: (any PaymentTerminal)?,
+                scanner: (any BarcodeSource)? = nil) {
         _model = State(initialValue: CheckoutModel(client: client, orderId: orderId,
             staffId: staffId, fiscal: fiscal, terminal: terminal))
+        self.scanner = scanner
+    }
+
+    /// Legge un codice dal lettore e lo aggancia al conto.
+    private func scanCard() async {
+        guard let scanner else { return }
+        for await code in scanner.codes {
+            _ = await model.attachCard(code)
+            break   // una tessera per volta: letta, si chiude.
+        }
     }
 
     public var body: some View {
@@ -33,6 +50,31 @@ public struct CheckoutView: View {
                     Text("€ \(model.outstanding.formatted())")
                         .font(.title2.bold()).monospacedDigit()
                         .contentTransition(.numericText())
+                }
+            }
+
+            Section("Cliente") {
+                if let cliente = model.customer {
+                    HStack {
+                        Text(cliente.name)
+                        Spacer()
+                        Text("\(cliente.punti) punti")
+                            .foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    // Si riscatta solo ciò che il conto può assorbire: mai resto in regalo.
+                    if model.redeemablePoints > 0 {
+                        Stepper("Riscatta \(pointsToRedeem) punti",
+                                value: $pointsToRedeem, in: 0...model.redeemablePoints)
+                        Button("Applica sconto") {
+                            Task { await model.redeem(points: pointsToRedeem); pointsToRedeem = 0 }
+                        }
+                        .disabled(pointsToRedeem == 0)
+                    }
+                    Button("Togli cliente", role: .destructive) { model.attachCustomer(nil) }
+                } else {
+                    Button("Tessera cliente", systemImage: "qrcode.viewfinder") {
+                        if scanner != nil { Task { await scanCard() } } else { showCardEntry = true }
+                    }
                 }
             }
             if model.outstanding > .zero {
@@ -69,5 +111,14 @@ public struct CheckoutView: View {
         .alert("Conto chiuso", isPresented: $showSettled) {
             Button("OK", role: .cancel) {}
         } message: { Text("Scontrino battuto, tavolo liberato.") }
+        .alert("Codice tessera", isPresented: $showCardEntry) {
+            TextField("Codice", text: $cardCode)
+            Button("Cerca") {
+                let code = cardCode
+                cardCode = ""
+                Task { _ = await model.attachCard(code) }
+            }
+            Button("Annulla", role: .cancel) { cardCode = "" }
+        } message: { Text("Digita il codice stampato sulla tessera.") }
     }
 }
