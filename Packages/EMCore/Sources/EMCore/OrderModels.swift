@@ -174,7 +174,7 @@ public enum OrderLineStatus: String, Codable, Sendable, CaseIterable {
 /// Una riga di un ordine già salvato a database: un piatto con quantità, varianti e stato.
 ///
 /// È la versione autorevole restituita dal server dopo l'invio; la controparte
-/// «in bozza», ancora modificabile in sala, è `OrderTaking.OrderDraft.DraftLine`.
+/// «in bozza», ancora modificabile in sala, è `EMOrderTaking.OrderDraft.DraftLine`.
 public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
     /// L'``Order`` a cui la riga appartiene.

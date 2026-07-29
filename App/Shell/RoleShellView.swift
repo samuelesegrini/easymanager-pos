@@ -1,0 +1,191 @@
+import SwiftUI
+import EMCore
+import EMInventoryManager
+import EMKitchenDisplay
+import EMLoyalty
+import EMReservations
+
+/// Le sezioni di lavoro di una postazione, secondo il suo ruolo.
+///
+/// Guidano lo shell adattivo: in basso come tab su iPhone, di lato come sidebar
+/// su iPad (``TabView`` con `.sidebarAdaptable`). Aggiungere una sezione = un
+/// `case` qui e una riga in ``forRole(_:)``.
+/// Il valore grezzo è l'identificativo stabile usato nei deep link
+/// (`easymanager://<raw>`) e nel ripristino di scena: è un contratto verso
+/// l'esterno, non cambiarlo alla leggera o i link già in giro puntano nel vuoto.
+enum RoleSection: String, Hashable, Identifiable, CaseIterable {
+    // ruolo sala
+    case sala = "sala"
+    case comandeAperte = "comande"
+    // ruolo admin
+    case hardware = "hardware"
+    case menu = "menu"
+    case personale = "personale"
+    case magazzino = "magazzino"
+    // ruolo cassa
+    case incasso = "incasso"
+    case conti = "conti"
+    case agenda = "agenda"
+    case clienti = "clienti"
+    // ruolo cucina
+    case cucina = "cucina"
+    // ricerca menù (sala e admin)
+    case cerca = "cerca"
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .sala: "Sala"
+        case .comandeAperte: "Comande"
+        case .hardware: "Hardware"
+        case .menu: "Menù"
+        case .personale: "Personale"
+        case .magazzino: "Magazzino"
+        case .incasso: "Incasso"
+        case .conti: "Conti"
+        case .agenda: "Agenda"
+        case .clienti: "Clienti"
+        case .cucina: "Cucina"
+        case .cerca: "Cerca"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .sala: "square.grid.2x2"
+        case .comandeAperte: "list.bullet.rectangle"
+        case .hardware: "printer"
+        case .menu: "fork.knife"
+        case .personale: "person.2"
+        case .magazzino: "shippingbox"
+        case .incasso: "eurosign.circle"
+        case .conti: "creditcard"
+        case .agenda: "calendar"
+        case .clienti: "person.text.rectangle"
+        case .cucina: "flame"
+        case .cerca: "magnifyingglass"
+        }
+    }
+
+    /// Il ruolo del tab: la ricerca ne ha uno di sistema, così iOS e iPadOS la
+    /// presentano al posto giusto (in fondo alla sidebar, con il campo di ricerca).
+    var tabRole: TabRole? { self == .cerca ? .search : nil }
+
+    /// Le sezioni disponibili per un ruolo, nell'ordine in cui compaiono.
+    static func forRole(_ role: StationRole) -> [RoleSection] {
+        switch role {
+        case .sala: [.sala, .comandeAperte, .cerca]
+        case .admin: [.hardware, .menu, .personale, .magazzino, .agenda, .clienti, .cerca]
+        case .cassa: [.incasso, .conti, .agenda, .clienti]
+        case .cucina: [.cucina]
+        }
+    }
+
+    /// La sezione da aprire, dato quanto ripristinato dalla scena e il ruolo della
+    /// postazione. Ciò che non è ripristinabile — mai salvato, o salvato quando la
+    /// postazione aveva un altro ruolo — decade sulla prima sezione del ruolo.
+    static func restored(_ stored: String, role: StationRole) -> RoleSection {
+        let available = forRole(role)
+        guard let section = RoleSection(rawValue: stored), available.contains(section)
+        else { return available.first ?? .sala }
+        return section
+    }
+}
+
+/// Lo shell operativo di una postazione: un ``TabView`` adattivo che presenta le
+/// sezioni del ruolo — tab in basso su iPhone, sidebar su iPad — con Liquid Glass.
+///
+/// Ogni sezione vive nel proprio ``NavigationStack`` (così i push interni, come
+/// sala → presa comande, restano isolati) e condivide il menu operatore in
+/// toolbar, con nome, postazione e blocco turno.
+struct RoleShellView: View {
+    let model: AppModel
+    let station: Station
+    let staff: Staff
+
+    /// La sezione aperta, ricordata per scena: riaprendo l'app (o la finestra su
+    /// iPad) si ritrova la sezione di prima, non sempre la prima della lista.
+    /// Tenuta come stringa perché è ciò che il ripristino di scena sa persistere.
+    @SceneStorage("shell.section") private var storedSection = ""
+
+    private var sections: [RoleSection] { RoleSection.forRole(station.role) }
+
+    /// L'unica fonte di verità della selezione: legge dal ripristino di scena e ci
+    /// riscrive. Una sezione ripristinata che non appartiene al ruolo di questa
+    /// postazione (postazione riconfigurata) decade sulla prima disponibile.
+    private var selection: Binding<RoleSection> {
+        Binding(
+            get: { RoleSection.restored(storedSection, role: station.role) },
+            set: { storedSection = $0.rawValue }
+        )
+    }
+
+    var body: some View {
+        TabView(selection: selection) {
+            ForEach(sections) { section in
+                Tab(section.title, systemImage: section.icon,
+                    value: section, role: section.tabRole) {
+                    NavigationStack {
+                        content(for: section)
+                            .toolbar { OperatorMenu(model: model, station: station, staff: staff) }
+                    }
+                }
+            }
+        }
+        .tabViewStyle(.sidebarAdaptable)
+        .onOpenURL { url in
+            // Deep link (widget, Siri, futuri universal link): salta alla sezione,
+            // ma solo se è tra quelle del ruolo di questa postazione.
+            guard case .section(let target)? = Deeplink(url: url),
+                  sections.contains(target)
+            else { return }
+            selection.wrappedValue = target
+        }
+    }
+
+    @ViewBuilder
+    private func content(for section: RoleSection) -> some View {
+        switch section {
+        case .sala: SalaHomeView(client: model.client, staff: staff)
+        case .comandeAperte: ComandeAperteView(client: model.client)
+        case .hardware: HardwareAdminView(client: model.client)
+        case .menu: MenuListView(client: model.client)
+        case .personale: PersonaleView(client: model.client)
+        case .magazzino:
+            MagazzinoView(client: model.client, staffId: staff.id,
+                          scanner: CameraBarcodeSource.isAvailable ? CameraBarcodeSource() : nil)
+        case .incasso: IncassoView(client: model.client)
+        case .conti: ContiView(client: model.client, staff: staff)
+        case .agenda: AgendaView(client: model.client, staffId: staff.id)
+        case .clienti:
+            ClientiView(client: model.client,
+                        scanner: CameraBarcodeSource.isAvailable ? CameraBarcodeSource() : nil)
+        case .cucina:
+            KitchenBoardView(client: model.client, department: station.department ?? "cucina")
+        case .cerca: MenuSearchView(client: model.client)
+        }
+    } 
+
+}
+
+/// Un segnaposto onesto per le sezioni non ancora costruite: dice che arriva,
+/// senza fingere una schermata vuota rotta.
+struct ComingSoonView: View {
+    let title: String
+    var body: some View {
+        ContentUnavailableView("In arrivo", systemImage: "hammer",
+                               description: Text("La sezione \(title) arriva a breve."))
+            .navigationTitle(title)
+    }
+}
+
+#if DEBUG
+#Preview("Shell — sala") {
+    RoleShellView(model: .preview(.needsSetup), station: .previewSala, staff: .previewMario)
+}
+
+#Preview("Shell — admin") {
+    RoleShellView(model: .preview(.needsSetup), station: .previewAdmin, staff: .previewMario)
+}
+#endif

@@ -1,7 +1,7 @@
 import SwiftUI
 import EMCore
 import EMHardwareKit
-import Checkout
+import EMCheckout
 
 /// La lista dei tavoli occupati per la cassa: un tap apre il conto da chiudere.
 /// Registratore fiscale e POS si risolvono dai dispositivi della postazione (la
