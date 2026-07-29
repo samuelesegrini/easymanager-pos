@@ -43,10 +43,13 @@ public struct Reservation: Codable, Sendable, Identifiable, Equatable {
     public let customerId: UUID?
     /// L'ordine aperto all'arrivo.
     public let orderId: UUID?
+    /// Il portale da cui arriva (`thefork`, `google`); `nil` se presa dal locale.
+    public let externalSource: String?
 
     public init(id: UUID, customerName: String, phone: String?, startsAt: Date, endsAt: Date,
                 covers: Int, tableId: UUID?, tableName: String?, status: ReservationStatus,
-                note: String?, customerId: UUID?, orderId: UUID?) {
+                note: String?, customerId: UUID?, orderId: UUID?,
+                externalSource: String? = nil) {
         self.id = id
         self.customerName = customerName
         self.phone = phone
@@ -59,6 +62,7 @@ public struct Reservation: Codable, Sendable, Identifiable, Equatable {
         self.note = note
         self.customerId = customerId
         self.orderId = orderId
+        self.externalSource = externalSource
     }
 
     enum CodingKeys: String, CodingKey {
@@ -70,6 +74,7 @@ public struct Reservation: Codable, Sendable, Identifiable, Equatable {
         case tableName = "table_name"
         case customerId = "customer_id"
         case orderId = "order_id"
+        case externalSource = "external_source"
     }
 }
 

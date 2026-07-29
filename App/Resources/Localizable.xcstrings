@@ -79,6 +79,16 @@
         }
       }
     },
+    "%lld da controllare": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld to check"
+          }
+        }
+      }
+    },
     "%lld persone": {
       "comment": "Conteggio del personale attivo, in fondo alla sezione Personale.",
       "extractionState": "stale",
@@ -752,6 +762,16 @@
         }
       }
     },
+    "In lavorazione": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing"
+          }
+        }
+      }
+    },
     "Incasso": {
       "extractionState": "stale",
       "localizations": {
@@ -780,6 +800,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Today's revenue: € %@."
+          }
+        }
+      }
+    },
+    "Integrazioni": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Integrations"
           }
         }
       }
@@ -845,6 +875,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No open bills"
+          }
+        }
+      }
+    },
+    "Nessun evento": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No events"
           }
         }
       }
@@ -987,6 +1027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gluten-free first courses under €12"
+          }
+        }
+      }
+    },
+    "Quando i portali inizieranno a mandare ordini o prenotazioni, li vedrai qui.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the portals start sending orders or bookings, you'll see them here."
           }
         }
       }
@@ -1161,6 +1211,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Free tables"
+          }
+        }
+      }
+    },
+    "Ultimi eventi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent events"
           }
         }
       }

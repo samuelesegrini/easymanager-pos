@@ -37,6 +37,14 @@ packages:
     path: Packages/EMReservations
   EMLoyalty:
     path: Packages/EMLoyalty
+  EMIntegrationsKit:
+    path: Packages/EMIntegrationsKit
+  EMDeliverect:
+    path: Packages/EMDeliverect
+  EMTheFork:
+    path: Packages/EMTheFork
+  EMGoogleReserve:
+    path: Packages/EMGoogleReserve
   EMInventoryManager:
     path: Packages/EMInventoryManager
 targets:
@@ -56,6 +64,10 @@ targets:
       - package: EMCheckout
       - package: EMReservations
       - package: EMLoyalty
+      - package: EMIntegrationsKit
+      - package: EMDeliverect
+      - package: EMTheFork
+      - package: EMGoogleReserve
       - package: EMInventoryManager
       - target: EasyManagerWidgets
     info:
