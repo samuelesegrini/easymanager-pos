@@ -30,7 +30,7 @@ do \$\$
 declare
   v_cust uuid; v_table uuid; v_staff uuid; v_item uuid;
   v_order uuid; v_total bigint; v_sub uuid := gen_random_uuid();
-  v_points int; v_sconto int;
+  v_points int; v_sconto int; v_prima int;
 begin
   select id into v_cust from customers where card_code='TESSERA-DEV-1';
   if v_cust is null then raise exception 'seed: manca il cliente di sviluppo'; end if;
@@ -44,11 +44,17 @@ begin
   select order_id into v_order from order_lines where submission_id=v_sub limit 1;
   select sum(unit_price_cents*quantity) into v_total from order_lines where order_id=v_order;
 
+  -- Si misura la VARIAZIONE, non il saldo assoluto: il cliente di sviluppo accumula
+  -- punti anche dai test di integrazione, e un assert sul totale sarebbe una
+  -- scommessa su quanti run sono passati prima.
+  select punti into v_prima from customer_points where customer_id=v_cust;
+
   -- Incasso col cliente: i punti devono maturare da soli (trigger).
   perform record_payment(v_order,'contanti',v_total::int,null,null,v_staff,v_cust);
   select punti into v_points from customer_points where customer_id=v_cust;
-  if v_points <> (v_total / 100)::int then
-    raise exception 'punti maturati errati: % (atteso %)', v_points, (v_total/100)::int;
+  if (v_points - v_prima) <> (v_total / 100)::int then
+    raise exception 'punti maturati errati: % (atteso %)',
+      (v_points - v_prima), (v_total/100)::int;
   end if;
 
   -- Riscatto: torna lo sconto in centesimi e il saldo scende.

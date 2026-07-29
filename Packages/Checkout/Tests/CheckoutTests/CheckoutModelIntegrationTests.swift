@@ -31,8 +31,11 @@ struct CheckoutModelIntegrationTests {
         let cliente = try #require(try await loyalty.byCard("TESSERA-DEV-1"))
         let table = try #require(try await TableRepository(client: client)
             .tableStatus().first { $0.name == "3" })
+        // Piatto SENZA ricetta di proposito: la Margherita scaricherebbe la farina
+        // (scarico automatico del Piano 6) e falserebbe il test del magazzino, che
+        // gira in parallelo sullo stesso database.
         let item = try #require(try await MenuRepository(client: client)
-            .items().first { $0.name == "Margherita" })
+            .items().first { $0.name == "Bruschetta" })
         let lines = try await OrderRepository(client: client).submitOrder(
             submissionId: UUID(), tableId: table.tableId, covers: 2, waiterId: nil,
             lines: [NewOrderLine(menuItemId: item.id, quantity: 2)])
@@ -62,8 +65,10 @@ struct CheckoutModelIntegrationTests {
         let client = try await loggedCassa()
         let table = try #require(try await TableRepository(client: client)
             .tableStatus().first { $0.name == "D2" })
+        // Anche qui un piatto senza ricetta: quale sia è indifferente per lo
+        // scontrino, ma la Margherita muoverebbe il magazzino di un'altra suite.
         let item = try #require(try await MenuRepository(client: client)
-            .items().first { $0.name == "Margherita" })
+            .items().first { $0.name == "Bruschetta" })
         let lines = try await OrderRepository(client: client).submitOrder(
             submissionId: UUID(), tableId: table.tableId, covers: 2, waiterId: nil,
             lines: [NewOrderLine(menuItemId: item.id, quantity: 2)])

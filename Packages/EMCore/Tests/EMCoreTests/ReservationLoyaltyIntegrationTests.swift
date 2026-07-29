@@ -46,6 +46,14 @@ struct ReservationLoyaltyIntegrationTests {
             .tableStatus().first { $0.name == "D2" })
         let start = Date().addingTimeInterval(600)
 
+        // Pulizia difensiva: un run precedente interrotto può aver lasciato una
+        // prenotazione viva su questo tavolo, che occuperebbe la finestra e farebbe
+        // fallire il salvataggio. Il vincolo è corretto — è lo strascico da togliere.
+        for stale in try await repo.day(start)
+            where stale.tableId == table.tableId && stale.status.occupiesSlot {
+            try await repo.setStatus(stale.id, .noShow)
+        }
+
         let id = try await repo.save(id: nil, customerName: "Test Arrivo", phone: nil,
             startsAt: start, endsAt: start.addingTimeInterval(7200), covers: 2,
             tableId: table.tableId, note: nil, customerId: nil)
@@ -55,8 +63,12 @@ struct ReservationLoyaltyIntegrationTests {
         #expect(seated.status == .arrivata)
         #expect(seated.orderId == orderId)
 
-        // Pulizia: chiudi il conto e libera il tavolo per i run successivi.
+        // Pulizia: chiudi il conto e libera lo slot. Senza il no_show la
+        // prenotazione resta `arrivata` e continua a occupare la finestra, così il
+        // run successivo urterebbe il vincolo anti-sovrapposizione (che è giusto:
+        // è il test a doversi ripulire, non il vincolo ad allentarsi).
         try await OrderRepository(client: client).closeOrder(orderId)
+        try await repo.setStatus(id, .noShow)
     }
 
     @Test func loyaltyLookupByCardAndRefusesOverdraft() async throws {
