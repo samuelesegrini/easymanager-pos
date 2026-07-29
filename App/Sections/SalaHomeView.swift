@@ -17,14 +17,21 @@ struct SalaHomeView: View {
     @State private var flow: SalaFlowModel
     @State private var draft = OrderDraft()
     @State private var selected: TableStatus?
+    /// Le comande che aspettano la rete: se ce ne sono, la sala lo deve vedere.
+    @State private var pendingOrders = 0
+    private let queue: PendingWriteQueue
 
     init(client: SupabaseClient, staff: Staff) {
         self.client = client
         self.staff = staff
+        let orders = OrderRepository(client: client)
+        let queue = OfflineOrderQueue.make(orders: orders)
+        self.queue = queue
         let dependencies = SalaFlowModel.Dependencies.live(
             menu: MenuRepository(client: client),
             devices: DeviceRepository(client: client),
-            orders: OrderRepository(client: client),
+            orders: orders,
+            queue: queue,
             buildRegistry: { rows in
                 await HardwareComposer.buildRegistry(from: rows)
             }
@@ -52,6 +59,9 @@ struct SalaHomeView: View {
             ) {
                 Task {
                     let saved = await flow.send(draft: draft, table: table)
+                    // Anche quando l'invio fallisce il conteggio va aggiornato: se
+                    // è finito in coda, la sala deve vederlo subito.
+                    pendingOrders = await queue.pendingCount
                     if saved {
                         await floor.load(using: TableRepository(client: client))
                         if SalaHomeNavigation.shouldDismissOrder(
@@ -65,9 +75,13 @@ struct SalaHomeView: View {
             .overlay(alignment: .bottom) { banner }
         }
         .overlay(alignment: .bottom) { banner }
+        .overlay(alignment: .top) { offlineBadge }
         .task {
             await floor.startLiveUpdates(client: client)
             await flow.load()
+            // Se qualcosa era rimasto in coda, la rete è tornata: si riprova.
+            await queue.flush()
+            pendingOrders = await queue.pendingCount
         }
         .onAppear { Metrics.report(.sala) }
         .onDisappear {
@@ -77,6 +91,24 @@ struct SalaHomeView: View {
         }
         .onChange(of: selected == nil) { _, atSala in
             Metrics.report(atSala ? .sala : .ordertaking)
+        }
+    }
+
+    /// L'avviso richiesto dalla spec §3: «offline — N comande in attesa».
+    ///
+    /// Sta in alto e non si può chiudere finché la coda non è vuota: è
+    /// un'informazione che il servizio deve avere sempre sott'occhio, non una
+    /// notifica da scartare.
+    @ViewBuilder
+    private var offlineBadge: some View {
+        if pendingOrders > 0 {
+            Label("Offline — \(pendingOrders) comande in attesa",
+                  systemImage: "arrow.triangle.2.circlepath")
+                .font(.callout.bold())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(.orange, in: Capsule())
+                .padding(.top, 8)
         }
     }
 

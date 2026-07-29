@@ -2,7 +2,7 @@ import Foundation
 import Testing
 import EMCore
 import EMHardwareKit
-import OrderTaking
+import EMOrderTaking
 @testable import EasyManager
 
 private enum SalaFlowStubError: LocalizedError {

@@ -42,6 +42,7 @@ final class SalaFlowModel {
             menu: MenuRepository,
             devices: DeviceRepository,
             orders: OrderRepository,
+            queue: PendingWriteQueue,
             buildRegistry: @escaping @Sendable ([DeviceRow]) async -> HardwareRegistry
         ) -> Self {
             Self(
@@ -53,9 +54,28 @@ final class SalaFlowModel {
                 loadDevices: { try await devices.devices() },
                 makeSubmissionService: { rows in
                     let registry = await buildRegistry(rows)
-                    return OrderSubmissionService(dependencies: .live(
-                        orders: orders,
-                        registry: registry
+                    let base = OrderSubmissionDependencies.live(orders: orders, registry: registry)
+                    // Si avvolge la sola scrittura: se cade la rete la comanda va in
+                    // coda invece di perdersi. La stampa resta com'era — rigiocarla
+                    // produrrebbe comande di carta doppie.
+                    return OrderSubmissionService(dependencies: OrderSubmissionDependencies(
+                        submit: { submissionId, tableId, covers, waiterId, lines in
+                            do {
+                                return try await base.submit(submissionId, tableId, covers, waiterId, lines)
+                            } catch {
+                                if OfflineOrderQueue.isConnectivity(error),
+                                   let payload = try? JSONEncoder().encode(PendingOrderPayload(
+                                       submissionId: submissionId, tableId: tableId, covers: covers,
+                                       waiterId: waiterId, lines: lines)) {
+                                    await queue.enqueue(PendingWrite(id: submissionId,
+                                                                     kind: "submit_order",
+                                                                     payload: payload,
+                                                                     createdAt: Date()))
+                                }
+                                throw error
+                            }
+                        },
+                        print: base.print
                     ))
                 },
                 now: Date.init,
