@@ -87,7 +87,7 @@ struct ReservationRow: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(reservation.startsAt.formatted(date: .omitted, time: .shortened))
                     .monospacedDigit()
-                Text(reservation.status.label)
+                Text(label(for: reservation.status))
                     .font(.caption2)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background(color(for: reservation.status).opacity(0.2), in: .capsule)
@@ -102,6 +102,17 @@ struct ReservationRow: View {
         case .confermata: .blue
         case .arrivata: .green
         case .noShow: .red
+        }
+    }
+
+    /// L'etichetta dello stato, tradotta. Sta qui e non in `EMCore` perché è testo
+    /// da mostrare: il catalogo di stringhe vive nel pacchetto che disegna.
+    private func label(for status: ReservationStatus) -> LocalizedStringKey {
+        switch status {
+        case .attesa: "In attesa"
+        case .confermata: "Confermata"
+        case .arrivata: "Arrivata"
+        case .noShow: "No show"
         }
     }
 }

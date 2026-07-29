@@ -1,40 +1,40 @@
 {
-  "sourceLanguage" : "it",
-  "strings" : {
-    "%lld coperti" : {
-      "comment" : "Coperti seduti a un tavolo occupato.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld cover"
+  "sourceLanguage": "it",
+  "strings": {
+    "%lld coperti": {
+      "comment": "Coperti seduti a un tavolo occupato.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cover"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld covers"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld covers"
                 }
               }
             }
           }
         },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld coperto"
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld coperto"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld coperti"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld coperti"
                 }
               }
             }
@@ -42,30 +42,30 @@
         }
       }
     },
-    "%lld occupati su %lld" : {
-      "comment" : "Riepilogo in fondo alla sala: quanti tavoli occupati sul totale.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@arg1@ of %2$lld"
+    "%lld occupati su %lld": {
+      "comment": "Riepilogo in fondo alla sala: quanti tavoli occupati sul totale.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@arg1@ of %2$lld"
           },
-          "substitutions" : {
-            "arg1" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg1 occupied"
+          "substitutions": {
+            "arg1": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 occupied"
                     }
                   },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg1 occupied"
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 occupied"
                     }
                   }
                 }
@@ -73,27 +73,27 @@
             }
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@arg1@ su %2$lld"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@arg1@ su %2$lld"
           },
-          "substitutions" : {
-            "arg1" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg1 occupato"
+          "substitutions": {
+            "arg1": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 occupato"
                     }
                   },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg1 occupati"
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg1 occupati"
                     }
                   }
                 }
@@ -103,40 +103,40 @@
         }
       }
     },
-    "%lld posti" : {
-      "comment" : "Posti nominali di un tavolo.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld seat"
+    "%lld posti": {
+      "comment": "Posti nominali di un tavolo.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld seat"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld seats"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld seats"
                 }
               }
             }
           }
         },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld posto"
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld posto"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld posti"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld posti"
                 }
               }
             }
@@ -144,20 +144,27 @@
         }
       }
     },
-    "Nessuna sala configurata" : {
-      "comment" : "Stato vuoto della piantina: non ci sono sale a database.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No dining room set up"
+    "Nessuna sala configurata": {
+      "comment": "Stato vuoto della piantina: non ci sono sale a database.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No dining room set up"
           }
         }
       }
     },
-    "Sala" : {
-
+    "Sala": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room"
+          }
+        }
+      }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

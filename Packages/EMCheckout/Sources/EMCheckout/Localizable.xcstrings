@@ -11,6 +11,16 @@
         }
       }
     },
+    "Alla romana": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split evenly"
+          }
+        }
+      }
+    },
     "Alla romana in %lld": {
       "localizations": {
         "en": {

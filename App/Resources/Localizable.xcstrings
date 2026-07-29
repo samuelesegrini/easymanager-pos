@@ -1,14 +1,38 @@
 {
   "sourceLanguage": "it",
   "strings": {
-    "%@ coperti": {},
-    "%@ persone": {},
+    "%@ coperti": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ covers"
+          }
+        }
+      }
+    },
+    "%@ persone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ people"
+          }
+        }
+      }
+    },
     "%@ tavoli · %@ coperti": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "new",
             "value": "%1$@ tavoli · %2$@ coperti"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tables · %@ covers"
           }
         }
       }
@@ -466,6 +490,16 @@
         }
       }
     },
+    "Comanda salvata, ma stampa fallita — ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Order saved, printing failed — "
+          }
+        }
+      }
+    },
     "Comanda salvata. Restano righe da inviare.": {
       "extractionState": "stale",
       "localizations": {
@@ -881,6 +915,16 @@
         }
       }
     },
+    "PROVA DI STAMPA": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TEST PRINT"
+          }
+        }
+      }
+    },
     "Per apertura": {
       "comment": "Ordina le comande dalla più recente.",
       "extractionState": "stale",
@@ -937,6 +981,16 @@
         }
       }
     },
+    "Primi senza glutine sotto 12 €": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gluten-free first courses under €12"
+          }
+        }
+      }
+    },
     "Raggiungibile": {
       "extractionState": "stale",
       "localizations": {
@@ -959,6 +1013,16 @@
         }
       }
     },
+    "Reinvia dallo stesso tavolo — non crea doppioni.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resend from the same table — no duplicates."
+          }
+        }
+      }
+    },
     "Ristampa": {
       "extractionState": "stale",
       "localizations": {
@@ -966,6 +1030,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reprint"
+          }
+        }
+      }
+    },
+    "Ristampa fallita — ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprint failed — "
           }
         }
       }
@@ -978,6 +1052,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dining room"
+          }
+        }
+      }
+    },
+    "Se leggi questo, la stampante e' collegata.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you can read this, the printer is connected."
+          }
+        }
+      }
+    },
+    "Segna esaurito": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark sold out"
           }
         }
       }

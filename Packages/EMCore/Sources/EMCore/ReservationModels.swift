@@ -11,15 +11,9 @@ public enum ReservationStatus: String, Codable, Sendable, CaseIterable {
     /// Non si è presentato.
     case noShow = "no_show"
 
-    /// L'etichetta da mostrare in agenda.
-    public var label: String {
-        switch self {
-        case .attesa: "In attesa"
-        case .confermata: "Confermata"
-        case .arrivata: "Arrivata"
-        case .noShow: "No show"
-        }
-    }
+    // Nessuna etichetta da mostrare qui: EMCore è il livello dei dati e non ha un
+    // catalogo di stringhe, quindi un testo definito qui non sarebbe traducibile.
+    // L'etichetta la costruisce chi disegna (vedi `EMReservations`).
 
     /// `true` se la prenotazione occupa ancora il suo slot: è la stessa condizione
     /// del vincolo anti-sovrapposizione sul database.

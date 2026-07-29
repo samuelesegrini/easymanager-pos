@@ -1,56 +1,42 @@
 {
-  "sourceLanguage" : "it",
-  "strings" : {
-    "  %@" : {
-
-    },
-    "%lld" : {
-
-    },
-    "%lld × %@" : {
-      "localizations" : {
-        "it" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld × %2$@"
-          }
-        }
-      }
-    },
-    "%lld righe" : {
-      "comment" : "Quante righe ha la bozza di comanda.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld line"
+  "sourceLanguage": "it",
+  "strings": {
+    "  %@": {},
+    "%lld": {},
+    "%lld righe": {
+      "comment": "Quante righe ha la bozza di comanda.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld line"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld lines"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld lines"
                 }
               }
             }
           }
         },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld riga"
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld riga"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld righe"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld righe"
                 }
               }
             }
@@ -58,40 +44,40 @@
         }
       }
     },
-    "%lld varianti" : {
-      "comment" : "Quante varianti offre un piatto a listino.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld option"
+    "%lld varianti": {
+      "comment": "Quante varianti offre un piatto a listino.",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld option"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld options"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld options"
                 }
               }
             }
           }
         },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld variante"
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld variante"
                 }
               },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld varianti"
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld varianti"
                 }
               }
             }
@@ -99,156 +85,213 @@
         }
       }
     },
-    "1ª" : {
-      "comment" : "Prima portata; abbreviazione ordinale.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1st"
+    "%lld × %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld × %2$@"
           }
         }
       }
     },
-    "2ª" : {
-      "comment" : "Seconda portata; abbreviazione ordinale.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2nd"
+    "1ª": {
+      "comment": "Prima portata; abbreviazione ordinale.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1st"
           }
         }
       }
     },
-    "Aggiungi" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add"
+    "2ª": {
+      "comment": "Seconda portata; abbreviazione ordinale.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2nd"
           }
         }
       }
     },
-    "Annulla" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
+    "Aggiungi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
           }
         }
       }
     },
-    "Comanda" : {
-      "comment" : "La comanda in corso: le righe scelte per il tavolo.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Order"
+    "Annulla": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
           }
         }
       }
     },
-    "Dessert" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dessert"
+    "Apri comanda": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open order"
           }
         }
       }
     },
-    "Es. ben cotta" : {
-
-    },
-    "Nota" : {
-      "comment" : "Nota libera per la cucina.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Note"
+    "Comanda": {
+      "comment": "La comanda in corso: le righe scelte per il tavolo.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Order"
           }
         }
       }
     },
-    "Portata" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Course"
+    "Dessert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dessert"
           }
         }
       }
     },
-    "portata %lld" : {
-      "comment" : "La portata di una riga (1ª, 2ª, dessert…).",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "course %lld"
+    "Es. ben cotta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. well done"
           }
         }
       }
     },
-    "Quantità" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quantity"
+    "Invia comanda": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send order"
           }
         }
       }
     },
-    "Tavolo %@" : {
-      "comment" : "Titolo della presa comanda: il tavolo servito.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Table %@"
+    "Invio comanda in corso": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending order"
           }
         }
       }
     },
-    "Togli" : {
-      "comment" : "Rimuove una riga dalla comanda.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove"
+    "Nota": {
+      "comment": "Nota libera per la cucina.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
           }
         }
       }
     },
-    "Totale" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Total"
+    "Portata": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Course"
           }
         }
       }
     },
-    "Varianti" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Options"
+    "Quantità": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantity"
+          }
+        }
+      }
+    },
+    "Reinvia comanda": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resend order"
+          }
+        }
+      }
+    },
+    "Tavolo %@": {
+      "comment": "Titolo della presa comanda: il tavolo servito.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Table %@"
+          }
+        }
+      }
+    },
+    "Togli": {
+      "comment": "Rimuove una riga dalla comanda.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "Totale": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total"
+          }
+        }
+      }
+    },
+    "Varianti": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options"
+          }
+        }
+      }
+    },
+    "portata %lld": {
+      "comment": "La portata di una riga (1ª, 2ª, dessert…).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "course %lld"
           }
         }
       }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

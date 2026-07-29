@@ -31,6 +31,16 @@
         }
       }
     },
+    "Arrivata": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrived"
+          }
+        }
+      }
+    },
     "Assegna un tavolo prima di far accomodare.": {
       "localizations": {
         "en": {
@@ -61,6 +71,16 @@
         }
       }
     },
+    "Confermata": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed"
+          }
+        }
+      }
+    },
     "Da assegnare": {
       "localizations": {
         "en": {
@@ -87,6 +107,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "That table is already booked for that time."
+          }
+        }
+      }
+    },
+    "In attesa": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending"
           }
         }
       }
