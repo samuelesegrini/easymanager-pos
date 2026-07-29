@@ -27,6 +27,8 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_payments_db.sh
   echo "== Inventory DB harness =="
   ./scripts/check_inventory_db.sh
+  echo "== Reservations DB harness =="
+  ./scripts/check_reservations_db.sh
   echo "== Integration tests =="
   (cd Packages/EMCore && EM_IT=1 swift test)
   (cd Packages/KitchenDisplay && EM_IT=1 swift test)
