@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "it",
   "strings": {
+    "%lld al passe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld at the pass"
+          }
+        }
+      }
+    },
     "%lld coperti": {
       "comment": "Coperti seduti a un tavolo occupato.",
       "localizations": {

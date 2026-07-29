@@ -114,4 +114,19 @@ end
 \$\$;
 rollback;"
 
+# --- Review trasversale: la superficie esposta ad `anon` ---
+# In Postgres una funzione nasce con EXECUTE a PUBLIC: la sola `grant ... to
+# authenticated` NON restringe niente. Serve la revoca esplicita, e questa la
+# verifica per TUTTE le funzioni, non solo per quelle di cui ci si ricorda.
+assert f "anon non esegue revenue_today (incasso del locale)" \
+  "select has_function_privilege('anon','revenue_today(text)','execute')"
+assert 0 "nessuna funzione public eseguibile da anon" \
+  "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and has_function_privilege('anon', p.oid, 'execute')"
+assert 0 "anon non ha privilegi nemmeno sulle viste" \
+  "select count(*) from information_schema.role_table_grants
+    where grantee='anon' and table_schema='public'"
+assert r "i pagamenti non spariscono cancellando l'ordine" \
+  "select confdeltype::text from pg_constraint where conname='payments_order_id_fkey'"
+
 echo "DB OK"

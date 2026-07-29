@@ -84,7 +84,19 @@ public struct FloorPlanView: View {
                 Label(String(localized: "\(table.covers ?? 0) coperti", bundle: .module),
                       systemImage: "person.2.fill")
                     .font(.caption2)
-            } else if let reservedAt = table.reservedAt {
+            }
+            // Il ritorno della cucina: quanti piatti aspettano al passe. Sta sopra
+            // tutto il resto perché è l'unica informazione che chiede un'azione
+            // immediata al cameriere.
+            if table.readyCount > 0 {
+                Label(String(localized: "\(table.readyCount) al passe", bundle: .module),
+                      systemImage: "bell.badge.fill")
+                    .font(.caption.bold())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(.blue, in: .capsule)
+            }
+            if !table.occupied, let reservedAt = table.reservedAt {
                 Label(reservedAt.formatted(date: .omitted, time: .shortened),
                       systemImage: "calendar.badge.clock")
                     .font(.caption2)

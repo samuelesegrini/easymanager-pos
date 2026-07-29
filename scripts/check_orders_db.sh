@@ -390,4 +390,33 @@ end
 \$\$;
 rollback;"
 
+assert_sql_succeeds "il piatto pronto si vede sulla mappa di sala" "
+begin;
+select set_config('request.jwt.claims','{\"app_metadata\":{\"station_role\":\"sala\"}}', true);
+set local role authenticated;
+do \$\$
+declare v_table uuid; v_staff uuid; v_item uuid; v_line uuid; v_sub uuid := gen_random_uuid();
+begin
+  select id into v_table from tables where name='1';
+  select id into v_staff from staff where name='Mario';
+  select id into v_item from menu_items where name='Margherita';
+  perform submit_order(v_sub, v_table, 2, v_staff,
+    jsonb_build_array(jsonb_build_object('menu_item_id',v_item,'quantity',1,
+                      'variants','[]'::jsonb,'course',1)));
+  select id into v_line from order_lines where submission_id=v_sub;
+  if (select ready_count from table_status where table_id=v_table) <> 0 then
+    raise exception 'conteggio pronti sporco prima che la cucina tocchi';
+  end if;
+  update order_lines set status='pronta' where id=v_line;
+  if (select ready_count from table_status where table_id=v_table) <> 1 then
+    raise exception 'il piatto pronto non arriva in sala';
+  end if;
+  update order_lines set status='servita' where id=v_line;
+  if (select ready_count from table_status where table_id=v_table) <> 0 then
+    raise exception 'il piatto servito conta ancora come da ritirare';
+  end if;
+end
+\$\$;
+rollback;"
+
 echo "ORDER DB OK"

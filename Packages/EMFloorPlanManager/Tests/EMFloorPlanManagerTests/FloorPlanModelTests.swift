@@ -57,3 +57,33 @@ func table(_ name: String, room: UUID, occupied: Bool) -> TableStatus {
     #expect(model.selectedRoom == nil)
     #expect(model.tables(in: UUID()).isEmpty)
 }
+
+/// Il ritorno cucina→sala (spec §5 flusso 2), che la review trasversale ha trovato
+/// mancante: la mappa deve dire quanti piatti aspettano al passe.
+struct PassBadgeTests {
+    @MainActor
+    @Test func countsReadyDishesPerRoom() {
+        let sala = Room.previewSala
+        let model = FloorPlanModel()
+        model.apply(rooms: [sala], tables: [
+            TableStatus(tableId: UUID(), roomId: sala.id, name: "1", seats: 4,
+                        posX: 0, posY: 0, shape: "square", orderId: UUID(), covers: 2,
+                        openedAt: Date(), occupied: true, readyCount: 2),
+            TableStatus(tableId: UUID(), roomId: sala.id, name: "2", seats: 2,
+                        posX: 0, posY: 0, shape: "round", orderId: nil, covers: nil,
+                        openedAt: nil, occupied: false),
+        ])
+        #expect(model.readyCount(in: sala.id) == 2)
+    }
+
+    @Test func aTableStatusWithoutTheColumnDegradesToZero() throws {
+        // Database non ancora migrato: la sala deve funzionare senza badge, non
+        // fallire la decodifica di tutta la mappa.
+        let json = """
+        {"table_id":"\(UUID())","room_id":"\(UUID())","name":"7","seats":4,
+         "pos_x":0,"pos_y":0,"shape":"square","occupied":false}
+        """
+        let decoded = try JSONDecoder().decode(TableStatus.self, from: Data(json.utf8))
+        #expect(decoded.readyCount == 0)
+    }
+}
