@@ -16,18 +16,24 @@ struct InventoryModelIntegrationTests {
 
     @Test func scanThenCaricoRaisesGiacenza() async throws {
         let model = InventoryModel(client: try await loggedAdmin(), staffId: nil)
-        await model.lookup(barcode: "8001234567890")     // Farina
+        // Prodotto creato dal test, con un barcode suo: la farina del seed la
+        // muovono anche le comande delle altre suite (scarico automatico per
+        // ricetta), e un confronto esatto sulla sua giacenza dipenderebbe da
+        // quali test hanno girato prima.
+        let barcode = "TEST-SCAN-\(UUID().uuidString.prefix(8))"
+        await model.createAndLoad(barcode: barcode, name: "Prodotto Scan Test",
+                                  unit: "kg", minStock: 0)
         let found = try #require(model.scanned)
-        let before = found.giacenza
+        #expect(found.giacenza == 0)
 
         await model.carico(productId: found.id, quantity: 4, expiry: nil, lot: "L9")
         let after = try #require(model.stock.first { $0.id == found.id })
-        #expect(after.giacenza == before + 4)
+        #expect(after.giacenza == 4)
         #expect(model.lastError == nil)
 
-        // Rimette com'era: la suite non lascia scorie sul seed.
-        await model.movimento(productId: found.id, quantity: -4, kind: .rettifica)
-        #expect(model.stock.first { $0.id == found.id }?.giacenza == before)
+        // E il barcode ritrova il prodotto appena creato.
+        await model.lookup(barcode: barcode)
+        #expect(model.scanned?.id == found.id)
     }
 
     @Test func unknownBarcodeKeepsTheCodeForCreation() async throws {
