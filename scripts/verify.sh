@@ -33,6 +33,8 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_loyalty_db.sh
   echo "== Integrations DB harness =="
   ./scripts/check_integrations_db.sh
+  echo "== Edge Functions =="
+  ./scripts/check_edge_functions.sh
   echo "== Integration tests =="
   (cd Packages/EMCore && EM_IT=1 swift test)
   (cd Packages/EMKitchenDisplay && EM_IT=1 swift test)

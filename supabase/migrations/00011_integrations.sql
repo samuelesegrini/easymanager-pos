@@ -121,6 +121,9 @@ end;
 $$;
 revoke execute on function import_external_order(text,text,text,int,text,jsonb)
   from public, anon, authenticated;
+-- ...ma il servizio deve poterla chiamare: è l'Edge Function che importa.
+grant execute on function import_external_order(text,text,text,int,text,jsonb)
+  to service_role;
 
 -- Importa una prenotazione da un portale.
 --
@@ -163,6 +166,10 @@ end;
 $$;
 revoke execute on function import_external_reservation(text,text,text,text,timestamptz,timestamptz,int,text)
   from public, anon, authenticated;
+grant execute on function import_external_reservation(text,text,text,text,timestamptz,timestamptz,int,text)
+  to service_role;
+-- Il diario lo scrive il servizio, non una postazione.
+grant insert, update on webhook_events to service_role;
 
 -- L'agenda deve mostrare da dove arriva una prenotazione.
 create or replace view reservations_day with (security_invoker = true) as
