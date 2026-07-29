@@ -29,6 +29,19 @@ public struct KitchenBoardView: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             VStack(spacing: 0) {
                 KitchenOverviewBar(overview: board.overview(now: context.date))
+                // In cucina non si guardano gli sheet: l'errore sta in linea, sopra
+                // la board, e ci resta finché non lo si tocca.
+                if let error = board.lastError {
+                    Button { board.dismissError() } label: {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(.callout)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal).padding(.vertical, 8)
+                            .background(.red.opacity(0.25))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Text("Tocca per nascondere", bundle: .module))
+                }
                 Picker("Vista", selection: $mode) {
                     Text("Ticket", bundle: .module).tag(Mode.ticket)
                     Text("Per piatto", bundle: .module).tag(Mode.aggregata)
