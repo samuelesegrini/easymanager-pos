@@ -66,22 +66,39 @@ public struct FloorPlanView: View {
         }
     }
 
+    /// Il colore del tavolo. La precedenza è occupato > prenotato > libero: un
+    /// tavolo in servizio resta arancione anche se ha una prenotazione più tardi,
+    /// altrimenti la sala perderebbe di vista chi sta mangiando adesso.
+    private func tint(_ table: TableStatus) -> Color {
+        if table.occupied { return .orange }
+        if table.reservedAt != nil { return .blue }
+        return .green
+    }
+
     private func tile(_ table: TableStatus) -> some View {
-        VStack(spacing: 6) {
+        let color = tint(table)
+        return VStack(spacing: 6) {
             Text(table.name).font(.title2.bold())
             Text("\(table.seats) posti", bundle: .module).font(.caption)
             if table.occupied {
                 Label(String(localized: "\(table.covers ?? 0) coperti", bundle: .module),
                       systemImage: "person.2.fill")
                     .font(.caption2)
+            } else if let reservedAt = table.reservedAt {
+                Label(reservedAt.formatted(date: .omitted, time: .shortened),
+                      systemImage: "calendar.badge.clock")
+                    .font(.caption2)
+                if let name = table.reservedName {
+                    Text(name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
         }
         .frame(maxWidth: .infinity, minHeight: 96)
-        .background(table.occupied ? Color.orange.opacity(0.25) : Color.green.opacity(0.18))
+        .background(color.opacity(table.occupied ? 0.25 : 0.18))
         .clipShape(RoundedRectangle(cornerRadius: EMTheme.cornerRadius))
         .overlay {
             RoundedRectangle(cornerRadius: EMTheme.cornerRadius)
-                .stroke(table.occupied ? Color.orange : Color.green, lineWidth: 2)
+                .stroke(color, lineWidth: 2)
         }
     }
 }

@@ -21,6 +21,26 @@
         }
       }
     },
+    "Annulla": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Applica sconto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply discount"
+          }
+        }
+      }
+    },
     "Batti scontrino e chiudi": {
       "localizations": {
         "en": {
@@ -37,6 +57,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checkout"
+          }
+        }
+      }
+    },
+    "Cerca": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search"
+          }
+        }
+      }
+    },
+    "Cliente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customer"
+          }
+        }
+      }
+    },
+    "Codice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code"
+          }
+        }
+      }
+    },
+    "Codice tessera": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card code"
           }
         }
       }
@@ -77,6 +137,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bill closed"
+          }
+        }
+      }
+    },
+    "Digita il codice stampato sulla tessera.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the code printed on the card."
           }
         }
       }
@@ -147,6 +217,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Receipt printed, table freed."
+          }
+        }
+      }
+    },
+    "Tessera cliente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customer card"
+          }
+        }
+      }
+    },
+    "Togli cliente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove customer"
           }
         }
       }
