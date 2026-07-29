@@ -1,0 +1,7 @@
+{
+  "_id": "65f1a2b3c4d5e6f700000002",
+  "channelOrderId": "DELIVEROO-991",
+  "customer": { "name": "Anna Bianchi" },
+  "pickupTime": "2026-08-15T19:30:00Z",
+  "items": [ { "plu": "SKU-DIAVOLA", "quantity": 1 } ]
+}

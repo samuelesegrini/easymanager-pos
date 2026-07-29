@@ -73,6 +73,16 @@
         }
       }
     },
+    "Delivery": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delivery"
+          }
+        }
+      }
+    },
     "Nessuna comanda": {
       "comment": "Nessun ticket aperto per questo reparto.",
       "localizations": {

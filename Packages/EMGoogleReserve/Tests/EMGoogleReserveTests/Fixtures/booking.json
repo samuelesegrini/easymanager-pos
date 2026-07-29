@@ -1,0 +1,7 @@
+{
+  "bookingId": "GR-889900",
+  "userInformation": { "givenName": "Luca", "familyName": "Neri", "telephone": "+39320111222" },
+  "partySize": 2,
+  "startSec": "1787328000",
+  "durationSec": "5400"
+}

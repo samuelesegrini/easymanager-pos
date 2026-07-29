@@ -76,7 +76,19 @@ struct ReservationRow: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(reservation.customerName).font(.headline)
+                HStack(spacing: 6) {
+                    Text(reservation.customerName).font(.headline)
+                    // Da dove arriva: una prenotazione di portale non si tratta come
+                    // una telefonata — il cliente non lo richiami tu, e il tavolo
+                    // arriva senza assegnazione.
+                    if let portale = reservation.externalSource {
+                        Text(portale.capitalized)
+                            .font(.caption2)
+                            .padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(.secondary.opacity(0.2), in: .capsule)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Text("\(reservation.covers) coperti · \(reservation.tableName.map { "tavolo \($0)" } ?? "tavolo da assegnare")")
                     .font(.caption).foregroundStyle(.secondary)
                 if let note = reservation.note, !note.isEmpty {

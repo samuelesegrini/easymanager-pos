@@ -64,6 +64,15 @@ struct KitchenTicketColumn: View {
                 Text(ticket.tableName.map { String(localized: "Tavolo \($0)", bundle: .module) }
                      ?? ticket.channel.rawValue.capitalized)
                     .font(.headline)
+                // Un ordine che esce dal locale si deve riconoscere a colpo d'occhio:
+                // non ha un tavolo dove riportarlo, e sbagliarlo costa una consegna.
+                if ticket.channel == .delivery {
+                    Text("Delivery", bundle: .module)
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(.purple.opacity(0.25), in: .capsule)
+                        .foregroundStyle(.purple)
+                }
                 Spacer()
                 Text(waitText(now.timeIntervalSince(ticket.openedAt)))
                     .monospacedDigit().foregroundStyle(.secondary)
