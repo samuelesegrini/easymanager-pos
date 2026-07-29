@@ -1,9 +1,9 @@
 import SwiftUI
 import EMCore
-import InventoryManager
-import KitchenDisplay
-import Loyalty
-import Reservations
+import EMInventoryManager
+import EMKitchenDisplay
+import EMLoyalty
+import EMReservations
 
 /// Le sezioni di lavoro di una postazione, secondo il suo ruolo.
 ///

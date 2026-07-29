@@ -21,7 +21,7 @@ enum Screen: String, Sendable {
         switch self {
         case .home: "Home"
         case .sala: "Sala"
-        case .ordertaking: "OrderTaking"
+        case .ordertaking: "EMOrderTaking"
         case .hardwareAdmin: "HardwareAdmin"
         }
     }

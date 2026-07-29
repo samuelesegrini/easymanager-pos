@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import EMCore
 import EMHardwareKit
-import OrderTaking
+import EMOrderTaking
 
 /// Lo stato osservabile del flusso di sala: menù, dispositivi e invio comande.
 ///

@@ -21,7 +21,7 @@ Ogni pacchetto ha una responsabilità sola e dipende solo da ciò che gli serve:
         ┌───────────────┼───────────────┬───────────────┐
         ▼               ▼               ▼               ▼
 ┌───────────────┐ ┌───────────┐ ┌───────────────┐ ┌─────────────────┐
-│  OrderTaking  │ │FloorPlan  │ │ EMEpsonEPOS   │ │ EMDesignSystem  │
+│  EMOrderTaking  │ │FloorPlan  │ │ EMEpsonEPOS   │ │ EMDesignSystem  │
 │  (comande)    │ │Manager    │ │ (driver Epson)│ │ (UI di sala)    │
 └───┬───────┬───┘ └─────┬─────┘ └───────┬───────┘ └─────────────────┘
     │       │           │               │
@@ -41,8 +41,8 @@ Ogni pacchetto ha una responsabilità sola e dipende solo da ciò che gli serve:
   pacchetto che sa cos'è una stampante Epson.
 - **`EMDesignSystem`** — i componenti SwiftUI «da sala»: grandi, ad alto
   contrasto, pensati per dita di fretta.
-- **`FloorPlanManager`** — la mappa della sala e lo stato dei tavoli.
-- **`OrderTaking`** — la bozza comanda, l'invio idempotente e la stampa per
+- **`EMFloorPlanManager`** — la mappa della sala e lo stato dei tavoli.
+- **`EMOrderTaking`** — la bozza comanda, l'invio idempotente e la stampa per
   reparto.
 
 Nota la direzione delle frecce: `EMHardwareKit` non dipende da `EMCore` (non
@@ -71,7 +71,7 @@ Quattro scelte ricorrono in tutto il codice e spiegano molte firme:
 Un giro completo attraversa quasi tutti i pacchetti:
 
 1. In sala si sceglie un ``MenuItem`` e lo si aggiunge alla bozza `OrderDraft`
-   (nel pacchetto `OrderTaking`) — con i totali in `Money` e i controlli di
+   (nel pacchetto `EMOrderTaking`) — con i totali in `Money` e i controlli di
    overflow.
 2. All'invio, `OrderSubmissionService` chiama
    ``OrderRepository/submitOrder(submissionId:tableId:covers:waiterId:lines:)``:

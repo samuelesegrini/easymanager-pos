@@ -1,7 +1,7 @@
 import SwiftUI
 import EMCore
-import FloorPlanManager
-import OrderTaking
+import EMFloorPlanManager
+import EMOrderTaking
 
 enum SalaHomeNavigation {
     static func shouldDismissOrder(saved: Bool, draftIsEmpty: Bool) -> Bool {

@@ -25,20 +25,20 @@ packages:
     path: Packages/EMHardwareKit
   EMEpsonEPOS:
     path: Packages/EMEpsonEPOS
-  FloorPlanManager:
-    path: Packages/FloorPlanManager
-  OrderTaking:
-    path: Packages/OrderTaking
-  KitchenDisplay:
-    path: Packages/KitchenDisplay
-  Checkout:
-    path: Packages/Checkout
-  Reservations:
-    path: Packages/Reservations
-  Loyalty:
-    path: Packages/Loyalty
-  InventoryManager:
-    path: Packages/InventoryManager
+  EMFloorPlanManager:
+    path: Packages/EMFloorPlanManager
+  EMOrderTaking:
+    path: Packages/EMOrderTaking
+  EMKitchenDisplay:
+    path: Packages/EMKitchenDisplay
+  EMCheckout:
+    path: Packages/EMCheckout
+  EMReservations:
+    path: Packages/EMReservations
+  EMLoyalty:
+    path: Packages/EMLoyalty
+  EMInventoryManager:
+    path: Packages/EMInventoryManager
 targets:
   EasyManager:
     type: application
@@ -50,13 +50,13 @@ targets:
       - package: EMDesignSystem
       - package: EMHardwareKit
       - package: EMEpsonEPOS
-      - package: FloorPlanManager
-      - package: OrderTaking
-      - package: KitchenDisplay
-      - package: Checkout
-      - package: Reservations
-      - package: Loyalty
-      - package: InventoryManager
+      - package: EMFloorPlanManager
+      - package: EMOrderTaking
+      - package: EMKitchenDisplay
+      - package: EMCheckout
+      - package: EMReservations
+      - package: EMLoyalty
+      - package: EMInventoryManager
       - target: EasyManagerWidgets
     info:
       path: App/Info.plist
