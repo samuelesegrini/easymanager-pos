@@ -26,7 +26,7 @@ db_query "insert into external_menu_map (source, external_ref, menu_item_id)
           on conflict do nothing;" >/dev/null
 
 SERVE_LOG=$(mktemp)
-supabase functions serve --no-verify-jwt --env-file <(echo "DELIVERECT_WEBHOOK_SECRET=$SECRET") \
+supabase functions serve --no-verify-jwt --env-file <(printf "DELIVERECT_WEBHOOK_SECRET=%s\nTHEFORK_WEBHOOK_SECRET=%s\nGOOGLE_WEBHOOK_SECRET=%s\n" "$SECRET" "$SECRET" "$SECRET") \
   > "$SERVE_LOG" 2>&1 &
 SERVE_PID=$!
 cleanup() { kill "$SERVE_PID" 2>/dev/null || true; wait "$SERVE_PID" 2>/dev/null || true; }
@@ -93,8 +93,51 @@ n=$(db_query "select count(*) from orders where external_ref='GLOVO-8871'")
 code=$(post "$FIXTURES/order_malformed.json" "$(sign "$FIXTURES/order_malformed.json")")
 [ "$code" = "400" ] || fail "payload malformato accettato (HTTP $code)"
 
+# ---- prenotazioni: stessi principi, due portali con forme diverse ----
+TF="Packages/EMTheFork/Tests/EMTheForkTests/Fixtures/reservation.json"
+GR="Packages/EMGoogleReserve/Tests/EMGoogleReserveTests/Fixtures/booking.json"
+
+post_booking() {  # $1 = portale, $2 = file, $3 = firma
+  local args=(-s -o /tmp/em_edge_body -w "%{http_code}" -m 20
+              -X POST "http://127.0.0.1:$PORT/functions/v1/booking-webhook/$1"
+              -H "Content-Type: application/json" --data-binary "$(cat "$2")")
+  [ -n "$3" ] && args+=(-H "x-webhook-signature: $3")
+  curl "${args[@]}"
+}
+
+# 6. Anche qui: senza firma non entra niente.
+code=$(post_booking thefork "$TF" "")
+[ "$code" = "401" ] || fail "prenotazione non firmata accettata (HTTP $code)"
+
+# 7. Un portale sconosciuto non si indovina.
+code=$(post_booking portale-inventato "$TF" "$(sign "$TF")")
+[ "$code" = "404" ] || fail "portale sconosciuto accettato (HTTP $code)"
+
+# 8. TheFork firmato: entra in agenda, SENZA tavolo.
+db_query "delete from reservations where external_source in ('thefork','google');
+          delete from webhook_events where source in ('thefork','google');" >/dev/null
+code=$(post_booking thefork "$TF" "$(sign "$TF")")
+[ "$code" = "200" ] || fail "prenotazione TheFork rifiutata (HTTP $code)"
+n=$(db_query "select count(*) from reservations
+              where external_source='thefork' and external_ref='TF-556677'
+                and table_id is null and covers=4")
+[ "$n" = "1" ] || fail "prenotazione TheFork non importata correttamente"
+
+# 9. Retry: nessun doppione.
+code=$(post_booking thefork "$TF" "$(sign "$TF")")
+n=$(db_query "select count(*) from reservations where external_ref='TF-556677'")
+[ "$n" = "1" ] || fail "il retry ha duplicato la prenotazione ($n)"
+
+# 10. Google, che manda epoch in stringa: stessa strada, stesso risultato.
+code=$(post_booking google "$GR" "$(sign "$GR")")
+[ "$code" = "200" ] || fail "prenotazione Google rifiutata (HTTP $code)"
+n=$(db_query "select count(*) from reservations
+              where external_source='google' and external_ref='GR-889900' and table_id is null")
+[ "$n" = "1" ] || fail "prenotazione Google non importata"
+
 # Pulizia: l'harness non lascia scorie.
 db_query "delete from orders where external_source='deliverect' and external_ref='GLOVO-8871';
-          delete from webhook_events where source='deliverect';" >/dev/null
+          delete from reservations where external_source in ('thefork','google');
+          delete from webhook_events where source in ('deliverect','thefork','google');" >/dev/null
 
 echo "EDGE FUNCTIONS OK"

@@ -1,0 +1,8 @@
+{
+  "reservationId": "TF-556677",
+  "guest": { "firstName": "Anna", "lastName": "Bianchi", "phone": "+39333444555" },
+  "partySize": 4,
+  "dateTime": "2026-08-20T20:00:00Z",
+  "durationMinutes": 120,
+  "specialRequest": "tavolo tranquillo"
+}
