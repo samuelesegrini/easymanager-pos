@@ -59,7 +59,7 @@ targets:
       - package: EMInventoryManager
       - target: EasyManagerWidgets
     info:
-      path: App/Info.plist
+      path: App/Resources/Info.plist
       properties:
         UILaunchScreen: {}
         NSCameraUsageDescription: La fotocamera serve a leggere i codici a barre dei prodotti in magazzino.
@@ -72,7 +72,7 @@ targets:
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.easymanager.app
-        CODE_SIGN_ENTITLEMENTS: App/EasyManager.entitlements
+        CODE_SIGN_ENTITLEMENTS: App/Resources/EasyManager.entitlements
   EasyManagerTests:
     type: bundle.unit-test
     platform: iOS
