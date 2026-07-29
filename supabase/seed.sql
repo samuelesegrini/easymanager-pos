@@ -79,3 +79,6 @@ select mi.id, p.id, 0.2 from menu_items mi, products p
 -- in lista della spesa).
 insert into stock_movements (product_id, quantity, kind, expiry)
 select id, 10, 'carico', current_date + 20 from products where name = 'Farina';
+
+insert into customers (name, contact, card_code) values
+  ('Cliente Dev', 'cliente@dev.local', 'TESSERA-DEV-1');
