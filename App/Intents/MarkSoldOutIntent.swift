@@ -4,10 +4,10 @@ import EMCore
 
 /// La conferma vocale dopo aver aggiornato la disponibilità di un piatto.
 /// Pura e sincrona perché è l'unica logica che vale la pena testare.
-func soldOutConfirmation(item: String, soldOut: Bool) -> String {
+func soldOutConfirmation(item: String, soldOut: Bool, locale: Locale = .current) -> String {
     soldOut
-        ? String(localized: "Segnato «\(item)» come esaurito.")
-        : String(localized: "«\(item)» è di nuovo disponibile.")
+        ? String(localized: "Segnato «\(item)» come esaurito.", locale: locale)
+        : String(localized: "«\(item)» è di nuovo disponibile.", locale: locale)
 }
 
 /// Filtra i piatti per nome (contiene, senza distinzione di maiuscole), per la

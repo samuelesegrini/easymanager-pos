@@ -133,7 +133,6 @@
     },
     "%lld tavoli liberi su %lld (%lld posti).": {
       "comment": "Risposta di Siri: quanti tavoli liberi sul totale e quanti posti.",
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
