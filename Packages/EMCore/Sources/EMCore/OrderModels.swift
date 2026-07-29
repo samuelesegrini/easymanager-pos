@@ -45,13 +45,22 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
     public let openedAt: Date?
     /// `true` se il tavolo ha un conto aperto.
     public let occupied: Bool
+    /// L'orario della prossima prenotazione vicina, se il tavolo ne ha una.
+    /// `nil` quando non c'è nulla in arrivo nelle prossime ore.
+    public let reservedAt: Date?
+    /// Il nome su cui è la prenotazione, per il badge in mappa.
+    public let reservedName: String?
 
     public var id: UUID { tableId }
 
     /// Crea lo stato di un tavolo.
+    ///
+    /// I due parametri di prenotazione sono in coda e opzionali: chi costruisce un
+    /// `TableStatus` senza pensare all'agenda (preview, widget) resta valido.
     public init(tableId: UUID, roomId: UUID, name: String, seats: Int,
                 posX: Double, posY: Double, shape: String, orderId: UUID?,
-                covers: Int?, openedAt: Date?, occupied: Bool) {
+                covers: Int?, openedAt: Date?, occupied: Bool,
+                reservedAt: Date? = nil, reservedName: String? = nil) {
         self.tableId = tableId
         self.roomId = roomId
         self.name = name
@@ -63,6 +72,8 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
         self.covers = covers
         self.openedAt = openedAt
         self.occupied = occupied
+        self.reservedAt = reservedAt
+        self.reservedName = reservedName
     }
 
     enum CodingKeys: String, CodingKey {
@@ -73,6 +84,8 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
         case posY = "pos_y"
         case orderId = "order_id"
         case openedAt = "opened_at"
+        case reservedAt = "reserved_at"
+        case reservedName = "reserved_name"
     }
 }
 
