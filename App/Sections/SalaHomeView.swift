@@ -66,11 +66,15 @@ struct SalaHomeView: View {
         }
         .overlay(alignment: .bottom) { banner }
         .task {
-            await floor.load(using: TableRepository(client: client))
+            await floor.startLiveUpdates(client: client)
             await flow.load()
         }
         .onAppear { Metrics.report(.sala) }
-        .onDisappear { Metrics.report(.home) }
+        .onDisappear {
+            Metrics.report(.home)
+            // Senza questo la channel Realtime resta aperta uscendo dalla sala.
+            Task { await floor.stopLiveUpdates() }
+        }
         .onChange(of: selected == nil) { _, atSala in
             Metrics.report(atSala ? .sala : .ordertaking)
         }

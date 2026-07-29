@@ -50,6 +50,9 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
     public let reservedAt: Date?
     /// Il nome su cui è la prenotazione, per il badge in mappa.
     public let reservedName: String?
+    /// Quanti piatti di questo tavolo sono pronti al passe e aspettano di essere
+    /// ritirati. È il ritorno della cucina verso la sala (spec §5 flusso 2).
+    public let readyCount: Int
 
     public var id: UUID { tableId }
 
@@ -60,7 +63,8 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
     public init(tableId: UUID, roomId: UUID, name: String, seats: Int,
                 posX: Double, posY: Double, shape: String, orderId: UUID?,
                 covers: Int?, openedAt: Date?, occupied: Bool,
-                reservedAt: Date? = nil, reservedName: String? = nil) {
+                reservedAt: Date? = nil, reservedName: String? = nil,
+                readyCount: Int = 0) {
         self.tableId = tableId
         self.roomId = roomId
         self.name = name
@@ -74,6 +78,7 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
         self.occupied = occupied
         self.reservedAt = reservedAt
         self.reservedName = reservedName
+        self.readyCount = readyCount
     }
 
     enum CodingKeys: String, CodingKey {
@@ -86,6 +91,28 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
         case openedAt = "opened_at"
         case reservedAt = "reserved_at"
         case reservedName = "reserved_name"
+        case readyCount = "ready_count"
+    }
+
+    /// `ready_count` è arrivato dopo (migrazione `00013`) e non è opzionale: contro
+    /// un database non ancora migrato il decoder sintetizzato farebbe fallire tutta
+    /// la mappa di sala invece di mostrarla senza badge. Qui manca = zero.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        tableId = try c.decode(UUID.self, forKey: .tableId)
+        roomId = try c.decode(UUID.self, forKey: .roomId)
+        name = try c.decode(String.self, forKey: .name)
+        seats = try c.decode(Int.self, forKey: .seats)
+        posX = try c.decode(Double.self, forKey: .posX)
+        posY = try c.decode(Double.self, forKey: .posY)
+        shape = try c.decode(String.self, forKey: .shape)
+        orderId = try c.decodeIfPresent(UUID.self, forKey: .orderId)
+        covers = try c.decodeIfPresent(Int.self, forKey: .covers)
+        openedAt = try c.decodeIfPresent(Date.self, forKey: .openedAt)
+        occupied = try c.decode(Bool.self, forKey: .occupied)
+        reservedAt = try c.decodeIfPresent(Date.self, forKey: .reservedAt)
+        reservedName = try c.decodeIfPresent(String.self, forKey: .reservedName)
+        readyCount = try c.decodeIfPresent(Int.self, forKey: .readyCount) ?? 0
     }
 }
 

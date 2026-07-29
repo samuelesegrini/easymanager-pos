@@ -19,6 +19,9 @@ public final class FloorPlanModel {
     /// L'ultimo errore di caricamento da mostrare, `nil` se l'ultimo è riuscito.
     public var lastError: String?
 
+    private var liveUpdates: RealtimeObserver?
+    private var pump: Task<Void, Never>?
+
     /// Crea un modello vuoto; i dati arrivano con ``load(using:)`` o ``apply(rooms:tables:)``.
     public init() {}
 
@@ -53,11 +56,55 @@ public final class FloorPlanModel {
         }
     }
 
+    /// Tiene la mappa fresca da sola: a ogni cambio di riga d'ordine ricarica.
+    ///
+    /// È la metà di ritorno del flusso vitale (spec §5 flusso 2): la cucina segna
+    /// «pronta» e il badge deve comparire in sala **senza che il cameriere tocchi
+    /// niente**. Prima questa vista si caricava una volta sola e restava ferma.
+    ///
+    /// - Note: una postazione è di sala **o** di cucina, mai entrambe, quindi
+    ///   questo osservatore e quello del Kitchen Display non convivono nello stesso
+    ///   processo (si contenderebbero la stessa channel `order_lines`).
+    /// - Parameter client: Il client Supabase della postazione.
+    public func startLiveUpdates(client: SupabaseClient) async {
+        let repository = TableRepository(client: client)
+        await load(using: repository)
+        await liveUpdates?.stop()
+        let observer = RealtimeObserver(client: client)
+        liveUpdates = observer
+        guard let stream = try? await observer.changes(table: "order_lines") else {
+            // Senza realtime la sala resta utilizzabile, solo non si aggiorna da
+            // sé: si dice, invece di far credere che sia tutto aggiornato.
+            lastError = "Aggiornamento automatico non attivo: tira giù per ricaricare."
+            return
+        }
+        pump = Task { [weak self] in
+            for await _ in stream {
+                guard let self else { return }
+                await self.load(using: repository)
+            }
+        }
+    }
+
+    /// Ferma l'ascolto e libera la channel. Idempotente.
+    public func stopLiveUpdates() async {
+        pump?.cancel()
+        pump = nil
+        await liveUpdates?.stop()
+        liveUpdates = nil
+    }
+
     /// I tavoli di una sala.
     /// - Parameter roomId: La sala di cui filtrare i tavoli.
     /// - Returns: I `TableStatus` appartenenti a quella sala.
     public func tables(in roomId: UUID) -> [TableStatus] {
         allTables.filter { $0.roomId == roomId }
+    }
+
+    /// Quanti piatti sono pronti al passe in una sala: la somma dei badge.
+    /// - Parameter roomId: La sala su cui contare.
+    public func readyCount(in roomId: UUID) -> Int {
+        tables(in: roomId).reduce(0) { $0 + $1.readyCount }
     }
 
     /// Quanti tavoli di una sala sono occupati.
