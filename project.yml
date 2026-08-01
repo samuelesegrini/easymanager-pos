@@ -75,6 +75,13 @@ targets:
       properties:
         UILaunchScreen: {}
         NSCameraUsageDescription: La fotocamera serve a leggere i codici a barre dei prodotti in magazzino.
+        NSLocalNetworkUsageDescription: L'app parla in rete locale con le stampanti di comanda, il registratore di cassa e il POS del locale.
+        NSBonjourServices:
+          - _printer._tcp
+          - _ipp._tcp
+          - _pdl-datastream._tcp
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         CFBundleURLTypes:
           - CFBundleURLName: com.easymanager.app
             CFBundleURLSchemes: [easymanager]
