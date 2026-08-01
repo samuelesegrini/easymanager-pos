@@ -29,6 +29,10 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>EMSupabaseAnonKey</key>
+	<string>$(EM_SUPABASE_ANON_KEY)</string>
+	<key>EMSupabaseURL</key>
+	<string>$(EM_SUPABASE_URL)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

@@ -85,6 +85,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.easymanager.app
             CFBundleURLSchemes: [easymanager]
+        EMSupabaseURL: $(EM_SUPABASE_URL)
+        EMSupabaseAnonKey: $(EM_SUPABASE_ANON_KEY)
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -92,6 +94,11 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.easymanager.app
         CODE_SIGN_ENTITLEMENTS: App/Resources/EasyManager.entitlements
+        # Default di sviluppo locale: la build di produzione sovrascrive questi
+        # due valori da riga di comando (xcodebuild EM_SUPABASE_URL=...) o con
+        # un .xcconfig non versionato. Non committare la chiave di produzione.
+        EM_SUPABASE_URL: http://127.0.0.1:54321
+        EM_SUPABASE_ANON_KEY: ""
   EasyManagerTests:
     type: bundle.unit-test
     platform: iOS

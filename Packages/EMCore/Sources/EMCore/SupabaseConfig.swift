@@ -8,13 +8,39 @@ import Supabase
 /// «sandboxed» (test d'integrazione, preview di Xcode) dove il Keychain può
 /// bloccarsi, sostituendolo con uno storage in memoria.
 public enum SupabaseConfig {
+    /// Risolve endpoint e chiave: prima l'ambiente (test d'integrazione e
+    /// sviluppo da Xcode), poi i valori compilati nel bundle (build reali),
+    /// poi il Supabase locale.
+    ///
+    /// Un valore che è ancora un placeholder `$(...)` o è vuoto conta come
+    /// assente: senza questo, una build con la variabile non impostata
+    /// partirebbe con un URL letteralmente `$(EM_SUPABASE_URL)`.
+    static func endpoint(
+        environment: [String: String],
+        bundleValues: [String: String]
+    ) -> (url: URL, key: String) {
+        func value(_ envKey: String, _ bundleKey: String) -> String? {
+            for candidate in [environment[envKey], bundleValues[bundleKey]] {
+                guard let candidate, !candidate.isEmpty, !candidate.hasPrefix("$(") else { continue }
+                return candidate
+            }
+            return nil
+        }
+        let raw = value("EM_SUPABASE_URL", "EMSupabaseURL") ?? "http://127.0.0.1:54321"
+        let key = value("EM_SUPABASE_ANON_KEY", "EMSupabaseAnonKey") ?? localAnonKey
+        return (URL(string: raw) ?? URL(string: "http://127.0.0.1:54321")!, key)
+    }
+
     /// Valori del Supabase locale (`supabase start`); la chiave anon locale è
-    /// la demo-key fissa del CLI. In produzione si sovrascrive via variabili
-    /// d'ambiente EM_SUPABASE_URL / EM_SUPABASE_ANON_KEY nello scheme.
+    /// la demo-key fissa del CLI. Nelle build reali (TestFlight, App Store)
+    /// l'ambiente di processo è vuoto — le variabili di build settings di
+    /// Xcode esistono solo quando è Xcode a lanciare l'app — quindi
+    /// l'endpoint arriva dall'Info.plist, compilato nel binario. Vedi
+    /// `endpoint(environment:bundleValues:)`.
     public static func makeClient() -> SupabaseClient {
         let env = ProcessInfo.processInfo.environment
-        let url = URL(string: env["EM_SUPABASE_URL"] ?? "http://127.0.0.1:54321")!
-        let key = env["EM_SUPABASE_ANON_KEY"] ?? localAnonKey
+        let bundle = Bundle.main.infoDictionary?.compactMapValues { $0 as? String } ?? [:]
+        let (url, key) = endpoint(environment: env, bundleValues: bundle)
         // Sul dispositivo la sessione va nel Keychain. Nei test di integrazione no:
         // in ambiente CLI sandboxed SecItemCopyMatching si blocca a intermittenza
         // (visto con uno stack sample: l'heartbeat di Realtime rilegge la sessione,
