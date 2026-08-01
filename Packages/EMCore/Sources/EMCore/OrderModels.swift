@@ -7,12 +7,21 @@ public struct Room: Codable, Sendable, Identifiable, Equatable, Hashable {
     public let name: String
     /// L'ordine di visualizzazione tra le sale.
     public let sort: Int
+    /// Il coperto della sala, in centesimi. `open_order` lo congela
+    /// sull'ordine all'apertura: cambiarlo qui non tocca i conti già aperti.
+    public let coverChargeCents: Int
 
     /// Crea una sala.
-    public init(id: UUID, name: String, sort: Int) {
+    public init(id: UUID, name: String, sort: Int, coverChargeCents: Int = 0) {
         self.id = id
         self.name = name
         self.sort = sort
+        self.coverChargeCents = coverChargeCents
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, sort
+        case coverChargeCents = "cover_charge_cents"
     }
 }
 

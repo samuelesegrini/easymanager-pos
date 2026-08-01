@@ -14,7 +14,7 @@ import Testing
     #expect(item.name == "Margherita")
     #expect(item.priceCents == 800)
     #expect(item.department == "pizzeria")
-    #expect(item.allergens == ["glutine"])
+    #expect(item.allergens == [.glutine])
 }
 
 @Test func decodesStation() throws {

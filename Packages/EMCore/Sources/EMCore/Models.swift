@@ -86,17 +86,21 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
     public let department: String
     /// Le varianti selezionabili, ciascuna con il proprio scarto di prezzo.
     public let variants: [Variant]
-    /// Gli allergeni dichiarati.
-    public let allergens: [String]
-    /// `true` se il piatto è temporaneamente esaurito.
+    /// Gli allergeni dichiarati, dall'elenco di legge.
+    public let allergens: [Allergen]
+    /// `true` se il piatto è (o è stato) segnato esaurito. Non guarda il giorno:
+    /// per sapere se è esaurito *oggi* serve ``isSoldOut``.
     public let soldOut: Bool
+    /// Quando il piatto è stato segnato esaurito; `nil` se non lo è mai stato
+    /// o se è stato riattivato.
+    public let soldOutAt: Date?
     /// L'ordine di visualizzazione all'interno della categoria.
     public let sort: Int
 
     /// Crea un piatto a listino.
     public init(id: UUID, categoryId: UUID, name: String, priceCents: Int,
                 vatRate: Double, department: String, variants: [Variant],
-                allergens: [String], soldOut: Bool, sort: Int) {
+                allergens: [Allergen], soldOut: Bool, soldOutAt: Date? = nil, sort: Int) {
         self.id = id
         self.categoryId = categoryId
         self.name = name
@@ -106,7 +110,29 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
         self.variants = variants
         self.allergens = allergens
         self.soldOut = soldOut
+        self.soldOutAt = soldOutAt
         self.sort = sort
+    }
+
+    /// `true` se il piatto è esaurito **oggi**.
+    ///
+    /// L'esaurito è di giornata: un piatto finito stasera torna in menù
+    /// domattina da solo, senza che nessuno lo riattivi a mano. Stessa regola
+    /// della funzione SQL `is_sold_out()` (migrazione `00014`) — se una delle
+    /// due cambia, va cambiata anche l'altra:
+    ///
+    /// `sold_out AND (sold_out_at IS NULL OR stessa data di oggi a Europe/Rome)`
+    ///
+    /// Il caso `sold_out_at IS NULL` con `soldOut` vero non dovrebbe capitare
+    /// (ci pensa il trigger `stamp_sold_out_at` lato server), ma se capita si
+    /// tiene il piatto fuori menù — l'errore che costa meno — anziché farlo
+    /// vendibile per una svista di dati.
+    public var isSoldOut: Bool {
+        guard soldOut else { return false }
+        guard let soldOutAt else { return true }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Rome") ?? .current
+        return calendar.isDateInToday(soldOutAt)
     }
 
     /// Una variante di un piatto (per esempio «senza cipolla», «porzione doppia»).
@@ -134,6 +160,7 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
         case priceCents = "price_cents"
         case vatRate = "vat_rate"
         case soldOut = "sold_out"
+        case soldOutAt = "sold_out_at"
     }
 }
 
@@ -173,19 +200,19 @@ public extension MenuItem {
     static let previewList: [MenuItem] = [
         MenuItem(id: UUID(), categoryId: MenuCategory.previewAntipasti.id,
                  name: "Bruschetta", priceCents: 600, vatRate: 0.1, department: "cucina",
-                 variants: [], allergens: ["glutine"], soldOut: false, sort: 0),
+                 variants: [], allergens: [.glutine], soldOut: false, sort: 0),
         MenuItem(id: UUID(), categoryId: MenuCategory.previewAntipasti.id,
                  name: "Tagliere misto", priceCents: 1400, vatRate: 0.1, department: "cucina",
                  variants: [.init(name: "Porzione doppia", priceDeltaCents: 500)],
-                 allergens: ["latte"], soldOut: false, sort: 1),
+                 allergens: [.latte], soldOut: false, sort: 1),
         MenuItem(id: UUID(), categoryId: MenuCategory.previewPrimi.id,
                  name: "Carbonara", priceCents: 1200, vatRate: 0.1, department: "cucina",
                  variants: [.init(name: "Senza guanciale", priceDeltaCents: 0),
                             .init(name: "Extra pecorino", priceDeltaCents: 200)],
-                 allergens: ["uovo", "glutine"], soldOut: false, sort: 0),
+                 allergens: [.uova, .glutine], soldOut: false, sort: 0),
         MenuItem(id: UUID(), categoryId: MenuCategory.previewPrimi.id,
                  name: "Gnocchi (finiti)", priceCents: 1100, vatRate: 0.1, department: "cucina",
-                 variants: [], allergens: [], soldOut: true, sort: 1),
+                 variants: [], allergens: [], soldOut: true, soldOutAt: .now, sort: 1),
     ]
     /// Piatto con varianti, per la scheda di configurazione.
     static var previewWithVariants: MenuItem { previewList[2] }
