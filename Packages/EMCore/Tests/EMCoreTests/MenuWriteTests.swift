@@ -13,14 +13,21 @@ struct MenuWriteTests {
 
         let creato = try await repo.save(MenuItemDraft(
             id: nil, categoryId: categoria.id, name: "Piatto di prova",
-            priceCents: 1234, vatRate: 0.10, department: "cucina",
+            priceCents: 1234, vatRate: 10.0, department: "cucina",
             variants: [], allergens: [.glutine, .latte], sort: 99))
         #expect(creato.priceCents == 1234)
         #expect(creato.allergens.contains(.glutine))
+        // L'IVA è in percentuale nel DB (`menu_items.vat_rate numeric`, es. 10.00,
+        // non 0.10): FiscalMapping.fiscalDepartment(forVat:) si aspetta la
+        // percentuale, quindi si rilegge dal server e non solo dall'eco della save.
+        #expect(creato.vatRate == 10.0)
+        let riletto = try #require(try await repo.items().first { $0.id == creato.id })
+        #expect(riletto.vatRate == 10.0)
 
         let modificato = try await repo.save(MenuItemDraft(from: creato, priceCents: 1500))
         #expect(modificato.id == creato.id)
         #expect(modificato.priceCents == 1500)
+        #expect(modificato.vatRate == 10.0)
 
         try await repo.delete(itemId: creato.id)
         let rimasti = try await repo.items().filter { $0.id == creato.id }

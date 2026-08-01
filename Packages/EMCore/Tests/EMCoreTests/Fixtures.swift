@@ -11,7 +11,7 @@ extension MenuItem {
         allergens: [Allergen] = []
     ) -> MenuItem {
         MenuItem(id: UUID(), categoryId: UUID(), name: "Piatto",
-                 priceCents: priceCents, vatRate: 0.10, department: "cucina",
+                 priceCents: priceCents, vatRate: 10.0, department: "cucina",
                  variants: [], allergens: allergens,
                  soldOut: soldOut, soldOutAt: soldOutAt, sort: 0)
     }
@@ -21,7 +21,7 @@ extension MenuItemDraft {
     /// Una bozza valida, da sporcare campo per campo nei test.
     static var sample: MenuItemDraft {
         MenuItemDraft(id: nil, categoryId: UUID(), name: "Piatto",
-                      priceCents: 1000, vatRate: 0.10, department: "cucina",
+                      priceCents: 1000, vatRate: 10.0, department: "cucina",
                       variants: [], allergens: [], sort: 0)
     }
 }
