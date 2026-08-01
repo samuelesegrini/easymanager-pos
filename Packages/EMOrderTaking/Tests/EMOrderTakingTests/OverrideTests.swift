@@ -121,6 +121,29 @@ struct OverrideTests {
         #expect(draft.items.isEmpty)
     }
 
+    @Test("L'importo digitato diventa centesimi, con la virgola o col punto")
+    func parsesTypedAmount() {
+        #expect(OrderTakingView.centesimi(da: "5") == 500)
+        #expect(OrderTakingView.centesimi(da: "5,50") == 550)
+        #expect(OrderTakingView.centesimi(da: "5.50") == 550)
+        #expect(OrderTakingView.centesimi(da: "0") == 0)
+        #expect(OrderTakingView.centesimi(da: "12,05") == 1205)
+    }
+
+    @Test("Un importo che non si legge non diventa un prezzo per sbaglio")
+    func rejectsUnparsableAmount() {
+        #expect(OrderTakingView.centesimi(da: "abc") == nil)
+        #expect(OrderTakingView.centesimi(da: "-3") == nil)
+        #expect(OrderTakingView.centesimi(da: "") == nil)
+    }
+
+    @Test("Il terzo decimale non inventa centesimi dal nulla")
+    func roundsThirdDecimal() {
+        // 5,555 € non è un prezzo che esiste su uno scontrino: si arrotonda,
+        // non si tronca in silenzio verso il basso.
+        #expect(OrderTakingView.centesimi(da: "5,555") == 556)
+    }
+
     @Test("Cambiare quantità dopo l'override usa il prezzo concordato")
     func quantityAfterOverrideUsesOverride() {
         let draft = OrderDraft()

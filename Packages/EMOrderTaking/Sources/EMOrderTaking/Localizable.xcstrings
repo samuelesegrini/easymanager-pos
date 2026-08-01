@@ -178,6 +178,23 @@
         }
       }
     },
+    "Il prezzo in euro, per unità. Vuoto torna a listino.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il prezzo in euro, per unità. Vuoto torna a listino."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The price in euro, per unit. Empty returns to the list price."
+          }
+        }
+      }
+    },
     "Invia comanda": {
       "localizations": {
         "en": {
@@ -194,6 +211,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sending order"
+          }
+        }
+      }
+    },
+    "Nome del piatto": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome del piatto"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dish name"
           }
         }
       }
@@ -219,6 +253,57 @@
         }
       }
     },
+    "Prezzo concordato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prezzo concordato"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agreed price"
+          }
+        }
+      }
+    },
+    "Prezzo concordato, non di listino": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prezzo concordato, non di listino"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agreed price, not the list price"
+          }
+        }
+      }
+    },
+    "Prezzo…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prezzo…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price…"
+          }
+        }
+      }
+    },
     "Quantità": {
       "localizations": {
         "en": {
@@ -229,12 +314,63 @@
         }
       }
     },
+    "Quantità…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantità…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantity…"
+          }
+        }
+      }
+    },
     "Reinvia comanda": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Resend order"
+          }
+        }
+      }
+    },
+    "Rinomina…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename…"
+          }
+        }
+      }
+    },
+    "Salva": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
           }
         }
       }
@@ -257,6 +393,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
+          }
+        }
+      }
+    },
+    "Torna a listino": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torna a listino"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to list price"
           }
         }
       }
