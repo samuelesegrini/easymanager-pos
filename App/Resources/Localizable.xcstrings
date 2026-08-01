@@ -356,7 +356,6 @@
       }
     },
     "Aggiorna": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -372,6 +371,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add a fiscal register in Hardware to print receipts."
+          }
+        }
+      }
+    },
+    "Aggiungi variante": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add option"
+          }
+        }
+      }
+    },
+    "Allergeni": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allergens"
           }
         }
       }
@@ -407,6 +426,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Till"
+          }
+        }
+      }
+    },
+    "Categoria": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category"
           }
         }
       }
@@ -620,6 +649,28 @@
         }
       }
     },
+    "Differenza": {
+      "comment": "Scarto di prezzo di una variante, in euro; puo' essere negativo.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Difference"
+          }
+        }
+      }
+    },
+    "Disponibile": {
+      "comment": "Swipe nel listino: rimette in menu' un piatto esaurito.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available"
+          }
+        }
+      }
+    },
     "Dispositivi": {
       "extractionState": "stale",
       "localizations": {
@@ -627,6 +678,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Devices"
+          }
+        }
+      }
+    },
+    "Elimina": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        }
+      }
+    },
+    "Elimina piatto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete dish"
+          }
+        }
+      }
+    },
+    "Eliminare il piatto?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this dish?"
           }
         }
       }
@@ -644,7 +725,6 @@
     },
     "Esaurito": {
       "comment": "Parametro dell'intent: segnare esaurito sì/no.",
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -750,6 +830,37 @@
         }
       }
     },
+    "IVA": {
+      "comment": "Aliquota IVA in percentuale (4, 10, 22).",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VAT"
+          }
+        }
+      }
+    },
+    "Il piatto compare in ordini già battuti: segnalo esaurito.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The dish appears in orders already rung up: mark it sold out."
+          }
+        }
+      }
+    },
+    "Il piatto deve avere un nome.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The dish needs a name."
+          }
+        }
+      }
+    },
     "In arrivo": {
       "extractionState": "stale",
       "localizations": {
@@ -846,7 +957,6 @@
       }
     },
     "Menù": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -857,7 +967,6 @@
       }
     },
     "Menù vuoto": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -943,6 +1052,37 @@
         }
       }
     },
+    "Nome": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        }
+      }
+    },
+    "Nuovo piatto": {
+      "comment": "Titolo della scheda di un piatto che non esiste ancora, e pulsante + nel listino.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New dish"
+          }
+        }
+      }
+    },
+    "Ogni variante deve avere un nome.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every option needs a name."
+          }
+        }
+      }
+    },
     "PIN errato": {
       "extractionState": "stale",
       "localizations": {
@@ -999,7 +1139,6 @@
       }
     },
     "Piatto": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1016,6 +1155,27 @@
           "stringUnit": {
             "state": "translated",
             "value": "Station %@"
+          }
+        }
+      }
+    },
+    "Prezzo": {
+      "comment": "Prezzo base di un piatto, digitato in euro.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price"
+          }
+        }
+      }
+    },
+    "Prezzo non valido.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid price."
           }
         }
       }
@@ -1072,6 +1232,17 @@
         }
       }
     },
+    "Reparto": {
+      "comment": "Reparto di produzione: decide la stampante di comanda.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station"
+          }
+        }
+      }
+    },
     "Ristampa": {
       "extractionState": "stale",
       "localizations": {
@@ -1101,6 +1272,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dining room"
+          }
+        }
+      }
+    },
+    "Salva": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "Salvataggio non riuscito: solo la postazione admin può modificare il menù.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save: only the admin station can edit the menu."
+          }
+        }
+      }
+    },
+    "Se il piatto è già stato ordinato non si può eliminare: segnalo esaurito.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A dish that has already been ordered cannot be deleted: mark it sold out instead."
           }
         }
       }
@@ -1159,7 +1360,6 @@
       }
     },
     "Solo esauriti": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1220,6 +1420,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recent events"
+          }
+        }
+      }
+    },
+    "Una variante porta il prezzo sotto zero.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An option takes the price below zero."
+          }
+        }
+      }
+    },
+    "Varianti": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options"
           }
         }
       }

@@ -221,10 +221,7 @@ struct MenuEditorView: View {
         } catch {
             // Non si dice «prezzo non valido» quando è il server ad aver detto
             // di no: quasi sempre la postazione non è admin.
-            avviso = String(localized: """
-                Salvataggio non riuscito. Solo la postazione admin può \
-                modificare il menù; controlla il collegamento e riprova.
-                """)
+            avviso = String(localized: "Salvataggio non riuscito: solo la postazione admin può modificare il menù.")
         }
     }
 
@@ -237,10 +234,7 @@ struct MenuEditorView: View {
             onSaved()
             dismiss()
         } catch {
-            avviso = String(localized: """
-                Il piatto non si può eliminare: compare in ordini già battuti. \
-                Segnalo esaurito per toglierlo dal listino.
-                """)
+            avviso = String(localized: "Il piatto compare in ordini già battuti: segnalo esaurito.")
         }
     }
 
