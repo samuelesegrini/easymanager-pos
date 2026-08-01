@@ -377,6 +377,14 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     public let note: String?
     /// La portata di appartenenza.
     public let course: Int
+    /// Il nome concordato per questa riga soltanto; `nil` se vale il listino.
+    public let nameOverride: String?
+    /// Il prezzo concordato per questa riga soltanto, in centesimi; `nil` se
+    /// vale il listino.
+    ///
+    /// Il server accetta questo campo solo da chi ha il permesso `prezzo_libero`
+    /// e risponde `42501` a chi non ce l'ha: la decisione non è del client.
+    public let priceOverrideCents: Int?
 
     /// Crea una riga d'ordine da inviare.
     /// - Parameters:
@@ -385,19 +393,30 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     ///   - variants: Le varianti scelte; vuoto di default.
     ///   - note: Una nota per la cucina; `nil` di default.
     ///   - course: La portata; `1` di default.
+    ///   - nameOverride: Il nome concordato; `nil` di default.
+    ///   - priceOverrideCents: Il prezzo concordato in centesimi; `nil` di default.
     public init(menuItemId: UUID, quantity: Int,
                 variants: [OrderVariant] = [], note: String? = nil,
-                course: Int = 1) {
+                course: Int = 1, nameOverride: String? = nil,
+                priceOverrideCents: Int? = nil) {
         self.menuItemId = menuItemId
         self.quantity = quantity
         self.variants = variants
         self.note = note
         self.course = course
+        self.nameOverride = nameOverride
+        self.priceOverrideCents = priceOverrideCents
     }
 
+    // Gli opzionali nil restano FUORI dal JSON (`encodeIfPresent` sintetizzato),
+    // ed è quel che serve: `submit_order` attiva il controllo del permesso solo
+    // se `price_override_cents` arriva come numero. Mandare `null` esplicito
+    // non cambierebbe l'esito ma allargherebbe il payload di ogni riga.
     enum CodingKeys: String, CodingKey {
         case quantity, variants, note, course
         case menuItemId = "menu_item_id"
+        case nameOverride = "name_override"
+        case priceOverrideCents = "price_override_cents"
     }
 }
 
