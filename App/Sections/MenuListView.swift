@@ -2,10 +2,13 @@ import SwiftUI
 import EMCore
 import EMHardwareKit
 
-/// Il menù in sola lettura: categorie e piatti col prezzo e lo stato esaurito.
+/// Il listino: categorie e piatti col prezzo e lo stato esaurito, e da qui si
+/// modificano.
 ///
-/// Per battere un piatto o segnarlo esaurito si resta nella presa comande e nelle
-/// scorciatoie Siri; qui è la vista d'insieme del listino della postazione.
+/// Toccare un piatto apre la sua scheda (``MenuEditorView``); il `+` in toolbar
+/// ne crea uno nuovo; lo swipe lo segna esaurito o di nuovo disponibile. La
+/// scrittura passa dalla policy admin, quindi la sezione vive nel ruolo admin:
+/// da un'altra postazione il server rifiuta e la scheda lo dice.
 struct MenuListView: View {
     let client: SupabaseClient
     @State private var categories: [MenuCategory] = []
@@ -23,17 +26,24 @@ struct MenuListView: View {
         List {
             ForEach(categories) { category in
                 Section(category.name) {
-                    ForEach(items.filter { $0.categoryId == category.id && (!showOnlySoldOut || $0.soldOut) }) { item in
-                        HStack {
-                            Text(item.name)
-                            if item.soldOut {
-                                Text("esaurito")
-                                    .font(.caption2).foregroundStyle(.red)
+                    ForEach(items(in: category)) { item in
+                        NavigationLink {
+                            MenuEditorView(client: client, item: item,
+                                           categories: categories) {
+                                Task { await load() }
                             }
-                            Spacer()
-                            Text("€ \(Money(cents: item.priceCents).formatted())")
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
+                        } label: {
+                            riga(item)
+                        }
+                        .swipeActions(edge: .leading) {
+                            Button {
+                                Task { await toggleSoldOut(item) }
+                            } label: {
+                                item.isSoldOut
+                                    ? Label("Disponibile", systemImage: "checkmark.circle")
+                                    : Label("Esaurito", systemImage: "xmark.circle")
+                            }
+                            .tint(item.isSoldOut ? .green : .orange)
                         }
                     }
                 }
@@ -49,6 +59,18 @@ struct MenuListView: View {
         // nascondere gli item. Adatta all'admin che sfoglia il listino; nelle
         // postazioni a flusso fisso (cassa, sala) si preferisce la toolbar fissa.
         .toolbar(id: "menu-actions") {
+            ToolbarItem(id: "new", placement: .primaryAction) {
+                // Senza categorie non c'è dove metterlo: prima si crea la categoria.
+                NavigationLink {
+                    MenuEditorView(client: client, item: nil,
+                                   categories: categories) {
+                        Task { await load() }
+                    }
+                } label: {
+                    Label("Nuovo piatto", systemImage: "plus")
+                }
+                .disabled(categories.isEmpty)
+            }
             ToolbarItem(id: "refresh", placement: .primaryAction) {
                 Button("Aggiorna", systemImage: "arrow.clockwise") { Task { await load() } }
                     .disabled(loading)
@@ -62,6 +84,31 @@ struct MenuListView: View {
             }
         }
         .task { await load() }
+    }
+
+    private func riga(_ item: MenuItem) -> some View {
+        HStack {
+            Text(item.name)
+            if item.isSoldOut {
+                Text("esaurito")
+                    .font(.caption2).foregroundStyle(.red)
+            }
+            Spacer()
+            Text("€ \(Money(cents: item.priceCents).formatted())")
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+    }
+
+    // L'esaurito è di giornata: si guarda `isSoldOut`, mai `soldOut` grezzo,
+    // così un piatto finito ieri non resta filtrato via stamattina.
+    private func items(in category: MenuCategory) -> [MenuItem] {
+        items.filter { $0.categoryId == category.id && (!showOnlySoldOut || $0.isSoldOut) }
+    }
+
+    private func toggleSoldOut(_ item: MenuItem) async {
+        try? await MenuRepository(client: client).setSoldOut(itemId: item.id, !item.isSoldOut)
+        await load()
     }
 
     private func load() async {
