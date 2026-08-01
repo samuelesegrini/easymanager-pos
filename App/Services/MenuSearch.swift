@@ -54,7 +54,7 @@ enum MenuSearch {
             }
             if c.maxPriceEuros > 0, item.priceCents > c.maxPriceEuros * 100 { return false }
             if !exclude.isEmpty {
-                let allergens = Set(item.allergens.map { $0.lowercased() })
+                let allergens = Set(item.allergens.map(\.rawValue))
                 guard allergens.isDisjoint(with: exclude) else { return false }
             }
             return true

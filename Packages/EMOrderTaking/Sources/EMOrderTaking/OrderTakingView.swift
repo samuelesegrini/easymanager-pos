@@ -186,7 +186,7 @@ public struct OrderTakingView: View {
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                             if !item.allergens.isEmpty {
-                                Text(item.allergens.joined(separator: " · "))
+                                Text(item.allergens.map(\.label).joined(separator: " · "))
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                         }
