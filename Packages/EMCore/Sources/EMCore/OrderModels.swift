@@ -154,6 +154,11 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     public let channel: OrderChannel
     /// Il numero di coperti.
     public let covers: Int
+    /// La tariffa di coperto, in centesimi, **congelata all'apertura** dalla sala
+    /// del tavolo: ritoccare il coperto della sala a servizio iniziato non
+    /// riscrive i conti già aperti. `0` per asporto, delivery e sale senza
+    /// coperto. Il dovuto è ``covers`` × questo valore.
+    public let coverChargeCents: Int
     /// Il membro del personale che ha aperto l'ordine.
     public let waiterId: UUID?
     /// Lo stato corrente dell'ordine.
@@ -166,9 +171,27 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id, channel, covers, status
         case tableId = "table_id"
+        case coverChargeCents = "cover_charge_cents"
         case waiterId = "waiter_id"
         case openedAt = "opened_at"
         case closedAt = "closed_at"
+    }
+
+    /// `cover_charge_cents` è arrivato dopo (migrazione `00014`): contro un
+    /// database non ancora migrato il decoder sintetizzato farebbe fallire il
+    /// caricamento del conto invece di mostrarlo senza coperto. Qui manca = zero,
+    /// come il default della colonna.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        tableId = try c.decodeIfPresent(UUID.self, forKey: .tableId)
+        channel = try c.decode(OrderChannel.self, forKey: .channel)
+        covers = try c.decode(Int.self, forKey: .covers)
+        coverChargeCents = try c.decodeIfPresent(Int.self, forKey: .coverChargeCents) ?? 0
+        waiterId = try c.decodeIfPresent(UUID.self, forKey: .waiterId)
+        status = try c.decode(OrderStatus.self, forKey: .status)
+        openedAt = try c.decode(Date.self, forKey: .openedAt)
+        closedAt = try c.decodeIfPresent(Date.self, forKey: .closedAt)
     }
 }
 
