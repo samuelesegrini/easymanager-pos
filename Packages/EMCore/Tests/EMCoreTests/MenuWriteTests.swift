@@ -26,4 +26,44 @@ struct MenuWriteTests {
         let rimasti = try await repo.items().filter { $0.id == creato.id }
         #expect(rimasti.isEmpty)
     }
+
+    // Non nel brief, ma nell'interfaccia prodotta: senza un test, saveCategory
+    // resterebbe codice mai eseguito contro il DB vero (upsert, RLS, nomi
+    // colonna). Si ripulisce da sé: cancella la riga di prova a fine test.
+    @Test("Crea e aggiorna una categoria con lo stesso upsert")
+    func categoryUpsert() async throws {
+        let client = SupabaseConfig.makeClient()
+        try await signInAdmin(client)
+        let repo = MenuRepository(client: client)
+        let id = UUID()
+
+        let creata = try await repo.saveCategory(MenuCategory(id: id, name: "Categoria di prova", sort: 999))
+        #expect(creata.id == id)
+        #expect(creata.name == "Categoria di prova")
+
+        let aggiornata = try await repo.saveCategory(MenuCategory(id: id, name: "Categoria di prova 2", sort: 999))
+        #expect(aggiornata.id == id)
+        #expect(aggiornata.name == "Categoria di prova 2")
+
+        _ = try await client.from("menu_categories").delete().eq("id", value: id).execute()
+    }
+
+    // Idem: il coperto è dato condiviso (le sale sono seed, non fixture di
+    // test), quindi si legge il valore originale e lo si ripristina a fine
+    // test invece di cancellare la riga.
+    @Test("Il coperto di una sala si aggiorna e si rilegge")
+    func coverCharge() async throws {
+        let client = SupabaseConfig.makeClient()
+        try await signInAdmin(client)
+        let menu = MenuRepository(client: client)
+        let tables = TableRepository(client: client)
+        let sala = try #require(try await tables.rooms().first)
+        let originale = sala.coverChargeCents
+
+        try await menu.setCoverCharge(roomId: sala.id, cents: originale + 150)
+        let aggiornata = try #require(try await tables.rooms().first { $0.id == sala.id })
+        #expect(aggiornata.coverChargeCents == originale + 150)
+
+        try await menu.setCoverCharge(roomId: sala.id, cents: originale)
+    }
 }
