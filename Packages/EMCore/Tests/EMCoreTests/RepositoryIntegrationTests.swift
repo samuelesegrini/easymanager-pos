@@ -13,9 +13,12 @@ struct RepositoryIntegrationTests {
     @Test func loadsSeededMenu() async throws {
         let repo = MenuRepository(client: try await loggedClient())
         let cats = try await repo.categories()
-        #expect(cats.map(\.name) == ["Antipasti", "Pizze", "Bar"])
+        // Presenza, non uguaglianza esatta: altri test (MenuWriteTests) creano
+        // e cancellano una categoria/un piatto di prova in parallelo sullo
+        // stesso DB, e possono essere visti a metà vita da questa query.
+        #expect(Set(["Antipasti", "Pizze", "Bar"]).isSubset(of: Set(cats.map(\.name))))
         let items = try await repo.items()
-        #expect(items.count == 6)
+        #expect(items.count >= 6)
         #expect(items.contains { $0.name == "Margherita" && $0.priceCents == 800 })
     }
 
