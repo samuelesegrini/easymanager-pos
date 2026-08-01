@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
-# Harness della migrazione 00014_menu_editor: allergeni chiusi, esaurito di
-# giornata, coperto per sala, override di riga.
+# Harness delle migrazioni 00014_menu_editor e 00015_menu_editor_fix: allergeni
+# chiusi, esaurito di giornata, coperto per sala, override di riga.
 #
 # psql non e' installato sull'host: ogni query passa dal container Postgres che
 # `supabase start` lancia, come negli altri harness.
@@ -29,9 +29,24 @@ assert_sql_fails() {
   local label="$1" sql="$2"
   if db_query "$sql" >/dev/null 2>&1; then echo "FAIL: $label -- doveva fallire" >&2; exit 1; fi
 }
+# assert_sql_fails ingoia qualunque errore: un refuso nella query o una tabella
+# inesistente lo farebbero passare esattamente come il rifiuto atteso. Dove il
+# test protegge il denaro (o un confine di ruolo) si pretende l'SQLSTATE.
+# psql lo stampa solo con VERBOSITY verbose, nella forma "ERROR:  42501: ...".
+assert_sql_fails_with() {
+  local expected="$1" label="$2" sql="$3" out
+  if out="$(docker exec -i "$CONTAINER" psql -q -v VERBOSITY=verbose \
+              -U postgres -d postgres -tAc "$sql" 2>&1)"; then
+    echo "FAIL: $label -- doveva fallire con SQLSTATE $expected" >&2; exit 1
+  fi
+  case "$out" in
+    *"ERROR:  ${expected}:"*) : ;;
+    *) echo "FAIL: $label -- atteso SQLSTATE $expected, ottenuto: $out" >&2; exit 1 ;;
+  esac
+}
 
 # 1. Allergeni: insieme chiuso. -----------------------------------------------
-assert_sql_fails "un allergene fuori elenco viene rifiutato" "
+assert_sql_fails_with 23514 "un allergene fuori elenco viene rifiutato" "
 begin;
 update menu_items set allergens = array['pinolo'] where name = 'Margherita';
 rollback;"
@@ -42,8 +57,60 @@ update menu_items set allergens = array['glutine','crostacei','uova','pesce',
   'arachidi','soia','latte','frutta_a_guscio','sedano','senape','sesamo',
   'solfiti','lupini','molluschi'] where name = 'Margherita';
 rollback;"
-assert f "il registro degli allergeni scartati non e' esposto all'app" \
+# La normalizzazione una-tantum di 00014 (righe 11-51) ha girato su un DB senza
+# un solo allergene: il seed non ne popola nessuno, quindi in produzione girera'
+# per la prima volta su dati veri. Il blocco non e' rieseguibile, la sua regola
+# si': `normalizza_allergene` e' quella stessa regola, estratta in 00015.
+assert "glutine|frutta_a_guscio|solfiti|pinolo|<scartato>" \
+  "la normalizzazione degli allergeni: bordi, maiuscole, sinonimi, ignoto, vuoto" "
+select concat_ws('|',
+  normalizza_allergene('Glutine '),
+  normalizza_allergene(' Frutta Secca'),
+  normalizza_allergene('anidride solforosa'),
+  normalizza_allergene('pinolo'),
+  coalesce(normalizza_allergene(''), '<scartato>'))"
+# 'pinolo' esce normalizzato ma non e' uno dei 14: e' il caso che il blocco
+# originale archiviava nel registro e toglieva dal piatto.
+assert f "un allergene non riconosciuto non entra nell'insieme di legge" "
+select normalizza_allergene('pinolo') = any (array['glutine','crostacei','uova',
+  'pesce','arachidi','soia','latte','frutta_a_guscio','sedano','senape','sesamo',
+  'solfiti','lupini','molluschi'])"
+assert t "i sinonimi normalizzati cadono dentro l'insieme di legge" "
+select normalizza_allergene(' Frutta Secca') = any (array['glutine','crostacei',
+  'uova','pesce','arachidi','soia','latte','frutta_a_guscio','sedano','senape',
+  'sesamo','solfiti','lupini','molluschi'])"
+assert f "normalizza_allergene non e' esposta ad anon" \
+  "select has_function_privilege('anon','normalizza_allergene(text)','execute')"
+
+# Il registro degli scarti serve al titolare per ricontrollare i piatti toccati:
+# se non lo legge nessuno la promessa e' vuota. Lo legge la sola postazione admin.
+assert t "il registro degli allergeni scartati e' leggibile dall'app" \
   "select has_table_privilege('authenticated','menu_allergen_migration_log','select')"
+assert f "...ma non scrivibile: e' un log, non un quaderno" \
+  "select has_table_privilege('authenticated','menu_allergen_migration_log','insert')"
+assert 1 "il titolare legge il registro degli allergeni scartati" "
+begin;
+insert into menu_allergen_migration_log (menu_item_id, dropped)
+  select id, 'em15-prova' from menu_items where name = 'Margherita';
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"admin\"}}';
+set local role authenticated;
+select count(*) from menu_allergen_migration_log where dropped = 'em15-prova';
+rollback;"
+assert 0 "una postazione di sala non legge il registro" "
+begin;
+insert into menu_allergen_migration_log (menu_item_id, dropped)
+  select id, 'em15-prova' from menu_items where name = 'Margherita';
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+set local role authenticated;
+select count(*) from menu_allergen_migration_log where dropped = 'em15-prova';
+rollback;"
+assert t "il registro ha una chiave primaria" "
+select exists (select 1 from pg_constraint
+  where conrelid = 'menu_allergen_migration_log'::regclass and contype = 'p')"
+assert t "ogni scarto porta la sua data" "
+select exists (select 1 from information_schema.columns
+  where table_name = 'menu_allergen_migration_log' and column_name = 'created_at'
+    and is_nullable = 'NO')"
 
 # 2. Esaurito di giornata. ----------------------------------------------------
 assert t "un piatto segnato esaurito oggi risulta esaurito" "
@@ -131,7 +198,7 @@ begin
 end \$\$;
 select cover_charge_cents from orders where id = current_setting('em14.order')::uuid;
 rollback;"
-assert_sql_fails "la sala tocca il coperto, non il nome della sala" "
+assert_sql_fails_with 42501 "la sala tocca il coperto, non il nome della sala" "
 begin;
 do \$\$
 declare v_room uuid;
@@ -142,6 +209,23 @@ end \$\$;
 set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
 set local role authenticated;
 update rooms set name = 'Rinominata' where id = current_setting('em14.room')::uuid;
+rollback;"
+# Il guardiano e' fail-closed: non elenca le colonne vietate (sarebbe una
+# blacklist, e la prima colonna aggiunta a `rooms` domani nascerebbe scrivibile
+# dalla sala), consente solo il caso in cui nient'altro che il coperto e'
+# cambiato. Si simula la migrazione futura dentro la transazione.
+assert_sql_fails_with 42501 "una colonna futura di rooms nasce protetta" "
+begin;
+alter table rooms add column colonna_futura text;
+do \$\$
+declare v_room uuid;
+begin
+  insert into rooms (name) values ('Prova colonna futura') returning id into v_room;
+  perform set_config('em14.room', v_room::text, true);
+end \$\$;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+set local role authenticated;
+update rooms set colonna_futura = 'x' where id = current_setting('em14.room')::uuid;
 rollback;"
 # ...e il guardiano del coperto non deve aver tolto la sala all'admin.
 assert_sql_succeeds "l'admin resta padrone della sala" "
@@ -181,9 +265,28 @@ begin
 end
 \$\$;
 rollback;"
-assert_sql_fails "senza permesso l'override di prezzo viene rifiutato" "
+assert_sql_fails_with 42501 "senza permesso l'override di prezzo viene rifiutato" "
 begin;
 update staff set permissions = array[]::text[] where name = 'Mario';
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+set local role authenticated;
+do \$\$
+declare v_staff uuid;
+begin
+  select id into v_staff from staff where name = 'Mario';
+  perform submit_order(gen_random_uuid(), (select id from tables where name = '2'), 2, v_staff,
+    jsonb_build_array(jsonb_build_object(
+      'menu_item_id', (select id from menu_items where name = 'Margherita'),
+      'quantity', 1, 'price_override_cents', 500)));
+end
+\$\$;
+rollback;"
+# Il permesso vale finche' la persona lavora qui: un UUID non scade, un
+# licenziamento si'. Chi e' disattivato non autorizza piu' il prezzo libero.
+assert_sql_fails_with 42501 "uno staff disattivato non autorizza il prezzo libero" "
+begin;
+update staff set permissions = array['prezzo_libero'], active = false
+  where name = 'Mario';
 set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
 set local role authenticated;
 do \$\$

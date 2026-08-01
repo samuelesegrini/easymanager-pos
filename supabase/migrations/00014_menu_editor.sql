@@ -29,7 +29,8 @@ where allergens <> '{}'::text[];
 -- Quello che non rientra nell'elenco si perde: e' testo libero scritto a mano,
 -- non un dato su cui si possa fare una migrazione fedele. Lo si archivia perche'
 -- il titolare possa ricontrollare i piatti toccati. Il registro e' roba da
--- backoffice: nessun ruolo Data API lo legge.
+-- backoffice: nessuna postazione lo legge. (00015 lo apre alla sola postazione
+-- admin, che e' il titolare: com'era qui non lo leggeva nemmeno lui.)
 create table menu_allergen_migration_log (
   menu_item_id uuid references menu_items (id) on delete cascade,
   dropped text not null
@@ -365,8 +366,17 @@ begin
     end if;
   end loop;
 
-  -- Il prezzo libero e' un permesso della persona, verificato qui e non
-  -- sull'iPad: un dispositivo manomesso non deve poter battere 1 centesimo.
+  -- Il prezzo libero e' un permesso della persona, ed e' qui che si guarda
+  -- perche' l'iPad non e' il posto dove tenere una regola sul denaro. Ma sia
+  -- chiaro cosa protegge: l'errore onesto dell'operatore, il cameriere che
+  -- sfiora il campo prezzo e si sente dire di no. NON la manomissione. Chi ha
+  -- inviato la comanda lo dichiara il client (`p_waiter_id`), esattamente come
+  -- `waiter_id` dal Piano 3, e ogni postazione puo' leggere da `staff`
+  -- (id, name, permissions, active) chi il permesso ce l'ha: un dispositivo
+  -- manomesso ne manda l'UUID e passa. Chiudere il buco vuol dire un'identita'
+  -- firmata dal server (verify_pin che restituisce un token), lavoro a se'
+  -- rimandato per scelta al piano sull'identita' firmata.
+  -- (00015 aggiunge `and active` a questo stesso controllo.)
   if exists (
        select 1 from jsonb_array_elements(p_lines) l
        where jsonb_typeof(l.value->'price_override_cents') = 'number'
