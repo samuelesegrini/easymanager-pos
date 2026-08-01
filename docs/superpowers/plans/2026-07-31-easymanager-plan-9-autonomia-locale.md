@@ -67,7 +67,7 @@ struct InfoPlistTests {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `xcodegen generate && xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager -destination 'platform=iOS Simulator,name=iPhone 16' -only-testing:EasyManagerTests/InfoPlistTests`
+Run: `xcodegen generate && xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -only-testing:EasyManagerTests/InfoPlistTests`
 Expected: FAIL — tutti e tre gli `#expect` falliscono, le chiavi non esistono.
 
 - [ ] **Step 3: Add the keys**
@@ -88,7 +88,7 @@ In `project.yml`, dentro `targets.EasyManager.info.properties`, dopo `NSCameraUs
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `xcodegen generate && xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager -destination 'platform=iOS Simulator,name=iPhone 16' -only-testing:EasyManagerTests/InfoPlistTests`
+Run: `xcodegen generate && xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -only-testing:EasyManagerTests/InfoPlistTests`
 Expected: PASS, 3 test.
 
 - [ ] **Step 5: Commit**
@@ -618,15 +618,13 @@ extension MenuItemDraft {
     }
 }
 
-/// Entra come postazione admin sul Supabase locale. Le credenziali sono quelle
-/// del seed: i test d'integrazione girano solo con `EM_IT=1` e `supabase start`.
+/// Entra come postazione admin sul Supabase locale. Credenziali del seed
+/// (vedi ledger): i test d'integrazione girano solo con `EM_IT=1` e
+/// `supabase start`.
 func signInAdmin(_ client: SupabaseClient) async throws {
-    try await client.auth.signIn(email: "admin@easymanager.test", password: "easymanager")
+    try await client.auth.signIn(email: "admin@dev.local", password: "dev-password")
 }
 ```
-
-> Verificare le credenziali contro `supabase/seed.sql` prima di eseguire: se il
-> seed usa un'altra email, è quella che vale.
 
 - [ ] **Step 2: Write the failing tests**
 
@@ -911,7 +909,7 @@ struct MenuEditorTests {
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run: `xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager -destination 'platform=iOS Simulator,name=iPhone 16' -only-testing:EasyManagerTests/MenuEditorTests`
+Run: `xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -only-testing:EasyManagerTests/MenuEditorTests`
 Expected: FAIL, compilazione — `MenuEditorView` non esiste.
 
 - [ ] **Step 3: Implement the editor**
@@ -1045,7 +1043,7 @@ Aggiungere a `App/Localizable.xcstrings` le stringhe nuove: "Nuovo piatto", "Pia
 
 - [ ] **Step 6: Run tests and build**
 
-Run: `xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager -destination 'platform=iOS Simulator,name=iPhone 16' -only-testing:EasyManagerTests/MenuEditorTests`
+Run: `xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -only-testing:EasyManagerTests/MenuEditorTests`
 Expected: PASS, 4 test.
 Smoke manuale: postazione admin → Menù → tocca un piatto → cambia prezzo → Salva → il prezzo nuovo compare in presa comanda su un'altra postazione.
 
