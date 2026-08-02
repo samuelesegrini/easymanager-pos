@@ -298,6 +298,23 @@ public final class OrderDraft {
         return batch
     }
 
+    /// Butta via un invio che il server ha rifiutato in modo definitivo,
+    /// lasciando intatta la bozza a schermo.
+    ///
+    /// Diverso da ``cancelSubmission(_:)``, che il batch lo tiene: quello serve
+    /// alla rete che cade, dove rispedire la stessa submission è ciò che evita
+    /// il doppione. Qui invece il server ha già detto di no e lo ridirà uguale:
+    /// tenere il batch bloccherebbe il tavolo, perché ogni invio successivo
+    /// rispedirebbe la comanda rifiutata invece della bozza corretta.
+    ///
+    /// Il server valida prima di scrivere, quindi in questo caso non ha salvato
+    /// niente e non c'è nessun doppione da temere.
+    func discardSubmission(_ batch: SubmissionBatch) {
+        guard activeSubmissionID == batch.id else { return }
+        pendingBatches[batch.tableId] = nil
+        activeSubmissionID = nil
+    }
+
     func cancelSubmission(_ batch: SubmissionBatch) {
         guard activeSubmissionID == batch.id else { return }
         pendingBatches[batch.tableId] = batch

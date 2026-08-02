@@ -163,6 +163,13 @@ final class SalaFlowModel {
         } catch let error as OrderSubmissionError where error == .inProgress {
             lastError = "Invio già in corso: attendi."
             return false
+        } catch where OrderSubmissionService.isDefinitiveRejection(error) {
+            // Il server ha rifiutato prima di scrivere: non c'è niente di
+            // salvato e reinviare darebbe lo stesso no. Consigliarlo, come si
+            // faceva prima, mandava il cameriere a sbattere all'infinito.
+            lastError = "Comanda rifiutata: \(error.localizedDescription). "
+                + "Correggi la riga e reinvia — non è stato salvato niente."
+            return false
         } catch {
             // Una richiesta fallita non dice se il server ha salvato o no: dirlo
             // "NON inviata" spinge la sala a riscrivere la comanda e a mandarla

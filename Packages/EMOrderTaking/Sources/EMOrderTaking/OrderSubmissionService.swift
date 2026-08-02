@@ -25,6 +25,34 @@ private let metricLog = MXMetricManager.makeLogHandle(category: "orders")
 #endif
 
 /// Gli errori che l'invio di una comanda può sollevare.
+extension OrderSubmissionService {
+    /// I codici Postgres con cui il server dice di no per sempre.
+    ///
+    /// Sono tutti rifiuti di validazione, sollevati **prima** di qualunque
+    /// scrittura: permesso mancante, vincolo violato, valore fuori intervallo,
+    /// campo obbligatorio assente, riferimento inesistente. Nessuno di questi
+    /// cambia esito se si rispedisce la stessa comanda.
+    static let definitiveSQLStates: Set<String> = [
+        "42501",  // permesso mancante (per esempio `prezzo_libero`)
+        "23514",  // vincolo di controllo violato
+        "22003",  // valore numerico fuori intervallo (un prezzo oltre int4)
+        "23502",  // campo obbligatorio assente
+        "23503",  // riferimento a una riga che non esiste
+    ]
+
+    /// `true` se rispedire questa comanda identica darebbe di nuovo lo stesso no.
+    ///
+    /// Serve a decidere se tenere l'invio in sospeso o buttarlo via: la coda in
+    /// sospeso protegge dalla rete che cade, non dagli errori che si ripetono.
+    /// - Parameter error: L'errore tornato dall'invio.
+    /// - Returns: `true` se il rifiuto è definitivo, `false` se vale ritentare.
+    public static func isDefinitiveRejection(_ error: Error) -> Bool {
+        guard let postgrest = error as? PostgrestError, let code = postgrest.code
+        else { return false }
+        return definitiveSQLStates.contains(code)
+    }
+}
+
 public enum OrderSubmissionError: Error, Sendable, Equatable {
     /// Un invio per questa bozza è già in corso: attendere il suo esito.
     case inProgress
@@ -163,7 +191,13 @@ public struct OrderSubmissionService: Sendable {
         } catch {
             signposter.endInterval("persist order", persisting)
             logger.error("invio comanda fallito tavolo=\(tableName, privacy: .public): \(String(describing: error), privacy: .public)")
-            draft.cancelSubmission(batch)
+            // Un rifiuto definitivo non si mette in coda: rispedirlo darebbe lo
+            // stesso esito e il tavolo non riuscirebbe più a inviare nulla.
+            if Self.isDefinitiveRejection(error) {
+                draft.discardSubmission(batch)
+            } else {
+                draft.cancelSubmission(batch)
+            }
             throw error
         }
         signposter.endInterval("persist order", persisting)
