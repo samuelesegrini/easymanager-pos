@@ -29,8 +29,25 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>EMSupabaseAnonKey</key>
+	<string>$(EM_SUPABASE_ANON_KEY)</string>
+	<key>EMSupabaseURL</key>
+	<string>$(EM_SUPABASE_URL)</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_printer._tcp</string>
+		<string>_ipp._tcp</string>
+		<string>_pdl-datastream._tcp</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>La fotocamera serve a leggere i codici a barre dei prodotti in magazzino.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>L'app parla in rete locale con le stampanti di comanda, il registratore di cassa e il POS del locale.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>

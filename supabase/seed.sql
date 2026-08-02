@@ -24,7 +24,9 @@ select initcap(u.raw_app_meta_data->>'station_role') || ' dev',
 from auth.users u where u.email like '%@dev.local';
 
 insert into staff (name, pin_hash, permissions) values
-  ('Titolare', crypt('9999', gen_salt('bf')), '{titolare,cassiere,cameriere}'),
+  -- `prezzo_libero` sta solo sul Titolare: e' il permesso che autorizza la
+  -- deroga al listino, e senza qualcuno che ce l'abbia la feature non si prova.
+  ('Titolare', crypt('9999', gen_salt('bf')), '{titolare,cassiere,cameriere,prezzo_libero}'),
   ('Mario',    crypt('1111', gen_salt('bf')), '{cameriere}'),
   ('Anna',     crypt('2222', gen_salt('bf')), '{cassiere,cameriere}');
 

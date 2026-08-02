@@ -58,6 +58,23 @@ public final class OrderDraft {
         public let note: String?
         /// La portata di appartenenza.
         public let course: Int
+        /// Il nome concordato per questa riga soltanto, se il cameriere l'ha
+        /// riscritto; `nil` se vale quello di listino.
+        public fileprivate(set) var nameOverride: String?
+        /// Il prezzo concordato per questa riga soltanto, in centesimi; `nil` se
+        /// vale il listino. Richiede il permesso `prezzo_libero`, che però
+        /// verifica il server: qui non si controlla nulla.
+        public fileprivate(set) var priceOverrideCents: Int?
+
+        /// Il prezzo unitario che fa fede: il concordato se c'è, altrimenti il listino.
+        public var effectiveUnitPriceCents: Int {
+            priceOverrideCents ?? unitPriceCents
+        }
+
+        /// Il nome che fa fede: il concordato se c'è, altrimenti quello di listino.
+        public var effectiveName: String {
+            nameOverride ?? name
+        }
     }
 
     struct SubmissionBatch: Sendable {
@@ -68,7 +85,9 @@ public final class OrderDraft {
         var newLines: [NewOrderLine] {
             lines.map {
                 NewOrderLine(menuItemId: $0.menuItemId, quantity: $0.quantity,
-                             variants: $0.variants, note: $0.note, course: $0.course)
+                             variants: $0.variants, note: $0.note, course: $0.course,
+                             nameOverride: $0.nameOverride,
+                             priceOverrideCents: $0.priceOverrideCents)
             }
         }
     }
@@ -131,9 +150,12 @@ public final class OrderDraft {
             course: course
         )
 
+        // Una riga con prezzo o nome concordato non si fonde con una a listino:
+        // sono due cose diverse sul conto, e fonderle farebbe sparire l'accordo.
         if let index = items.firstIndex(where: {
             $0.menuItemId == line.menuItemId && $0.variants == line.variants
                 && $0.note == line.note && $0.course == line.course
+                && $0.priceOverrideCents == nil && $0.nameOverride == nil
         }) {
             let (mergedQuantity, overflow) = items[index].quantity
                 .addingReportingOverflow(quantity)
@@ -190,7 +212,7 @@ public final class OrderDraft {
             draftTotal = prospectiveTotal
         } else {
             guard let lineTotal = Self.checkedLineTotal(
-                unitPriceCents: items[index].unitPriceCents, quantity: quantity
+                unitPriceCents: items[index].effectiveUnitPriceCents, quantity: quantity
             ) else { return }
             var prospectiveItems = items
             prospectiveItems[index].quantity = quantity
@@ -201,6 +223,47 @@ public final class OrderDraft {
             items = prospectiveItems
             draftTotal = prospectiveTotal
         }
+    }
+
+    /// Concorda un prezzo diverso dal listino per una riga, o torna al listino con `nil`.
+    ///
+    /// Il permesso `prezzo_libero` lo verifica il server dentro `submit_order`:
+    /// qui non si controlla, perché un controllo lato client sarebbe una
+    /// cortesia, non una difesa. Se la persona non ce l'ha, l'invio torna
+    /// indietro con un errore e la UI lo mostra.
+    /// - Parameters:
+    ///   - id: L'identificativo della ``DraftLine`` da correggere.
+    ///   - cents: Il prezzo concordato in centesimi, mai negativo; `nil` per tornare a listino.
+    public func setPriceOverride(_ id: DraftLine.ID, cents: Int?) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        if let cents, cents < 0 { return }
+
+        var prospectiveItems = items
+        prospectiveItems[index].priceOverrideCents = cents
+        guard let lineTotal = Self.checkedLineTotal(
+            unitPriceCents: prospectiveItems[index].effectiveUnitPriceCents,
+            quantity: prospectiveItems[index].quantity
+        ) else { return }
+        prospectiveItems[index].total = lineTotal
+        guard let prospectiveTotal = Self.checkedAggregateTotal(for: prospectiveItems) else {
+            return
+        }
+        items = prospectiveItems
+        draftTotal = prospectiveTotal
+    }
+
+    /// Riscrive il nome di una riga per questa comanda soltanto.
+    ///
+    /// Non tocca il denaro, quindi non richiede permessi: serve al piatto fuori
+    /// menù e alla richiesta particolare, che la cucina deve leggere sulla
+    /// comanda e non dentro una nota.
+    /// - Parameters:
+    ///   - id: L'identificativo della ``DraftLine`` da rinominare.
+    ///   - name: Il nome concordato; vuoto o di soli spazi torna al listino.
+    public func setNameOverride(_ id: DraftLine.ID, name: String?) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        items[index].nameOverride = trimmed?.isEmpty == false ? trimmed : nil
     }
 
     /// Svuota solo la bozza a schermo. Gli invii in sospeso restano: buttarli
@@ -216,7 +279,9 @@ public final class OrderDraft {
     public func newLines() -> [NewOrderLine] {
         items.map {
             NewOrderLine(menuItemId: $0.menuItemId, quantity: $0.quantity,
-                         variants: $0.variants, note: $0.note, course: $0.course)
+                         variants: $0.variants, note: $0.note, course: $0.course,
+                         nameOverride: $0.nameOverride,
+                         priceOverrideCents: $0.priceOverrideCents)
         }
     }
 
@@ -231,6 +296,23 @@ public final class OrderDraft {
             ?? SubmissionBatch(id: UUID(), tableId: tableId, lines: items)
         activeSubmissionID = batch.id
         return batch
+    }
+
+    /// Butta via un invio che il server ha rifiutato in modo definitivo,
+    /// lasciando intatta la bozza a schermo.
+    ///
+    /// Diverso da ``cancelSubmission(_:)``, che il batch lo tiene: quello serve
+    /// alla rete che cade, dove rispedire la stessa submission è ciò che evita
+    /// il doppione. Qui invece il server ha già detto di no e lo ridirà uguale:
+    /// tenere il batch bloccherebbe il tavolo, perché ogni invio successivo
+    /// rispedirebbe la comanda rifiutata invece della bozza corretta.
+    ///
+    /// Il server valida prima di scrivere, quindi in questo caso non ha salvato
+    /// niente e non c'è nessun doppione da temere.
+    func discardSubmission(_ batch: SubmissionBatch) {
+        guard activeSubmissionID == batch.id else { return }
+        pendingBatches[batch.tableId] = nil
+        activeSubmissionID = nil
     }
 
     func cancelSubmission(_ batch: SubmissionBatch) {

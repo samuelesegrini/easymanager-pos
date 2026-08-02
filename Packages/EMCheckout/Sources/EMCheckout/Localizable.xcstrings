@@ -151,6 +151,23 @@
         }
       }
     },
+    "Coperto": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coperto"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cover charge"
+          }
+        }
+      }
+    },
     "Digita il codice stampato sulla tessera.": {
       "localizations": {
         "en": {

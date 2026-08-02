@@ -42,10 +42,33 @@ struct SalaHomeView: View {
         ))
     }
 
+    @State private var daAprire: TableStatus?
+    @State private var copertiProposti = 1
+
     var body: some View {
         FloorPlanView(model: floor) { table in
             draft.clear()
-            selected = table
+            // Un tavolo già aperto ha i suoi coperti congelati sull'ordine: non
+            // si richiedono. Uno libero sì, perché da qui in poi sono denaro.
+            if table.covers == nil {
+                copertiProposti = table.seats
+                daAprire = table
+            } else {
+                selected = table
+            }
+        }
+        .alert(String(localized: "Quanti coperti?"), isPresented: .constant(daAprire != nil)) {
+            TextField(String(localized: "Coperti"), value: $copertiProposti, format: .number)
+                #if os(iOS)
+                .keyboardType(.numberPad)
+                #endif
+            Button(String(localized: "Annulla"), role: .cancel) { daAprire = nil }
+            Button(String(localized: "Apri")) {
+                selected = daAprire
+                daAprire = nil
+            }
+        } message: {
+            Text("Il coperto si addebita a persona: i posti del tavolo sono solo una proposta.")
         }
         .navigationTitle("Sala")
         .navigationDestination(item: $selected) { table in
@@ -55,10 +78,12 @@ struct SalaHomeView: View {
                 categories: flow.categories,
                 items: flow.items,
                 draft: draft,
-                isSending: flow.sending
+                isSending: flow.sending,
+                canSetPrice: flow.staff.permissions.contains("prezzo_libero")
             ) {
                 Task {
-                    let saved = await flow.send(draft: draft, table: table)
+                    let saved = await flow.send(draft: draft, table: table,
+                                                covers: copertiProposti)
                     // Anche quando l'invio fallisce il conteggio va aggiornato: se
                     // è finito in coda, la sala deve vederlo subito.
                     pendingOrders = await queue.pendingCount
@@ -135,6 +160,9 @@ struct OrderStatusBanner: View {
     /// Azione di ristampa: presente solo quando c'è una comanda da ristampare.
     var reprint: (() -> Void)? = nil
     var reprintDisabled = false
+
+    @State private var daAprire: TableStatus?
+    @State private var copertiProposti = 1
 
     var body: some View {
         VStack(spacing: 8) {

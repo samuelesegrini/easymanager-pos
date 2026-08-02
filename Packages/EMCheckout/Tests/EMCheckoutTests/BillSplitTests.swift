@@ -16,7 +16,8 @@ private func pay(_ cents: Int, _ m: PaymentMethodDB = .contanti) -> Payment {
 
 struct BillTests {
     @Test func totalsTheLines() {
-        let bill = Bill(lines: [line("A", cents: 1000, qty: 2), line("B", cents: 550, qty: 1)])
+        let bill = Bill(lines: [line("A", cents: 1000, qty: 2), line("B", cents: 550, qty: 1)],
+                        covers: 0, coverChargeCents: 0)
         #expect(bill.total == Money(cents: 2550))
     }
     @Test func outstandingSubtractsPayments() {
@@ -26,7 +27,7 @@ struct BillTests {
     }
     @Test func subtotalOfSelectedLines() {
         let a = line("A", cents: 1000, qty: 2), b = line("B", cents: 550, qty: 1)
-        let bill = Bill(lines: [a, b])
+        let bill = Bill(lines: [a, b], covers: 0, coverChargeCents: 0)
         #expect(subtotal(of: [a.id], in: bill) == Money(cents: 2000))
         #expect(subtotal(of: [a.id, b.id], in: bill) == Money(cents: 2550))
     }
@@ -52,7 +53,8 @@ struct FiscalTests {
         #expect(fiscalMethod(.altro) == .nonRiscosso)
     }
     @Test func buildsReceiptFromBillAndPayments() {
-        let bill = Bill(lines: [line("Margherita", cents: 800, qty: 2, vat: 10.00)])
+        let bill = Bill(lines: [line("Margherita", cents: 800, qty: 2, vat: 10.00)],
+                        covers: 0, coverChargeCents: 0)
         let receipt = buildFiscalReceipt(bill: bill, payments: [pay(1600, .pos)])
         #expect(receipt.total == Money(cents: 1600))
         #expect(receipt.lines.first?.department == 2)

@@ -60,12 +60,32 @@ public struct OrderTakingView: View {
     let items: [MenuItem]
     let draft: OrderDraft
     let isSending: Bool
+    /// `true` se chi sta prendendo la comanda ha il permesso `prezzo_libero`.
+    ///
+    /// Il server resta l'autorità e rifiuta comunque chi non ce l'ha: qui si
+    /// evita solo di far compiere un gesto che tornerebbe indietro con un
+    /// rifiuto. Chiuso di default, così una postazione non aggiornata nasconde
+    /// la voce invece di offrirla.
+    let canSetPrice: Bool
     let onSend: () -> Void
 
     @State private var selectedCategoryID: UUID?
     @State private var configuringItem: MenuItem?
     @State private var isShowingDraftSummary = false
     @State private var rejectedLineWarning: String?
+    @State private var editing: LineEdit?
+    @State private var editText = ""
+
+    /// La correzione in corso su una riga: quale riga e quale campo.
+    ///
+    /// Quantità, prezzo e nome passano tutti da un tocco lungo sulla riga invece
+    /// che da tre controlli sempre a schermo: in servizio la colonna di destra
+    /// deve restare leggibile, e queste tre cose si usano di rado.
+    private struct LineEdit: Identifiable {
+        enum Kind { case quantita, prezzo, nome }
+        let id: UUID
+        let kind: Kind
+    }
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     /// Crea la schermata di presa comanda.
@@ -76,10 +96,12 @@ public struct OrderTakingView: View {
     ///   - items: I piatti del menù.
     ///   - draft: La bozza da comporre.
     ///   - isSending: `true` mentre un invio è in corso, per bloccare l'interazione.
+    ///   - canSetPrice: `true` se chi serve ha il permesso `prezzo_libero`.
     ///   - onSend: Chiamata quando il cameriere conferma l'invio.
     public init(tableId: UUID, tableName: String,
                 categories: [MenuCategory], items: [MenuItem],
                 draft: OrderDraft, isSending: Bool,
+                canSetPrice: Bool = false,
                 onSend: @escaping () -> Void) {
         self.tableId = tableId
         self.tableName = tableName
@@ -87,8 +109,13 @@ public struct OrderTakingView: View {
         self.items = items
         self.draft = draft
         self.isSending = isSending
+        self.canSetPrice = canSetPrice
         self.onSend = onSend
     }
+
+    /// Il tetto di unità per riga, uguale per il bottone `+` e per il campo di
+    /// testo: due limiti diversi sullo stesso valore confondono e basta.
+    static let maxQuantitaPerRiga = 99
 
     private var pendingQuantity: Int {
         draft.pendingSubmissionQuantity(for: tableId)
@@ -186,17 +213,17 @@ public struct OrderTakingView: View {
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                             if !item.allergens.isEmpty {
-                                Text(item.allergens.joined(separator: " · "))
+                                Text(item.allergens.map(\.label).joined(separator: " · "))
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                         }
                         .frame(maxWidth: .infinity, minHeight: 90)
-                        .background(Color.secondary.opacity(item.soldOut ? 0.05 : 0.12))
+                        .background(Color.secondary.opacity(item.isSoldOut ? 0.05 : 0.12))
                         .clipShape(RoundedRectangle(cornerRadius: EMTheme.cornerRadius))
                     }
                     .buttonStyle(.plain)
-                    .disabled(item.soldOut || isSending)
-                    .opacity(item.soldOut ? 0.4 : 1)
+                    .disabled(item.isSoldOut || isSending)
+                    .opacity(item.isSoldOut ? 0.4 : 1)
                 }
             }
             .padding()
@@ -207,6 +234,38 @@ public struct OrderTakingView: View {
         summaryContent
     }
 
+    private var titoloCorrezione: String {
+        switch editing?.kind {
+        case .quantita: String(localized: "Quantità", bundle: .module)
+        case .prezzo: String(localized: "Prezzo concordato", bundle: .module)
+        case .nome: String(localized: "Nome del piatto", bundle: .module)
+        case nil: ""
+        }
+    }
+
+    /// Applica la correzione digitata. Un testo che non si legge non fa niente:
+    /// meglio non cambiare che cambiare in un modo che il cameriere non voleva.
+    private func applica(_ edit: LineEdit) {
+        let testo = editText.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch edit.kind {
+        case .quantita:
+            // Stesso tetto del bottone `+`, e niente zero o negativi: per
+            // togliere una riga c'è lo swipe, che almeno si vede.
+            guard let q = Int(testo), q > 0, q <= Self.maxQuantitaPerRiga else { return }
+            draft.changeQuantity(edit.id, to: q)
+        case .prezzo:
+            // Vuoto significa «torna a listino», non «regalalo».
+            guard !testo.isEmpty else {
+                draft.setPriceOverride(edit.id, cents: nil)
+                return
+            }
+            guard let importo = Money(euroText: testo) else { return }
+            draft.setPriceOverride(edit.id, cents: importo.cents)
+        case .nome:
+            draft.setNameOverride(edit.id, name: testo)
+        }
+    }
+
     private var summaryContent: some View {
         VStack(spacing: 0) {
             List {
@@ -215,21 +274,37 @@ public struct OrderTakingView: View {
                         HStack {
                             Button { draft.changeQuantity(line.id, to: line.quantity - 1) } label: {
                                 Image(systemName: "minus.circle")
+                                    .frame(minWidth: EMTheme.tapTargetMinHeight,
+                                           minHeight: EMTheme.tapTargetMinHeight)
+                                    .contentShape(.rect)
                             }
+                            .buttonStyle(.plain)
                             .disabled(!OrderTakingViewState.allowsDraftInteraction(
                                 isSending: isSending
                             ))
-                            Text("\(line.quantity) × \(line.name)")
+                            Text("\(line.quantity) × \(line.effectiveName)")
                             Button { draft.changeQuantity(line.id, to: line.quantity + 1) } label: {
                                 Image(systemName: "plus.circle")
+                                    .frame(minWidth: EMTheme.tapTargetMinHeight,
+                                           minHeight: EMTheme.tapTargetMinHeight)
+                                    .contentShape(.rect)
                             }
+                            .buttonStyle(.plain)
                             .disabled(
-                                line.quantity >= 99
+                                line.quantity >= Self.maxQuantitaPerRiga
                                     || !OrderTakingViewState.allowsDraftInteraction(
                                         isSending: isSending
                                     )
                             )
                             Spacer()
+                            if line.priceOverrideCents != nil {
+                                // Un prezzo concordato deve vedersi: al passaggio
+                                // di consegne fra camerieri, un totale strano
+                                // senza spiegazione sembra un errore di battitura.
+                                Image(systemName: "pencil.circle.fill")
+                                    .foregroundStyle(.orange)
+                                    .accessibilityLabel(Text("Prezzo concordato, non di listino", bundle: .module))
+                            }
                             Text(line.total.formatted())
                         }
                         ForEach(line.variants, id: \.self) { variant in
@@ -248,6 +323,29 @@ public struct OrderTakingView: View {
                                 isSending: isSending
                             ))
                     }
+                    .contextMenu {
+                        if OrderTakingViewState.allowsDraftInteraction(isSending: isSending) {
+                            Button {
+                                editText = "\(line.quantity)"
+                                editing = LineEdit(id: line.id, kind: .quantita)
+                            } label: { Label(String(localized: "Quantità…", bundle: .module), systemImage: "number") }
+                            if canSetPrice {
+                                Button {
+                                    editText = ""
+                                    editing = LineEdit(id: line.id, kind: .prezzo)
+                                } label: { Label(String(localized: "Prezzo…", bundle: .module), systemImage: "eurosign") }
+                            }
+                            Button {
+                                editText = line.effectiveName
+                                editing = LineEdit(id: line.id, kind: .nome)
+                            } label: { Label(String(localized: "Rinomina…", bundle: .module), systemImage: "pencil") }
+                            if line.priceOverrideCents != nil {
+                                Button {
+                                    draft.setPriceOverride(line.id, cents: nil)
+                                } label: { Label(String(localized: "Torna a listino", bundle: .module), systemImage: "arrow.uturn.backward") }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -257,6 +355,29 @@ public struct OrderTakingView: View {
                 Text(draft.total.formatted()).font(.headline)
             }
             .padding(.horizontal)
+            .alert(
+                titoloCorrezione,
+                isPresented: Binding(
+                    get: { editing != nil },
+                    set: { if !$0 { editing = nil } }
+                ),
+                presenting: editing
+            ) { edit in
+                // `keyboardType` non esiste su macOS, e i pacchetti compilano
+                // anche per l'host quando girano i test.
+                #if os(iOS)
+                TextField(titoloCorrezione, text: $editText)
+                    .keyboardType(edit.kind == .nome ? .default : .numbersAndPunctuation)
+                #else
+                TextField(titoloCorrezione, text: $editText)
+                #endif
+                Button(String(localized: "Annulla", bundle: .module), role: .cancel) {}
+                Button(String(localized: "Salva", bundle: .module)) { applica(edit) }
+            } message: { edit in
+                if edit.kind == .prezzo {
+                    Text("Il prezzo in euro, per unità. Vuoto torna a listino.", bundle: .module)
+                }
+            }
 
             if let rejectedLineWarning {
                 Text(rejectedLineWarning)

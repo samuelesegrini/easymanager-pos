@@ -42,6 +42,17 @@ public struct CheckoutView: View {
                         Text("€ \(item.total.formatted())").monospacedDigit()
                     }
                 }
+                // Il coperto non è una riga d'ordine ma è dovuto: senza questa
+                // riga il "Resta" sarebbe più alto della somma di ciò che si
+                // vede, e il cassiere non saprebbe spiegare la differenza.
+                // A tariffa zero (asporto, sale senza coperto) non compare.
+                if model.bill.coverCharge > .zero {
+                    HStack {
+                        Text("\(model.bill.covers)× \(String(localized: "Coperto", bundle: .module))")
+                        Spacer()
+                        Text("€ \(model.bill.coverCharge.formatted())").monospacedDigit()
+                    }
+                }
             }
             Section {
                 HStack {

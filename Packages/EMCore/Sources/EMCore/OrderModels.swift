@@ -7,12 +7,21 @@ public struct Room: Codable, Sendable, Identifiable, Equatable, Hashable {
     public let name: String
     /// L'ordine di visualizzazione tra le sale.
     public let sort: Int
+    /// Il coperto della sala, in centesimi. `open_order` lo congela
+    /// sull'ordine all'apertura: cambiarlo qui non tocca i conti già aperti.
+    public let coverChargeCents: Int
 
     /// Crea una sala.
-    public init(id: UUID, name: String, sort: Int) {
+    public init(id: UUID, name: String, sort: Int, coverChargeCents: Int = 0) {
         self.id = id
         self.name = name
         self.sort = sort
+        self.coverChargeCents = coverChargeCents
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, sort
+        case coverChargeCents = "cover_charge_cents"
     }
 }
 
@@ -145,6 +154,11 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     public let channel: OrderChannel
     /// Il numero di coperti.
     public let covers: Int
+    /// La tariffa di coperto, in centesimi, **congelata all'apertura** dalla sala
+    /// del tavolo: ritoccare il coperto della sala a servizio iniziato non
+    /// riscrive i conti già aperti. `0` per asporto, delivery e sale senza
+    /// coperto. Il dovuto è ``covers`` × questo valore.
+    public let coverChargeCents: Int
     /// Il membro del personale che ha aperto l'ordine.
     public let waiterId: UUID?
     /// Lo stato corrente dell'ordine.
@@ -157,9 +171,27 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     enum CodingKeys: String, CodingKey {
         case id, channel, covers, status
         case tableId = "table_id"
+        case coverChargeCents = "cover_charge_cents"
         case waiterId = "waiter_id"
         case openedAt = "opened_at"
         case closedAt = "closed_at"
+    }
+
+    /// `cover_charge_cents` è arrivato dopo (migrazione `00014`): contro un
+    /// database non ancora migrato il decoder sintetizzato farebbe fallire il
+    /// caricamento del conto invece di mostrarlo senza coperto. Qui manca = zero,
+    /// come il default della colonna.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        tableId = try c.decodeIfPresent(UUID.self, forKey: .tableId)
+        channel = try c.decode(OrderChannel.self, forKey: .channel)
+        covers = try c.decode(Int.self, forKey: .covers)
+        coverChargeCents = try c.decodeIfPresent(Int.self, forKey: .coverChargeCents) ?? 0
+        waiterId = try c.decodeIfPresent(UUID.self, forKey: .waiterId)
+        status = try c.decode(OrderStatus.self, forKey: .status)
+        openedAt = try c.decode(Date.self, forKey: .openedAt)
+        closedAt = try c.decodeIfPresent(Date.self, forKey: .closedAt)
     }
 }
 
@@ -345,6 +377,14 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     public let note: String?
     /// La portata di appartenenza.
     public let course: Int
+    /// Il nome concordato per questa riga soltanto; `nil` se vale il listino.
+    public let nameOverride: String?
+    /// Il prezzo concordato per questa riga soltanto, in centesimi; `nil` se
+    /// vale il listino.
+    ///
+    /// Il server accetta questo campo solo da chi ha il permesso `prezzo_libero`
+    /// e risponde `42501` a chi non ce l'ha: la decisione non è del client.
+    public let priceOverrideCents: Int?
 
     /// Crea una riga d'ordine da inviare.
     /// - Parameters:
@@ -353,19 +393,30 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     ///   - variants: Le varianti scelte; vuoto di default.
     ///   - note: Una nota per la cucina; `nil` di default.
     ///   - course: La portata; `1` di default.
+    ///   - nameOverride: Il nome concordato; `nil` di default.
+    ///   - priceOverrideCents: Il prezzo concordato in centesimi; `nil` di default.
     public init(menuItemId: UUID, quantity: Int,
                 variants: [OrderVariant] = [], note: String? = nil,
-                course: Int = 1) {
+                course: Int = 1, nameOverride: String? = nil,
+                priceOverrideCents: Int? = nil) {
         self.menuItemId = menuItemId
         self.quantity = quantity
         self.variants = variants
         self.note = note
         self.course = course
+        self.nameOverride = nameOverride
+        self.priceOverrideCents = priceOverrideCents
     }
 
+    // Gli opzionali nil restano FUORI dal JSON (`encodeIfPresent` sintetizzato),
+    // ed è quel che serve: `submit_order` attiva il controllo del permesso solo
+    // se `price_override_cents` arriva come numero. Mandare `null` esplicito
+    // non cambierebbe l'esito ma allargherebbe il payload di ogni riga.
     enum CodingKeys: String, CodingKey {
         case quantity, variants, note, course
         case menuItemId = "menu_item_id"
+        case nameOverride = "name_override"
+        case priceOverrideCents = "price_override_cents"
     }
 }
 

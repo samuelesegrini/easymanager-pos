@@ -100,6 +100,24 @@ public struct OrderRepository: Sendable {
         ).execute().value
     }
 
+    /// Un ordine per intero: canale, coperti e **coperto congelato**.
+    ///
+    /// La cassa non può fermarsi alle righe: il dovuto che il server pretende in
+    /// `record_payment` è righe **più** `covers × cover_charge_cents`. Senza
+    /// questa lettura il conto a schermo resterebbe corto del coperto, l'ordine
+    /// non si chiuderebbe e il tavolo resterebbe occupato per sempre.
+    ///
+    /// Solo lettura: il `select` su `orders` è concesso a `authenticated` dal
+    /// `00003` (policy `read_orders`), nessun permesso nuovo.
+    /// - Parameter id: L'ordine da leggere.
+    /// - Returns: L'``Order`` come sta sul database.
+    /// - Throws: Un errore di rete o di decodifica, o l'errore `PGRST116` se
+    ///   l'ordine non esiste.
+    public func order(id: UUID) async throws -> Order {
+        try await client.from("orders").select()
+            .eq("id", value: id).single().execute().value
+    }
+
     /// Le righe di un ordine, ordinate per portata e istante di creazione.
     /// - Parameter orderId: L'ordine di cui leggere le righe.
     /// - Returns: Le ``OrderLine`` dell'ordine.

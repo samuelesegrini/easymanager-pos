@@ -28,6 +28,76 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
     /// L'importo nullo, elemento neutro di somme e sottrazioni.
     public static let zero = Money(cents: 0)
 
+    /// Il massimo importo digitabile a mano, in centesimi: 1.000,00 € per unità.
+    ///
+    /// Non è una regola commerciale, è una difesa: `order_lines.price_override_cents`
+    /// è un `int4`, e un importo enorme partirebbe verso il server per farsi
+    /// rifiutare con un `22003` quando ormai la comanda è in sospeso.
+    public static let maxTypedCents = 100_000
+
+    /// Legge un importo in euro digitato a mano e lo porta in centesimi interi.
+    ///
+    /// Delega la lettura a `NumberFormatter`, che conosce i separatori della
+    /// lingua: in italiano `"1.234,56"` è milleduecentotrentaquattro e cinquantasei,
+    /// in inglese lo è `"1,234.56"`. Un parser scritto a mano leggerebbe il primo
+    /// come 1,23 € — mille volte meno, in silenzio.
+    ///
+    /// Rifiuta tutto ciò che non è per intero un importo: testo in coda, doppi
+    /// separatori, notazione esponenziale, negativi e qualunque cifra sopra
+    /// ``maxTypedCents``. Un parser di soldi che accetta troppo sbaglia senza
+    /// farsi sentire.
+    ///
+    /// - Parameters:
+    ///   - euroText: L'importo come l'ha digitato l'utente.
+    ///   - locale: La lingua con cui interpretare i separatori; quella di
+    ///     sistema per default.
+    /// - Returns: L'importo, o `nil` se il testo non è un importo valido.
+    public init?(euroText: String, locale: Locale = .current) {
+        let pulito = euroText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !pulito.isEmpty else { return nil }
+
+        let formatter = NumberFormatter()
+        formatter.locale = locale
+        formatter.numberStyle = .decimal
+        formatter.generatesDecimalNumbers = true
+        formatter.usesGroupingSeparator = true
+        // Senza questo il formatter «aggiusta» input storti invece di rifiutarli.
+        formatter.isLenient = false
+
+        // `NumberFormatter` da solo accetta ancora la notazione esponenziale
+        // (`1e3` diventerebbe 1000 €). Qui passano soltanto cifre e il
+        // separatore decimale della lingua: tutto il resto è un errore di
+        // battitura, e su un prezzo un errore di battitura non si indovina.
+        //
+        // Il separatore delle migliaia è escluso di proposito. Accettarlo
+        // richiederebbe `isLenient = true`, che riaprirebbe la porta a tutto
+        // ciò che questo controllo esiste per chiudere; e un prezzo di riga
+        // sopra le mille lire di migliaia non esiste. Chi lo digita si vede
+        // rifiutare il campo e lo riscrive senza punto — meglio che vederselo
+        // accettare per mille volte meno.
+        let ammessi = Set(
+            (0...9).map { Character(String($0)) }
+            + Array(formatter.decimalSeparator ?? ",")
+        )
+        guard pulito.allSatisfy({ ammessi.contains($0) }) else { return nil }
+
+        guard let numero = formatter.number(from: pulito) as? NSDecimalNumber,
+              numero != NSDecimalNumber.notANumber else { return nil }
+
+        var euro = numero.decimalValue
+        guard euro >= 0 else { return nil }
+
+        var scalato = euro * 100
+        var arrotondato = Decimal()
+        NSDecimalRound(&arrotondato, &scalato, 0, .plain)
+        // `intValue` su un Decimal fuori scala restituisce spazzatura invece di
+        // troncare: il confronto va fatto prima, da Decimal a Decimal.
+        guard arrotondato <= Decimal(Self.maxTypedCents) else { return nil }
+
+        euro = arrotondato
+        self.init(cents: NSDecimalNumber(decimal: arrotondato).intValue)
+    }
+
     /// L'importo formattato per la sala e la stampa, con la virgola decimale.
     ///
     /// - Returns: L'importo come `"12,50"`, con sempre due cifre decimali.

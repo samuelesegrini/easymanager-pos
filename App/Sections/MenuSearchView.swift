@@ -37,7 +37,7 @@ struct MenuSearchView: View {
                         .monospacedDigit()
                 }
                 if !item.allergens.isEmpty {
-                    Text(item.allergens.joined(separator: ", "))
+                    Text(item.allergens.map(\.label).joined(separator: ", "))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

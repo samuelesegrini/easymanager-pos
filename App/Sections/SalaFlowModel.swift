@@ -124,9 +124,13 @@ final class SalaFlowModel {
     /// - Parameters:
     ///   - draft: La bozza da inviare.
     ///   - table: Il tavolo servito.
+    ///   - covers: Le persone sedute. Va chiesto, non dedotto dai posti del
+    ///     tavolo: da quando c'è il coperto è denaro, e due persone a un tavolo
+    ///     da sei pagherebbero sei coperti. `open_order` lo congela al primo
+    ///     invio, quindi sui successivi vale quello già registrato sull'ordine.
     /// - Returns: `true` se l'invio è stato tentato e la comanda risulta salvata.
     @discardableResult
-    func send(draft: OrderDraft, table: TableStatus) async -> Bool {
+    func send(draft: OrderDraft, table: TableStatus, covers: Int) async -> Bool {
         guard !sending, !draft.isEmpty else { return false }
         sending = true
         lastError = nil
@@ -141,7 +145,7 @@ final class SalaFlowModel {
                 draft: draft,
                 tableId: table.tableId,
                 tableName: table.name,
-                covers: table.covers ?? table.seats,
+                covers: table.covers ?? max(1, covers),
                 waiterId: staff.id,
                 waiterName: staff.name,
                 time: Self.hhmm(dependencies.now(), timeZone: dependencies.timeZone())
@@ -162,6 +166,13 @@ final class SalaFlowModel {
             return true
         } catch let error as OrderSubmissionError where error == .inProgress {
             lastError = "Invio già in corso: attendi."
+            return false
+        } catch where OrderSubmissionService.isDefinitiveRejection(error) {
+            // Il server ha rifiutato prima di scrivere: non c'è niente di
+            // salvato e reinviare darebbe lo stesso no. Consigliarlo, come si
+            // faceva prima, mandava il cameriere a sbattere all'infinito.
+            lastError = "Comanda rifiutata: \(error.localizedDescription). "
+                + "Correggi la riga e reinvia — non è stato salvato niente."
             return false
         } catch {
             // Una richiesta fallita non dice se il server ha salvato o no: dirlo

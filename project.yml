@@ -75,9 +75,18 @@ targets:
       properties:
         UILaunchScreen: {}
         NSCameraUsageDescription: La fotocamera serve a leggere i codici a barre dei prodotti in magazzino.
+        NSLocalNetworkUsageDescription: L'app parla in rete locale con le stampanti di comanda, il registratore di cassa e il POS del locale.
+        NSBonjourServices:
+          - _printer._tcp
+          - _ipp._tcp
+          - _pdl-datastream._tcp
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         CFBundleURLTypes:
           - CFBundleURLName: com.easymanager.app
             CFBundleURLSchemes: [easymanager]
+        EMSupabaseURL: $(EM_SUPABASE_URL)
+        EMSupabaseAnonKey: $(EM_SUPABASE_ANON_KEY)
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -85,6 +94,11 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.easymanager.app
         CODE_SIGN_ENTITLEMENTS: App/Resources/EasyManager.entitlements
+        # Default di sviluppo locale: la build di produzione sovrascrive questi
+        # due valori da riga di comando (xcodebuild EM_SUPABASE_URL=...) o con
+        # un .xcconfig non versionato. Non committare la chiave di produzione.
+        EM_SUPABASE_URL: http://127.0.0.1:54321
+        EM_SUPABASE_ANON_KEY: ""
   EasyManagerTests:
     type: bundle.unit-test
     platform: iOS
