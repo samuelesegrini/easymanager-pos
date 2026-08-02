@@ -13,7 +13,7 @@ import EMHardwareKit
 @MainActor
 @Observable
 public final class CheckoutModel {
-    public private(set) var bill = Bill(lines: [])
+    public private(set) var bill = Bill(lines: [], covers: 0, coverChargeCents: 0)
     public private(set) var payments: [Payment] = []
     public private(set) var lastError: String?
 
@@ -45,10 +45,21 @@ public final class CheckoutModel {
     /// Quanto resta da incassare.
     public var outstanding: Money { EMCheckout.outstanding(total: bill.total, payments: payments) }
 
-    /// Carica righe, pagamenti e regole punti dell'ordine.
+    /// Carica ordine, righe, pagamenti e regole punti.
+    ///
+    /// L'ordine si legge **insieme** alle righe perché è lui a portare coperti e
+    /// tariffa congelata: il dovuto che il server pretende in `record_payment`
+    /// sono le righe più il coperto, e un conto costruito sulle sole righe
+    /// resterebbe corto: la cassa crederebbe di essere a saldo, batterebbe uno
+    /// scontrino senza coperto e l'ordine non si chiuderebbe, lasciando il tavolo
+    /// occupato per sempre (indice `orders_one_open_per_table`).
     public func load() async {
         do {
-            bill = Bill(lines: try await orders.lines(orderId: orderId))
+            async let ordine = orders.order(id: orderId)
+            async let righe = orders.lines(orderId: orderId)
+            let letto = try await ordine
+            bill = Bill(lines: try await righe,
+                        covers: letto.covers, coverChargeCents: letto.coverChargeCents)
             payments = try await checkout.payments(orderId: orderId)
             loyaltySettings = (try? await loyalty.settings()) ?? .standard
         } catch { lastError = String(describing: error) }

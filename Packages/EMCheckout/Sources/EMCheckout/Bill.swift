@@ -22,7 +22,19 @@ public struct Bill: Sendable, Equatable {
     /// aperti. `0` per asporto, delivery e sale senza coperto.
     public let coverChargeCents: Int
 
-    public init(lines: [OrderLine], covers: Int = 0, coverChargeCents: Int = 0) {
+    /// Costruisce il conto.
+    ///
+    /// `covers` e `coverChargeCents` **non hanno un default**, di proposito: con
+    /// lo zero implicito un chiamante che non li passava compilava in silenzio e
+    /// mostrava un conto corto del coperto (è successo: `CheckoutModel` costruiva
+    /// `Bill(lines:)` e basta). Su denaro l'omissione dev'essere un errore di
+    /// compilazione, non un valore plausibile.
+    /// - Parameters:
+    ///   - lines: Le righe d'ordine da mostrare.
+    ///   - covers: I coperti dell'ordine.
+    ///   - coverChargeCents: La tariffa congelata sull'ordine, in centesimi; `0`
+    ///     per asporto, delivery e sale senza coperto.
+    public init(lines: [OrderLine], covers: Int, coverChargeCents: Int) {
         self.lines = lines.map {
             BillItem(id: $0.id, name: $0.itemName, quantity: $0.quantity,
                      unitPrice: Money(cents: $0.unitPriceCents), vatRate: $0.vatRate)
