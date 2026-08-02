@@ -243,24 +243,11 @@ public struct OrderTakingView: View {
                 draft.setPriceOverride(edit.id, cents: nil)
                 return
             }
-            guard let cents = Self.centesimi(da: testo) else { return }
-            draft.setPriceOverride(edit.id, cents: cents)
+            guard let importo = Money(euroText: testo) else { return }
+            draft.setPriceOverride(edit.id, cents: importo.cents)
         case .nome:
             draft.setNameOverride(edit.id, name: testo)
         }
-    }
-
-    /// Legge un importo in euro digitato a mano e lo porta in centesimi interi.
-    ///
-    /// Accetta sia la virgola sia il punto: in servizio nessuno guarda quale
-    /// tasto sta premendo. Ritorna `nil` se il testo non è un importo, così il
-    /// chiamante può lasciare la riga com'era.
-    static func centesimi(da testo: String) -> Int? {
-        let normalizzato = testo.replacingOccurrences(of: ",", with: ".")
-        guard let euro = Decimal(string: normalizzato), euro >= 0 else { return nil }
-        let cents = (euro * 100) as NSDecimalNumber
-        let arrotondato = cents.rounding(accordingToBehavior: nil).intValue
-        return arrotondato
     }
 
     private var summaryContent: some View {
