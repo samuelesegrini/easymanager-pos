@@ -218,12 +218,12 @@ public struct OrderTakingView: View {
                             }
                         }
                         .frame(maxWidth: .infinity, minHeight: 90)
-                        .background(Color.secondary.opacity(item.soldOut ? 0.05 : 0.12))
+                        .background(Color.secondary.opacity(item.isSoldOut ? 0.05 : 0.12))
                         .clipShape(RoundedRectangle(cornerRadius: EMTheme.cornerRadius))
                     }
                     .buttonStyle(.plain)
-                    .disabled(item.soldOut || isSending)
-                    .opacity(item.soldOut ? 0.4 : 1)
+                    .disabled(item.isSoldOut || isSending)
+                    .opacity(item.isSoldOut ? 0.4 : 1)
                 }
             }
             .padding()

@@ -64,6 +64,9 @@ struct CopertoSaleView: View {
             try await MenuRepository(client: client)
                 .setCoverCharge(roomId: room.id, cents: cents)
             errore = nil
+            // Si rilegge dal server invece di fidarsi: così a schermo c'è quello
+            // che è stato salvato davvero, non quello che si è digitato.
+            await load()
         } catch {
             // La policy consente l'update del coperto, ma un trigger fail-closed
             // blocca qualunque altra colonna: se l'errore arriva qui, è meglio
@@ -82,15 +85,30 @@ private struct RigaCoperto: View {
 
     var body: some View {
         LabeledContent(room.name) {
-            // L'utente digita euro, il modello conserva centesimi interi.
-            TextField(String(localized: "Coperto", bundle: .main),
-                      value: $euro, format: .currency(code: "EUR"))
-                .multilineTextAlignment(.trailing)
-                .labelsHidden()
-                #if os(iOS)
-                .keyboardType(.decimalPad)
-                #endif
-                .onSubmit { Task { await onCommit(Self.centesimi(daEuro: euro)) } }
+            HStack {
+                // L'utente digita euro, il modello conserva centesimi interi.
+                TextField(String(localized: "Coperto", bundle: .main),
+                          value: $euro, format: .currency(code: "EUR"))
+                    .multilineTextAlignment(.trailing)
+                    .labelsHidden()
+                    #if os(iOS)
+                    .keyboardType(.decimalPad)
+                    #endif
+
+                // Il tastierino decimale di iOS non ha il tasto Invio, quindi
+                // `onSubmit` non si attiverebbe mai: senza questo bottone il
+                // valore digitato non partirebbe e la schermata sembrerebbe
+                // funzionare senza salvare niente.
+                Button {
+                    Task { await onCommit(Self.centesimi(daEuro: euro)) }
+                } label: {
+                    Label(String(localized: "Salva", bundle: .main),
+                          systemImage: "checkmark.circle.fill")
+                        .labelStyle(.iconOnly)
+                }
+                .buttonStyle(.plain)
+                .disabled(Self.centesimi(daEuro: euro) == room.coverChargeCents)
+            }
         }
         .onAppear { euro = Decimal(room.coverChargeCents) / 100 }
     }

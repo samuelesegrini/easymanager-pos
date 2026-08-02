@@ -37,10 +37,37 @@ public enum SupabaseConfig {
     /// Xcode esistono solo quando è Xcode a lanciare l'app — quindi
     /// l'endpoint arriva dall'Info.plist, compilato nel binario. Vedi
     /// `endpoint(environment:bundleValues:)`.
+    /// `true` se questo endpoint punta alla macchina locale.
+    ///
+    /// In sviluppo è la normalità; in una build di produzione è un errore di
+    /// configurazione, e va detto forte invece di far partire una postazione
+    /// che non troverà mai niente.
+    static func isLocal(_ url: URL) -> Bool {
+        guard let host = url.host() else { return false }
+        return ["127.0.0.1", "localhost", "::1"].contains(host)
+    }
+
     public static func makeClient() -> SupabaseClient {
         let env = ProcessInfo.processInfo.environment
         let bundle = Bundle.main.infoDictionary?.compactMapValues { $0 as? String } ?? [:]
         let (url, key) = endpoint(environment: env, bundleValues: bundle)
+
+        // Le build settings mettono un `http://127.0.0.1:54321` di comodo per lo
+        // sviluppo: è un valore plausibile, quindi la guardia sul placeholder
+        // non lo intercetta. Senza questo controllo una build TestFlight senza
+        // override partirebbe puntando alla macchina di chi l'ha compilata — che
+        // è esattamente il difetto per cui l'endpoint è stato spostato nel
+        // bundle. Meglio non partire, con scritto perché.
+        #if !DEBUG
+        precondition(
+            !isLocal(url),
+            """
+            Supabase non configurato per la produzione: l'endpoint è \(url.absoluteString).
+            Compila con EM_SUPABASE_URL e EM_SUPABASE_ANON_KEY dei valori veri
+            (xcodebuild EM_SUPABASE_URL=… EM_SUPABASE_ANON_KEY=…, o un .xcconfig).
+            """
+        )
+        #endif
         // Sul dispositivo la sessione va nel Keychain. Nei test di integrazione no:
         // in ambiente CLI sandboxed SecItemCopyMatching si blocca a intermittenza
         // (visto con uno stack sample: l'heartbeat di Realtime rilegge la sessione,

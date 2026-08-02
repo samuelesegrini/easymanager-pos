@@ -47,7 +47,7 @@ enum MenuSearch {
         let nameById = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0.name) })
         let exclude = Set(c.excludeAllergens.map { $0.lowercased() })
         return items.filter { item in
-            guard !item.soldOut else { return false }
+            guard !item.isSoldOut else { return false }
             if !c.category.isEmpty {
                 let name = nameById[item.categoryId] ?? ""
                 guard name.localizedCaseInsensitiveContains(c.category) else { return false }
@@ -70,7 +70,7 @@ enum MenuSearch {
         }
         // Fallback senza modello: nome che contiene la query.
         let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return items.filter { !$0.soldOut } }
-        return items.filter { !$0.soldOut && $0.name.localizedCaseInsensitiveContains(q) }
+        guard !q.isEmpty else { return items.filter { !$0.isSoldOut } }
+        return items.filter { !$0.isSoldOut && $0.name.localizedCaseInsensitiveContains(q) }
     }
 }
