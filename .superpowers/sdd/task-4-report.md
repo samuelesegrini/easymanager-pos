@@ -148,3 +148,90 @@ xcodebuild ... test
 git worktree add <scratch>/baseline-check d16a323 && xcodegen generate && xcodebuild ... test
 git worktree remove <scratch>/baseline-check --force
 ```
+
+## Follow-up — correzione dei 2 rilievi Important della review
+
+Stato: **DONE**
+
+Commit: `73b67da fix(core): fixture IVA in percentuale, ordine categorie riprovato davvero`
+(sopra a `46aac04`, in cima al branch `piano-9-autonomia-locale`; nessun nuovo branch).
+
+### 1. `vatRate: 0.10` nelle fixture
+
+Corretto a `10.0` in `Packages/EMCore/Tests/EMCoreTests/Fixtures.swift:14` (in `MenuItem.sample`),
+`Fixtures.swift:24` (in `MenuItemDraft.sample`) e `MenuWriteTests.swift:16` (nella draft del test
+`roundTrip`), coerente con `menu_items.vat_rate numeric(4,2)` (percentuale, es. `10.00`) e con
+`fiscalDepartment(forVat:)` in `FiscalMapping.swift` che confronta contro `10.00`/`22.00`.
+
+`roundTrip` non si limitava già prima a fidarsi dell'eco della `save()`: ora rilegge esplicitamente
+il piatto appena creato con `repo.items().first { $0.id == creato.id }` e verifica
+`riletto.vatRate == 10.0`, oltre a `creato.vatRate == 10.0` e `modificato.vatRate == 10.0` dopo
+l'update. Prova che il valore scritto sul DB vero (non solo quello restituito dalla stessa chiamata
+di `insert`) è davvero `10.00` e non `0.10`.
+
+### 2. `loadsSeededMenu` — ordinamento perso col passaggio a `Set`
+
+Ripristinata la copertura di `.order("sort")` senza tornare a un'uguaglianza fragile sull'elenco
+intero (che le fixture parallele di `MenuWriteTests` continuano a rendere instabile). Due parti:
+
+- Si filtrano da `cats` solo le categorie di seed per nome (`Antipasti`, `Pizze`, `Bar`, che nessun
+  altro test crea/cancella) e si verifica `seedCats.map(\.name) == ["Antipasti", "Pizze", "Bar"]`.
+- **Questo da solo non bastava**: l'ho provato togliendo `.order("sort")` da
+  `MenuRepository.categories()` e il solo controllo sulle 3 categorie di seed continuava a passare,
+  perché erano già state inserite dal seed in ordine fisico crescente di sort — uno scan sequenziale
+  senza `ORDER BY` le restituiva comunque "in ordine" per coincidenza di storage, non per merito del
+  codice. Aggiunta quindi una prova che disaccoppia ordine fisico da ordine logico: il test crea (con
+  un client admin dedicato, perché la scrittura su `menu_categories` è RLS-ristretta a
+  `station_role() = 'admin'`) due categorie con sort **decrescente rispetto all'ordine di
+  inserimento** (`altaId` sort `1_000_001` inserita per prima, `bassaId` sort `1_000_000` inserita
+  dopo), poi verifica che nell'elenco restituito l'indice di `bassaId` preceda quello di `altaId`.
+  Senza `.order("sort")` uno scan fisico le restituisce nell'ordine di inserimento (alta poi bassa),
+  quindi l'assert cade esattamente quando manca l'`order by`. Le due categorie vengono cancellate a
+  fine test (in un blocco `do/catch` che ripulisce anche se l'assert fallisce, prima di rilanciare
+  l'errore).
+
+Prova diretta, come richiesto — rimosso temporaneamente `.order("sort")` da
+`Packages/EMCore/Sources/EMCore/MenuRepository.swift` (`categories()`) e rilanciato
+`EM_IT=1 swift test --filter RepositoryIntegrationTests`:
+
+```
+􀢄  Test loadsSeededMenu() recorded an issue at RepositoryIntegrationTests.swift:49:13: Expectation failed: indiceBassa < indiceAlta
+􀄵  categories() deve rispettare .order("sort")
+􀄵  indiceBassa < indiceAlta → false
+􀄵    indiceBassa → 4
+􀄵    indiceAlta → 3
+􀢄  Test loadsSeededMenu() failed after 0.259 seconds with 1 issue.
+􀢄  Suite RepositoryIntegrationTests failed after 0.259 seconds with 1 issue.
+```
+
+`.order("sort")` ripristinato subito dopo (nessuna modifica netta a `MenuRepository.swift` nel
+commit finale — `git diff --stat` del commit tocca solo i 3 file di test).
+
+Verificato che il test si pulisce da solo anche nella corsa che fallisce (query REST diretta su
+`menu_categories?name=like.ZZZ*` → `[]`, nessuna riga `ZZZ ordine prova …` residua).
+
+### Verifica finale (output reale)
+
+```
+$ cd Packages/EMCore && swift test
+[...]
+Test run with 47 tests in 11 suites passed after 0.006 seconds.
+
+$ EM_IT=1 swift test
+[...]
+Test run with 47 tests in 11 suites passed after 0.805 seconds.
+```
+
+Nessun flake di `RealtimeIntegrationTests.receivesMenuItemUpdate` in questa corsa.
+
+### Dubbi
+
+- La prova dell'ordinamento usa un client admin dedicato (`signInAdmin`, stesso helper di
+  `MenuWriteTests`) per inserire/cancellare due categorie con sort molto alto (`1_000_000` /
+  `1_000_001`): scelto per non interferire con `repo.categories().first!` usato altrove (es.
+  `MenuWriteTests.roundTrip`), che continua a prendere una categoria di seed a sort basso. Nessun
+  altro test legge `categories()` aspettandosi un elenco esatto, quindi l'iniezione temporanea non
+  dovrebbe rompere nulla in parallelo — ma è comunque scrittura reale sul DB condiviso per la durata
+  di un `await`, segnalo per trasparenza.
+- Non ho toccato `MenuRepository.swift` nel commit finale (l'ho modificato solo temporaneamente per
+  la prova RED, poi ripristinato) né altri file oltre ai 3 elencati sopra.
