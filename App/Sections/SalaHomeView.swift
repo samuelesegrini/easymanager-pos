@@ -55,7 +55,8 @@ struct SalaHomeView: View {
                 categories: flow.categories,
                 items: flow.items,
                 draft: draft,
-                isSending: flow.sending
+                isSending: flow.sending,
+                canSetPrice: flow.staff.permissions.contains("prezzo_libero")
             ) {
                 Task {
                     let saved = await flow.send(draft: draft, table: table)

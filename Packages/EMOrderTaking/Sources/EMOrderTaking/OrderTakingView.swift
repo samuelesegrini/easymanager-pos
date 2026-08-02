@@ -60,6 +60,13 @@ public struct OrderTakingView: View {
     let items: [MenuItem]
     let draft: OrderDraft
     let isSending: Bool
+    /// `true` se chi sta prendendo la comanda ha il permesso `prezzo_libero`.
+    ///
+    /// Il server resta l'autorità e rifiuta comunque chi non ce l'ha: qui si
+    /// evita solo di far compiere un gesto che tornerebbe indietro con un
+    /// rifiuto. Chiuso di default, così una postazione non aggiornata nasconde
+    /// la voce invece di offrirla.
+    let canSetPrice: Bool
     let onSend: () -> Void
 
     @State private var selectedCategoryID: UUID?
@@ -89,10 +96,12 @@ public struct OrderTakingView: View {
     ///   - items: I piatti del menù.
     ///   - draft: La bozza da comporre.
     ///   - isSending: `true` mentre un invio è in corso, per bloccare l'interazione.
+    ///   - canSetPrice: `true` se chi serve ha il permesso `prezzo_libero`.
     ///   - onSend: Chiamata quando il cameriere conferma l'invio.
     public init(tableId: UUID, tableName: String,
                 categories: [MenuCategory], items: [MenuItem],
                 draft: OrderDraft, isSending: Bool,
+                canSetPrice: Bool = false,
                 onSend: @escaping () -> Void) {
         self.tableId = tableId
         self.tableName = tableName
@@ -100,8 +109,13 @@ public struct OrderTakingView: View {
         self.items = items
         self.draft = draft
         self.isSending = isSending
+        self.canSetPrice = canSetPrice
         self.onSend = onSend
     }
+
+    /// Il tetto di unità per riga, uguale per il bottone `+` e per il campo di
+    /// testo: due limiti diversi sullo stesso valore confondono e basta.
+    static let maxQuantitaPerRiga = 99
 
     private var pendingQuantity: Int {
         draft.pendingSubmissionQuantity(for: tableId)
@@ -235,7 +249,9 @@ public struct OrderTakingView: View {
         let testo = editText.trimmingCharacters(in: .whitespacesAndNewlines)
         switch edit.kind {
         case .quantita:
-            guard let q = Int(testo) else { return }
+            // Stesso tetto del bottone `+`, e niente zero o negativi: per
+            // togliere una riga c'è lo swipe, che almeno si vede.
+            guard let q = Int(testo), q > 0, q <= Self.maxQuantitaPerRiga else { return }
             draft.changeQuantity(edit.id, to: q)
         case .prezzo:
             // Vuoto significa «torna a listino», non «regalalo».
@@ -258,16 +274,24 @@ public struct OrderTakingView: View {
                         HStack {
                             Button { draft.changeQuantity(line.id, to: line.quantity - 1) } label: {
                                 Image(systemName: "minus.circle")
+                                    .frame(minWidth: EMTheme.tapTargetMinHeight,
+                                           minHeight: EMTheme.tapTargetMinHeight)
+                                    .contentShape(.rect)
                             }
+                            .buttonStyle(.plain)
                             .disabled(!OrderTakingViewState.allowsDraftInteraction(
                                 isSending: isSending
                             ))
                             Text("\(line.quantity) × \(line.effectiveName)")
                             Button { draft.changeQuantity(line.id, to: line.quantity + 1) } label: {
                                 Image(systemName: "plus.circle")
+                                    .frame(minWidth: EMTheme.tapTargetMinHeight,
+                                           minHeight: EMTheme.tapTargetMinHeight)
+                                    .contentShape(.rect)
                             }
+                            .buttonStyle(.plain)
                             .disabled(
-                                line.quantity >= 99
+                                line.quantity >= Self.maxQuantitaPerRiga
                                     || !OrderTakingViewState.allowsDraftInteraction(
                                         isSending: isSending
                                     )
@@ -305,10 +329,12 @@ public struct OrderTakingView: View {
                                 editText = "\(line.quantity)"
                                 editing = LineEdit(id: line.id, kind: .quantita)
                             } label: { Label(String(localized: "Quantità…", bundle: .module), systemImage: "number") }
-                            Button {
-                                editText = ""
-                                editing = LineEdit(id: line.id, kind: .prezzo)
-                            } label: { Label(String(localized: "Prezzo…", bundle: .module), systemImage: "eurosign") }
+                            if canSetPrice {
+                                Button {
+                                    editText = ""
+                                    editing = LineEdit(id: line.id, kind: .prezzo)
+                                } label: { Label(String(localized: "Prezzo…", bundle: .module), systemImage: "eurosign") }
+                            }
                             Button {
                                 editText = line.effectiveName
                                 editing = LineEdit(id: line.id, kind: .nome)
