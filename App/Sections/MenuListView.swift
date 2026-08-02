@@ -59,6 +59,15 @@ struct MenuListView: View {
         // nascondere gli item. Adatta all'admin che sfoglia il listino; nelle
         // postazioni a flusso fisso (cassa, sala) si preferisce la toolbar fissa.
         .toolbar(id: "menu-actions") {
+            ToolbarItem(id: "coperto", placement: .secondaryAction) {
+                // Il coperto è un prezzo, e si tocca da dove si toccano i prezzi.
+                NavigationLink {
+                    CopertoSaleView(client: client)
+                } label: {
+                    Label(String(localized: "Coperto", bundle: .main),
+                          systemImage: "person.2.badge.gearshape")
+                }
+            }
             ToolbarItem(id: "new", placement: .primaryAction) {
                 // Senza categorie non c'è dove metterlo: prima si crea la categoria.
                 NavigationLink {
