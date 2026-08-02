@@ -99,7 +99,7 @@ struct MenuListView: View {
         HStack {
             Text(item.name)
             if item.isSoldOut {
-                Text("esaurito")
+                Text("Esaurito oggi")
                     .font(.caption2).foregroundStyle(.red)
             }
             Spacer()

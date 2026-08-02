@@ -395,6 +395,40 @@
         }
       }
     },
+    "Annulla": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulla"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Apri": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        }
+      }
+    },
     "Attendere…": {
       "extractionState": "stale",
       "localizations": {
@@ -583,6 +617,57 @@
         }
       }
     },
+    "Coperti": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coperti"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Covers"
+          }
+        }
+      }
+    },
+    "Coperto": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coperto"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cover charge"
+          }
+        }
+      }
+    },
+    "Coperto per sala": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coperto per sala"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cover charge by room"
+          }
+        }
+      }
+    },
     "Cosa cerchi": {
       "extractionState": "stale",
       "localizations": {
@@ -734,6 +819,23 @@
         }
       }
     },
+    "Esaurito oggi": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esaurito oggi"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sold out today"
+          }
+        }
+      }
+    },
     "Esito incerto: reinvia dallo stesso tavolo, non crea doppioni.": {
       "comment": "L'invio potrebbe essere arrivato: il reinvio è idempotente.",
       "extractionState": "stale",
@@ -837,6 +939,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "VAT"
+          }
+        }
+      }
+    },
+    "Il coperto si addebita a persona: i posti del tavolo sono solo una proposta.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il coperto si addebita a persona: i posti del tavolo sono solo una proposta."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The cover charge is per person: the table's seats are only a suggestion."
           }
         }
       }
@@ -1052,6 +1171,23 @@
         }
       }
     },
+    "Nessuna sala configurata": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna sala configurata"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No room configured"
+          }
+        }
+      }
+    },
     "Nome": {
       "localizations": {
         "en": {
@@ -1196,6 +1332,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "When the portals start sending orders or bookings, you'll see them here."
+          }
+        }
+      }
+    },
+    "Quanti coperti?": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanti coperti?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How many covers?"
           }
         }
       }
@@ -1359,6 +1512,23 @@
         }
       }
     },
+    "Si applica ai tavoli aperti da ora in poi: i conti già aperti tengono la tariffa con cui sono nati.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si applica ai tavoli aperti da ora in poi: i conti già aperti tengono la tariffa con cui sono nati."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to tables opened from now on: bills already open keep the rate they were born with."
+          }
+        }
+      }
+    },
     "Solo esauriti": {
       "localizations": {
         "en": {
@@ -1463,17 +1633,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check status"
-          }
-        }
-      }
-    },
-    "esaurito": {
-      "comment": "Etichetta accanto a un piatto non disponibile.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sold out"
           }
         }
       }
