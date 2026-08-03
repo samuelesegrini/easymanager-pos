@@ -164,12 +164,14 @@ begin
   perform set_config('em14.room', v_room::text, true);
   perform set_config('em14.table', v_table::text, true);
 end \$\$;
-set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+-- Dal 00017 il coperto lo imposta solo l'admin: e' l'unico ruolo che ha una
+-- schermata per farlo. Prima la policy era aperta anche a sala e cassa.
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"admin\"}}';
 set local role authenticated;
 do \$\$
 begin
   update rooms set cover_charge_cents = 250 where id = current_setting('em14.room')::uuid;
-  if not found then raise exception 'la sala non ha potuto impostare il coperto'; end if;
+  if not found then raise exception 'l''admin non ha potuto impostare il coperto'; end if;
   perform set_config('em14.order', open_order(current_setting('em14.table')::uuid, 2,
     (select id from staff where name = 'Mario'))::text, true);
 end \$\$;
@@ -187,7 +189,7 @@ begin
   perform set_config('em14.room', v_room::text, true);
   perform set_config('em14.table', v_table::text, true);
 end \$\$;
-set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"admin\"}}';
 set local role authenticated;
 do \$\$
 begin
@@ -198,7 +200,10 @@ begin
 end \$\$;
 select cover_charge_cents from orders where id = current_setting('em14.order')::uuid;
 rollback;"
-assert_sql_fails_with 42501 "la sala tocca il coperto, non il nome della sala" "
+# Dal 00017 la sala non tocca `rooms` per niente: la policy non la include, e
+# una UPDATE filtrata da RLS non solleva, semplicemente non trova righe. Si
+# asserisce quindi sul fatto, non su un codice d'errore.
+assert 0 "la sala non cambia il nome di una sala" "
 begin;
 do \$\$
 declare v_room uuid;
@@ -208,11 +213,15 @@ begin
 end \$\$;
 set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
 set local role authenticated;
-update rooms set name = 'Rinominata' where id = current_setting('em14.room')::uuid;
+with tocca as (
+  update rooms set name = 'Rinominata'
+   where id = current_setting('em14.room')::uuid returning 1)
+select count(*) from tocca;
 rollback;"
+
 # Il guardiano e' fail-closed: non elenca le colonne vietate (sarebbe una
 # blacklist, e la prima colonna aggiunta a `rooms` domani nascerebbe scrivibile
-# dalla sala), consente solo il caso in cui nient'altro che il coperto e'
+# dall'admin), consente solo il caso in cui nient'altro che il coperto e'
 # cambiato. Si simula la migrazione futura dentro la transazione.
 assert_sql_fails_with 42501 "una colonna futura di rooms nasce protetta" "
 begin;
@@ -223,6 +232,11 @@ begin
   insert into rooms (name) values ('Prova colonna futura') returning id into v_room;
   perform set_config('em14.room', v_room::text, true);
 end \$\$;
+-- Il guardiano sorveglia i ruoli NON admin, che dal 00017 non hanno piu' la
+-- policy: la si riapre qui dentro per provare che, se un domani la si
+-- riallargasse, il trigger resta la seconda linea di difesa.
+create policy prova_sala_rooms on rooms for update to authenticated
+  using (station_role() = 'sala') with check (station_role() = 'sala');
 set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
 set local role authenticated;
 update rooms set colonna_futura = 'x' where id = current_setting('em14.room')::uuid;
@@ -355,6 +369,55 @@ end
 reset role;
 update order_lines set price_override_cents = 100
   where id = current_setting('em14.line')::uuid;
+rollback;"
+
+# --- Rifiniture 00017 -------------------------------------------------------
+assert_sql_fails_with 23514 "un nome concordato lunghissimo non arriva alla stampante fiscale" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+set local role authenticated;
+do \$\$
+declare v_staff uuid;
+begin
+  select id into v_staff from staff where name = 'Titolare';
+  perform submit_order(gen_random_uuid(), (select id from tables limit 1), 2, v_staff,
+    jsonb_build_array(jsonb_build_object(
+      'menu_item_id', (select id from menu_items where name = 'Margherita'),
+      'quantity', 1, 'name_override', repeat('x', 61))));
+end
+\$\$;
+rollback;"
+
+assert_sql_succeeds "un nome concordato di lunghezza normale passa" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+set local role authenticated;
+do \$\$
+declare v_staff uuid;
+begin
+  select id into v_staff from staff where name = 'Titolare';
+  perform submit_order(gen_random_uuid(), (select id from tables limit 1), 2, v_staff,
+    jsonb_build_array(jsonb_build_object(
+      'menu_item_id', (select id from menu_items where name = 'Margherita'),
+      'quantity', 1, 'name_override', 'Margherita ben cotta')));
+end
+\$\$;
+rollback;"
+
+# RLS filtra le UPDATE invece di sollevare: si asserisce sulle righe toccate.
+assert 0 "la cassa non cambia il coperto: dal 00017 e' solo dell'admin" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+with tocca as (update rooms set cover_charge_cents = 300 returning 1)
+select count(*) from tocca;
+rollback;"
+
+assert_sql_succeeds "l'admin il coperto lo cambia" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"admin\"}}';
+set local role authenticated;
+update rooms set cover_charge_cents = 300;
 rollback;"
 
 echo "MENU EDITOR DB OK"
