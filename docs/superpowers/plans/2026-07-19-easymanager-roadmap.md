@@ -26,7 +26,7 @@ di iPratico, §1.1-1.9).
 | # | Piano | Consegna verificabile | Origine |
 |---|-------|----------------------|---------|
 | 9 | **Autonomia del locale** (`2026-07-31-easymanager-plan-9-autonomia-locale.md`) | Info.plist con rete locale (la stampa LAN funziona su dispositivo) + endpoint Supabase compilato nel bundle (TestFlight non punta a localhost) + editor menù completo (prezzi, varianti, allergeni tipizzati, esaurito di giornata) + override di riga con permesso + coperto per sala | confronto §2.1-2.2 e §D; ricerca §1.5-1.6 |
-| 10 | Cassa commerciale | Conto sospeso con addebito al cliente + listini multipli (pranzo/cena/delivery) + registro documenti fiscali con esito Agenzia delle Entrate + reso merce + scontrino parcheggiato | ricerca §1.1, §1.2, §1.4, §1.7 |
+| 10 | **Cassa commerciale** (`2026-08-03-easymanager-plan-10-cassa-commerciale.md`) | Conto sospeso con addebito al cliente + listini multipli (pranzo/cena/delivery) + registro documenti fiscali con esito Agenzia delle Entrate + reso merce + scontrino parcheggiato + buoni pasto + menù composti | ricerca §1.1, §1.2, §1.3, §1.4, §1.7 |
 | 11 | Fondamenta UI | `EMStatus` (vocabolario unico degli stati, stesso colore e stessa icona in mappa/KDS/conti/agenda) + token colore e tipografia con varianti chiaro/scuro/alto contrasto + tap target ≥ 56pt ovunque + feedback aptico sulle azioni irreversibili + VoiceOver sulle schermate operative | confronto §E |
 
 **Dipendenze:** 10 e 11 sono indipendenti tra loro; entrambi assumono fatto il 9
@@ -34,9 +34,17 @@ di iPratico, §1.1-1.9).
 l'11 perché tocca le view che il 9 aggiunge). Si scrivono in dettaglio quando il
 precedente è eseguito.
 
-**Tre domande aperte al titolare, da porre prima del Piano 10:** il locale fa
-formule/menù composti? Usa buoni pasto? Emette fatture a PA (scissione dei
-pagamenti)? Ogni "sì" aggiunge un task al Piano 10; ogni "no" lo toglie dallo
-scope per sempre.
+**Le tre domande al titolare, risposte il 2026-08-03** (erano da porre prima del
+Piano 10; ogni "sì" ha aggiunto un task, il "no" ha tolto quel lavoro dallo scope
+per sempre):
+
+1. **Menù composti — sì, tutti i tipi.** «In base al tipo di locale si può
+   scegliere, il mio applicativo deve supportare tutti i tipi di menù»: gruppi di
+   scelta con cardinalità `min`/`max` come dato, che coprono sia il menù fisso
+   sia la composizione guidata. Piano 10, Task 12-14.
+2. **Buoni pasto — sì.** Metodo di pagamento proprio, con la regola del non-resto.
+   Piano 10, Task 11.
+3. **Fattura e split payment PA — no.** Solo scontrino e reso: `fiscal_documents.kind`
+   nasce senza `'fattura'`. Fuori scope finché il titolare non cambia idea.
 
 Trasversale, in ogni piano: test per package (Swift Testing), integrazione su Supabase locale, commit frequenti (§11).
