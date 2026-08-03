@@ -35,6 +35,24 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
     /// rifiutare con un `22003` quando ormai la comanda è in sospeso.
     public static let maxTypedCents = 100_000
 
+    /// Converte un importo in euro già letto (per esempio dal `format: .currency`
+    /// di un `TextField`) in centesimi interi.
+    ///
+    /// `Decimal` e non `Double`: il denaro resta esatto fino all'arrotondamento,
+    /// che è al centesimo e a metà si allontana da zero.
+    /// - Parameter euro: L'importo in euro.
+    public init(euro: Decimal) {
+        var scalato = euro * 100
+        var arrotondato = Decimal()
+        NSDecimalRound(&arrotondato, &scalato, 0, .plain)
+        self.init(cents: NSDecimalNumber(decimal: arrotondato).intValue)
+    }
+
+    /// L'importo in euro, per riempire un campo che lavora in `Decimal`.
+    public var euro: Decimal {
+        Decimal(cents) / 100
+    }
+
     /// Legge un importo in euro digitato a mano e lo porta in centesimi interi.
     ///
     /// Delega la lettura a `NumberFormatter`, che conosce i separatori della

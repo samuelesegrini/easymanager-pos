@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMHardwareKit
 
 /// La scheda di un piatto: nome, prezzo, IVA, categoria, reparto, varianti, allergeni.
 ///
@@ -48,17 +49,6 @@ struct MenuEditorView: View {
 
     /// I centesimi interi corrispondenti a un importo digitato in euro.
     ///
-    /// `Decimal` e non `Double`: il denaro qui resta esatto fino
-    /// all'arrotondamento, che è al centesimo e a metà si allontana da zero.
-    /// - Parameter euro: L'importo come l'ha digitato l'utente.
-    /// - Returns: L'importo in centesimi, arrotondato al centesimo.
-    nonisolated static func centesimi(daEuro euro: Decimal) -> Int {
-        var scalato = euro * 100
-        var arrotondato = Decimal()
-        NSDecimalRound(&arrotondato, &scalato, 0, .plain)
-        return NSDecimalNumber(decimal: arrotondato).intValue
-    }
-
     /// L'importo in euro da mostrare per un prezzo conservato in centesimi.
     /// - Parameter centesimi: Il prezzo dal modello.
     /// - Returns: Lo stesso importo in euro, esatto.
@@ -127,7 +117,16 @@ struct MenuEditorView: View {
         .confirmationDialog("Eliminare il piatto?", isPresented: $chiedeConfermaEliminazione) {
             Button("Elimina", role: .destructive) { Task { await elimina() } }
         } message: {
-            Text("Se il piatto è già stato ordinato non si può eliminare: segnalo esaurito.")
+            // Le due cascate vanno dette: `recipe_items` ed `external_menu_map`
+            // hanno ON DELETE CASCADE, quindi con il piatto se ne vanno in
+            // silenzio la sua distinta base e la sua mappatura verso i portali
+            // di delivery. Chi cancella deve saperlo prima, non scoprirlo quando
+            // il magazzino smette di scaricare o un ordine dal portale non entra.
+            Text("""
+                Se il piatto è già stato ordinato non si può eliminare: segnalo esaurito.
+                Altrimenti se ne vanno con lui anche la sua ricetta di magazzino \
+                e la sua mappatura verso i portali di delivery.
+                """)
         }
     }
 
@@ -168,7 +167,7 @@ struct MenuEditorView: View {
                         get: { Self.euro(daCentesimi: draft.variants[i].priceDeltaCents) },
                         set: { draft.variants[i] = .init(
                             name: draft.variants[i].name,
-                            priceDeltaCents: Self.centesimi(daEuro: $0)) }),
+                            priceDeltaCents: Money(euro: $0).cents) }),
                         format: .currency(code: "EUR"))
                         .keyboardType(.numbersAndPunctuation)
                         .multilineTextAlignment(.trailing)
@@ -203,7 +202,7 @@ struct MenuEditorView: View {
 
     private var prezzoInEuro: Binding<Decimal> {
         Binding(get: { Self.euro(daCentesimi: draft.priceCents) },
-                set: { draft.priceCents = Self.centesimi(daEuro: $0) })
+                set: { draft.priceCents = Money(euro: $0).cents })
     }
 
     private func salva() async {

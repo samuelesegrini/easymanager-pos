@@ -80,7 +80,12 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
     public let name: String
     /// Il prezzo base in centesimi interi.
     public let priceCents: Int
-    /// L'aliquota IVA come frazione (per esempio `0.1` per il 10%).
+    /// L'aliquota IVA in **percentuale**: `10.0` per il 10%, non `0.10`.
+    ///
+    /// È la forma in cui la tiene il database (`menu_items.vat_rate numeric(4,2)`)
+    /// ed è quella che `EMCheckout/FiscalMapping` si aspetta per scegliere il
+    /// reparto fiscale. Scriverla come frazione fa cadere ogni piatto sul
+    /// reparto di default e sbaglia lo scontrino: è già successo due volte.
     public let vatRate: Double
     /// Il reparto di produzione (cucina, bar…), che decide la stampante di comanda.
     public let department: String
@@ -199,19 +204,19 @@ public extension MenuCategory {
 public extension MenuItem {
     static let previewList: [MenuItem] = [
         MenuItem(id: UUID(), categoryId: MenuCategory.previewAntipasti.id,
-                 name: "Bruschetta", priceCents: 600, vatRate: 0.1, department: "cucina",
+                 name: "Bruschetta", priceCents: 600, vatRate: 10, department: "cucina",
                  variants: [], allergens: [.glutine], soldOut: false, sort: 0),
         MenuItem(id: UUID(), categoryId: MenuCategory.previewAntipasti.id,
-                 name: "Tagliere misto", priceCents: 1400, vatRate: 0.1, department: "cucina",
+                 name: "Tagliere misto", priceCents: 1400, vatRate: 10, department: "cucina",
                  variants: [.init(name: "Porzione doppia", priceDeltaCents: 500)],
                  allergens: [.latte], soldOut: false, sort: 1),
         MenuItem(id: UUID(), categoryId: MenuCategory.previewPrimi.id,
-                 name: "Carbonara", priceCents: 1200, vatRate: 0.1, department: "cucina",
+                 name: "Carbonara", priceCents: 1200, vatRate: 10, department: "cucina",
                  variants: [.init(name: "Senza guanciale", priceDeltaCents: 0),
                             .init(name: "Extra pecorino", priceDeltaCents: 200)],
                  allergens: [.uova, .glutine], soldOut: false, sort: 0),
         MenuItem(id: UUID(), categoryId: MenuCategory.previewPrimi.id,
-                 name: "Gnocchi (finiti)", priceCents: 1100, vatRate: 0.1, department: "cucina",
+                 name: "Gnocchi (finiti)", priceCents: 1100, vatRate: 10, department: "cucina",
                  variants: [], allergens: [], soldOut: true, soldOutAt: .now, sort: 1),
     ]
     /// Piatto con varianti, per la scheda di configurazione.

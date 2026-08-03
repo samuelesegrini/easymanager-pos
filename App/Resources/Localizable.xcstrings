@@ -1449,12 +1449,19 @@
         }
       }
     },
-    "Se il piatto è già stato ordinato non si può eliminare: segnalo esaurito.": {
+    "Se il piatto è già stato ordinato non si può eliminare: segnalo esaurito.\nAltrimenti se ne vanno con lui anche la sua ricetta di magazzino e la sua mappatura verso i portali di delivery.\n": {
+      "extractionState": "manual",
       "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se il piatto è già stato ordinato non si può eliminare: segnalo esaurito.\nAltrimenti se ne vanno con lui anche la sua ricetta di magazzino e la sua mappatura verso i portali di delivery.\n"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A dish that has already been ordered cannot be deleted: mark it sold out instead."
+            "value": "If the dish has already been ordered it cannot be deleted: mark it sold out.\nOtherwise its stock recipe and its delivery-portal mapping go with it.\n"
           }
         }
       }

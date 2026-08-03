@@ -213,6 +213,17 @@ public struct OrderTakingView: View {
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                             if !item.allergens.isEmpty {
+                                // Il simbolo accanto al nome: in servizio si
+                                // scorre la griglia, e un'icona si prende con
+                                // la coda dell'occhio prima di una parola.
+                                HStack(spacing: 2) {
+                                    ForEach(item.allergens) { allergene in
+                                        Image(systemName: allergene.symbol)
+                                            .accessibilityLabel(allergene.label)
+                                    }
+                                }
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                                 Text(item.allergens.map(\.label).joined(separator: " · "))
                                     .font(.caption2).foregroundStyle(.secondary)
                             }

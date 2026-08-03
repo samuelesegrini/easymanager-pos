@@ -100,25 +100,17 @@ private struct RigaCoperto: View {
                 // valore digitato non partirebbe e la schermata sembrerebbe
                 // funzionare senza salvare niente.
                 Button {
-                    Task { await onCommit(Self.centesimi(daEuro: euro)) }
+                    Task { await onCommit(Money(euro: euro).cents) }
                 } label: {
                     Label(String(localized: "Salva", bundle: .main),
                           systemImage: "checkmark.circle.fill")
                         .labelStyle(.iconOnly)
                 }
                 .buttonStyle(.plain)
-                .disabled(Self.centesimi(daEuro: euro) == room.coverChargeCents)
+                .disabled(Money(euro: euro).cents == room.coverChargeCents)
             }
         }
-        .onAppear { euro = Decimal(room.coverChargeCents) / 100 }
+        .onAppear { euro = Money(cents: room.coverChargeCents).euro }
     }
 
-    /// `Decimal` e non `Double`: il denaro resta esatto fino all'arrotondamento,
-    /// che è al centesimo e a metà si allontana da zero.
-    static func centesimi(daEuro euro: Decimal) -> Int {
-        var scalato = euro * 100
-        var arrotondato = Decimal()
-        NSDecimalRound(&arrotondato, &scalato, 0, .plain)
-        return NSDecimalNumber(decimal: arrotondato).intValue
-    }
 }
