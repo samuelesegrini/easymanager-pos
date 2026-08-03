@@ -21,6 +21,11 @@ db_query() { docker exec -i "$CONTAINER" psql -U postgres -d postgres -tAc "$1";
 db_query "insert into external_menu_map (source, external_ref, menu_item_id)
           select 'deliverect','SKU-MARGHERITA', id from menu_items where name='Margherita'
           on conflict do nothing;
+          -- Le fixture se le mette l'harness: un altro test potrebbe aver
+          -- lasciato questi piatti esauriti, e l'import li rifiuterebbe con
+          -- un errore che sembra della funzione e invece e' di stato condiviso.
+          update menu_items set sold_out = false, sold_out_at = null
+            where name in ('Margherita','Caffè');
           insert into external_menu_map (source, external_ref, menu_item_id)
           select 'deliverect','SKU-COCA', id from menu_items where name='Caffè'
           on conflict do nothing;" >/dev/null
