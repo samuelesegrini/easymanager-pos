@@ -4,3 +4,4 @@ DerivedData/
 .build/
 supabase/.temp/
 xcuserdata/
+.claude/
