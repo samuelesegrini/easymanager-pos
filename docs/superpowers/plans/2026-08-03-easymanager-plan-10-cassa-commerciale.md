@@ -114,9 +114,13 @@ chmod +x scripts/db_assert.sh
 
 - [ ] **Step 2: Write the failing harness**
 
+> **Tre trappole trovate eseguendo questo task, valide per tutti gli harness del piano.**
+> 1. `psql -c` **non** accetta i meta-comandi backslash: `... returning id \gset` non funziona. Per portare un valore da uno statement al successivo si usa `set_config('em18.qualcosa', ..., true)` + `current_setting`, dentro un blocco `do $$ ... $$`.
+> 2. `select set_config(...)` **stampa una riga**, che finisce nel confronto dell'`assert`. Per cambiare ruolo o claim si usa `set local`, che non stampa niente.
+> 3. `service_role` non ha la `select` su `orders` (e non deve averla): dopo aver chiamato una RPC come servizio, si fa `reset role` prima di asserire — come già fa `check_integrations_db.sh`.
+
 ```bash
 # scripts/check_listini_db.sh
-#!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -151,9 +155,9 @@ select resolve_price_list('sala', (current_date + time '12:00') at time zone 'Eu
      = (select id from price_lists where name = 'Base');
 rollback;"
 
-# Una fascia che scavalca la mezzanotte (22:00-02:00) e' quella che un parser
-# ingenuo sbaglia: 23:00 ci sta dentro, le 12:00 no.
-assert t|f "una fascia a cavallo di mezzanotte contiene le 23 e non le 12" "
+# Una fascia che scavalca la mezzanotte (22:00-02:00) e' quella che un confronto
+# `between` sbaglia in silenzio: le 23 ci stanno dentro, le 12 no.
+assert "t|f" "una fascia a cavallo di mezzanotte contiene le 23 e non le 12" "
 begin;
 insert into price_lists (name, active_from, active_to)
   values ('Dopocena', time '22:00', time '02:00');
@@ -178,16 +182,27 @@ rollback;"
 # 2. PREZZO EFFICACE -----------------------------------------------------------
 assert 500 "l'override del listino vince sul prezzo di menu" "
 begin;
-insert into price_lists (name) values ('Prova') returning id \gset
-insert into price_list_items (price_list_id, menu_item_id, price_cents)
-  select :'id', id, 500 from menu_items where name = 'Margherita';
-select effective_price(m.*, :'id'::uuid) from menu_items m where m.name = 'Margherita';
+do \$\$
+declare v_list uuid;
+begin
+  insert into price_lists (name) values ('Prova') returning id into v_list;
+  insert into price_list_items (price_list_id, menu_item_id, price_cents)
+    select v_list, id, 500 from menu_items where name = 'Margherita';
+  perform set_config('em18.list', v_list::text, true);
+end \$\$;
+select effective_price(m.*, current_setting('em18.list')::uuid)
+  from menu_items m where m.name = 'Margherita';
 rollback;"
 
 assert t "un piatto senza override tiene il prezzo di menu" "
 begin;
-insert into price_lists (name) values ('Vuoto') returning id \gset
-select effective_price(m.*, :'id'::uuid) = m.price_cents
+do \$\$
+declare v_list uuid;
+begin
+  insert into price_lists (name) values ('Vuoto') returning id into v_list;
+  perform set_config('em18.list', v_list::text, true);
+end \$\$;
+select effective_price(m.*, current_setting('em18.list')::uuid) = m.price_cents
   from menu_items m where m.name = 'Margherita';
 rollback;"
 
@@ -196,17 +211,35 @@ select effective_price(m.*, null) = m.price_cents
   from menu_items m where m.name = 'Margherita';"
 
 # 3. CONGELAMENTO SULL'ORDINE --------------------------------------------------
+# Il tavolo di prova nasce dentro la transazione: asserire sul seed condiviso si
+# romperebbe appena un'altra suite lascia un ordine aperto su quel tavolo.
+prepara_tavolo() {
+  cat <<'SQL'
+do $$
+declare v_room uuid;
+begin
+  insert into rooms (name) values ('Sala listini') returning id into v_room;
+  insert into tables (room_id, name, seats) values (v_room, 'L1', 4);
+end $$;
+SQL
+}
+
 assert 500 "la riga inviata prende il prezzo del listino dell'ordine" "
 begin;
-insert into price_lists (name, is_default) values ('Sera', true) returning id \gset
-insert into price_list_items (price_list_id, menu_item_id, price_cents)
-  select :'id', id, 500 from menu_items where name = 'Margherita';
+$(prepara_tavolo)
+do \$\$
+declare v_list uuid;
+begin
+  insert into price_lists (name, is_default) values ('Sera', true) returning id into v_list;
+  insert into price_list_items (price_list_id, menu_item_id, price_cents)
+    select v_list, id, 500 from menu_items where name = 'Margherita';
+end \$\$;
 set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
 set local role authenticated;
 do \$\$
 declare v_sub uuid := gen_random_uuid();
 begin
-  perform submit_order(v_sub, (select id from tables where name = '1'), 2,
+  perform submit_order(v_sub, (select id from tables where name = 'L1'), 2,
     (select id from staff where name = 'Mario'),
     jsonb_build_array(jsonb_build_object(
       'menu_item_id', (select id from menu_items where name = 'Margherita'),
@@ -219,15 +252,20 @@ rollback;"
 
 assert 500 "cambiare il listino a meta' servizio non riprezza le righe gia' inviate" "
 begin;
-insert into price_lists (name, is_default) values ('Sera', true) returning id \gset
-insert into price_list_items (price_list_id, menu_item_id, price_cents)
-  select :'id', id, 500 from menu_items where name = 'Margherita';
+$(prepara_tavolo)
+do \$\$
+declare v_list uuid;
+begin
+  insert into price_lists (name, is_default) values ('Sera', true) returning id into v_list;
+  insert into price_list_items (price_list_id, menu_item_id, price_cents)
+    select v_list, id, 500 from menu_items where name = 'Margherita';
+end \$\$;
 set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
 set local role authenticated;
 do \$\$
 declare v_sub uuid := gen_random_uuid();
 begin
-  perform submit_order(v_sub, (select id from tables where name = '2'), 2,
+  perform submit_order(v_sub, (select id from tables where name = 'L1'), 2,
     (select id from staff where name = 'Mario'),
     jsonb_build_array(jsonb_build_object(
       'menu_item_id', (select id from menu_items where name = 'Margherita'),
@@ -242,26 +280,42 @@ rollback;"
 
 assert t "un ordine delivery importato nasce sul listino delivery" "
 begin;
-insert into price_lists (name, channel) values ('Delivery', 'delivery') returning id \gset
-insert into external_menu_map (source, external_ref, menu_item_id)
-  select 'prova', 'EXT-1', id from menu_items where name = 'Margherita';
+do \$\$
+declare v_list uuid;
+begin
+  insert into price_lists (name, channel) values ('Delivery', 'delivery') returning id into v_list;
+  insert into external_menu_map (source, external_ref, menu_item_id)
+    select 'prova', 'EXT-18', id from menu_items where name = 'Margherita';
+  perform set_config('em18.list', v_list::text, true);
+end \$\$;
+set local \"request.jwt.claims\" = '{\"role\":\"service_role\"}';
 set local role service_role;
-select price_list_id = :'id'::uuid from orders where id = import_external_order(
-  'prova', 'REF-18', 'delivery', 1, 'Cliente',
-  jsonb_build_array(jsonb_build_object('external_item_ref', 'EXT-1', 'quantity', 1)));
+do \$\$
+begin
+  perform set_config('em18.order', import_external_order(
+    'prova', 'REF-18', 'delivery', 1, 'Cliente',
+    jsonb_build_array(jsonb_build_object('external_item_ref', 'EXT-18', 'quantity', 1)))::text,
+    true);
+end \$\$;
+-- service_role non ha la select su orders (e non deve averla): si asserisce dopo
+-- essere tornati proprietari, come fa gia' check_integrations_db.sh.
+reset role;
+select price_list_id = current_setting('em18.list')::uuid
+  from orders where id = current_setting('em18.order')::uuid;
 rollback;"
 
 # 4. CAMBIO A MANO: E' UNA DECISIONE SUL DENARO --------------------------------
 assert_sql_fails_with 42501 "senza prezzo_libero il listino non si cambia a mano" "
 begin;
+$(prepara_tavolo)
 update staff set permissions = array[]::text[] where name = 'Mario';
-insert into price_lists (name) values ('Prova') returning id \gset
+insert into price_lists (name) values ('Prova');
 set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
 set local role authenticated;
 do \$\$
 begin
   perform set_order_price_list(
-    open_order((select id from tables where name = '3'), 2,
+    open_order((select id from tables where name = 'L1'), 2,
                (select id from staff where name = 'Mario')),
     (select id from price_lists where name = 'Prova'),
     (select id from staff where name = 'Mario'));
@@ -270,6 +324,7 @@ rollback;"
 
 assert_sql_succeeds "con prezzo_libero il listino si cambia" "
 begin;
+$(prepara_tavolo)
 update staff set permissions = array['prezzo_libero'] where name = 'Mario';
 insert into price_lists (name) values ('Prova');
 set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
@@ -277,28 +332,46 @@ set local role authenticated;
 do \$\$
 begin
   perform set_order_price_list(
-    open_order((select id from tables where name = '4'), 2,
+    open_order((select id from tables where name = 'L1'), 2,
                (select id from staff where name = 'Mario')),
     (select id from price_lists where name = 'Prova'),
     (select id from staff where name = 'Mario'));
 end \$\$;
 rollback;"
 
-assert 0 "il listino dell'ordine non si scrive con una update diretta" "
+# Uno staff disattivato non autorizza piu' niente, come per il prezzo libero.
+assert_sql_fails_with 42501 "uno staff disattivato non cambia listino" "
+begin;
+$(prepara_tavolo)
+update staff set permissions = array['prezzo_libero'], active = false where name = 'Mario';
+insert into price_lists (name) values ('Prova');
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+set local role authenticated;
+do \$\$
+begin
+  perform set_order_price_list(
+    open_order((select id from tables where name = 'L1'), 2,
+               (select id from staff where name = 'Mario')),
+    (select id from price_lists where name = 'Prova'),
+    (select id from staff where name = 'Mario'));
+end \$\$;
+rollback;"
+
+# Il listino si scrive solo dalla RPC. Qui non serve nemmeno arrivare alla RLS:
+# `authenticated` ha la update per COLONNA su orders (solo status e closed_at,
+# dal 00003), quindi Postgres nega la tabella prima ancora di valutare la policy.
+assert_sql_fails_with 42501 "il listino dell'ordine non si scrive con una update diretta" "
 begin;
 set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
 set local role authenticated;
-with tocca as (update orders set price_list_id = null returning 1)
-select count(*) from tocca;
+update orders set price_list_id = null;
 rollback;"
 
-assert f "i listini non sono scrivibili da una postazione non admin" "
+assert_sql_fails "i listini non sono scrivibili da una postazione non admin" "
 begin;
 set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
 set local role authenticated;
-select exists (
-  with tocca as (insert into price_lists (name) values ('Abusivo') returning 1)
-  select 1 from tocca);
+insert into price_lists (name) values ('Abusivo');
 rollback;"
 
 echo "LISTINI DB OK"
@@ -4349,16 +4422,26 @@ In coda a `scripts/check_payments_db.sh`, prima dell'`echo` finale:
 # --- Buoni pasto (00022) ----------------------------------------------------
 assert_sql_succeeds "un buono pasto e' un metodo valido" "
 begin;
-insert into orders (table_id, channel, covers, status)
-  values (null, 'asporto', 1, 'aperto') returning id \gset
-insert into payments (order_id, method, amount_cents) values (:'id', 'buono_pasto', 800);
+do \$\$
+declare v_order uuid;
+begin
+  insert into orders (table_id, channel, covers, status)
+    values (null, 'asporto', 1, 'aperto') returning id into v_order;
+  insert into payments (order_id, method, amount_cents)
+    values (v_order, 'buono_pasto', 800);
+end \$\$;
 rollback;"
 
 assert_sql_fails_with 23514 "un metodo inventato resta rifiutato" "
 begin;
-insert into orders (table_id, channel, covers, status)
-  values (null, 'asporto', 1, 'aperto') returning id \gset
-insert into payments (order_id, method, amount_cents) values (:'id', 'bitcoin', 800);
+do \$\$
+declare v_order uuid;
+begin
+  insert into orders (table_id, channel, covers, status)
+    values (null, 'asporto', 1, 'aperto') returning id into v_order;
+  insert into payments (order_id, method, amount_cents)
+    values (v_order, 'bitcoin', 800);
+end \$\$;
 rollback;"
 ```
 

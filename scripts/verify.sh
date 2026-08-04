@@ -35,6 +35,8 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_integrations_db.sh
   echo "== Menu editor DB harness =="
   ./scripts/check_menu_editor_db.sh
+  echo "== Listini DB harness =="
+  ./scripts/check_listini_db.sh
   echo "== Edge Functions =="
   ./scripts/check_edge_functions.sh
   echo "== Integration tests =="
