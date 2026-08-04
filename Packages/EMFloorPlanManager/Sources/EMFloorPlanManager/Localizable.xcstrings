@@ -69,13 +69,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 occupied"
+                      "value": "%arg occupied"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 occupied"
+                      "value": "%arg occupied"
                     }
                   }
                 }
@@ -97,13 +97,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 occupato"
+                      "value": "%arg occupato"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 occupati"
+                      "value": "%arg occupati"
                     }
                   }
                 }

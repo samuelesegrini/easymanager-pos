@@ -27,13 +27,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg1 inviata"
+                      "value" : "%arg inviata"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg1 inviate"
+                      "value" : "%arg inviate"
                     }
                   }
                 }
@@ -47,13 +47,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg3 pronta"
+                      "value" : "%arg pronta"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg3 pronte"
+                      "value" : "%arg pronte"
                     }
                   }
                 }

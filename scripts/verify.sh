@@ -13,6 +13,15 @@ xcodegen generate
 xcodebuild -project EasyManager.xcodeproj -scheme EasyManager \
   -destination 'generic/platform=iOS Simulator' build | tail -3
 
+# I test dell'app girano su un simulatore vero, non sulla destinazione generica:
+# servono a eseguirli, non solo a compilarli. Da Piano 9 a Piano 10 questo passo
+# mancava e `EasyManagerTests` ha smesso di compilare senza che nulla protestasse.
+# Lo scheme fissa lingua e regione italiane: le frasi di Siri sono asserite in
+# italiano, plurali compresi.
+echo "== App tests =="
+xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager \
+  -destination "${EM_TEST_DESTINATION:-platform=iOS Simulator,name=iPhone 17 Pro}" | tail -3
+
 if [ "${EM_IT:-0}" = "1" ]; then
   echo "== DB check =="
   ./scripts/check_db.sh

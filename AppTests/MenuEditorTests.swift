@@ -63,8 +63,9 @@ struct MenuEditorTests {
     // Il verso euro→centesimi era `MenuEditorView.centesimi(daEuro:)`; il Piano 9
     // l'ha spostato in `Money(euro:)`, dove serve anche al coperto e agli
     // override di riga, ma questi test erano rimasti puntati sul vecchio nome.
-    // Nessuno se n'era accorto perché `verify.sh` compila l'app e non esegue mai
-    // i suoi test. Le asserzioni restano identiche: cambia solo chi interrogano.
+    // Nessuno se n'era accorto perché `verify.sh` compilava l'app senza mai
+    // eseguirne i test; ora li esegue, e un errore qui ferma lo script.
+    // Le asserzioni restano identiche: cambia solo chi interrogano.
     @Test("L'utente digita euro, il modello conserva centesimi interi")
     func euroRoundTrip() {
         #expect(Money(euro: 12.50).cents == 1250)

@@ -148,13 +148,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 free table"
+                      "value": "%arg free table"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 free tables"
+                      "value": "%arg free tables"
                     }
                   }
                 }
@@ -168,13 +168,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg3 seat"
+                      "value": "%arg seat"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg3 seats"
+                      "value": "%arg seats"
                     }
                   }
                 }
@@ -196,13 +196,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 tavolo libero"
+                      "value": "%arg tavolo libero"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 tavoli liberi"
+                      "value": "%arg tavoli liberi"
                     }
                   }
                 }
@@ -216,13 +216,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg3 posto"
+                      "value": "%arg posto"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg3 posti"
+                      "value": "%arg posti"
                     }
                   }
                 }
@@ -250,13 +250,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 table"
+                      "value": "%arg table"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 tables"
+                      "value": "%arg tables"
                     }
                   }
                 }
@@ -270,13 +270,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg2 cover"
+                      "value": "%arg cover"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg2 covers"
+                      "value": "%arg covers"
                     }
                   }
                 }
@@ -298,13 +298,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 tavolo"
+                      "value": "%arg tavolo"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 tavoli"
+                      "value": "%arg tavoli"
                     }
                   }
                 }
@@ -318,13 +318,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg2 coperto"
+                      "value": "%arg coperto"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg2 coperti"
+                      "value": "%arg coperti"
                     }
                   }
                 }
@@ -877,13 +877,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 dish"
+                      "value": "%arg dish"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 dishes"
+                      "value": "%arg dishes"
                     }
                   }
                 }
@@ -905,13 +905,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 piatto"
+                      "value": "%arg piatto"
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg1 piatti"
+                      "value": "%arg piatti"
                     }
                   }
                 }

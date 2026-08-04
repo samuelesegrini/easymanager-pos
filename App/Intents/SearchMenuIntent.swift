@@ -4,7 +4,9 @@ import EMCore
 
 /// Riassume i risultati della ricerca per la risposta vocale. Puro e testabile.
 func menuSearchSummary(query: String, results: [MenuItem], locale: Locale = .current) -> String {
-    guard !results.isEmpty else { return String(localized: "Nessun piatto trovato per «\(query)»." ) }
+    guard !results.isEmpty else {
+        return String(localized: "Nessun piatto trovato per «\(query)».", locale: locale)
+    }
     let names = results.prefix(5).map(\.name).joined(separator: ", ")
     return results.count == 1
         ? String(localized: "Ho trovato: \(names).", locale: locale)
