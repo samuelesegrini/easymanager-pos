@@ -153,7 +153,7 @@ func successfulSendReturnsTrueShowsMessageAndUsesFlowContext() async throws {
     let table = makeTable()
     let model = makeModel(service: service)
 
-    let saved = await model.send(draft: draft, table: table)
+    let saved = await model.send(draft: draft, table: table, covers: 2)
 
     #expect(saved)
     #expect(model.lastMessage == "Comanda inviata.")
@@ -179,7 +179,7 @@ func printFailureReturnsTrueAndShowsSavedButNotPrintedError() async {
     let draft = makeDraft()
     let model = makeModel(service: service)
 
-    let saved = await model.send(draft: draft, table: makeTable())
+    let saved = await model.send(draft: draft, table: makeTable(), covers: 2)
 
     #expect(saved)
     #expect(model.lastMessage == nil)
@@ -200,7 +200,7 @@ func databaseFailureReturnsFalseAndPreservesDraftForCurrentNavigation() async {
     let draft = makeDraft()
     let model = makeModel(service: service)
 
-    let saved = await model.send(draft: draft, table: makeTable())
+    let saved = await model.send(draft: draft, table: makeTable(), covers: 2)
 
     #expect(!saved)
     #expect(model.lastMessage == nil)
@@ -234,12 +234,12 @@ func sendingGuardRejectsASecondSendWithoutStartingAnotherSubmission() async thro
     let secondDraft = makeDraft()
 
     let first = Task { @MainActor in
-        await model.send(draft: firstDraft, table: makeTable())
+        await model.send(draft: firstDraft, table: makeTable(), covers: 2)
     }
     try await entered.wait()
     #expect(model.sending)
 
-    let secondSaved = await model.send(draft: secondDraft, table: makeTable())
+    let secondSaved = await model.send(draft: secondDraft, table: makeTable(), covers: 2)
 
     #expect(!secondSaved)
     #expect(!secondDraft.isEmpty)
@@ -261,7 +261,7 @@ func emptyDraftIsRejectedBeforeSubmissionStarts() async {
     ))
     let model = makeModel(service: service)
 
-    let saved = await model.send(draft: OrderDraft(), table: makeTable())
+    let saved = await model.send(draft: OrderDraft(), table: makeTable(), covers: 2)
 
     #expect(!saved)
     #expect(await recorder.snapshot().events.isEmpty)
@@ -390,7 +390,7 @@ func savedSubmissionWithPostSnapshotLinesStaysOnOrderAndExplainsRemainingDraft()
     let model = makeModel(service: service)
 
     let send = Task { @MainActor in
-        await model.send(draft: draft, table: makeTable())
+        await model.send(draft: draft, table: makeTable(), covers: 2)
     }
     try await entered.wait()
     draft.add(coffee)
@@ -436,7 +436,7 @@ func failedPrintCanBeReprintedWithoutSendingTheOrderAgain() async throws {
     ))
     let model = makeModel(service: service)
 
-    let saved = await model.send(draft: makeDraft(), table: makeTable())
+    let saved = await model.send(draft: makeDraft(), table: makeTable(), covers: 2)
     #expect(saved, "la comanda è a database anche se la carta non esce")
     #expect(model.lastPrintFailures.count == 1)
     #expect(model.lastError?.contains("stampa fallita") == true)
