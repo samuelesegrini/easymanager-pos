@@ -181,4 +181,40 @@ public struct OrderRepository: Sendable {
         struct Params: Encodable { let p_tz: String }
         return try await client.rpc("revenue_today", params: Params(p_tz: timeZone)).execute().value
     }
+
+    /// Cambia a mano il listino di un ordine aperto.
+    ///
+    /// Vale **da qui in avanti**: le righe già inviate hanno il prezzo congelato
+    /// e non si riprezzano. Il server pretende il permesso `prezzo_libero` su
+    /// `staffId` e risponde `42501` a chi non ce l'ha — cambiare listino è una
+    /// decisione sul denaro, e non la prende il client.
+    /// - Parameters:
+    ///   - orderId: L'ordine da riprezzare da qui in avanti.
+    ///   - priceListId: Il nuovo listino, o `nil` per tornare ai prezzi di menù.
+    ///   - staffId: Chi lo sta decidendo.
+    /// - Throws: Un errore di rete o dell'RPC (`42501` senza permesso, `23514`
+    ///   se l'ordine non è aperto).
+    public func setPriceList(orderId: UUID, priceListId: UUID?, staffId: UUID?) async throws {
+        struct Params: Encodable {
+            let p_order_id: UUID
+            let p_price_list_id: UUID?
+            let p_staff_id: UUID?
+
+            // encode (non encodeIfPresent) così i nil viaggiano come `null` e la
+            // RPC riceve sempre tutti e tre i parametri: PostgREST risolve
+            // l'overload per arità.
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(p_order_id, forKey: .p_order_id)
+                try c.encode(p_price_list_id, forKey: .p_price_list_id)
+                try c.encode(p_staff_id, forKey: .p_staff_id)
+            }
+            enum CodingKeys: String, CodingKey {
+                case p_order_id, p_price_list_id, p_staff_id
+            }
+        }
+        _ = try await client.rpc("set_order_price_list", params: Params(
+            p_order_id: orderId, p_price_list_id: priceListId,
+            p_staff_id: staffId)).execute()
+    }
 }

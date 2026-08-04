@@ -161,6 +161,11 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     public let coverChargeCents: Int
     /// Il membro del personale che ha aperto l'ordine.
     public let waiterId: UUID?
+    /// Il ``PriceList`` con cui l'ordine è nato, **congelato all'apertura**:
+    /// cambiare listino a metà servizio non riprezza le righe già inviate.
+    /// `nil` per gli ordini nati prima dei listini e per chi vende ai prezzi
+    /// di menù.
+    public let priceListId: UUID?
     /// Lo stato corrente dell'ordine.
     public let status: OrderStatus
     /// L'istante di apertura.
@@ -173,6 +178,7 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
         case tableId = "table_id"
         case coverChargeCents = "cover_charge_cents"
         case waiterId = "waiter_id"
+        case priceListId = "price_list_id"
         case openedAt = "opened_at"
         case closedAt = "closed_at"
     }
@@ -189,6 +195,10 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
         covers = try c.decode(Int.self, forKey: .covers)
         coverChargeCents = try c.decodeIfPresent(Int.self, forKey: .coverChargeCents) ?? 0
         waiterId = try c.decodeIfPresent(UUID.self, forKey: .waiterId)
+        // `price_list_id` è arrivato con la 00018: è nullable, e contro un
+        // database non ancora migrato manca del tutto. In entrambi i casi
+        // significa «prezzi di menù», che è la stessa cosa.
+        priceListId = try c.decodeIfPresent(UUID.self, forKey: .priceListId)
         status = try c.decode(OrderStatus.self, forKey: .status)
         openedAt = try c.decode(Date.self, forKey: .openedAt)
         closedAt = try c.decodeIfPresent(Date.self, forKey: .closedAt)

@@ -67,6 +67,15 @@ public struct OrderTakingView: View {
     /// rifiuto. Chiuso di default, così una postazione non aggiornata nasconde
     /// la voce invece di offrirla.
     let canSetPrice: Bool
+    /// I listini fra cui si può passare al volo. Vuoto = nessun listino
+    /// configurato, e il picker non compare affatto.
+    let priceLists: [PriceList]
+    /// Il listino in vigore su questo tavolo; `nil` sono i prezzi di menù.
+    let currentPriceListID: UUID?
+    /// Chiamata quando il cameriere sceglie un altro listino. Il server può
+    /// rifiutare (serve `prezzo_libero`): chi la riceve deve rileggere lo stato,
+    /// non dare per scontato che il cambio sia passato.
+    let onPriceListChange: (UUID?) -> Void
     let onSend: () -> Void
 
     @State private var selectedCategoryID: UUID?
@@ -97,11 +106,17 @@ public struct OrderTakingView: View {
     ///   - draft: La bozza da comporre.
     ///   - isSending: `true` mentre un invio è in corso, per bloccare l'interazione.
     ///   - canSetPrice: `true` se chi serve ha il permesso `prezzo_libero`.
+    ///   - priceLists: I listini disponibili; vuoto nasconde il picker.
+    ///   - currentPriceListID: Il listino in vigore sul tavolo.
+    ///   - onPriceListChange: Chiamata quando si sceglie un altro listino.
     ///   - onSend: Chiamata quando il cameriere conferma l'invio.
     public init(tableId: UUID, tableName: String,
                 categories: [MenuCategory], items: [MenuItem],
                 draft: OrderDraft, isSending: Bool,
                 canSetPrice: Bool = false,
+                priceLists: [PriceList] = [],
+                currentPriceListID: UUID? = nil,
+                onPriceListChange: @escaping (UUID?) -> Void = { _ in },
                 onSend: @escaping () -> Void) {
         self.tableId = tableId
         self.tableName = tableName
@@ -110,6 +125,9 @@ public struct OrderTakingView: View {
         self.draft = draft
         self.isSending = isSending
         self.canSetPrice = canSetPrice
+        self.priceLists = priceLists
+        self.currentPriceListID = currentPriceListID
+        self.onPriceListChange = onPriceListChange
         self.onSend = onSend
     }
 
@@ -130,6 +148,23 @@ public struct OrderTakingView: View {
             }
         }
         .navigationTitle(String(localized: "Tavolo \(tableName)", bundle: .module))
+        .toolbar {
+            // Il picker compare solo se il locale ha davvero dei listini: dove
+            // il prezzo è uno solo, un controllo in più è rumore.
+            if !priceLists.isEmpty {
+                ToolbarItem(placement: .secondaryAction) {
+                    Picker(String(localized: "Listino", bundle: .module),
+                           selection: Binding(get: { currentPriceListID },
+                                              set: { onPriceListChange($0) })) {
+                        Text("Prezzi di menù", bundle: .module).tag(UUID?.none)
+                        ForEach(priceLists) { listino in
+                            Text(listino.name).tag(UUID?.some(listino.id))
+                        }
+                    }
+                    .disabled(isSending)
+                }
+            }
+        }
         .navigationBarBackButtonHidden(isSending)
         .interactiveDismissDisabled(isSending)
         .onAppear { reconcileCategorySelection(for: categories) }

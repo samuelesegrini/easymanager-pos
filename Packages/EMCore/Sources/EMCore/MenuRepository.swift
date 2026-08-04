@@ -145,4 +145,77 @@ public struct MenuRepository: Sendable {
         _ = try await client.from("rooms").update(P(cover_charge_cents: cents))
             .eq("id", value: roomId).execute()
     }
+
+    /// I listini configurati, in ordine di nome.
+    /// - Returns: I ``PriceList`` del locale.
+    /// - Throws: Un errore di rete o di decodifica se la query fallisce.
+    public func priceLists() async throws -> [PriceList] {
+        try await client.from("price_lists").select().order("name").execute().value
+    }
+
+    /// Quale listino varrebbe adesso su un canale, secondo la regola del server.
+    ///
+    /// La regola (canale, fascia oraria, giorno, default) vive **solo** nel
+    /// database: qui si chiede a lui invece di riscriverla in Swift, perché due
+    /// copie di una regola sui prezzi prima o poi divergono. Serve alla sala per
+    /// mostrare i prezzi giusti su un tavolo non ancora aperto, dove il listino
+    /// non è ancora congelato su nessun ordine.
+    /// - Parameter channel: Il canale (`sala`, `asporto`, `delivery`).
+    /// - Returns: Il listino che si applicherebbe ora, o `nil` per i prezzi di menù.
+    /// - Throws: Un errore di rete o dell'RPC.
+    public func resolvePriceList(channel: OrderChannel) async throws -> UUID? {
+        struct Params: Encodable { let p_channel: String }
+        return try await client.rpc("resolve_price_list",
+            params: Params(p_channel: channel.rawValue)).execute().value
+    }
+
+    /// I prezzi di un listino.
+    /// - Parameter listId: Il ``PriceList`` di cui leggere gli override.
+    /// - Throws: Un errore di rete o di decodifica se la query fallisce.
+    public func priceListItems(listId: UUID) async throws -> [PriceListItem] {
+        try await client.from("price_list_items").select()
+            .eq("price_list_id", value: listId).execute().value
+    }
+
+    /// I prezzi di un listino in forma pronta per ``applyPriceList(_:to:)``.
+    /// - Parameter listId: Il listino da leggere.
+    /// - Returns: I prezzi in centesimi, per identificativo di piatto.
+    public func priceOverrides(listId: UUID) async throws -> [UUID: Int] {
+        Dictionary(uniqueKeysWithValues:
+            try await priceListItems(listId: listId).map { ($0.menuItemId, $0.priceCents) })
+    }
+
+    /// Crea o aggiorna un listino. `id` lo genera il chiamante, come per le
+    /// categorie di menù: un `upsert` copre entrambi i casi.
+    /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
+    @discardableResult
+    public func savePriceList(_ list: PriceList) async throws -> PriceList {
+        try await client.from("price_lists").upsert(list).select().single().execute().value
+    }
+
+    /// Elimina un listino e i suoi prezzi (cascata sul database).
+    ///
+    /// Il database rifiuta se ci sono ordini che lo citano: lo storico non si
+    /// riscrive, e un ordine che punta a un listino sparito non saprebbe più
+    /// dire con quali prezzi è nato.
+    /// - Throws: Un errore di rete, o un errore di integrità referenziale.
+    public func deletePriceList(id: UUID) async throws {
+        _ = try await client.from("price_lists").delete().eq("id", value: id).execute()
+    }
+
+    /// Imposta il prezzo di un piatto dentro un listino.
+    /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
+    public func setListPrice(listId: UUID, itemId: UUID, cents: Int) async throws {
+        _ = try await client.from("price_list_items")
+            .upsert(PriceListItem(priceListId: listId, menuItemId: itemId, priceCents: cents))
+            .execute()
+    }
+
+    /// Toglie l'override: il piatto torna al prezzo di menù su quel listino.
+    /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
+    public func removeListPrice(listId: UUID, itemId: UUID) async throws {
+        _ = try await client.from("price_list_items").delete()
+            .eq("price_list_id", value: listId)
+            .eq("menu_item_id", value: itemId).execute()
+    }
 }
