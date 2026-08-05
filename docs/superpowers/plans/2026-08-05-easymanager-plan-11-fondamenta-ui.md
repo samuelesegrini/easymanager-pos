@@ -423,7 +423,10 @@ public enum EMPalette {
         func coppia(_ c: EMColorToken.RGB, _ s: EMColorToken.RGB) -> EMColorToken {
             EMColorToken(chiaro: c, scuro: s, chiaroAltoContrasto: c, scuroAltoContrasto: s)
         }
-        switch role {
+        // `return` esplicito, e serve: il ritorno implicito di uno switch-espressione
+        // vale solo se lo switch è l'**unica** istruzione del corpo (SE-0380), e qui
+        // sopra c'è `coppia`. In `accento(_:)` lo switch è da solo e il return non serve.
+        return switch role {
         case .quiete: coppia(rgb(0.933, 0.988, 0.957), rgb(0.020, 0.102, 0.055))
         case .attesa: coppia(rgb(0.988, 0.969, 0.933), rgb(0.102, 0.075, 0.020))
         case .urgenza: coppia(rgb(0.988, 0.937, 0.933), rgb(0.102, 0.027, 0.020))
