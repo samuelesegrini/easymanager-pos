@@ -81,8 +81,9 @@ public struct PinPadView: View {
     }
 }
 
-// I tasti hanno frame fisso 72×72 con .font(.title): questo è il contesto in
-// cui si rompono.
+// I tasti seguono emTapTarget(.primario), che scala col Dynamic Type: qui si
+// vede che reggono anche al testo più grande, invece di restare tagliati nei
+// 72×72 fissi di prima.
 #Preview("Dynamic Type massimo") {
     PinPadView(digitsCount: 2, onDigit: { _ in }, onDelete: {})
         .environment(\.dynamicTypeSize, .accessibility5)
