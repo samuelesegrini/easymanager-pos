@@ -748,6 +748,8 @@ git commit -m "feat(design): uno stato ha un ruolo, una forma e un simbolo suo"
 - Modify: `Packages/EMDesignSystem/Sources/EMDesignSystem/Theme.swift` (interamente riscritto)
 - Create: `Packages/EMDesignSystem/Sources/EMDesignSystem/EMTapTarget.swift`
 - Create: `Packages/EMDesignSystem/Tests/EMDesignSystemTests/TapTargetTests.swift`
+- Modify: `Packages/EMDesignSystem/Sources/EMDesignSystem/EMButton.swift:29` (il `frame` diventa il modifier)
+- Modify: `Packages/EMDesignSystem/Sources/EMDesignSystem/PinPadView.swift:49,62` (i due 72×72 fissi)
 
 **Interfaces:**
 - Produces:
@@ -1808,11 +1810,14 @@ FALLITO=0
 
 # I file da controllare: le view, escluso il design system stesso -- che i
 # colori e il vetro li definisce, e' il suo mestiere.
-mapfile -t FILES < <(
-  find App Packages -name "*.swift" \
-       -not -path "*/.build/*" -not -path "*/Tests/*" \
-       -not -path "Packages/EMDesignSystem/*" | sort
-)
+#
+# Niente `mapfile`: /bin/bash su macOS e' la 3.2 e non ce l'ha. Un file
+# temporaneo e un `while read` funzionano ovunque.
+ELENCO="$(mktemp)"
+trap 'rm -f "$ELENCO"' EXIT
+find App Packages -name "*.swift" \
+     -not -path "*/.build/*" -not -path "*/Tests/*" \
+     -not -path "Packages/EMDesignSystem/*" | sort > "$ELENCO"
 
 esente() {
   grep -qxF "$1" "$ALLOWLIST" 2>/dev/null
@@ -1823,7 +1828,8 @@ segnala() {
   FALLITO=1
 }
 
-for file in "${FILES[@]}"; do
+while read -r file; do
+  [ -z "$file" ] && continue
   esente "$file" && continue
 
   # 1. Nessun colore di sistema nominato: si nomina un ruolo, non una tinta.
@@ -1852,7 +1858,7 @@ for file in "${FILES[@]}"; do
     [ -z "$n" ] && continue
     segnala "$file" "$n" "opacity su un colore: usa EMPalette.fondo(.ruolo) —${riga:0:60}"
   done < <(grep -nE '(Color|accento|fondo)[^)]*\.opacity\(' "$file" | grep -v '//' || true)
-done
+done < "$ELENCO"
 
 # Un'allowlist che nomina file spariti mente: dice che c'e' debito dove non ce
 # n'e' piu', e nasconde quello vero.
