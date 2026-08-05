@@ -62,7 +62,7 @@ Il tipo pubblico è una struct, non un enum:
 public struct EMStatus: Sendable, Equatable {
     public let role: EMStatusRole      // il colore e la forma vengono da qui
     public let symbol: String          // SF Symbol: lo sceglie il dominio
-    public let label: LocalizedStringResource
+    public let label: String            // già localizzata da chi la costruisce
     public let priority: Int           // quale vince quando ne valgono due
 }
 ```
@@ -268,8 +268,10 @@ Quattro livelli, tutti automatici:
    contrasto, Dynamic Type massimo. Non sono un test, ma sono il posto dove si
    vede se una cosa sta nello schermo.
 
-Il migration harness `scripts/check_ui_db.sh` verifica solo che le colonne
-nuove abbiano i default giusti e che la scrittura resti admin.
+Il migration harness `scripts/check_feedback_db.sh` verifica che le colonne nuove
+abbiano i default giusti, che il vincolo sul volume morda, e che
+`set_my_station_feedback` tocchi soltanto la riga di chi chiama — l'unica parte
+di quella migrazione dove si può sbagliare qualcosa di serio.
 
 ## Non obiettivi
 
