@@ -10,18 +10,37 @@ public struct Room: Codable, Sendable, Identifiable, Equatable, Hashable {
     /// Il coperto della sala, in centesimi. `open_order` lo congela
     /// sull'ordine all'apertura: cambiarlo qui non tocca i conti già aperti.
     public let coverChargeCents: Int
+    /// `true` per la sala che è il banco: i suoi tavoli sono gli slot dei conti
+    /// parcheggiati, la mappa di sala non la disegna e la cassa mostra solo quelli.
+    public let isCounter: Bool
 
     /// Crea una sala.
-    public init(id: UUID, name: String, sort: Int, coverChargeCents: Int = 0) {
+    public init(id: UUID, name: String, sort: Int, coverChargeCents: Int = 0,
+                isCounter: Bool = false) {
         self.id = id
         self.name = name
         self.sort = sort
         self.coverChargeCents = coverChargeCents
+        self.isCounter = isCounter
     }
 
     enum CodingKeys: String, CodingKey {
         case id, name, sort
         case coverChargeCents = "cover_charge_cents"
+        case isCounter = "is_counter"
+    }
+
+    /// `is_counter` è arrivato con la migrazione `00019` e non è opzionale:
+    /// contro un database non ancora migrato il decoder sintetizzato farebbe
+    /// fallire il caricamento dell'intera mappa invece di mostrarla senza banco.
+    /// Qui manca = falso, come il default della colonna.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        sort = try c.decode(Int.self, forKey: .sort)
+        coverChargeCents = try c.decodeIfPresent(Int.self, forKey: .coverChargeCents) ?? 0
+        isCounter = try c.decodeIfPresent(Bool.self, forKey: .isCounter) ?? false
     }
 }
 
@@ -62,6 +81,9 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
     /// Quanti piatti di questo tavolo sono pronti al passe e aspettano di essere
     /// ritirati. È il ritorno della cucina verso la sala (spec §5 flusso 2).
     public let readyCount: Int
+    /// `true` se questo "tavolo" è uno slot di banco: non compare sulla mappa di
+    /// sala, e in cassa è un conto parcheggiato. Viene dalla ``Room``.
+    public let isCounter: Bool
 
     public var id: UUID { tableId }
 
@@ -73,7 +95,7 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
                 posX: Double, posY: Double, shape: String, orderId: UUID?,
                 covers: Int?, openedAt: Date?, occupied: Bool,
                 reservedAt: Date? = nil, reservedName: String? = nil,
-                readyCount: Int = 0) {
+                readyCount: Int = 0, isCounter: Bool = false) {
         self.tableId = tableId
         self.roomId = roomId
         self.name = name
@@ -88,10 +110,12 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
         self.reservedAt = reservedAt
         self.reservedName = reservedName
         self.readyCount = readyCount
+        self.isCounter = isCounter
     }
 
     enum CodingKeys: String, CodingKey {
         case name, seats, shape, covers, occupied
+        case isCounter = "is_counter"
         case tableId = "table_id"
         case roomId = "room_id"
         case posX = "pos_x"
@@ -122,6 +146,9 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
         reservedAt = try c.decodeIfPresent(Date.self, forKey: .reservedAt)
         reservedName = try c.decodeIfPresent(String.self, forKey: .reservedName)
         readyCount = try c.decodeIfPresent(Int.self, forKey: .readyCount) ?? 0
+        // Come `ready_count`: arrivata dopo (`00019`), e mancante vuol dire
+        // «non è un banco», che è il caso di ogni sala esistente.
+        isCounter = try c.decodeIfPresent(Bool.self, forKey: .isCounter) ?? false
     }
 }
 
@@ -161,8 +188,20 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     public let coverChargeCents: Int
     /// Il membro del personale che ha aperto l'ordine.
     public let waiterId: UUID?
+    /// Il ``PriceList`` con cui l'ordine è nato, **congelato all'apertura**:
+    /// cambiare listino a metà servizio non riprezza le righe già inviate.
+    /// `nil` per gli ordini nati prima dei listini e per chi vende ai prezzi
+    /// di menù.
+    public let priceListId: UUID?
     /// Lo stato corrente dell'ordine.
     public let status: OrderStatus
+    /// Il cliente a cui il conto è intestato quando è stato lasciato in
+    /// sospeso; `nil` per tutti gli altri.
+    ///
+    /// Un ordine ``OrderStatus/chiuso`` con questo campo valorizzato e i
+    /// pagamenti sotto il totale **è** un sospeso: non c'è uno stato apposta,
+    /// è la combinazione che lo definisce.
+    public let settledCustomerId: UUID?
     /// L'istante di apertura.
     public let openedAt: Date
     /// L'istante di chiusura, quando l'ordine è chiuso.
@@ -173,6 +212,8 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
         case tableId = "table_id"
         case coverChargeCents = "cover_charge_cents"
         case waiterId = "waiter_id"
+        case priceListId = "price_list_id"
+        case settledCustomerId = "settled_customer_id"
         case openedAt = "opened_at"
         case closedAt = "closed_at"
     }
@@ -189,6 +230,11 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
         covers = try c.decode(Int.self, forKey: .covers)
         coverChargeCents = try c.decodeIfPresent(Int.self, forKey: .coverChargeCents) ?? 0
         waiterId = try c.decodeIfPresent(UUID.self, forKey: .waiterId)
+        // `price_list_id` è arrivato con la 00018: è nullable, e contro un
+        // database non ancora migrato manca del tutto. In entrambi i casi
+        // significa «prezzi di menù», che è la stessa cosa.
+        priceListId = try c.decodeIfPresent(UUID.self, forKey: .priceListId)
+        settledCustomerId = try c.decodeIfPresent(UUID.self, forKey: .settledCustomerId)
         status = try c.decode(OrderStatus.self, forKey: .status)
         openedAt = try c.decode(Date.self, forKey: .openedAt)
         closedAt = try c.decodeIfPresent(Date.self, forKey: .closedAt)
@@ -262,6 +308,10 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     public let status: OrderLineStatus
     /// L'istante in cui la riga è stata creata.
     public let createdAt: Date
+    /// La riga contenitore, se questa è una scelta dentro un menù composto.
+    /// `nil` per una riga normale. Una figlia vale `0`: il prezzo sta tutto sul
+    /// contenitore.
+    public let parentLineId: UUID?
 
     public init(
         id: UUID,
@@ -276,7 +326,8 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         note: String?,
         course: Int,
         status: OrderLineStatus,
-        createdAt: Date
+        createdAt: Date,
+        parentLineId: UUID? = nil
     ) {
         self.id = id
         self.orderId = orderId
@@ -291,10 +342,12 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         self.course = course
         self.status = status
         self.createdAt = createdAt
+        self.parentLineId = parentLineId
     }
 
     enum CodingKeys: String, CodingKey {
         case id, department, quantity, variants, note, course, status
+        case parentLineId = "parent_line_id"
         case orderId = "order_id"
         case menuItemId = "menu_item_id"
         case itemName = "item_name"
@@ -333,11 +386,15 @@ public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
     public let orderOpenedAt: Date
     /// Il nome del tavolo, se l'ordine è al tavolo; `nil` per asporto/delivery.
     public let tableName: String?
+    /// La riga contenitore, se questa è una scelta dentro un menù composto: la
+    /// board la mostra rientrata sotto il suo menù.
+    public let parentLineId: UUID?
 
     public init(id: UUID, orderId: UUID, itemName: String, quantity: Int,
                 variants: [OrderVariant], note: String?, department: String,
                 course: Int, status: OrderLineStatus, createdAt: Date,
-                channel: OrderChannel, orderOpenedAt: Date, tableName: String?) {
+                channel: OrderChannel, orderOpenedAt: Date, tableName: String?,
+                parentLineId: UUID? = nil) {
         self.id = id
         self.orderId = orderId
         self.itemName = itemName
@@ -351,10 +408,12 @@ public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
         self.channel = channel
         self.orderOpenedAt = orderOpenedAt
         self.tableName = tableName
+        self.parentLineId = parentLineId
     }
 
     enum CodingKeys: String, CodingKey {
         case id, quantity, variants, note, department, course, status, channel
+        case parentLineId = "parent_line_id"
         case orderId = "order_id"
         case itemName = "item_name"
         case createdAt = "created_at"
@@ -387,6 +446,11 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     /// Il server accetta questo campo solo da chi ha il permesso `prezzo_libero`
     /// e risponde `42501` a chi non ce l'ha: la decisione non è del client.
     public let priceOverrideCents: Int?
+    /// Le scelte fatte su un menù composto; vuoto per un piatto normale.
+    ///
+    /// Il server le rivalida e ricalcola il supplemento da sé (`combo_delta`):
+    /// quello che parte da qui è *cosa* è stato scelto, non quanto costa.
+    public let choices: [ComboChoice]
 
     /// Crea una riga d'ordine da inviare.
     /// - Parameters:
@@ -400,7 +464,8 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     public init(menuItemId: UUID, quantity: Int,
                 variants: [OrderVariant] = [], note: String? = nil,
                 course: Int = 1, nameOverride: String? = nil,
-                priceOverrideCents: Int? = nil) {
+                priceOverrideCents: Int? = nil,
+                choices: [ComboChoice] = []) {
         self.menuItemId = menuItemId
         self.quantity = quantity
         self.variants = variants
@@ -408,6 +473,7 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
         self.course = course
         self.nameOverride = nameOverride
         self.priceOverrideCents = priceOverrideCents
+        self.choices = choices
     }
 
     // Gli opzionali nil restano FUORI dal JSON (`encodeIfPresent` sintetizzato),
@@ -415,7 +481,7 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     // se `price_override_cents` arriva come numero. Mandare `null` esplicito
     // non cambierebbe l'esito ma allargherebbe il payload di ogni riga.
     enum CodingKeys: String, CodingKey {
-        case quantity, variants, note, course
+        case quantity, variants, note, course, choices
         case menuItemId = "menu_item_id"
         case nameOverride = "name_override"
         case priceOverrideCents = "price_override_cents"
@@ -426,6 +492,10 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
 /// `PaymentMethod` fiscale di EMHardwareKit: qui è il dato, là è come lo batte la RT.
 public enum PaymentMethodDB: String, Codable, Sendable, CaseIterable {
     case contanti, pos, altro
+    /// Buono pasto (ticket restaurant). Non è contante — non dà resto — e non è
+    /// elettronico: si incassa dall'emittente, e per farlo bisogna saper dire
+    /// quanti se ne sono presi.
+    case buonoPasto = "buono_pasto"
 }
 
 /// Un pagamento registrato su un ordine: metodo, importo, e i riferimenti che
@@ -484,13 +554,15 @@ public extension TableStatus {
     /// Tavolo finto: `occupied` decide da solo coperti e apertura, così una
     /// preview non può descrivere un tavolo libero ma con 4 coperti a bordo.
     static func preview(_ name: String, seats: Int, occupied: Bool,
-                        covers: Int? = nil, room: UUID = Room.previewSala.id) -> TableStatus {
+                        covers: Int? = nil, room: UUID = Room.previewSala.id,
+                        isCounter: Bool = false) -> TableStatus {
         TableStatus(
             tableId: UUID(), roomId: room, name: name, seats: seats,
             posX: 0, posY: 0, shape: "square",
             orderId: occupied ? UUID() : nil,
             covers: occupied ? (covers ?? seats) : nil,
-            openedAt: occupied ? Date() : nil, occupied: occupied)
+            openedAt: occupied ? Date() : nil, occupied: occupied,
+            isCounter: isCounter)
     }
 
     static let previewMix: [TableStatus] = [
@@ -509,12 +581,12 @@ public extension KitchenLine {
                         status: OrderLineStatus = .inviata, course: Int = 1,
                         ageSeconds: TimeInterval = 0, table: String? = "12",
                         note: String? = nil, department: String = "cucina",
-                        order: UUID = UUID()) -> KitchenLine {
+                        order: UUID = UUID(), parent: UUID? = nil) -> KitchenLine {
         KitchenLine(id: UUID(), orderId: order, itemName: item, quantity: qty,
                     variants: [], note: note, department: department, course: course,
                     status: status, createdAt: Date(timeIntervalSinceNow: -ageSeconds),
                     channel: .sala, orderOpenedAt: Date(timeIntervalSinceNow: -ageSeconds),
-                    tableName: table)
+                    tableName: table, parentLineId: parent)
     }
 
     /// Un mix pensato per le preview: due tavoli, stati e attese diverse.

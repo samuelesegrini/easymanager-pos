@@ -28,7 +28,7 @@ struct MenuListView: View {
                 Section(category.name) {
                     ForEach(items(in: category)) { item in
                         NavigationLink {
-                            MenuEditorView(client: client, item: item,
+                            MenuEditorView(client: client, item: item, tuttiIPiatti: items,
                                            categories: categories) {
                                 Task { await load() }
                             }
@@ -68,10 +68,20 @@ struct MenuListView: View {
                           systemImage: "person.2.badge.gearshape")
                 }
             }
+            ToolbarItem(id: "listini", placement: .secondaryAction) {
+                // Stessa ragione del coperto: un listino è un prezzo, e i prezzi
+                // si toccano da qui.
+                NavigationLink {
+                    ListiniView(client: client)
+                } label: {
+                    Label(String(localized: "Listini", bundle: .main),
+                          systemImage: "eurosign.arrow.circlepath")
+                }
+            }
             ToolbarItem(id: "new", placement: .primaryAction) {
                 // Senza categorie non c'è dove metterlo: prima si crea la categoria.
                 NavigationLink {
-                    MenuEditorView(client: client, item: nil,
+                    MenuEditorView(client: client, item: nil, tuttiIPiatti: items,
                                    categories: categories) {
                         Task { await load() }
                     }

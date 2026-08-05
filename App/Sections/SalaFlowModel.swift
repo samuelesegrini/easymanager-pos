@@ -23,19 +23,53 @@ final class SalaFlowModel {
         let makeSubmissionService: @Sendable ([DeviceRow]) async -> OrderSubmissionService
         let now: @Sendable () -> Date
         let timeZone: @Sendable () -> TimeZone
+        /// I listini configurati, per il picker in cima alla presa comanda.
+        let loadPriceLists: @Sendable () async throws -> [PriceList]
+        /// I menù composti: gruppi di scelta e loro opzioni.
+        let loadCombos: @Sendable () async throws -> ([ComboGroup], [ComboOption])
+        /// I prezzi di un listino, per identificativo di piatto.
+        let priceOverrides: @Sendable (UUID) async throws -> [UUID: Int]
+        /// Il listino congelato su un ordine già aperto.
+        let orderPriceList: @Sendable (UUID) async throws -> UUID?
+        /// Il listino che il server applicherebbe **ora** in sala, per un tavolo
+        /// non ancora aperto: la regola è sua, non se ne tiene una copia qui.
+        let resolvePriceList: @Sendable () async throws -> UUID?
+        /// Apre (o ritrova) l'ordine del tavolo: cambiare listino ha bisogno di
+        /// un ordine su cui scrivere. È idempotente.
+        let openOrder: @Sendable (UUID, Int, UUID?) async throws -> UUID
+        /// Cambia il listino di un ordine aperto. Il server pretende il permesso.
+        let setOrderPriceList: @Sendable (UUID, UUID?, UUID?) async throws -> Void
 
+        /// I cinque parametri dei listini hanno un default inerte: chi costruisce
+        /// le dipendenze per un test che non parla di prezzi non deve inventarsi
+        /// cinque closure. Senza listini si vendono i prezzi di menù, che è
+        /// esattamente ciò che l'app faceva prima della migrazione `00018`.
         init(
             loadMenu: @escaping @Sendable () async throws -> ([MenuCategory], [MenuItem]),
             loadDevices: @escaping @Sendable () async throws -> [DeviceRow],
             makeSubmissionService: @escaping @Sendable ([DeviceRow]) async -> OrderSubmissionService,
             now: @escaping @Sendable () -> Date,
-            timeZone: @escaping @Sendable () -> TimeZone
+            timeZone: @escaping @Sendable () -> TimeZone,
+            loadPriceLists: @escaping @Sendable () async throws -> [PriceList] = { [] },
+            loadCombos: @escaping @Sendable () async throws -> ([ComboGroup], [ComboOption]) = { ([], []) },
+            priceOverrides: @escaping @Sendable (UUID) async throws -> [UUID: Int] = { _ in [:] },
+            orderPriceList: @escaping @Sendable (UUID) async throws -> UUID? = { _ in nil },
+            resolvePriceList: @escaping @Sendable () async throws -> UUID? = { nil },
+            openOrder: @escaping @Sendable (UUID, Int, UUID?) async throws -> UUID = { _, _, _ in UUID() },
+            setOrderPriceList: @escaping @Sendable (UUID, UUID?, UUID?) async throws -> Void = { _, _, _ in }
         ) {
             self.loadMenu = loadMenu
             self.loadDevices = loadDevices
             self.makeSubmissionService = makeSubmissionService
             self.now = now
             self.timeZone = timeZone
+            self.loadPriceLists = loadPriceLists
+            self.loadCombos = loadCombos
+            self.priceOverrides = priceOverrides
+            self.orderPriceList = orderPriceList
+            self.resolvePriceList = resolvePriceList
+            self.openOrder = openOrder
+            self.setOrderPriceList = setOrderPriceList
         }
 
         static func live(
@@ -79,7 +113,20 @@ final class SalaFlowModel {
                     ))
                 },
                 now: Date.init,
-                timeZone: { .current }
+                timeZone: { .current },
+                loadPriceLists: { try await menu.priceLists() },
+                loadCombos: {
+                    async let gruppi = menu.comboGroups()
+                    async let opzioni = menu.comboOptions()
+                    return try await (gruppi, opzioni)
+                },
+                priceOverrides: { try await menu.priceOverrides(listId: $0) },
+                orderPriceList: { try await orders.order(id: $0).priceListId },
+                resolvePriceList: { try await menu.resolvePriceList(channel: .sala) },
+                openOrder: { try await orders.openOrder(tableId: $0, covers: $1, waiterId: $2) },
+                setOrderPriceList: {
+                    try await orders.setPriceList(orderId: $0, priceListId: $1, staffId: $2)
+                }
             )
         }
     }
@@ -87,6 +134,20 @@ final class SalaFlowModel {
     private(set) var categories: [MenuCategory] = []
     private(set) var items: [MenuItem] = []
     private(set) var devices: [DeviceRow] = []
+    /// I listini fra cui la sala può scegliere.
+    private(set) var priceLists: [PriceList] = []
+    /// I gruppi di scelta dei menù composti, per tutto il menù.
+    private(set) var comboGroups: [ComboGroup] = []
+    /// Le opzioni di quei gruppi.
+    private(set) var comboOptions: [ComboOption] = []
+    /// Il listino in vigore sul tavolo che si sta servendo; `nil` = prezzi di menù.
+    private(set) var currentPriceListId: UUID?
+    /// Il menù con i prezzi del listino in vigore applicati.
+    ///
+    /// È quello che la presa comanda deve mostrare: se il tasto dicesse il
+    /// prezzo di menù e il conto quello di listino, il cameriere annuncerebbe al
+    /// cliente una cifra che poi non è quella da pagare.
+    private(set) var pricedItems: [MenuItem] = []
     private(set) var sending = false
     private(set) var lastPrintFailures: [OrderPrintFailure] = []
     private var reprintService: OrderSubmissionService?
@@ -109,11 +170,71 @@ final class SalaFlowModel {
             let (menu, devices) = try await (loadedMenu, loadedDevices)
             categories = menu.0
             items = menu.1
+            pricedItems = menu.1
             self.devices = devices
             lastError = nil
         } catch {
             lastError = "Dati sala non caricati: \(error.localizedDescription)"
         }
+        // I listini non fanno fallire il caricamento della sala: senza di essi si
+        // vende ai prezzi di menù, che è il comportamento di prima.
+        priceLists = (try? await dependencies.loadPriceLists()) ?? []
+        // Come i listini: un menù composto che non si carica non deve impedire
+        // di prendere le comande normali.
+        (comboGroups, comboOptions) = (try? await dependencies.loadCombos()) ?? ([], [])
+    }
+
+    /// Prepara la presa comanda di un tavolo: stabilisce quale listino vale e
+    /// riprezza il menù di conseguenza.
+    ///
+    /// Un tavolo **già aperto** ha il suo listino congelato sull'ordine, e vale
+    /// quello anche se nel frattempo è cambiata la fascia oraria — è la stessa
+    /// regola del coperto. Un tavolo **libero** non ha ancora un ordine: si
+    /// chiede al server quale listino applicherebbe adesso, perché è lui che lo
+    /// deciderà fra un attimo in `open_order`.
+    /// - Parameter table: Il tavolo che si sta per servire.
+    func prepareTable(_ table: TableStatus) async {
+        let listino: UUID?
+        if let orderId = table.orderId {
+            listino = try? await dependencies.orderPriceList(orderId)
+        } else {
+            listino = try? await dependencies.resolvePriceList()
+        }
+        await applyPriceList(listino)
+    }
+
+    /// Cambia a mano il listino del tavolo che si sta servendo.
+    ///
+    /// Ha bisogno di un ordine su cui scrivere: se il tavolo non è ancora
+    /// aperto lo apre (`open_order` è idempotente), perché è quello che sta per
+    /// succedere comunque. Il server rifiuta chi non ha il permesso
+    /// `prezzo_libero`, e in quel caso a schermo resta il listino di prima.
+    /// - Parameters:
+    ///   - listId: Il nuovo listino, o `nil` per i prezzi di menù.
+    ///   - table: Il tavolo servito.
+    ///   - covers: I coperti da usare se il tavolo va aperto adesso.
+    func changePriceList(_ listId: UUID?, table: TableStatus, covers: Int) async {
+        do {
+            let orderId: UUID
+            if let existing = table.orderId {
+                orderId = existing
+            } else {
+                orderId = try await dependencies.openOrder(
+                    table.tableId, table.covers ?? max(1, covers), staff.id)
+            }
+            try await dependencies.setOrderPriceList(orderId, listId, staff.id)
+            await applyPriceList(listId)
+            lastError = nil
+        } catch {
+            lastError = "Listino non cambiato: \(error.localizedDescription)"
+        }
+    }
+
+    private func applyPriceList(_ listId: UUID?) async {
+        currentPriceListId = listId
+        guard let listId else { pricedItems = items; return }
+        let overrides = (try? await dependencies.priceOverrides(listId)) ?? [:]
+        pricedItems = EMCore.applyPriceList(overrides, to: items)
     }
 
     /// Invia la bozza per un tavolo e traduce l'esito in messaggi per la sala.

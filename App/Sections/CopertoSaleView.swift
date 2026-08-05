@@ -22,12 +22,14 @@ struct CopertoSaleView: View {
                 ForEach($rooms) { $room in
                     RigaCoperto(room: $room) { nuovo in
                         await salva(room: room, cents: nuovo)
+                    } onCounterChange: { banco in
+                        await salvaBanco(room: room, isCounter: banco)
                     }
                 }
             } header: {
                 Text("Coperto per sala", bundle: .main)
             } footer: {
-                Text("Si applica ai tavoli aperti da ora in poi: i conti già aperti tengono la tariffa con cui sono nati.",
+                Text("Si applica ai tavoli aperti da ora in poi: i conti già aperti tengono la tariffa con cui sono nati. Una sala di banco non compare sulla mappa: i suoi tavoli sono gli slot dove la cassa parcheggia gli scontrini.",
                      bundle: .main)
             }
 
@@ -75,15 +77,41 @@ struct CopertoSaleView: View {
             await load()
         }
     }
+
+    private func salvaBanco(room: Room, isCounter: Bool) async {
+        do {
+            try await MenuRepository(client: client)
+                .setCounterRoom(roomId: room.id, isCounter: isCounter)
+            errore = nil
+            await load()
+        } catch {
+            // Il guardiano `prevent_room_config_change` è fail-closed: fuori
+            // dall'admin questa colonna non si tocca, e va detto invece di
+            // lasciare a schermo un interruttore che sembra acceso.
+            errore = "Banco non impostato: \(error.localizedDescription)"
+            await load()
+        }
+    }
 }
 
 /// Una riga di sala col suo coperto in euro.
 private struct RigaCoperto: View {
     @Binding var room: Room
     let onCommit: (Int) async -> Void
+    let onCounterChange: (Bool) async -> Void
     @State private var euro: Decimal = 0
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            campoCoperto
+            Toggle(isOn: Binding(get: { room.isCounter },
+                                 set: { banco in Task { await onCounterChange(banco) } })) {
+                Text("Sala banco", bundle: .main).font(.subheadline)
+            }
+        }
+    }
+
+    private var campoCoperto: some View {
         LabeledContent(room.name) {
             HStack {
                 // L'utente digita euro, il modello conserva centesimi interi.

@@ -145,4 +145,128 @@ public struct MenuRepository: Sendable {
         _ = try await client.from("rooms").update(P(cover_charge_cents: cents))
             .eq("id", value: roomId).execute()
     }
+
+    /// I listini configurati, in ordine di nome.
+    /// - Returns: I ``PriceList`` del locale.
+    /// - Throws: Un errore di rete o di decodifica se la query fallisce.
+    public func priceLists() async throws -> [PriceList] {
+        try await client.from("price_lists").select().order("name").execute().value
+    }
+
+    /// Dichiara (o revoca) una sala come banco.
+    ///
+    /// I tavoli di una sala di banco diventano gli slot dove la cassa parcheggia
+    /// gli scontrini, e la mappa di sala smette di disegnarli.
+    /// - Parameters:
+    ///   - roomId: La ``Room`` da aggiornare.
+    ///   - isCounter: `true` per farne un banco.
+    /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
+    public func setCounterRoom(roomId: UUID, isCounter: Bool) async throws {
+        struct P: Encodable { let is_counter: Bool }
+        _ = try await client.from("rooms").update(P(is_counter: isCounter))
+            .eq("id", value: roomId).execute()
+    }
+
+    /// I gruppi di scelta di tutti i menù composti.
+    ///
+    /// Sono una manciata di righe: si leggono in blocco e si filtrano per piatto
+    /// a schermo, invece di una query a ogni tap sul menù.
+    public func comboGroups() async throws -> [ComboGroup] {
+        try await client.from("combo_groups").select().order("sort").execute().value
+    }
+
+    /// Le opzioni di tutti i gruppi.
+    public func comboOptions() async throws -> [ComboOption] {
+        try await client.from("combo_options").select().execute().value
+    }
+
+    /// Crea o aggiorna un gruppo di scelta. `id` lo genera il chiamante: un
+    /// `upsert` copre creazione e modifica, come per le categorie di menù.
+    /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
+    @discardableResult
+    public func saveComboGroup(_ group: ComboGroup) async throws -> ComboGroup {
+        try await client.from("combo_groups").upsert(group).select().single().execute().value
+    }
+
+    /// Elimina un gruppo e le sue opzioni (cascata sul database).
+    public func deleteComboGroup(id: UUID) async throws {
+        _ = try await client.from("combo_groups").delete().eq("id", value: id).execute()
+    }
+
+    /// Crea o aggiorna un'opzione dentro un gruppo.
+    @discardableResult
+    public func saveComboOption(_ option: ComboOption) async throws -> ComboOption {
+        try await client.from("combo_options").upsert(option).select().single().execute().value
+    }
+
+    /// Toglie un'opzione da un gruppo.
+    public func deleteComboOption(id: UUID) async throws {
+        _ = try await client.from("combo_options").delete().eq("id", value: id).execute()
+    }
+
+    /// Quale listino varrebbe adesso su un canale, secondo la regola del server.
+    ///
+    /// La regola (canale, fascia oraria, giorno, default) vive **solo** nel
+    /// database: qui si chiede a lui invece di riscriverla in Swift, perché due
+    /// copie di una regola sui prezzi prima o poi divergono. Serve alla sala per
+    /// mostrare i prezzi giusti su un tavolo non ancora aperto, dove il listino
+    /// non è ancora congelato su nessun ordine.
+    /// - Parameter channel: Il canale (`sala`, `asporto`, `delivery`).
+    /// - Returns: Il listino che si applicherebbe ora, o `nil` per i prezzi di menù.
+    /// - Throws: Un errore di rete o dell'RPC.
+    public func resolvePriceList(channel: OrderChannel) async throws -> UUID? {
+        struct Params: Encodable { let p_channel: String }
+        return try await client.rpc("resolve_price_list",
+            params: Params(p_channel: channel.rawValue)).execute().value
+    }
+
+    /// I prezzi di un listino.
+    /// - Parameter listId: Il ``PriceList`` di cui leggere gli override.
+    /// - Throws: Un errore di rete o di decodifica se la query fallisce.
+    public func priceListItems(listId: UUID) async throws -> [PriceListItem] {
+        try await client.from("price_list_items").select()
+            .eq("price_list_id", value: listId).execute().value
+    }
+
+    /// I prezzi di un listino in forma pronta per ``applyPriceList(_:to:)``.
+    /// - Parameter listId: Il listino da leggere.
+    /// - Returns: I prezzi in centesimi, per identificativo di piatto.
+    public func priceOverrides(listId: UUID) async throws -> [UUID: Int] {
+        Dictionary(uniqueKeysWithValues:
+            try await priceListItems(listId: listId).map { ($0.menuItemId, $0.priceCents) })
+    }
+
+    /// Crea o aggiorna un listino. `id` lo genera il chiamante, come per le
+    /// categorie di menù: un `upsert` copre entrambi i casi.
+    /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
+    @discardableResult
+    public func savePriceList(_ list: PriceList) async throws -> PriceList {
+        try await client.from("price_lists").upsert(list).select().single().execute().value
+    }
+
+    /// Elimina un listino e i suoi prezzi (cascata sul database).
+    ///
+    /// Il database rifiuta se ci sono ordini che lo citano: lo storico non si
+    /// riscrive, e un ordine che punta a un listino sparito non saprebbe più
+    /// dire con quali prezzi è nato.
+    /// - Throws: Un errore di rete, o un errore di integrità referenziale.
+    public func deletePriceList(id: UUID) async throws {
+        _ = try await client.from("price_lists").delete().eq("id", value: id).execute()
+    }
+
+    /// Imposta il prezzo di un piatto dentro un listino.
+    /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
+    public func setListPrice(listId: UUID, itemId: UUID, cents: Int) async throws {
+        _ = try await client.from("price_list_items")
+            .upsert(PriceListItem(priceListId: listId, menuItemId: itemId, priceCents: cents))
+            .execute()
+    }
+
+    /// Toglie l'override: il piatto torna al prezzo di menù su quel listino.
+    /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
+    public func removeListPrice(listId: UUID, itemId: UUID) async throws {
+        _ = try await client.from("price_list_items").delete()
+            .eq("price_list_id", value: listId)
+            .eq("menu_item_id", value: itemId).execute()
+    }
 }

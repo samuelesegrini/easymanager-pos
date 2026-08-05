@@ -3,7 +3,9 @@ import EMCore
 import EMHardwareKit
 import EMCheckout
 
-/// La lista dei tavoli occupati per la cassa: un tap apre il conto da chiudere.
+/// I conti aperti visti dalla cassa: gli scontrini parcheggiati al banco in
+/// cima, i tavoli sotto. Un tap apre il conto da chiudere.
+///
 /// Registratore fiscale e POS si risolvono dai dispositivi della postazione (la
 /// RT batte lo scontrino; il POS, se configurato, incassa senza ridigitare).
 struct ContiView: View {
@@ -14,27 +16,78 @@ struct ContiView: View {
     @State private var fiscal: (any FiscalRegister)?
     @State private var terminal: (any PaymentTerminal)?
     @State private var loading = false
+    @State private var daSvuotare: TableStatus?
+    @State private var errore: String?
 
-    private var occupied: [TableStatus] { tables.filter(\.occupied) }
+    private var occupied: [TableStatus] { tables.filter { $0.occupied && !$0.isCounter } }
+    private var parcheggiati: [TableStatus] { tables.filter { $0.occupied && $0.isCounter } }
+    private var slotLiberi: [TableStatus] { tables.filter { !$0.occupied && $0.isCounter } }
+    private var haBanco: Bool { tables.contains(where: \.isCounter) }
 
     var body: some View {
-        List(occupied) { table in
-            if let orderId = table.orderId {
-                NavigationLink(value: orderId) {
-                    HStack {
-                        Text(table.name).font(.headline)
-                        Spacer()
-                        if let covers = table.covers {
-                            Text("\(covers) coperti").foregroundStyle(.secondary)
+        List {
+            // Il banco sta in cima perché al banco è lì che si lavora: si
+            // parcheggia un conto, si incassa il caffè veloce, si riprende.
+            if haBanco {
+                Section("Banco") {
+                    ForEach(parcheggiati) { slot in
+                        if let orderId = slot.orderId {
+                            NavigationLink(value: orderId) {
+                                Label(slot.name, systemImage: "tray.full")
+                            }
+                            .swipeActions {
+                                Button("Svuota", systemImage: "trash", role: .destructive) {
+                                    daSvuotare = slot
+                                }
+                            }
+                        }
+                    }
+                    // Uno slot libero è dove si batte una vendita al banco: chi
+                    // entra, prende una bottiglia d'acqua, paga e se ne va.
+                    // Senza questo tap il banco saprebbe solo tenere i conti
+                    // che qualcun altro ha aperto — e nessuno poteva aprirli,
+                    // perché la mappa di sala le sale di banco non le mostra.
+                    ForEach(slotLiberi) { slot in
+                        NavigationLink(value: slot) {
+                            Label(slot.name, systemImage: "tray")
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
             }
+
+            Section {
+                ForEach(occupied) { table in
+                    if let orderId = table.orderId {
+                        NavigationLink(value: orderId) {
+                            HStack {
+                                Text(table.name).font(.headline)
+                                Spacer()
+                                if let covers = table.covers {
+                                    Text("\(covers) coperti").foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            } header: {
+                // L'intestazione serve solo a distinguere dal banco: dove il
+                // banco non c'è, una sezione sola non ha bisogno di un titolo.
+                if haBanco { Text("Tavoli") }
+            }
+
+            if let errore {
+                Section { Text(errore).font(.footnote).foregroundStyle(.red) }
+            }
         }
         .overlay {
-            if occupied.isEmpty {
+            if occupied.isEmpty && parcheggiati.isEmpty {
                 ContentUnavailableView("Nessun conto aperto", systemImage: "eurosign.circle")
             }
+        }
+        .navigationDestination(for: TableStatus.self) { slot in
+            VenditaBancoView(client: client, staff: staff, slot: slot,
+                             fiscal: fiscal, terminal: terminal)
         }
         .navigationDestination(for: UUID.self) { orderId in
             if let fiscal {
@@ -48,6 +101,19 @@ struct ContiView: View {
         }
         .navigationTitle("Conti")
         .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
+        // Le righe sono già andate in cucina: svuotare non è un gesto da fare
+        // per sbaglio con uno swipe.
+        .confirmationDialog("Svuotare il conto \(daSvuotare?.name ?? "")?",
+                            isPresented: .constant(daSvuotare != nil),
+                            titleVisibility: .visible) {
+            Button("Svuota", role: .destructive) {
+                if let slot = daSvuotare { Task { await svuota(slot) } }
+                daSvuotare = nil
+            }
+            Button("Annulla", role: .cancel) { daSvuotare = nil }
+        } message: {
+            Text("Le righe già inviate restano nello storico, ma il conto sparisce e lo slot torna libero.")
+        }
         .task { await load() }
     }
 
@@ -58,6 +124,20 @@ struct ContiView: View {
             let registry = await HardwareComposer.buildRegistry(from: rows)
             fiscal = try? await registry.fiscalRegister()
             terminal = try? await registry.paymentTerminal()
+        }
+    }
+
+    /// Annulla un conto parcheggiato. Se ha già degli incassi il server rifiuta:
+    /// lo si dice invece di nascondere il bottone, perché la strada giusta — il
+    /// reso — è un'altra e va nominata.
+    private func svuota(_ slot: TableStatus) async {
+        guard let orderId = slot.orderId else { return }
+        do {
+            try await OrderRepository(client: client).cancelOrder(orderId)
+            errore = nil
+            await load()
+        } catch {
+            errore = String(localized: "Il conto \(slot.name) ha già degli incassi: si chiude con un reso, non svuotandolo.")
         }
     }
 }

@@ -74,4 +74,24 @@ public struct LoyaltyRepository: Sendable {
         return try await client.rpc("redeem_points",
             params: Params(p_customer_id: customerId, p_points: points)).execute().value
     }
+
+    /// I clienti che hanno conti da saldare, dal debito più alto.
+    ///
+    /// Chi non deve niente non c'è: la vista `customer_open_balance` lo esclude,
+    /// quindi un elenco vuoto vuol dire davvero «nessuno deve niente».
+    /// - Throws: Un errore di rete o di decodifica.
+    public func openBalances() async throws -> [CustomerOpenBalance] {
+        try await client.from("customer_open_balance").select()
+            .order("balance_cents", ascending: false).execute().value
+    }
+
+    /// I conti che un cliente ha lasciato in sospeso, dal più vecchio.
+    /// - Parameter customerId: Il cliente di cui leggere i sospesi.
+    /// - Throws: Un errore di rete o di decodifica.
+    public func suspendedOrders(customerId: UUID) async throws -> [Order] {
+        try await client.from("orders").select()
+            .eq("settled_customer_id", value: customerId)
+            .eq("status", value: "chiuso")
+            .order("closed_at").execute().value
+    }
 }

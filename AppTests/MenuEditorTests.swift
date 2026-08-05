@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import EMCore
 import EMCheckout
+import EMHardwareKit
 @testable import EasyManager
 
 /// La logica dell'editor di menù senza montare la view: la validazione di un
@@ -59,12 +60,18 @@ struct MenuEditorTests {
 
     // MARK: prezzo in euro, modello in centesimi
 
+    // Il verso euro→centesimi era `MenuEditorView.centesimi(daEuro:)`; il Piano 9
+    // l'ha spostato in `Money(euro:)`, dove serve anche al coperto e agli
+    // override di riga, ma questi test erano rimasti puntati sul vecchio nome.
+    // Nessuno se n'era accorto perché `verify.sh` compilava l'app senza mai
+    // eseguirne i test; ora li esegue, e un errore qui ferma lo script.
+    // Le asserzioni restano identiche: cambia solo chi interrogano.
     @Test("L'utente digita euro, il modello conserva centesimi interi")
     func euroRoundTrip() {
-        #expect(MenuEditorView.centesimi(daEuro: 12.50) == 1250)
-        #expect(MenuEditorView.centesimi(daEuro: 0.05) == 5)
-        #expect(MenuEditorView.centesimi(daEuro: 0) == 0)
-        #expect(MenuEditorView.centesimi(daEuro: -1.20) == -120)
+        #expect(Money(euro: 12.50).cents == 1250)
+        #expect(Money(euro: 0.05).cents == 5)
+        #expect(Money(euro: 0).cents == 0)
+        #expect(Money(euro: -1.20).cents == -120)
         #expect(MenuEditorView.euro(daCentesimi: 1250) == 12.50)
         #expect(MenuEditorView.euro(daCentesimi: 5) == 0.05)
         #expect(MenuEditorView.euro(daCentesimi: -120) == -1.20)
@@ -72,8 +79,8 @@ struct MenuEditorTests {
 
     @Test("Il terzo decimale digitato per sbaglio si arrotonda al centesimo")
     func euroRoundsToCent() {
-        #expect(MenuEditorView.centesimi(daEuro: 10.005) == 1001)
-        #expect(MenuEditorView.centesimi(daEuro: 10.004) == 1000)
+        #expect(Money(euro: 10.005).cents == 1001)
+        #expect(Money(euro: 10.004).cents == 1000)
     }
 }
 

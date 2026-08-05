@@ -65,6 +65,8 @@ public final class OrderDraft {
         /// vale il listino. Richiede il permesso `prezzo_libero`, che però
         /// verifica il server: qui non si controlla nulla.
         public fileprivate(set) var priceOverrideCents: Int?
+        /// Le scelte fatte su un menù composto; vuoto per un piatto normale.
+        public let choices: [ComboChoice]
 
         /// Il prezzo unitario che fa fede: il concordato se c'è, altrimenti il listino.
         public var effectiveUnitPriceCents: Int {
@@ -87,7 +89,8 @@ public final class OrderDraft {
                 NewOrderLine(menuItemId: $0.menuItemId, quantity: $0.quantity,
                              variants: $0.variants, note: $0.note, course: $0.course,
                              nameOverride: $0.nameOverride,
-                             priceOverrideCents: $0.priceOverrideCents)
+                             priceOverrideCents: $0.priceOverrideCents,
+                             choices: $0.choices)
             }
         }
     }
@@ -118,7 +121,8 @@ public final class OrderDraft {
     @discardableResult
     public func add(_ item: MenuItem, quantity: Int = 1,
                     variants: [MenuItem.Variant] = [], note: String? = nil,
-                    course: Int = 1) -> Bool {
+                    course: Int = 1, choices: [ComboChoice] = [],
+                    deltaCents: Int = 0) -> Bool {
         guard quantity > 0, course > 0 else { return false }
 
         let orderVariants = variants.map {
@@ -136,6 +140,12 @@ public final class OrderDraft {
             guard !overflow else { return false }
             finalPrice = next
         }
+        // Il supplemento delle scelte si somma come uno scarto di variante: il
+        // server lo ricalcola da sé e rifiuta se non torna, qui serve solo perché
+        // il totale a schermo sia quello vero.
+        let (conCombo, comboOverflow) = finalPrice.addingReportingOverflow(deltaCents)
+        guard !comboOverflow else { return false }
+        finalPrice = conCombo
         guard finalPrice >= 0 else { return false }
         guard let lineTotal = Self.checkedLineTotal(
             unitPriceCents: finalPrice, quantity: quantity
@@ -147,7 +157,7 @@ public final class OrderDraft {
             unitPriceCents: finalPrice, department: item.department,
             quantity: quantity, total: lineTotal, variants: selected,
             note: normalizedNote?.isEmpty == true ? nil : normalizedNote,
-            course: course
+            course: course, choices: choices
         )
 
         // Una riga con prezzo o nome concordato non si fonde con una a listino:
@@ -156,6 +166,9 @@ public final class OrderDraft {
             $0.menuItemId == line.menuItemId && $0.variants == line.variants
                 && $0.note == line.note && $0.course == line.course
                 && $0.priceOverrideCents == nil && $0.nameOverride == nil
+                // Fondere due menù composti con scelte diverse darebbe alla
+                // cucina un menù con due primi e all'altro nessuno.
+                && $0.choices == line.choices
         }) {
             let (mergedQuantity, overflow) = items[index].quantity
                 .addingReportingOverflow(quantity)

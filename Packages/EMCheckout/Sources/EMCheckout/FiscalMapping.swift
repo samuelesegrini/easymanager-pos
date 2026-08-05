@@ -18,9 +18,10 @@ public func fiscalDepartment(forVat vat: Double) -> Int {
 /// Il metodo persistito (dato) tradotto nel metodo fiscale della RT.
 public func fiscalMethod(_ method: PaymentMethodDB) -> PaymentMethod {
     switch method {
-    case .contanti: .contanti
-    case .pos:      .elettronico
-    case .altro:    .nonRiscosso
+    case .contanti:   .contanti
+    case .pos:        .elettronico
+    case .altro:      .nonRiscosso
+    case .buonoPasto: .buonoPasto
     }
 }
 
@@ -36,7 +37,15 @@ private let coverChargeVat = 10.00
 ///
 /// Il coperto è dovuto ma non è una riga d'ordine: senza questa riga la RT
 /// batterebbe un totale più basso di quanto si è incassato.
-public func buildFiscalReceipt(bill: Bill, payments: [Payment]) -> FiscalReceipt {
+/// - Parameter unpaid: L'importo lasciato in sospeso, che entra sul documento
+///   come ``PaymentMethod/nonRiscosso``. È così che un conto sospeso si
+///   registra: la vendita risulta il giorno del pasto, e l'incasso di giorni
+///   dopo non è una seconda vendita. `.zero` (il default) per un conto saldato.
+/// - Parameter reference: Gli estremi del documento richiamato, quando questo è
+///   il **saldo** di un corrispettivo prima non riscosso.
+public func buildFiscalReceipt(bill: Bill, payments: [Payment],
+                               unpaid: Money = .zero,
+                               reference: FiscalReceipt.Reference? = nil) -> FiscalReceipt {
     var lines = bill.lines.map {
         FiscalReceipt.Line(description: $0.name, quantity: $0.quantity,
                            unitPrice: $0.unitPrice,
@@ -48,10 +57,12 @@ public func buildFiscalReceipt(bill: Bill, payments: [Payment]) -> FiscalReceipt
             quantity: bill.covers, unitPrice: Money(cents: bill.coverChargeCents),
             department: fiscalDepartment(forVat: coverChargeVat)))
     }
-    return FiscalReceipt(
-        lines: lines,
-        payments: payments.map {
-            FiscalReceipt.Payment(method: fiscalMethod($0.method),
-                                  amount: Money(cents: $0.amountCents))
-        })
+    var righePagamento = payments.map {
+        FiscalReceipt.Payment(method: fiscalMethod($0.method),
+                              amount: Money(cents: $0.amountCents))
+    }
+    if unpaid > .zero {
+        righePagamento.append(FiscalReceipt.Payment(method: .nonRiscosso, amount: unpaid))
+    }
+    return FiscalReceipt(lines: lines, payments: righePagamento, reference: reference)
 }

@@ -1,0 +1,143 @@
+import SwiftUI
+import EMCore
+import EMDesignSystem
+import EMEpsonEPOS
+import EMHardwareKit
+
+/// La diagnostica del registratore telematico: cosa gli mandiamo e cosa risponde.
+///
+/// Esiste per una ragione precisa. Quattro pezzi del dialetto Fiscal ePOS-Print
+/// — la domanda sull'esito di trasmissione all'AdE, il reso, il richiamo del
+/// documento nel saldo di un sospeso, e il codice pagamento dei buoni pasto —
+/// sono stati scritti **dal manuale, non provati su una FP vera**. Vanno
+/// confermati sulla RT del locale prima del go-live.
+///
+/// Senza questa schermata quella conferma vorrebbe dire: andare sul posto,
+/// scoprire che la RT risponde altro, tornare, correggere il Swift, ricompilare,
+/// ridistribuire, tornare. Qui invece si legge la risposta grezza sul posto, e
+/// la correzione è un commit solo.
+///
+/// **Cosa esegue e cosa no.** Solo la domanda sull'esito di trasmissione parte
+/// davvero: è di sola lettura. Le altre tre *emetterebbero documenti fiscali
+/// veri* — un reso finto è un reso, con tutto quello che comporta — quindi qui
+/// si mostra soltanto l'XML che verrebbe inviato, da confrontare col manuale.
+/// Provarle per davvero è una decisione del titolare, e si fa con una
+/// transazione vera.
+struct DiagnosticaFiscaleView: View {
+    let client: SupabaseClient
+
+    @State private var rows: [DeviceRow] = []
+    @State private var esito: FiscalOutcome?
+    @State private var errore: String?
+    @State private var inCorso = false
+
+    /// Un esempio con una riga sola: serve a mostrare la forma dell'XML, non a
+    /// battere niente.
+    private var esempio: FiscalReceipt.Line {
+        .init(description: "Esempio", quantity: 1,
+              unitPrice: Money(cents: 1000), department: 2)
+    }
+
+    var body: some View {
+        List {
+            Section {
+                EMButton(inCorso ? "Attendere…" : "Chiedi l'esito alla RT") {
+                    Task { await interroga() }
+                }.disabled(inCorso || registratore == nil)
+                if registratore == nil {
+                    Label("Nessun registratore fiscale fra i dispositivi",
+                          systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+            } header: {
+                Text("1 · Esito trasmissione all'Agenzia delle Entrate")
+            } footer: {
+                Text("È l'unica prova che parte davvero: chiede e basta, non emette niente.")
+            }
+
+            if let esito {
+                Section("Risposta della RT") {
+                    LabeledContent("Esito letto") {
+                        Text(esito.transmission.rawValue)
+                            .foregroundStyle(esito.transmission == .ok ? .green
+                                             : esito.transmission == .errore ? .red : .secondary)
+                    }
+                    if let dettaglio = esito.transmissionDetail {
+                        LabeledContent("Dettaglio") { Text(dettaglio) }
+                    }
+                    if esito.transmission == .sconosciuto {
+                        Text("«Sconosciuto» qui vuol dire che la RT non ha risposto con gli elementi che ci aspettiamo. Leggi il grezzo qui sotto e correggi FiscalXML.transmissionQuery() e EpsonFiscalRegister.transmission(from:).")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
+                    if let grezzo = esito.rawResponse {
+                        XMLBlock(titolo: "Risposta grezza", xml: grezzo)
+                    }
+                }
+            }
+            if let errore {
+                Section { Text(errore).foregroundStyle(.red) }
+            }
+
+            Section {
+                XMLBlock(titolo: "Domanda sull'esito di trasmissione",
+                         xml: FiscalXML.transmissionQuery())
+                XMLBlock(titolo: "Reso di una riga",
+                         xml: FiscalXML.refund(FiscalRefund(
+                            lines: [esempio], originalDocumentNumber: "0042",
+                            originalDate: Date())))
+                XMLBlock(titolo: "Saldo di un sospeso (richiama il documento)",
+                         xml: FiscalXML.receipt(FiscalReceipt(
+                            lines: [esempio],
+                            payments: [.init(method: .contanti, amount: Money(cents: 1000))],
+                            reference: .init(documentNumber: "0042", date: Date()))))
+                XMLBlock(titolo: "Incasso in buoni pasto",
+                         xml: FiscalXML.receipt(FiscalReceipt(
+                            lines: [esempio],
+                            payments: [.init(method: .buonoPasto, amount: Money(cents: 1000))])))
+            } header: {
+                Text("2 · XML da confrontare col manuale")
+            } footer: {
+                Text("Questi NON vengono inviati: emetterebbero documenti fiscali veri. Confrontali con il manuale della RT del locale; se un comando non corrisponde, il punto da correggere è scritto nel titolo del blocco.")
+            }
+        }
+        .navigationTitle("Diagnostica RT")
+        .task {
+            if let devices = try? await DeviceRepository(client: client).devices() {
+                rows = devices
+            }
+        }
+    }
+
+    private var registratore: DeviceRow? {
+        rows.first { $0.kind == "fiscal_register" }
+    }
+
+    private func interroga() async {
+        inCorso = true; defer { inCorso = false }
+        errore = nil
+        let registry = await HardwareComposer.buildRegistry(from: rows)
+        guard let rt = try? await registry.fiscalRegister() else {
+            errore = String(localized: "Nessun registratore fiscale configurato in Hardware.")
+            return
+        }
+        do { esito = try await rt.transmissionReport() }
+        catch let e as HardwareError { errore = e.displayMessage }
+        catch { errore = String(describing: error) }
+    }
+}
+
+/// Un blocco di XML monospaziato e selezionabile: chi diagnostica deve poterlo
+/// copiare e incollare in una segnalazione.
+private struct XMLBlock: View {
+    let titolo: String
+    let xml: String
+
+    var body: some View {
+        DisclosureGroup(titolo) {
+            Text(xml)
+                .font(.caption2.monospaced())
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}

@@ -63,6 +63,23 @@ public func subtotal(of lineIDs: Set<UUID>, in bill: Bill) -> Money {
     bill.lines.filter { lineIDs.contains($0.id) }.reduce(Money.zero) { $0 + $1.total }
 }
 
+/// Quanto vale, sul conto, un pugno di buoni pasto.
+///
+/// Mai più di quanto resta da pagare: un buono da 8,00 € su un conto da 6,00 €
+/// vale 6,00 €, e i 2,00 € non tornano indietro. È la differenza fra un buono e
+/// il contante, ed è il motivo per cui questa funzione esiste invece di una
+/// moltiplicazione fatta a schermo — registrare il valore pieno gonfierebbe
+/// l'incasso di denaro che nessuno ha ricevuto.
+/// - Parameters:
+///   - value: Il valore facciale di un buono.
+///   - count: Quanti buoni consegna il cliente.
+///   - outstanding: Quanto resta da incassare.
+/// - Returns: L'importo da registrare come pagamento.
+public func voucherAmount(value: Money, count: Int, outstanding: Money) -> Money {
+    guard count > 0, value > .zero, outstanding > .zero else { return .zero }
+    return Money(cents: min(value.cents * count, outstanding.cents))
+}
+
 /// Lo split "per consumazione": ognuno paga le righe che ha spuntato, più la sua
 /// quota di coperto.
 ///

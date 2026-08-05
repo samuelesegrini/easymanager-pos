@@ -215,6 +215,23 @@
         }
       }
     },
+    "Listino": {
+      "comment": "Il picker che sceglie il listino prezzi in cima alla presa comanda.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price list"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listino"
+          }
+        }
+      }
+    },
     "Nome del piatto": {
       "extractionState": "manual",
       "localizations": {
@@ -249,6 +266,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Course"
+          }
+        }
+      }
+    },
+    "Prezzi di menù": {
+      "comment": "La voce del picker che riporta ai prezzi base del menù.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu prices"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prezzi di menù"
           }
         }
       }

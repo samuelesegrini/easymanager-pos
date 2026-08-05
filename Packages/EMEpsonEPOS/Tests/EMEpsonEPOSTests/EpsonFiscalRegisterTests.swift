@@ -22,6 +22,52 @@ func sampleReceipt() -> FiscalReceipt {
     #expect(xml.contains("department=\"1\""))
 }
 
+/// I codici pagamento delle RT italiane, presi da due fonti che concordano: la
+/// tabella Epson per l'Italia (0 contanti, 1 assegni, 2 elettronico, 3 ticket,
+/// 4 ticket con numero, 5 non riscosso, 6 sconto a pagare) e il progetto
+/// easymanager del 2023, che girava su una FP-81 vera.
+///
+/// Il caso che conta di più è il **non riscosso**: prima valeva 3, che è il
+/// TICKET. Un conto sospeso sarebbe finito nella memoria fiscale come incassato
+/// in buoni pasto invece che come corrispettivo non riscosso — cioè come soldi
+/// entrati che non erano entrati.
+@Test func nonRiscossoIsFiveNotThree() {
+    let sospeso = FiscalReceipt(
+        lines: [.init(description: "Cena", quantity: 1,
+                      unitPrice: Money(cents: 5000), department: 2)],
+        payments: [.init(method: .nonRiscosso, amount: Money(cents: 5000))])
+    let xml = FiscalXML.receipt(sospeso)
+    #expect(xml.contains("paymentType=\"5\""))
+    #expect(!xml.contains("paymentType=\"3\""))
+    #expect(xml.contains("Non riscosso"))
+}
+
+@Test func ticketIsThreeWithItsOwnDescriptor() {
+    let buoni = FiscalReceipt(
+        lines: [.init(description: "Pranzo", quantity: 1,
+                      unitPrice: Money(cents: 800), department: 2)],
+        payments: [.init(method: .buonoPasto, amount: Money(cents: 800))])
+    let xml = FiscalXML.receipt(buoni)
+    #expect(xml.contains("paymentType=\"3\""))
+    #expect(xml.contains("index=\"1\""))
+}
+
+@Test func electronicUsesItsConfiguredDescriptor() {
+    // Il progetto del 2023 mandava index 1 per l'elettronico su una FP vera;
+    // prima qui era 0 per tutti.
+    let carta = FiscalReceipt(
+        lines: [.init(description: "X", quantity: 1, unitPrice: Money(cents: 100), department: 1)],
+        payments: [.init(method: .elettronico, amount: Money(cents: 100))])
+    let xml = FiscalXML.receipt(carta)
+    #expect(xml.contains("paymentType=\"2\""))
+    #expect(xml.contains("index=\"1\""))
+}
+
+@Test func cashKeepsTheFirstDescriptor() {
+    #expect(FiscalXML.receipt(sampleReceipt()).contains("paymentType=\"0\""))
+    #expect(FiscalXML.receipt(sampleReceipt()).contains("index=\"0\""))
+}
+
 @Test func mapsPaymentMethodsToEpsonCodes() {
     #expect(FiscalXML.receipt(sampleReceipt()).contains("paymentType=\"0\""))
 

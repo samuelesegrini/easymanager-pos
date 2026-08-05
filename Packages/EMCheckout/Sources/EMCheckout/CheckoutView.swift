@@ -8,9 +8,12 @@ public struct CheckoutView: View {
     @State private var model: CheckoutModel
     @State private var splitWays = 2
     @State private var showSettled = false
+    @State private var showSuspended = false
     @State private var showCardEntry = false
     @State private var cardCode = ""
     @State private var pointsToRedeem = 0
+    @State private var valoreBuono = ""
+    @State private var numeroBuoni = 1
     /// Il lettore per la tessera fedeltà. Senza (simulatore, o lettore assente) il
     /// codice si digita: la strada è la stessa, cambia solo l'ingresso.
     private let scanner: (any BarcodeSource)?
@@ -81,7 +84,17 @@ public struct CheckoutView: View {
                         }
                         .disabled(pointsToRedeem == 0)
                     }
+                    if model.outstanding > .zero && !model.isSuspended {
+                        Button("Lascia in sospeso su \(cliente.name)",
+                               systemImage: "clock.arrow.circlepath") {
+                            Task {
+                                do { try await model.suspend(); showSuspended = true }
+                                catch { /* model.lastError è già a schermo */ }
+                            }
+                        }
+                    }
                     Button("Togli cliente", role: .destructive) { model.attachCustomer(nil) }
+                        .disabled(model.isSuspended)
                 } else {
                     Button("Tessera cliente", systemImage: "qrcode.viewfinder") {
                         if scanner != nil { Task { await scanCard() } } else { showCardEntry = true }
@@ -102,6 +115,45 @@ public struct CheckoutView: View {
                             else { await model.takeElectronic(quota) }
                         }
                     }
+                    DisclosureGroup(String(localized: "Buoni pasto", bundle: .module)) {
+                        TextField(String(localized: "Valore del buono", bundle: .module),
+                                  text: $valoreBuono)
+                            .multilineTextAlignment(.trailing)
+                            #if os(iOS)
+                            .keyboardType(.decimalPad)
+                            #endif
+                        Stepper("\(numeroBuoni) buoni", value: $numeroBuoni, in: 1...20)
+                        if let valore = Money(euroText: valoreBuono) {
+                            let quota = voucherAmount(value: valore, count: numeroBuoni,
+                                                      outstanding: model.outstanding)
+                            Button("Incassa € \(quota.formatted())") {
+                                Task {
+                                    await model.takeVoucher(value: valore, count: numeroBuoni)
+                                    valoreBuono = ""; numeroBuoni = 1
+                                }
+                            }
+                            .disabled(quota <= .zero)
+                            // Il cassiere deve saperlo prima di battere, non dopo.
+                            if valore.cents * numeroBuoni > model.outstanding.cents {
+                                Text("Il valore in più non si restituisce.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            } else if model.isSuspended {
+                // Il saldo di un corrispettivo non riscosso vuole il suo
+                // documento, che richiama quello del giorno del pasto: per una
+                // somministrazione il momento impositivo IVA è il pagamento.
+                Section {
+                    Button("Batti il documento di saldo") {
+                        Task {
+                            do { try await model.settle(); showSettled = true }
+                            catch { /* model.lastError mostrato sotto */ }
+                        }
+                    }.buttonStyle(.borderedProminent)
+                } footer: {
+                    Text("Richiama lo scontrino battuto come non riscosso: è il secondo documento che la legge chiede al momento dell'incasso.")
                 }
             } else {
                 Section {
@@ -122,6 +174,11 @@ public struct CheckoutView: View {
         .alert("Conto chiuso", isPresented: $showSettled) {
             Button("OK", role: .cancel) {}
         } message: { Text("Scontrino battuto, tavolo liberato.") }
+        .alert("Conto in sospeso", isPresented: $showSuspended) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Lo scontrino è stato battuto come non riscosso. Il tavolo è libero e il conto resta in capo al cliente.")
+        }
         .alert("Codice tessera", isPresented: $showCardEntry) {
             TextField("Codice", text: $cardCode)
             Button("Cerca") {

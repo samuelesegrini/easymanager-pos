@@ -55,6 +55,55 @@ public struct EpsonFiscalRegister: FiscalRegister {
         """)
     }
 
+    /// Emette un documento di reso sul registratore telematico.
+    /// - Parameter refund: Le righe rese e il riferimento all'originale.
+    /// - Returns: L'esito con il numero del documento di reso.
+    /// - Throws: Un `HardwareError`: `malformedResponse` se la RT non riporta il
+    ///   numero — un reso senza numero non è tracciabile, esattamente come uno
+    ///   scontrino — un altro caso se rifiuta o non risponde.
+    public func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome {
+        let body = try await send(FiscalXML.refund(refund))
+        guard let number = element("fiscalReceiptNumber", in: body) else {
+            throw HardwareError.malformedResponse("manca fiscalReceiptNumber")
+        }
+        let (esito, dettaglio) = Self.transmission(from: body)
+        return FiscalOutcome(documentNumber: number, zNumber: element("zRepNumber", in: body),
+                             transmission: esito, transmissionDetail: dettaglio,
+                             rawResponse: body)
+    }
+
+    /// Chiede alla RT l'esito dell'ultima trasmissione telematica.
+    /// - Returns: Un `FiscalOutcome` con l'esito; il numero di documento è vuoto
+    ///   perché qui non si sta emettendo niente.
+    /// - Throws: Un `HardwareError` se la RT non risponde o rifiuta la domanda.
+    public func transmissionReport() async throws -> FiscalOutcome {
+        let body = try await send(FiscalXML.transmissionQuery())
+        let (esito, dettaglio) = Self.transmission(from: body)
+        return FiscalOutcome(documentNumber: "", zNumber: element("zRepNumber", in: body),
+                             transmission: esito, transmissionDetail: dettaglio,
+                             rawResponse: body)
+    }
+
+    /// Traduce la risposta della RT in un esito di trasmissione.
+    ///
+    /// Convenzione delle RT italiane: `0` è «inviato e accettato», qualunque
+    /// altro numero è un rifiuto o un invio non riuscito. Se l'elemento non c'è
+    /// — o non è un numero — l'esito resta `sconosciuto` e il grezzo si
+    /// conserva: non si indovina, si segnala che non si sa.
+    ///
+    /// Statica per essere provabile senza montare un driver e un server.
+    static func transmission(from xml: String) -> (FiscalTransmission, String?) {
+        guard let grezzo = elementValue("lastTransmissionOutcome", in: xml) else {
+            return (.sconosciuto, nil)
+        }
+        guard let codice = Int(grezzo.trimmingCharacters(in: .whitespaces)) else {
+            return (.sconosciuto, grezzo)
+        }
+        let data = elementValue("lastTransmissionDate", in: xml)
+        let dettaglio = "esito \(codice)" + (data.map { " del \($0)" } ?? "")
+        return (codice == 0 ? .ok : .errore, dettaglio)
+    }
+
     @discardableResult
     private func send(_ xml: String) async throws -> String {
         guard let endpoint else { throw HardwareError.misconfigured(host: host) }
@@ -78,6 +127,12 @@ public struct EpsonFiscalRegister: FiscalRegister {
     }
 
     private func element(_ name: String, in xml: String) -> String? {
+        Self.elementValue(name, in: xml)
+    }
+
+    /// Il contenuto di un elemento, come ``element(_:in:)`` ma statica: serve a
+    /// ``transmission(from:)``, che è statica per essere provabile da sola.
+    static func elementValue(_ name: String, in xml: String) -> String? {
         guard let open = xml.range(of: "<\(name)>"),
               let close = xml.range(of: "</\(name)>", range: open.upperBound..<xml.endIndex)
         else { return nil }

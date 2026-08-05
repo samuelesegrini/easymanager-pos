@@ -1,0 +1,227 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# Harness della migrazione 00020_documenti_fiscali: il registro di cio' che la RT
+# ha emesso, l'esito di trasmissione, e l'incasso di giornata rifatto sui
+# pagamenti.
+source "$(dirname "$0")/db_assert.sh"
+
+# 1. IL REGISTRO --------------------------------------------------------------
+assert_sql_fails_with 42501 "la sala non registra documenti fiscali" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+set local role authenticated;
+select record_fiscal_document('scontrino', null, null, '0001', 1000,
+                              'sconosciuto', null, null, null);
+rollback;"
+
+# La chiamata sta in un blocco a parte, non dentro la WHERE del select che poi
+# legge la riga: lo snapshot della statement e' anteriore all'insert fatto dalla
+# funzione, e quel select non troverebbe mai niente.
+assert scontrino "la cassa registra uno scontrino" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+do \$\$
+begin
+  perform set_config('em20.doc', record_fiscal_document(
+    'scontrino', null, null, '0001', 1000, 'ok', null, '<response/>', null)::text, true);
+end \$\$;
+select kind from fiscal_documents where id = current_setting('em20.doc')::uuid;
+rollback;"
+
+# Il titolare ha detto che il locale non emette fatture (2026-08-03): il tipo non
+# esiste, non e' un caso dimenticato.
+assert_sql_fails_with 23514 "un tipo di documento fuori elenco viene rifiutato" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+select record_fiscal_document('fattura', null, null, '0001', 1000,
+                              'sconosciuto', null, null, null);
+rollback;"
+
+assert_sql_fails_with 23514 "un esito di trasmissione inventato viene rifiutato" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+select record_fiscal_document('scontrino', null, null, '0001', 1000,
+                              'boh', null, null, null);
+rollback;"
+
+# Il punto di tutta la faccenda: chi non sa non dice 'ok'.
+assert sconosciuto "senza esito il documento nasce sconosciuto, mai ok" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+do \$\$
+begin
+  perform set_config('em20.doc', record_fiscal_document(
+    'scontrino', null, null, '0002', 1000, null, null, null, null)::text, true);
+end \$\$;
+select transmission_status from fiscal_documents where id = current_setting('em20.doc')::uuid;
+rollback;"
+
+assert t "un reso punta al documento che rettifica" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+do \$\$
+declare v_padre uuid; v_reso uuid;
+begin
+  v_padre := record_fiscal_document('scontrino', null, null, '0003', 1000,
+                                    'ok', null, null, null);
+  v_reso := record_fiscal_document('reso', null, v_padre, '0004', 400,
+                                   'ok', null, null, null);
+  perform set_config('em20.reso', v_reso::text, true);
+  perform set_config('em20.padre', v_padre::text, true);
+end \$\$;
+select parent_document_id = current_setting('em20.padre')::uuid
+  from fiscal_documents where id = current_setting('em20.reso')::uuid;
+rollback;"
+
+# Un reso senza originale non e' un reso, e' una vendita negativa.
+assert_sql_fails_with 23514 "un reso senza documento originale viene rifiutato" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+select record_fiscal_document('reso', null, null, '0005', 400, 'ok', null, null, null);
+rollback;"
+
+assert_sql_fails "il registro non si scrive con una insert diretta" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+insert into fiscal_documents (kind, doc_number, total_cents) values ('scontrino','X',1);
+rollback;"
+
+assert t "il registro si legge da ogni postazione: e' il titolare che deve guardarlo" "
+select has_table_privilege('authenticated','fiscal_documents','select')"
+
+# 2. LA VERIFICA DI TRASMISSIONE ----------------------------------------------
+# Non si asserisce «ne timbra 2»: il database e' condiviso con gli altri test e
+# con le suite d'integrazione, che di documenti ne lasciano di propri. Si
+# asserisce il contratto vero — ne timbra esattamente quanti ne ha quel giorno —
+# che vale con la tabella vuota come con la tabella piena.
+assert_sql_succeeds "la verifica timbra tutti e soli i documenti di quella giornata" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+do \$\$
+declare v_attesi int; v_timbrati int;
+begin
+  perform record_fiscal_document('scontrino', null, null, '0006', 1000, null, null, null, null);
+  perform record_fiscal_document('scontrino', null, null, '0007', 2000, null, null, null, null);
+  select count(*) into v_attesi from fiscal_documents where doc_date = current_date;
+  v_timbrati := set_transmission_status(current_date, 'errore', 'RT non collegata', '<x/>');
+  if v_timbrati <> v_attesi then
+    raise exception 'timbrati % documenti su % della giornata', v_timbrati, v_attesi;
+  end if;
+  if exists (select 1 from fiscal_documents
+              where doc_date = current_date and transmission_status <> 'errore') then
+    raise exception 'un documento della giornata e rimasto senza timbro';
+  end if;
+end \$\$;
+rollback;"
+
+assert errore "...e i documenti timbrati lo dicono" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+do \$\$
+declare v_doc uuid;
+begin
+  v_doc := record_fiscal_document('scontrino', null, null, '0008', 1000, null, null, null, null);
+  perform set_transmission_status(current_date, 'errore', 'RT non collegata', '<x/>');
+  perform set_config('em20.doc', v_doc::text, true);
+end \$\$;
+select transmission_status from fiscal_documents where id = current_setting('em20.doc')::uuid;
+rollback;"
+
+assert_sql_succeeds "la verifica non tocca i documenti di un altro giorno" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+do \$\$
+declare v_doc uuid;
+begin
+  v_doc := record_fiscal_document('scontrino', null, null, '0009', 1000, null, null, null, null);
+  perform set_transmission_status(current_date - 1, 'ok', null, null);
+  if (select transmission_status from fiscal_documents where id = v_doc) <> 'sconosciuto' then
+    raise exception 'timbrato un documento di un altro giorno';
+  end if;
+end \$\$;
+rollback;"
+
+assert_sql_fails_with 42501 "la sala non timbra gli esiti di trasmissione" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
+set local role authenticated;
+select set_transmission_status(current_date, 'ok', null, null);
+rollback;"
+
+# 3. L'INCASSO DI GIORNATA ----------------------------------------------------
+# La formula cambia: non piu' «le righe degli ordini chiusi oggi» ma «i pagamenti
+# di oggi, meno i resi di oggi». Per un conto pagato per intero il numero e'
+# identico a prima; per un sospeso (00021) e per un reso non lo e', ed e' li' che
+# la vecchia formula mentiva.
+#
+# Nessun `now()` a costruire il dato e un fuso diverso a leggerlo: qui entrambi i
+# lati passano da `p_tz`, quindi il confronto e' coerente a qualunque ora.
+assert 1500 "l'incasso di oggi sono i pagamenti di oggi" "
+begin;
+delete from payments; delete from fiscal_documents;
+do \$\$
+declare v_order uuid;
+begin
+  insert into orders (table_id, channel, covers, status)
+    values (null, 'asporto', 1, 'aperto') returning id into v_order;
+  insert into payments (order_id, method, amount_cents) values (v_order, 'contanti', 1000);
+  insert into payments (order_id, method, amount_cents) values (v_order, 'pos', 500);
+end \$\$;
+select revenue_today();
+rollback;"
+
+assert 600 "un reso di oggi si sottrae dall'incasso di oggi" "
+begin;
+delete from payments; delete from fiscal_documents;
+do \$\$
+declare v_order uuid;
+begin
+  insert into orders (table_id, channel, covers, status)
+    values (null, 'asporto', 1, 'aperto') returning id into v_order;
+  insert into payments (order_id, method, amount_cents) values (v_order, 'contanti', 1000);
+end \$\$;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+do \$\$
+declare v_padre uuid;
+begin
+  v_padre := record_fiscal_document('scontrino', null, null, 'S1', 1000, 'ok', null, null, null);
+  perform record_fiscal_document('reso', null, v_padre, 'R1', 400, 'ok', null, null, null);
+end \$\$;
+reset role;
+select revenue_today();
+rollback;"
+
+assert 0 "i pagamenti di ieri non contano oggi" "
+begin;
+delete from payments; delete from fiscal_documents;
+do \$\$
+declare v_order uuid;
+begin
+  insert into orders (table_id, channel, covers, status)
+    values (null, 'asporto', 1, 'aperto') returning id into v_order;
+  insert into payments (order_id, method, amount_cents, created_at)
+    values (v_order, 'contanti', 1000, now() - interval '1 day');
+end \$\$;
+select revenue_today();
+rollback;"
+
+assert 0 "senza incassi l'incasso e' zero, non null" "
+begin;
+delete from payments; delete from fiscal_documents;
+select revenue_today();
+rollback;"
+
+echo "FISCAL DB OK"

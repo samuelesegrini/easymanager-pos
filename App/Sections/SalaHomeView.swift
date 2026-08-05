@@ -76,10 +76,20 @@ struct SalaHomeView: View {
                 tableId: table.tableId,
                 tableName: table.name,
                 categories: flow.categories,
-                items: flow.items,
+                // I prezzi del listino in vigore, non quelli di menù: il tasto
+                // del piatto e il conto devono dire lo stesso numero.
+                items: flow.pricedItems,
                 draft: draft,
                 isSending: flow.sending,
-                canSetPrice: flow.staff.permissions.contains("prezzo_libero")
+                canSetPrice: flow.staff.permissions.contains("prezzo_libero"),
+                priceLists: flow.priceLists,
+                currentPriceListID: flow.currentPriceListId,
+                onPriceListChange: { nuovo in
+                    Task { await flow.changePriceList(nuovo, table: table,
+                                                      covers: copertiProposti) }
+                },
+                comboGroups: flow.comboGroups,
+                comboOptions: flow.comboOptions
             ) {
                 Task {
                     let saved = await flow.send(draft: draft, table: table,
@@ -98,6 +108,9 @@ struct SalaHomeView: View {
                 }
             }
             .overlay(alignment: .bottom) { banner }
+            // Quale listino vale lo si sa solo qui: dipende dal tavolo, non
+            // dalla postazione. Un tavolo aperto porta il suo, congelato.
+            .task { await flow.prepareTable(table) }
         }
         .overlay(alignment: .bottom) { banner }
         .overlay(alignment: .top) { offlineBadge }

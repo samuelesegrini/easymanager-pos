@@ -30,6 +30,51 @@ public struct CustomerPoints: Codable, Sendable, Identifiable, Equatable {
     }
 }
 
+/// Quanto un cliente deve ancora, sui conti lasciati in sospeso
+/// (vista `customer_open_balance`).
+///
+/// Chi non deve niente non compare: la vista non lo restituisce affatto, così
+/// una sezione «Da saldare» vuota vuol dire davvero che non deve niente nessuno.
+public struct CustomerOpenBalance: Codable, Sendable, Identifiable, Equatable {
+    public let id: UUID
+    public let name: String
+    /// Il codice della tessera, se emessa.
+    public let cardCode: String?
+    /// Il totale addebitato sui conti ancora scoperti, in centesimi.
+    public let chargedCents: Int
+    /// Quanto è già stato versato su quei conti.
+    public let paidCents: Int
+    /// Quanto resta da saldare.
+    public let balanceCents: Int
+    /// Da quando è aperto il più vecchio conto scoperto.
+    public let oldestAt: Date?
+    /// Su quanti conti è distribuito il debito.
+    public let ordersCount: Int
+
+    public init(id: UUID, name: String, cardCode: String?, chargedCents: Int,
+                paidCents: Int, balanceCents: Int, oldestAt: Date?, ordersCount: Int) {
+        self.id = id
+        self.name = name
+        self.cardCode = cardCode
+        self.chargedCents = chargedCents
+        self.paidCents = paidCents
+        self.balanceCents = balanceCents
+        self.oldestAt = oldestAt
+        self.ordersCount = ordersCount
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case id = "customer_id"
+        case cardCode = "card_code"
+        case chargedCents = "charged_cents"
+        case paidCents = "paid_cents"
+        case balanceCents = "balance_cents"
+        case oldestAt = "oldest_at"
+        case ordersCount = "orders_count"
+    }
+}
+
 /// Le regole punti configurate (tabella `loyalty_settings`, riga unica).
 public struct LoyaltySettings: Codable, Sendable, Equatable {
     /// Quanti centesimi di spesa valgono un punto (100 = 1 punto ogni euro).
