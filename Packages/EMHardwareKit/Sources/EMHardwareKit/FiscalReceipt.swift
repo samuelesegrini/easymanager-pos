@@ -69,6 +69,33 @@ public enum PaymentMethod: String, Sendable, Equatable, CaseIterable {
     case nonRiscosso
 }
 
+/// Un documento di reso: le righe restituite e il riferimento al documento che
+/// rettifica.
+///
+/// Il riferimento non è un dettaglio di cortesia: un reso senza l'originale non
+/// è un reso, è una vendita negativa — la RT lo rifiuta e l'Agenzia delle
+/// Entrate anche. Per lo stesso motivo un reso non cancella niente: lo scontrino
+/// di partenza resta emesso e trasmesso.
+public struct FiscalRefund: Sendable, Equatable {
+    /// Le righe restituite, con la quantità **resa** (non quella venduta).
+    public var lines: [FiscalReceipt.Line]
+    /// Il numero del documento originale.
+    public var originalDocumentNumber: String
+    /// La data del documento originale.
+    public var originalDate: Date
+
+    /// Crea un documento di reso.
+    public init(lines: [FiscalReceipt.Line], originalDocumentNumber: String,
+                originalDate: Date) {
+        self.lines = lines
+        self.originalDocumentNumber = originalDocumentNumber
+        self.originalDate = originalDate
+    }
+
+    /// Il totale reso: la somma delle righe.
+    public var total: Money { lines.reduce(Money.zero) { $0 + $1.total } }
+}
+
 /// Com'è andata l'ultima trasmissione telematica dei corrispettivi all'Agenzia
 /// delle Entrate.
 ///

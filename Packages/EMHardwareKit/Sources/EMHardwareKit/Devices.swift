@@ -88,9 +88,24 @@ public protocol FiscalRegister: Sendable {
     ///   porta l'esito; il numero di documento qui non è significativo.
     /// - Throws: Un ``HardwareError`` se il dispositivo non risponde o rifiuta.
     func transmissionReport() async throws -> FiscalOutcome
+    /// Emette un documento di reso che rettifica un documento precedente.
+    /// - Parameter refund: Le righe rese e il riferimento all'originale.
+    /// - Returns: L'esito con il numero del documento di reso.
+    /// - Throws: Un ``HardwareError`` se la RT rifiuta o non risponde.
+    func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome
 }
 
 public extension FiscalRegister {
+    /// Un driver che non sa emettere resi lo dice.
+    ///
+    /// Non restituisce un esito finto: chi lo chiama deve poter mostrare
+    /// all'operatore perché il reso non si può fare, invece di registrarne uno
+    /// che non è mai stato stampato.
+    func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome {
+        throw HardwareError.rejected(code: "no-refund",
+                                     message: "questo dispositivo non emette resi")
+    }
+
     /// Un driver che non sa interrogare la trasmissione risponde `sconosciuto`.
     ///
     /// Mai `ok`: la differenza fra «non lo so» e «è andata bene» è tutta la

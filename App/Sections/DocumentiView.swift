@@ -84,6 +84,15 @@ struct DocumentiView: View {
             Section {
                 ForEach(documenti) { doc in
                     RigaDocumento(documento: doc)
+                        .swipeActions {
+                            // Solo da uno scontrino: un reso di un reso non
+                            // esiste, e un preconto non è un documento fiscale.
+                            if doc.kind == .scontrino {
+                                NavigationLink(value: doc) {
+                                    Label("Reso", systemImage: "arrow.uturn.left")
+                                }
+                            }
+                        }
                 }
             }
             if let avviso {
@@ -97,6 +106,9 @@ struct DocumentiView: View {
             }
         }
         .navigationTitle("Documenti")
+        .navigationDestination(for: FiscalDocument.self) { doc in
+            ResoView(client: client, documento: doc, staffId: staff.id)
+        }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("Periodo", selection: $periodo) {

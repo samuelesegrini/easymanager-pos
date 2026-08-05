@@ -56,6 +56,65 @@ public enum FiscalXML {
         """
     }
 
+    /// La data del documento originale nel formato che la RT si aspetta.
+    ///
+    /// Formattatore fisso (`en_US_POSIX`, gregoriano, fuso del locale): con la
+    /// lingua di sistema un iPad inglese scriverebbe `8/1/2026` e la RT
+    /// rifiuterebbe il riferimento. È la stessa ragione per cui
+    /// `SalaFlowModel.hhmm` fissa il proprio.
+    static let dataDocumento: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = TimeZone(identifier: "Europe/Rome") ?? .current
+        f.dateFormat = "dd/MM/yyyy"
+        return f
+    }()
+
+    /// Serializza un documento di reso nell'XML Fiscal ePOS-Print.
+    ///
+    /// - Important: il riferimento al documento originale viaggia in un
+    ///   `printRecMessage` di tipo 4, che è la forma documentata per il
+    ///   «documento commerciale emesso per reso merce». Come per
+    ///   ``transmissionQuery(operatorID:)``, **va confermato sulla RT del
+    ///   locale** con una battitura di prova. Se la RT lo rifiuta il documento
+    ///   non esce e nessuno registra niente: il rifiuto risale come
+    ///   `HardwareError`, che è il comportamento giusto.
+    /// - Parameters:
+    ///   - refund: Le righe rese e il riferimento all'originale.
+    ///   - operatorID: L'identificativo operatore; `"1"` di default.
+    /// - Returns: Il corpo XML pronto per il POST al registratore.
+    public static func refund(_ refund: FiscalRefund, operatorID: String = "1") -> String {
+        let giorno = dataDocumento.string(from: refund.originalDate)
+        let riferimento = escape("RESO DOC \(refund.originalDocumentNumber) DEL \(giorno)")
+
+        var rows = "<beginFiscalReceipt operator=\"\(operatorID)\" />"
+        rows += "<printRecMessage operator=\"\(operatorID)\" messageType=\"4\""
+            + " message=\"\(riferimento)\" />"
+        for line in refund.lines {
+            rows += "<printRecRefund operator=\"\(operatorID)\""
+                + " description=\"\(escape(line.description))\""
+                + " quantity=\"\(line.quantity)\""
+                + " unitPrice=\"\(line.unitPrice.xmlValue)\""
+                + " department=\"\(line.department)\" justification=\"1\" />"
+        }
+        rows += "<printRecTotal operator=\"\(operatorID)\""
+            + " description=\"\(escape(label(.contanti)))\""
+            + " payment=\"\(refund.total.xmlValue)\""
+            + " paymentType=\"\(paymentCode(.contanti))\" index=\"0\""
+            + " justification=\"1\" />"
+        rows += "<endFiscalReceipt operator=\"\(operatorID)\" />"
+
+        return """
+        <?xml version="1.0" encoding="utf-8"?>
+        <Service>
+        <printerFiscalReceipt>
+        \(rows)
+        </printerFiscalReceipt>
+        </Service>
+        """
+    }
+
     /// La domanda da fare alla RT per sapere com'è andato l'ultimo invio dei
     /// corrispettivi all'Agenzia delle Entrate.
     ///

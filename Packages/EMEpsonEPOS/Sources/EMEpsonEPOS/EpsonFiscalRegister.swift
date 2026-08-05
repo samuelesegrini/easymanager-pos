@@ -55,6 +55,23 @@ public struct EpsonFiscalRegister: FiscalRegister {
         """)
     }
 
+    /// Emette un documento di reso sul registratore telematico.
+    /// - Parameter refund: Le righe rese e il riferimento all'originale.
+    /// - Returns: L'esito con il numero del documento di reso.
+    /// - Throws: Un `HardwareError`: `malformedResponse` se la RT non riporta il
+    ///   numero — un reso senza numero non è tracciabile, esattamente come uno
+    ///   scontrino — un altro caso se rifiuta o non risponde.
+    public func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome {
+        let body = try await send(FiscalXML.refund(refund))
+        guard let number = element("fiscalReceiptNumber", in: body) else {
+            throw HardwareError.malformedResponse("manca fiscalReceiptNumber")
+        }
+        let (esito, dettaglio) = Self.transmission(from: body)
+        return FiscalOutcome(documentNumber: number, zNumber: element("zRepNumber", in: body),
+                             transmission: esito, transmissionDetail: dettaglio,
+                             rawResponse: body)
+    }
+
     /// Chiede alla RT l'esito dell'ultima trasmissione telematica.
     /// - Returns: Un `FiscalOutcome` con l'esito; il numero di documento è vuoto
     ///   perché qui non si sta emettendo niente.
