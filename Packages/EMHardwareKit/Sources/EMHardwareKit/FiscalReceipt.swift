@@ -92,6 +92,9 @@ public enum PaymentMethod: String, Sendable, Equatable, CaseIterable {
     case elettronico
     /// Importo non riscosso (per esempio addebitato o offerto).
     case nonRiscosso
+    /// Buono pasto: sulla RT ha un descrittore proprio, distinto da contante ed
+    /// elettronico.
+    case buonoPasto
 }
 
 /// Un documento di reso: le righe restituite e il riferimento al documento che

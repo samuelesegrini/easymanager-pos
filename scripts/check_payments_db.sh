@@ -1,23 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 
-CONTAINER="${SUPABASE_DB_CONTAINER:-supabase_db_easymanager}"
-if [ -z "$(docker ps -q --filter "name=^${CONTAINER}$")" ]; then
-  echo "ERROR: container '$CONTAINER' non in esecuzione." >&2
-  exit 1
-fi
-db_query() { docker exec -i "$CONTAINER" psql -U postgres -d postgres -tAc "$1"; }
-assert() {
-  local expected="$1" label="$2" sql="$3" actual
-  actual="$(db_query "$sql")"
-  if [ "$actual" != "$expected" ]; then
-    echo "FAIL: $label -- atteso '$expected', ottenuto '$actual'" >&2; exit 1
-  fi
-}
-assert_sql_succeeds() {
-  local label="$1" sql="$2"
-  if ! db_query "$sql" >/dev/null; then echo "FAIL: $label" >&2; exit 1; fi
-}
+# Gli helper stanno in db_assert.sh, come per gli harness del Piano 10. Prima
+# erano copiati qui, senza `-q`: un'asserzione su un valore dentro una
+# transazione ci finiva dentro anche i tag di comando (BEGIN, DELETE 0) e non
+# poteva combaciare con niente.
+cd "$(dirname "$0")/.."
+source "$(dirname "$0")/db_assert.sh"
 
 assert f "authenticated non inserisce pagamenti direttamente" \
   "select has_table_privilege('authenticated','payments','insert')"
@@ -189,6 +178,43 @@ begin
     raise exception 'ordine non chiuso a saldo: coperto contato piu volte'; end if;
 end
 \$\$;
+rollback;"
+
+# --- Buoni pasto (00023) ----------------------------------------------------
+assert_sql_succeeds "un buono pasto e' un metodo di pagamento valido" "
+begin;
+do \$\$
+declare v_order uuid;
+begin
+  insert into orders (table_id, channel, covers, status)
+    values (null, 'asporto', 1, 'aperto') returning id into v_order;
+  insert into payments (order_id, method, amount_cents) values (v_order, 'buono_pasto', 800);
+end \$\$;
+rollback;"
+
+assert_sql_fails_with 23514 "un metodo inventato resta rifiutato" "
+begin;
+do \$\$
+declare v_order uuid;
+begin
+  insert into orders (table_id, channel, covers, status)
+    values (null, 'asporto', 1, 'aperto') returning id into v_order;
+  insert into payments (order_id, method, amount_cents) values (v_order, 'bitcoin', 800);
+end \$\$;
+rollback;"
+
+# I buoni sono denaro che entra: l'incasso di giornata li conta come gli altri.
+assert 800 "i buoni pasto entrano nell'incasso di giornata" "
+begin;
+delete from payments; delete from fiscal_documents;
+do \$\$
+declare v_order uuid;
+begin
+  insert into orders (table_id, channel, covers, status)
+    values (null, 'asporto', 1, 'aperto') returning id into v_order;
+  insert into payments (order_id, method, amount_cents) values (v_order, 'buono_pasto', 800);
+end \$\$;
+select revenue_today();
 rollback;"
 
 echo "PAYMENTS DB OK"

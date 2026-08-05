@@ -472,6 +472,10 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
 /// `PaymentMethod` fiscale di EMHardwareKit: qui è il dato, là è come lo batte la RT.
 public enum PaymentMethodDB: String, Codable, Sendable, CaseIterable {
     case contanti, pos, altro
+    /// Buono pasto (ticket restaurant). Non è contante — non dà resto — e non è
+    /// elettronico: si incassa dall'emittente, e per farlo bisogna saper dire
+    /// quanti se ne sono presi.
+    case buonoPasto = "buono_pasto"
 }
 
 /// Un pagamento registrato su un ordine: metodo, importo, e i riferimenti che

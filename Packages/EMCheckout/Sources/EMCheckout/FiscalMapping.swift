@@ -18,9 +18,10 @@ public func fiscalDepartment(forVat vat: Double) -> Int {
 /// Il metodo persistito (dato) tradotto nel metodo fiscale della RT.
 public func fiscalMethod(_ method: PaymentMethodDB) -> PaymentMethod {
     switch method {
-    case .contanti: .contanti
-    case .pos:      .elettronico
-    case .altro:    .nonRiscosso
+    case .contanti:   .contanti
+    case .pos:        .elettronico
+    case .altro:      .nonRiscosso
+    case .buonoPasto: .buonoPasto
     }
 }
 

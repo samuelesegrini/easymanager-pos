@@ -6,12 +6,23 @@ import EMHardwareKit
 /// Struttura di uno scontrino: apertura, una riga per prodotto, i pagamenti,
 /// chiusura. Usato da ``EpsonFiscalRegister``.
 public enum FiscalXML {
-    /// Codici pagamento della RT: 0 contanti, 2 elettronico, 3 non riscosso.
-    static func paymentCode(_ method: PaymentMethod) -> Int {
+    /// Codici pagamento della RT: tipo e indice del descrittore.
+    ///
+    /// 0 contanti, 2 elettronico, 3 non riscosso. Il buono pasto sta sul tipo 3
+    /// con indice 1: sulle RT italiane i ticket si configurano come corrispettivo
+    /// non riscosso con un proprio descrittore, e l'indice sceglie quale.
+    ///
+    // ponytail: tipo e indice sono la manopola di taratura, come la mappa dei
+    // reparti IVA in EMCheckout/FiscalMapping. Se la RT del locale ha i ticket
+    // altrove si cambia QUI, e basta. Un valore sbagliato non perde denaro:
+    // sbaglia la ripartizione sul rapporto Z, e si vede con una battitura di
+    // prova prima del go-live (vedi la checklist finale del piano).
+    static func paymentCode(_ method: PaymentMethod) -> (type: Int, index: Int) {
         switch method {
-        case .contanti: 0
-        case .elettronico: 2
-        case .nonRiscosso: 3
+        case .contanti: (0, 0)
+        case .elettronico: (2, 0)
+        case .nonRiscosso: (3, 0)
+        case .buonoPasto: (3, 1)
         }
     }
 
@@ -20,6 +31,7 @@ public enum FiscalXML {
         case .contanti: "Contante"
         case .elettronico: "Elettronico"
         case .nonRiscosso: "Non riscosso"
+        case .buonoPasto: "Buono pasto"
         }
     }
 
@@ -47,11 +59,12 @@ public enum FiscalXML {
                 + " department=\"\(line.department)\" justification=\"1\" />"
         }
         for payment in receipt.payments {
+            let codice = paymentCode(payment.method)
             rows += "<printRecTotal operator=\"\(operatorID)\""
                 + " description=\"\(escape(label(payment.method)))\""
                 + " payment=\"\(payment.amount.xmlValue)\""
-                + " paymentType=\"\(paymentCode(payment.method))\""
-                + " index=\"0\" justification=\"1\" />"
+                + " paymentType=\"\(codice.type)\""
+                + " index=\"\(codice.index)\" justification=\"1\" />"
         }
         rows += "<endFiscalReceipt operator=\"\(operatorID)\" />"
 
@@ -110,7 +123,8 @@ public enum FiscalXML {
         rows += "<printRecTotal operator=\"\(operatorID)\""
             + " description=\"\(escape(label(.contanti)))\""
             + " payment=\"\(refund.total.xmlValue)\""
-            + " paymentType=\"\(paymentCode(.contanti))\" index=\"0\""
+            + " paymentType=\"\(paymentCode(.contanti).type)\""
+            + " index=\"\(paymentCode(.contanti).index)\""
             + " justification=\"1\" />"
         rows += "<endFiscalReceipt operator=\"\(operatorID)\" />"
 

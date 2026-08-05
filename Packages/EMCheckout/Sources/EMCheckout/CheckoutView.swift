@@ -12,6 +12,8 @@ public struct CheckoutView: View {
     @State private var showCardEntry = false
     @State private var cardCode = ""
     @State private var pointsToRedeem = 0
+    @State private var valoreBuono = ""
+    @State private var numeroBuoni = 1
     /// Il lettore per la tessera fedeltà. Senza (simulatore, o lettore assente) il
     /// codice si digita: la strada è la stessa, cambia solo l'ingresso.
     private let scanner: (any BarcodeSource)?
@@ -111,6 +113,31 @@ public struct CheckoutView: View {
                         Task {
                             if method == .contanti { await model.takeCash(quota) }
                             else { await model.takeElectronic(quota) }
+                        }
+                    }
+                    DisclosureGroup(String(localized: "Buoni pasto", bundle: .module)) {
+                        TextField(String(localized: "Valore del buono", bundle: .module),
+                                  text: $valoreBuono)
+                            .multilineTextAlignment(.trailing)
+                            #if os(iOS)
+                            .keyboardType(.decimalPad)
+                            #endif
+                        Stepper("\(numeroBuoni) buoni", value: $numeroBuoni, in: 1...20)
+                        if let valore = Money(euroText: valoreBuono) {
+                            let quota = voucherAmount(value: valore, count: numeroBuoni,
+                                                      outstanding: model.outstanding)
+                            Button("Incassa € \(quota.formatted())") {
+                                Task {
+                                    await model.takeVoucher(value: valore, count: numeroBuoni)
+                                    valoreBuono = ""; numeroBuoni = 1
+                                }
+                            }
+                            .disabled(quota <= .zero)
+                            // Il cassiere deve saperlo prima di battere, non dopo.
+                            if valore.cents * numeroBuoni > model.outstanding.cents {
+                                Text("Il valore in più non si restituisce.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }

@@ -124,6 +124,20 @@ public final class CheckoutModel {
         } catch { lastError = String(describing: error) }
     }
 
+    /// Incassa una quota in buoni pasto.
+    ///
+    /// L'eccedenza si perde: su un buono non si dà resto, e registrarne il
+    /// valore pieno gonfierebbe l'incasso di denaro che nessuno ha ricevuto.
+    /// - Parameters:
+    ///   - value: Il valore facciale del buono.
+    ///   - count: Quanti buoni consegna il cliente.
+    public func takeVoucher(value: Money, count: Int) async {
+        await record(method: .buonoPasto,
+                     amount: voucherAmount(value: value, count: count,
+                                           outstanding: outstanding),
+                     posReference: nil)
+    }
+
     /// Incassa una quota in contanti.
     public func takeCash(_ amount: Money) async {
         await record(method: .contanti, amount: amount, posReference: nil)

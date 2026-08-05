@@ -1,0 +1,54 @@
+import Testing
+import EMCore
+import EMHardwareKit
+@testable import EMCheckout
+
+/// I buoni pasto: denaro che entra, ma con una regola che il contante non ha —
+/// non danno resto.
+@Suite("Buoni pasto")
+struct VoucherTests {
+    @Test("Due buoni da 8 € su un conto da 20 € valgono 16 €")
+    func addsUpBelowTheBill() {
+        #expect(voucherAmount(value: Money(cents: 800), count: 2,
+                              outstanding: Money(cents: 2000)) == Money(cents: 1600))
+    }
+
+    @Test("Un buono da 8 € su un conto da 6 € vale 6 €: il resto non si dà")
+    func neverGivesChange() {
+        // È la regola che distingue un buono dal contante, e l'unica ragione per
+        // cui questa funzione esiste invece di una moltiplicazione a schermo.
+        // Registrare 8,00 gonfierebbe l'incasso di 2,00 che nessuno ha ricevuto.
+        #expect(voucherAmount(value: Money(cents: 800), count: 1,
+                              outstanding: Money(cents: 600)) == Money(cents: 600))
+    }
+
+    @Test("Il buono che copre esattamente il conto lo copre tutto")
+    func exactCoverage() {
+        #expect(voucherAmount(value: Money(cents: 600), count: 1,
+                              outstanding: Money(cents: 600)) == Money(cents: 600))
+    }
+
+    @Test("Un conto già saldato non assorbe buoni")
+    func nothingLeftTakesNothing() {
+        #expect(voucherAmount(value: Money(cents: 800), count: 1,
+                              outstanding: .zero) == .zero)
+    }
+
+    @Test("Zero buoni, o un buono senza valore, non valgono niente")
+    func zeroCountOrValue() {
+        #expect(voucherAmount(value: Money(cents: 800), count: 0,
+                              outstanding: Money(cents: 2000)) == .zero)
+        #expect(voucherAmount(value: .zero, count: 3,
+                              outstanding: Money(cents: 2000)) == .zero)
+        #expect(voucherAmount(value: Money(cents: 800), count: -1,
+                              outstanding: Money(cents: 2000)) == .zero)
+    }
+
+    @Test("Il buono pasto sulla RT non è né contante né elettronico")
+    func hasItsOwnFiscalMethod() {
+        #expect(fiscalMethod(.buonoPasto) == .buonoPasto)
+        #expect(fiscalMethod(.contanti) == .contanti)
+        #expect(fiscalMethod(.pos) == .elettronico)
+        #expect(fiscalMethod(.altro) == .nonRiscosso)
+    }
+}
