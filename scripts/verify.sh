@@ -52,6 +52,8 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_sospesi_db.sh
   echo "== Fiscal DB harness =="
   ./scripts/check_fiscal_db.sh
+  echo "== Combo DB harness =="
+  ./scripts/check_combo_db.sh
   echo "== Edge Functions =="
   ./scripts/check_edge_functions.sh
   echo "== Integration tests =="
