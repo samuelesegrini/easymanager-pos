@@ -76,6 +76,11 @@ public struct OrderTakingView: View {
     /// rifiutare (serve `prezzo_libero`): chi la riceve deve rileggere lo stato,
     /// non dare per scontato che il cambio sia passato.
     let onPriceListChange: (UUID?) -> Void
+    /// I gruppi di scelta dei menù composti, per tutto il menù; vuoto se il
+    /// locale non ne ha.
+    let comboGroups: [ComboGroup]
+    /// Le opzioni di quei gruppi.
+    let comboOptions: [ComboOption]
     let onSend: () -> Void
 
     @State private var selectedCategoryID: UUID?
@@ -117,6 +122,8 @@ public struct OrderTakingView: View {
                 priceLists: [PriceList] = [],
                 currentPriceListID: UUID? = nil,
                 onPriceListChange: @escaping (UUID?) -> Void = { _ in },
+                comboGroups: [ComboGroup] = [],
+                comboOptions: [ComboOption] = [],
                 onSend: @escaping () -> Void) {
         self.tableId = tableId
         self.tableName = tableName
@@ -128,6 +135,8 @@ public struct OrderTakingView: View {
         self.priceLists = priceLists
         self.currentPriceListID = currentPriceListID
         self.onPriceListChange = onPriceListChange
+        self.comboGroups = comboGroups
+        self.comboOptions = comboOptions
         self.onSend = onSend
     }
 
@@ -179,10 +188,20 @@ public struct OrderTakingView: View {
             .interactiveDismissDisabled(isSending)
         }
         .sheet(item: $configuringItem) { item in
-            DishConfigurationView(item: item, isSending: isSending) {
-                quantity, variants, note, course in
+            let gruppi = comboGroups.filter { $0.menuItemId == item.id }
+                .sorted { $0.sort < $1.sort }
+            DishConfigurationView(
+                item: item, isSending: isSending,
+                gruppi: gruppi,
+                opzioni: comboOptions.filter { opzione in
+                    gruppi.contains { $0.id == opzione.groupId }
+                },
+                piatti: items
+            ) {
+                quantity, variants, note, course, scelte, supplemento in
                 let added = draft.add(item, quantity: quantity, variants: variants,
-                                      note: note, course: course)
+                                      note: note, course: course,
+                                      choices: scelte, deltaCents: supplemento)
                 rejectedLineWarning = added
                     ? nil
                     : "\(item.name) non aggiunto: quantità o prezzo non validi."
@@ -494,13 +513,61 @@ public struct OrderTakingView: View {
 private struct DishConfigurationView: View {
     let item: MenuItem
     let isSending: Bool
-    let onAdd: (Int, [MenuItem.Variant], String?, Int) -> Void
+    /// I gruppi di scelta di questo piatto, se è un menù composto.
+    let gruppi: [ComboGroup]
+    /// Le opzioni dei gruppi, e i piatti a cui puntano per nome e prezzo.
+    let opzioni: [ComboOption]
+    let piatti: [MenuItem]
+    let onAdd: (Int, [MenuItem.Variant], String?, Int, [ComboChoice], Int) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var quantity = 1
     @State private var selectedVariants: Set<MenuItem.Variant> = []
     @State private var note = ""
     @State private var course = 1
+    @State private var scelte: [ComboChoice] = []
+
+    /// Il supplemento delle scelte fatte finora.
+    private var supplemento: Int {
+        scelte.reduce(0) { somma, scelta in
+            somma + (opzioni.first {
+                $0.groupId == scelta.groupId && $0.menuItemId == scelta.menuItemId
+            }?.priceDeltaCents ?? 0)
+        }
+    }
+
+    /// `true` quando ogni gruppo ha almeno il minimo di scelte che pretende.
+    ///
+    /// Il server rifiuterebbe comunque, ma farlo scoprire dopo l'invio è un giro
+    /// inutile in mezzo al servizio.
+    private var composizioneCompleta: Bool {
+        gruppi.allSatisfy { gruppo in
+            scelte.filter { $0.groupId == gruppo.id }.count >= gruppo.minChoices
+        }
+    }
+
+    private func nome(_ menuItemId: UUID) -> String {
+        piatti.first { $0.id == menuItemId }?.name ?? String(localized: "piatto rimosso", bundle: .module)
+    }
+
+    /// Aggiunge o toglie una scelta rispettando la cardinalità del gruppo.
+    ///
+    /// Raggiunto il massimo, la scelta nuova sostituisce la più vecchia di quel
+    /// gruppo: è quello che ci si aspetta da un menù a scelta singola, dove
+    /// toccare un'altra opzione vuol dire cambiare idea, non sbagliare.
+    private func tocca(_ opzione: ComboOption, in gruppo: ComboGroup) {
+        let scelta = ComboChoice(groupId: gruppo.id, menuItemId: opzione.menuItemId)
+        if let indice = scelte.firstIndex(of: scelta) {
+            scelte.remove(at: indice)
+            return
+        }
+        var delGruppo = scelte.filter { $0.groupId == gruppo.id }
+        if delGruppo.count >= gruppo.maxChoices, let piuVecchia = delGruppo.first {
+            scelte.removeAll { $0 == piuVecchia }
+            delGruppo.removeFirst()
+        }
+        scelte.append(scelta)
+    }
 
     var body: some View {
         NavigationStack {
@@ -531,6 +598,35 @@ private struct DishConfigurationView: View {
                         }
                     }
                 }
+                ForEach(gruppi) { gruppo in
+                    Section {
+                        ForEach(opzioni.filter { $0.groupId == gruppo.id }) { opzione in
+                            Button {
+                                tocca(opzione, in: gruppo)
+                            } label: {
+                                HStack {
+                                    Text(nome(opzione.menuItemId))
+                                    Spacer()
+                                    if opzione.priceDeltaCents != 0 {
+                                        Text(OrderTakingViewState.formattedVariantDelta(
+                                            opzione.priceDeltaCents))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    if scelte.contains(ComboChoice(groupId: gruppo.id,
+                                                                   menuItemId: opzione.menuItemId)) {
+                                        Image(systemName: "checkmark")
+                                            .foregroundStyle(.tint)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } header: {
+                        Text(gruppo.name)
+                    } footer: {
+                        Text(gruppo.regola)
+                    }
+                }
                 Section(String(localized: "Portata", bundle: .module)) {
                     Picker(String(localized: "Portata", bundle: .module), selection: $course) {
                         Text("1ª", bundle: .module).tag(1)
@@ -557,12 +653,15 @@ private struct DishConfigurationView: View {
                         let variants = item.variants.filter {
                             selectedVariants.contains($0)
                         }
-                        onAdd(quantity, variants, note, course)
+                        onAdd(quantity, variants, note, course, scelte, supplemento)
                         dismiss()
                     }
+                    // Un menù composto senza le scelte obbligatorie il server lo
+                    // rifiuta: meglio non farlo partire che farlo tornare
+                    // indietro in mezzo al servizio.
                     .disabled(!OrderTakingViewState.allowsDraftInteraction(
                         isSending: isSending
-                    ))
+                    ) || !composizioneCompleta)
                 }
             }
         }
@@ -615,10 +714,12 @@ private func previewOrder(draft: OrderDraft, isSending: Bool) -> some View {
 }
 
 #Preview("Scheda piatto — con varianti") {
-    DishConfigurationView(item: .previewWithVariants, isSending: false) { _, _, _, _ in }
+    DishConfigurationView(item: .previewWithVariants, isSending: false,
+                          gruppi: [], opzioni: [], piatti: []) { _, _, _, _, _, _ in }
 }
 
 #Preview("Scheda piatto — senza varianti") {
-    DishConfigurationView(item: .previewPlain, isSending: false) { _, _, _, _ in }
+    DishConfigurationView(item: .previewPlain, isSending: false,
+                          gruppi: [], opzioni: [], piatti: []) { _, _, _, _, _, _ in }
 }
 #endif

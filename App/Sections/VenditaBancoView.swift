@@ -76,7 +76,9 @@ struct VenditaBancoView: View {
                     currentPriceListID: flow.currentPriceListId,
                     onPriceListChange: { nuovo in
                         Task { await flow.changePriceList(nuovo, table: slot, covers: 1) }
-                    }
+                    },
+                    comboGroups: flow.comboGroups,
+                    comboOptions: flow.comboOptions
                 ) {
                     Task { await inviaEIncassa() }
                 }

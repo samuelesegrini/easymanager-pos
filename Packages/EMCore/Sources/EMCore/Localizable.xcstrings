@@ -7,6 +7,23 @@
     "Crostacei": {
       "comment": "Etichetta dell'allergene «crostacei» (Reg. UE 1169/2011, Allegato II)."
     },
+    "Fino a %lld, facoltativo": {
+      "comment": "Regola di cardinalità di un gruppo di menù composto.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %lld, optional"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fino a %lld, facoltativo"
+          }
+        }
+      }
+    },
     "Frutta a guscio": {
       "comment": "Etichetta dell'allergene «frutta a guscio» (Reg. UE 1169/2011, Allegato II)."
     },
@@ -76,6 +93,40 @@
         }
       }
     },
+    "Scegli %lld": {
+      "comment": "Regola di cardinalità di un gruppo di menù composto.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli %lld"
+          }
+        }
+      }
+    },
+    "Scegli da %lld a %lld": {
+      "comment": "Regola di cardinalità di un gruppo di menù composto.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose %lld to %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli da %lld a %lld"
+          }
+        }
+      }
+    },
     "Scontrino": {
       "comment": "Tipo di documento fiscale, nel registro Documenti.",
       "localizations": {
@@ -110,6 +161,23 @@
     },
     "Uova": {
       "comment": "Etichetta dell'allergene «uova» (Reg. UE 1169/2011, Allegato II)."
+    },
+    "piatto rimosso": {
+      "comment": "Regola di cardinalità di un gruppo di menù composto.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "removed dish"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "piatto rimosso"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

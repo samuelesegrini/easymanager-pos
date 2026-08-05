@@ -308,6 +308,10 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     public let status: OrderLineStatus
     /// L'istante in cui la riga è stata creata.
     public let createdAt: Date
+    /// La riga contenitore, se questa è una scelta dentro un menù composto.
+    /// `nil` per una riga normale. Una figlia vale `0`: il prezzo sta tutto sul
+    /// contenitore.
+    public let parentLineId: UUID?
 
     public init(
         id: UUID,
@@ -322,7 +326,8 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         note: String?,
         course: Int,
         status: OrderLineStatus,
-        createdAt: Date
+        createdAt: Date,
+        parentLineId: UUID? = nil
     ) {
         self.id = id
         self.orderId = orderId
@@ -337,10 +342,12 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         self.course = course
         self.status = status
         self.createdAt = createdAt
+        self.parentLineId = parentLineId
     }
 
     enum CodingKeys: String, CodingKey {
         case id, department, quantity, variants, note, course, status
+        case parentLineId = "parent_line_id"
         case orderId = "order_id"
         case menuItemId = "menu_item_id"
         case itemName = "item_name"
@@ -379,11 +386,15 @@ public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
     public let orderOpenedAt: Date
     /// Il nome del tavolo, se l'ordine è al tavolo; `nil` per asporto/delivery.
     public let tableName: String?
+    /// La riga contenitore, se questa è una scelta dentro un menù composto: la
+    /// board la mostra rientrata sotto il suo menù.
+    public let parentLineId: UUID?
 
     public init(id: UUID, orderId: UUID, itemName: String, quantity: Int,
                 variants: [OrderVariant], note: String?, department: String,
                 course: Int, status: OrderLineStatus, createdAt: Date,
-                channel: OrderChannel, orderOpenedAt: Date, tableName: String?) {
+                channel: OrderChannel, orderOpenedAt: Date, tableName: String?,
+                parentLineId: UUID? = nil) {
         self.id = id
         self.orderId = orderId
         self.itemName = itemName
@@ -397,10 +408,12 @@ public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
         self.channel = channel
         self.orderOpenedAt = orderOpenedAt
         self.tableName = tableName
+        self.parentLineId = parentLineId
     }
 
     enum CodingKeys: String, CodingKey {
         case id, quantity, variants, note, department, course, status, channel
+        case parentLineId = "parent_line_id"
         case orderId = "order_id"
         case itemName = "item_name"
         case createdAt = "created_at"
@@ -433,6 +446,11 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     /// Il server accetta questo campo solo da chi ha il permesso `prezzo_libero`
     /// e risponde `42501` a chi non ce l'ha: la decisione non è del client.
     public let priceOverrideCents: Int?
+    /// Le scelte fatte su un menù composto; vuoto per un piatto normale.
+    ///
+    /// Il server le rivalida e ricalcola il supplemento da sé (`combo_delta`):
+    /// quello che parte da qui è *cosa* è stato scelto, non quanto costa.
+    public let choices: [ComboChoice]
 
     /// Crea una riga d'ordine da inviare.
     /// - Parameters:
@@ -446,7 +464,8 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     public init(menuItemId: UUID, quantity: Int,
                 variants: [OrderVariant] = [], note: String? = nil,
                 course: Int = 1, nameOverride: String? = nil,
-                priceOverrideCents: Int? = nil) {
+                priceOverrideCents: Int? = nil,
+                choices: [ComboChoice] = []) {
         self.menuItemId = menuItemId
         self.quantity = quantity
         self.variants = variants
@@ -454,6 +473,7 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
         self.course = course
         self.nameOverride = nameOverride
         self.priceOverrideCents = priceOverrideCents
+        self.choices = choices
     }
 
     // Gli opzionali nil restano FUORI dal JSON (`encodeIfPresent` sintetizzato),
@@ -461,7 +481,7 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     // se `price_override_cents` arriva come numero. Mandare `null` esplicito
     // non cambierebbe l'esito ma allargherebbe il payload di ogni riga.
     enum CodingKeys: String, CodingKey {
-        case quantity, variants, note, course
+        case quantity, variants, note, course, choices
         case menuItemId = "menu_item_id"
         case nameOverride = "name_override"
         case priceOverrideCents = "price_override_cents"
@@ -561,12 +581,12 @@ public extension KitchenLine {
                         status: OrderLineStatus = .inviata, course: Int = 1,
                         ageSeconds: TimeInterval = 0, table: String? = "12",
                         note: String? = nil, department: String = "cucina",
-                        order: UUID = UUID()) -> KitchenLine {
+                        order: UUID = UUID(), parent: UUID? = nil) -> KitchenLine {
         KitchenLine(id: UUID(), orderId: order, itemName: item, quantity: qty,
                     variants: [], note: note, department: department, course: course,
                     status: status, createdAt: Date(timeIntervalSinceNow: -ageSeconds),
                     channel: .sala, orderOpenedAt: Date(timeIntervalSinceNow: -ageSeconds),
-                    tableName: table)
+                    tableName: table, parentLineId: parent)
     }
 
     /// Un mix pensato per le preview: due tavoli, stati e attese diverse.

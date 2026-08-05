@@ -167,6 +167,43 @@ public struct MenuRepository: Sendable {
             .eq("id", value: roomId).execute()
     }
 
+    /// I gruppi di scelta di tutti i menù composti.
+    ///
+    /// Sono una manciata di righe: si leggono in blocco e si filtrano per piatto
+    /// a schermo, invece di una query a ogni tap sul menù.
+    public func comboGroups() async throws -> [ComboGroup] {
+        try await client.from("combo_groups").select().order("sort").execute().value
+    }
+
+    /// Le opzioni di tutti i gruppi.
+    public func comboOptions() async throws -> [ComboOption] {
+        try await client.from("combo_options").select().execute().value
+    }
+
+    /// Crea o aggiorna un gruppo di scelta. `id` lo genera il chiamante: un
+    /// `upsert` copre creazione e modifica, come per le categorie di menù.
+    /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
+    @discardableResult
+    public func saveComboGroup(_ group: ComboGroup) async throws -> ComboGroup {
+        try await client.from("combo_groups").upsert(group).select().single().execute().value
+    }
+
+    /// Elimina un gruppo e le sue opzioni (cascata sul database).
+    public func deleteComboGroup(id: UUID) async throws {
+        _ = try await client.from("combo_groups").delete().eq("id", value: id).execute()
+    }
+
+    /// Crea o aggiorna un'opzione dentro un gruppo.
+    @discardableResult
+    public func saveComboOption(_ option: ComboOption) async throws -> ComboOption {
+        try await client.from("combo_options").upsert(option).select().single().execute().value
+    }
+
+    /// Toglie un'opzione da un gruppo.
+    public func deleteComboOption(id: UUID) async throws {
+        _ = try await client.from("combo_options").delete().eq("id", value: id).execute()
+    }
+
     /// Quale listino varrebbe adesso su un canale, secondo la regola del server.
     ///
     /// La regola (canale, fascia oraria, giorno, default) vive **solo** nel

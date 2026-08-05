@@ -87,7 +87,9 @@ struct SalaHomeView: View {
                 onPriceListChange: { nuovo in
                     Task { await flow.changePriceList(nuovo, table: table,
                                                       covers: copertiProposti) }
-                }
+                },
+                comboGroups: flow.comboGroups,
+                comboOptions: flow.comboOptions
             ) {
                 Task {
                     let saved = await flow.send(draft: draft, table: table,

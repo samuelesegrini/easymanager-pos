@@ -78,7 +78,9 @@ struct KitchenTicketColumn: View {
                     .monospacedDigit().foregroundStyle(.secondary)
             }
             Divider()
-            ForEach(ticket.lines) { line in
+            // Le scelte di un menù composto vanno lette sotto il loro menù,
+            // non sparse fra le altre righe nell'ordine di arrivo.
+            ForEach(nestChildren(ticket.lines)) { line in
                 Button { onTap(line) } label: {
                     KitchenLineRow(line: line, now: now, thresholds: thresholds)
                 }
@@ -100,6 +102,12 @@ struct KitchenLineRow: View {
         let level = WaitLevel.of(ageSeconds: now.timeIntervalSince(line.createdAt),
                                  thresholds: thresholds)
         HStack(alignment: .top) {
+            // Una scelta dentro un menù rientra sotto il suo contenitore: si
+            // legge come parte di quel piatto, non come un piatto a sé.
+            if line.parentLineId != nil {
+                Image(systemName: "arrow.turn.down.right")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
             Text("\(line.quantity)×").monospacedDigit().bold()
             VStack(alignment: .leading, spacing: 2) {
                 Text(line.itemName).strikethrough(line.status == .pronta)

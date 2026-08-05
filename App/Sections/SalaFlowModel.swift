@@ -25,6 +25,8 @@ final class SalaFlowModel {
         let timeZone: @Sendable () -> TimeZone
         /// I listini configurati, per il picker in cima alla presa comanda.
         let loadPriceLists: @Sendable () async throws -> [PriceList]
+        /// I menù composti: gruppi di scelta e loro opzioni.
+        let loadCombos: @Sendable () async throws -> ([ComboGroup], [ComboOption])
         /// I prezzi di un listino, per identificativo di piatto.
         let priceOverrides: @Sendable (UUID) async throws -> [UUID: Int]
         /// Il listino congelato su un ordine già aperto.
@@ -49,6 +51,7 @@ final class SalaFlowModel {
             now: @escaping @Sendable () -> Date,
             timeZone: @escaping @Sendable () -> TimeZone,
             loadPriceLists: @escaping @Sendable () async throws -> [PriceList] = { [] },
+            loadCombos: @escaping @Sendable () async throws -> ([ComboGroup], [ComboOption]) = { ([], []) },
             priceOverrides: @escaping @Sendable (UUID) async throws -> [UUID: Int] = { _ in [:] },
             orderPriceList: @escaping @Sendable (UUID) async throws -> UUID? = { _ in nil },
             resolvePriceList: @escaping @Sendable () async throws -> UUID? = { nil },
@@ -61,6 +64,7 @@ final class SalaFlowModel {
             self.now = now
             self.timeZone = timeZone
             self.loadPriceLists = loadPriceLists
+            self.loadCombos = loadCombos
             self.priceOverrides = priceOverrides
             self.orderPriceList = orderPriceList
             self.resolvePriceList = resolvePriceList
@@ -111,6 +115,11 @@ final class SalaFlowModel {
                 now: Date.init,
                 timeZone: { .current },
                 loadPriceLists: { try await menu.priceLists() },
+                loadCombos: {
+                    async let gruppi = menu.comboGroups()
+                    async let opzioni = menu.comboOptions()
+                    return try await (gruppi, opzioni)
+                },
                 priceOverrides: { try await menu.priceOverrides(listId: $0) },
                 orderPriceList: { try await orders.order(id: $0).priceListId },
                 resolvePriceList: { try await menu.resolvePriceList(channel: .sala) },
@@ -127,6 +136,10 @@ final class SalaFlowModel {
     private(set) var devices: [DeviceRow] = []
     /// I listini fra cui la sala può scegliere.
     private(set) var priceLists: [PriceList] = []
+    /// I gruppi di scelta dei menù composti, per tutto il menù.
+    private(set) var comboGroups: [ComboGroup] = []
+    /// Le opzioni di quei gruppi.
+    private(set) var comboOptions: [ComboOption] = []
     /// Il listino in vigore sul tavolo che si sta servendo; `nil` = prezzi di menù.
     private(set) var currentPriceListId: UUID?
     /// Il menù con i prezzi del listino in vigore applicati.
@@ -166,6 +179,9 @@ final class SalaFlowModel {
         // I listini non fanno fallire il caricamento della sala: senza di essi si
         // vende ai prezzi di menù, che è il comportamento di prima.
         priceLists = (try? await dependencies.loadPriceLists()) ?? []
+        // Come i listini: un menù composto che non si carica non deve impedire
+        // di prendere le comande normali.
+        (comboGroups, comboOptions) = (try? await dependencies.loadCombos()) ?? ([], [])
     }
 
     /// Prepara la presa comanda di un tavolo: stabilisce quale listino vale e
