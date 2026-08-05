@@ -153,6 +153,20 @@ public struct MenuRepository: Sendable {
         try await client.from("price_lists").select().order("name").execute().value
     }
 
+    /// Dichiara (o revoca) una sala come banco.
+    ///
+    /// I tavoli di una sala di banco diventano gli slot dove la cassa parcheggia
+    /// gli scontrini, e la mappa di sala smette di disegnarli.
+    /// - Parameters:
+    ///   - roomId: La ``Room`` da aggiornare.
+    ///   - isCounter: `true` per farne un banco.
+    /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
+    public func setCounterRoom(roomId: UUID, isCounter: Bool) async throws {
+        struct P: Encodable { let is_counter: Bool }
+        _ = try await client.from("rooms").update(P(is_counter: isCounter))
+            .eq("id", value: roomId).execute()
+    }
+
     /// Quale listino varrebbe adesso su un canale, secondo la regola del server.
     ///
     /// La regola (canale, fascia oraria, giorno, default) vive **solo** nel

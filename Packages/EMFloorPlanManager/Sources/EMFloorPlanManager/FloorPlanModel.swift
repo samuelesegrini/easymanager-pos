@@ -33,10 +33,22 @@ public final class FloorPlanModel {
     ///   - rooms: Le sale da mostrare.
     ///   - tables: Lo stato di tutti i tavoli.
     public func apply(rooms: [Room], tables: [TableStatus]) {
-        self.rooms = rooms
-        allTables = tables
-        if selectedRoom == nil || !rooms.contains(where: { $0.id == selectedRoom?.id }) {
-            selectedRoom = rooms.first
+        // Le sale di banco non stanno sulla mappa: i loro "tavoli" sono gli slot
+        // dove la cassa parcheggia gli scontrini, e disegnarli in sala
+        // confonderebbe e basta. Si filtrano qui, in un punto solo, così nessuna
+        // vista deve ricordarsene.
+        //
+        // Si tolgono i tavoli delle sale che **risultano** banco, non quelli
+        // delle sale assenti dall'elenco: un tavolo la cui sala non è stata
+        // caricata resta visibile. Sparire dalla mappa è il modo peggiore di
+        // segnalare un dato incoerente — quel tavolo esiste, magari è occupato,
+        // e nessuno andrebbe più a servirlo.
+        let banco = Set(rooms.filter(\.isCounter).map(\.id))
+        let visibili = rooms.filter { !$0.isCounter }
+        self.rooms = visibili
+        allTables = tables.filter { !banco.contains($0.roomId) }
+        if selectedRoom == nil || !visibili.contains(where: { $0.id == selectedRoom?.id }) {
+            selectedRoom = visibili.first
         }
     }
 

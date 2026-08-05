@@ -7,11 +7,24 @@ cd "$(dirname "$0")/.."
 source "$(dirname "$0")/db_assert.sh"
 
 # 1. RISOLUZIONE ---------------------------------------------------------------
+# Le prove sulla risoluzione usano un ISTANTE FISSO, non `now()`.
+#
+# Non e' pignoleria: `resolve_price_list` ragiona in `Europe/Rome`, la sessione
+# psql del container e' in UTC, e fra le 00:00 e le 02:00 di Roma le due si
+# trovano in due giorni diversi. Con `now()` questo harness passava di giorno e
+# falliva di notte — e' successo davvero, in una verifica notturna. Qui si prova
+# la regola, non l'orologio: l'orologio lo si fissa.
+#
+# 2026-01-07 e' un mercoledi' (isodow = 3), 13:00 a Roma (CET, +01 a gennaio).
+ISTANTE="timestamptz '2026-01-07 13:00:00+01'"
+MERCOLEDI=3
+GIOVEDI=4
+
 assert t "il listino di canale batte quello di default" "
 begin;
 insert into price_lists (name, is_default) values ('Base', true);
 insert into price_lists (name, channel) values ('Delivery', 'delivery');
-select resolve_price_list('delivery', now())
+select resolve_price_list('delivery', $ISTANTE)
      = (select id from price_lists where name = 'Delivery');
 rollback;"
 
@@ -19,8 +32,8 @@ assert t "in sala vince la fascia oraria quando ci si cade dentro" "
 begin;
 insert into price_lists (name, is_default) values ('Base', true);
 insert into price_lists (name, active_from, active_to)
-  values ('Pranzo', time '00:00', time '23:59');
-select resolve_price_list('sala', now())
+  values ('Pranzo', time '12:00', time '15:00');
+select resolve_price_list('sala', $ISTANTE)
      = (select id from price_lists where name = 'Pranzo');
 rollback;"
 
@@ -29,26 +42,43 @@ begin;
 insert into price_lists (name, is_default) values ('Base', true);
 insert into price_lists (name, active_from, active_to)
   values ('Notte', time '03:00', time '03:01');
-select resolve_price_list('sala', (current_date + time '12:00') at time zone 'Europe/Rome')
+select resolve_price_list('sala', $ISTANTE)
      = (select id from price_lists where name = 'Base');
 rollback;"
 
 # Una fascia che scavalca la mezzanotte (22:00-02:00) e' quella che un confronto
-# `between` sbaglia in silenzio: le 23 ci stanno dentro, le 12 no.
-assert "t|f" "una fascia a cavallo di mezzanotte contiene le 23 e non le 12" "
+# `between` sbaglia in silenzio: le 23 ci stanno dentro, le 13 no.
+assert "t|f" "una fascia a cavallo di mezzanotte contiene le 23 e non le 13" "
 begin;
 insert into price_lists (name, active_from, active_to)
   values ('Dopocena', time '22:00', time '02:00');
 select concat_ws('|',
-  resolve_price_list('sala', (current_date + time '23:00') at time zone 'Europe/Rome') is not null,
-  resolve_price_list('sala', (current_date + time '12:00') at time zone 'Europe/Rome') is not null);
+  resolve_price_list('sala', timestamptz '2026-01-07 23:00:00+01') is not null,
+  resolve_price_list('sala', $ISTANTE) is not null);
 rollback;"
 
+# Il giorno lo decide il fuso del locale, non quello della sessione: un listino
+# di giovedi' non vale il mercoledi', a qualunque ora si guardi.
 assert t "un listino ristretto a certi giorni non vale negli altri" "
 begin;
-insert into price_lists (name, weekdays)
-  values ('Solo domani', array[(extract(isodow from now() + interval '1 day'))::int]);
-select resolve_price_list('sala', now()) is null;
+insert into price_lists (name, weekdays) values ('Solo giovedi', array[$GIOVEDI]);
+select resolve_price_list('sala', $ISTANTE) is null;
+rollback;"
+
+assert t "...e vale nel suo" "
+begin;
+insert into price_lists (name, weekdays) values ('Solo mercoledi', array[$MERCOLEDI]);
+select resolve_price_list('sala', $ISTANTE)
+     = (select id from price_lists where name = 'Solo mercoledi');
+rollback;"
+
+# La prova che l'harness prima sbagliava: a mezzanotte e mezza di Roma la
+# sessione UTC e' ancora al giorno prima. La regola deve seguire Roma.
+assert t "a mezzanotte e mezza di Roma vale il giorno di Roma, non quello UTC" "
+begin;
+insert into price_lists (name, weekdays) values ('Solo giovedi', array[$GIOVEDI]);
+select resolve_price_list('sala', timestamptz '2026-01-08 00:30:00+01')
+     = (select id from price_lists where name = 'Solo giovedi');
 rollback;"
 
 assert t "senza nemmeno un listino si torna al prezzo di menu, non a null-panic" "

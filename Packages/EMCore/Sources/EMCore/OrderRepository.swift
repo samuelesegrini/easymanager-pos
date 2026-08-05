@@ -182,6 +182,21 @@ public struct OrderRepository: Sendable {
         return try await client.rpc("revenue_today", params: Params(p_tz: timeZone)).execute().value
     }
 
+    /// Annulla un conto aperto: le righe restano nello storico, il tavolo (o lo
+    /// slot di banco) torna libero.
+    ///
+    /// È lo «svuota scontrino» del banco. Non cancella niente: le righe sono già
+    /// passate in cucina e nel magazzino. Un conto con incassi registrati **non**
+    /// si annulla — il server risponde `23514` — perché quello è un reso, che è
+    /// un documento fiscale.
+    /// - Parameter orderId: L'ordine da annullare.
+    /// - Throws: Un errore di rete o dell'RPC (`42501` da un ruolo non
+    ///   autorizzato, `23514` se il conto non è aperto o ha già incassi).
+    public func cancelOrder(_ orderId: UUID) async throws {
+        struct Params: Encodable { let p_order_id: UUID }
+        _ = try await client.rpc("cancel_order", params: Params(p_order_id: orderId)).execute()
+    }
+
     /// Cambia a mano il listino di un ordine aperto.
     ///
     /// Vale **da qui in avanti**: le righe già inviate hanno il prezzo congelato

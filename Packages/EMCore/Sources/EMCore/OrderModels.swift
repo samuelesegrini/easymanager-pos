@@ -10,18 +10,37 @@ public struct Room: Codable, Sendable, Identifiable, Equatable, Hashable {
     /// Il coperto della sala, in centesimi. `open_order` lo congela
     /// sull'ordine all'apertura: cambiarlo qui non tocca i conti già aperti.
     public let coverChargeCents: Int
+    /// `true` per la sala che è il banco: i suoi tavoli sono gli slot dei conti
+    /// parcheggiati, la mappa di sala non la disegna e la cassa mostra solo quelli.
+    public let isCounter: Bool
 
     /// Crea una sala.
-    public init(id: UUID, name: String, sort: Int, coverChargeCents: Int = 0) {
+    public init(id: UUID, name: String, sort: Int, coverChargeCents: Int = 0,
+                isCounter: Bool = false) {
         self.id = id
         self.name = name
         self.sort = sort
         self.coverChargeCents = coverChargeCents
+        self.isCounter = isCounter
     }
 
     enum CodingKeys: String, CodingKey {
         case id, name, sort
         case coverChargeCents = "cover_charge_cents"
+        case isCounter = "is_counter"
+    }
+
+    /// `is_counter` è arrivato con la migrazione `00019` e non è opzionale:
+    /// contro un database non ancora migrato il decoder sintetizzato farebbe
+    /// fallire il caricamento dell'intera mappa invece di mostrarla senza banco.
+    /// Qui manca = falso, come il default della colonna.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        sort = try c.decode(Int.self, forKey: .sort)
+        coverChargeCents = try c.decodeIfPresent(Int.self, forKey: .coverChargeCents) ?? 0
+        isCounter = try c.decodeIfPresent(Bool.self, forKey: .isCounter) ?? false
     }
 }
 
@@ -62,6 +81,9 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
     /// Quanti piatti di questo tavolo sono pronti al passe e aspettano di essere
     /// ritirati. È il ritorno della cucina verso la sala (spec §5 flusso 2).
     public let readyCount: Int
+    /// `true` se questo "tavolo" è uno slot di banco: non compare sulla mappa di
+    /// sala, e in cassa è un conto parcheggiato. Viene dalla ``Room``.
+    public let isCounter: Bool
 
     public var id: UUID { tableId }
 
@@ -73,7 +95,7 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
                 posX: Double, posY: Double, shape: String, orderId: UUID?,
                 covers: Int?, openedAt: Date?, occupied: Bool,
                 reservedAt: Date? = nil, reservedName: String? = nil,
-                readyCount: Int = 0) {
+                readyCount: Int = 0, isCounter: Bool = false) {
         self.tableId = tableId
         self.roomId = roomId
         self.name = name
@@ -88,10 +110,12 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
         self.reservedAt = reservedAt
         self.reservedName = reservedName
         self.readyCount = readyCount
+        self.isCounter = isCounter
     }
 
     enum CodingKeys: String, CodingKey {
         case name, seats, shape, covers, occupied
+        case isCounter = "is_counter"
         case tableId = "table_id"
         case roomId = "room_id"
         case posX = "pos_x"
@@ -122,6 +146,9 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
         reservedAt = try c.decodeIfPresent(Date.self, forKey: .reservedAt)
         reservedName = try c.decodeIfPresent(String.self, forKey: .reservedName)
         readyCount = try c.decodeIfPresent(Int.self, forKey: .readyCount) ?? 0
+        // Come `ready_count`: arrivata dopo (`00019`), e mancante vuol dire
+        // «non è un banco», che è il caso di ogni sala esistente.
+        isCounter = try c.decodeIfPresent(Bool.self, forKey: .isCounter) ?? false
     }
 }
 
@@ -494,13 +521,15 @@ public extension TableStatus {
     /// Tavolo finto: `occupied` decide da solo coperti e apertura, così una
     /// preview non può descrivere un tavolo libero ma con 4 coperti a bordo.
     static func preview(_ name: String, seats: Int, occupied: Bool,
-                        covers: Int? = nil, room: UUID = Room.previewSala.id) -> TableStatus {
+                        covers: Int? = nil, room: UUID = Room.previewSala.id,
+                        isCounter: Bool = false) -> TableStatus {
         TableStatus(
             tableId: UUID(), roomId: room, name: name, seats: seats,
             posX: 0, posY: 0, shape: "square",
             orderId: occupied ? UUID() : nil,
             covers: occupied ? (covers ?? seats) : nil,
-            openedAt: occupied ? Date() : nil, occupied: occupied)
+            openedAt: occupied ? Date() : nil, occupied: occupied,
+            isCounter: isCounter)
     }
 
     static let previewMix: [TableStatus] = [
