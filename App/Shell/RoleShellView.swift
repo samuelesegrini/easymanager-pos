@@ -28,6 +28,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     case conti = "conti"
     case agenda = "agenda"
     case clienti = "clienti"
+    case documenti = "documenti"
     // ruolo cucina
     case cucina = "cucina"
     // ricerca menù (sala e admin)
@@ -48,6 +49,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .conti: "Conti"
         case .agenda: "Agenda"
         case .clienti: "Clienti"
+        case .documenti: "Documenti"
         case .cucina: "Cucina"
         case .cerca: "Cerca"
         }
@@ -66,6 +68,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .conti: "creditcard"
         case .agenda: "calendar"
         case .clienti: "person.text.rectangle"
+        case .documenti: "doc.text.magnifyingglass"
         case .cucina: "flame"
         case .cerca: "magnifyingglass"
         }
@@ -79,8 +82,8 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     static func forRole(_ role: StationRole) -> [RoleSection] {
         switch role {
         case .sala: [.sala, .comandeAperte, .cerca]
-        case .admin: [.hardware, .menu, .personale, .magazzino, .agenda, .clienti, .integrazioni, .cerca]
-        case .cassa: [.incasso, .conti, .agenda, .clienti]
+        case .admin: [.hardware, .menu, .personale, .magazzino, .agenda, .clienti, .documenti, .integrazioni, .cerca]
+        case .cassa: [.incasso, .conti, .documenti, .agenda, .clienti]
         case .cucina: [.cucina]
         }
     }
@@ -164,6 +167,7 @@ struct RoleShellView: View {
         case .clienti:
             ClientiView(client: model.client,
                         scanner: CameraBarcodeSource.isAvailable ? CameraBarcodeSource() : nil)
+        case .documenti: DocumentiView(client: model.client, staff: staff)
         case .integrazioni: IntegrazioniView(client: model.client)
         case .cucina:
             KitchenBoardView(client: model.client, department: station.department ?? "cucina")
