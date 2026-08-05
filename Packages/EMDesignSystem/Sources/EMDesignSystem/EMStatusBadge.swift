@@ -92,7 +92,10 @@ private let esempi: [EMStatus] = [
     EMStatus(role: .neutro, symbol: "archivebox", label: "Chiuso"),
 ]
 
-private var griglia: some View {
+// @MainActor: una proprietà globale è nonisolated, e costruire una view da lì
+// fa scattare «call to main actor-isolated initializer in a synchronous
+// nonisolated context» sotto Swift 6.
+@MainActor private var griglia: some View {
     HStack(spacing: 12) {
         ForEach(esempi) { EMStatusBadge($0, size: .grande) }
     }.padding()
