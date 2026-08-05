@@ -22,6 +22,13 @@ public final class CheckoutModel {
     public private(set) var customer: CustomerPoints?
     /// Le regole punti configurate, per sapere quanto vale un punto in sconto.
     public private(set) var loyaltySettings: LoyaltySettings = .standard
+    /// `true` quando questo conto è già stato lasciato in sospeso.
+    ///
+    /// Si può ancora incassare, ma **non** si batte un secondo scontrino: la
+    /// vendita è già stata registrata il giorno del pasto, con l'importo non
+    /// riscosso. Riscuotere un corrispettivo già registrato non è una vendita
+    /// nuova.
+    public private(set) var isSuspended = false
 
     private let orderId: UUID
     private let staffId: UUID?
@@ -62,6 +69,14 @@ public final class CheckoutModel {
                         covers: letto.covers, coverChargeCents: letto.coverChargeCents)
             payments = try await checkout.payments(orderId: orderId)
             loyaltySettings = (try? await loyalty.settings()) ?? .standard
+            isSuspended = letto.settledCustomerId != nil && letto.status == .chiuso
+            // Un sospeso è già intestato a qualcuno: si aggancia da sé, così il
+            // saldo di giorni dopo matura i punti a chi ha mangiato. Senza,
+            // riaprendo il conto da «Da saldare» il cliente si perderebbe e
+            // l'incasso finirebbe senza nome.
+            if let intestatario = letto.settledCustomerId, customer == nil {
+                customer = try? await loyalty.byId(intestatario)
+            }
         } catch { lastError = String(describing: error) }
     }
 
@@ -145,6 +160,11 @@ public final class CheckoutModel {
     /// La registrazione è `try?` di proposito: un registro che non risponde non
     /// deve far fallire un incasso già battuto sulla RT e già saldato.
     public func settle() async throws {
+        // Un sospeso lo scontrino ce l'ha già, battuto il giorno del pasto con
+        // l'importo non riscosso. Batterne un secondo raddoppierebbe la vendita
+        // nella memoria fiscale. La schermata non lo offre nemmeno, ma questa è
+        // una strada che porta soldi: si difende da sé.
+        guard !isSuspended else { throw CheckoutError.alreadySuspended }
         guard outstanding <= .zero else { throw CheckoutError.notFullyPaid(missing: outstanding) }
         let receipt = buildFiscalReceipt(bill: bill, payments: payments)
         let out = try await fiscal.receipt(receipt)     // errori fiscali risalgono al chiamante
@@ -155,6 +175,35 @@ public final class CheckoutModel {
             transmissionStatus: TransmissionStatus(rawValue: out.transmission.rawValue) ?? .sconosciuto,
             transmissionDetail: out.transmissionDetail, rawResponse: out.rawResponse,
             staffId: staffId)
+        await load()
+    }
+
+    /// Lascia il conto in sospeso in capo al cliente agganciato.
+    ///
+    /// Batte il documento commerciale con l'importo residuo come **non
+    /// riscosso** — che è come la legge vuole sia registrato un corrispettivo
+    /// non incassato — lo mette nel registro, e solo allora chiude l'ordine
+    /// intestandolo al cliente.
+    ///
+    /// L'ordine dei tre passi conta: se la RT rifiuta, il conto resta aperto e
+    /// il tavolo occupato, che è la situazione recuperabile. Chiudere prima e
+    /// battere dopo lascerebbe un debito senza documento.
+    /// - Throws: ``CheckoutError/noCustomer`` se non c'è un cliente agganciato,
+    ///   ``CheckoutError/nothingToSuspend`` se il conto è già saldato, o
+    ///   l'errore della RT.
+    public func suspend() async throws {
+        guard let customer else { throw CheckoutError.noCustomer }
+        guard outstanding > .zero else { throw CheckoutError.nothingToSuspend }
+        let receipt = buildFiscalReceipt(bill: bill, payments: payments, unpaid: outstanding)
+        let out = try await fiscal.receipt(receipt)
+        try await checkout.stampFiscalDocument(orderId: orderId, document: out.documentNumber)
+        _ = try? await checkout.recordFiscalDocument(
+            kind: .scontrino, orderId: orderId, parentDocumentId: nil,
+            docNumber: out.documentNumber, totalCents: bill.total.cents,
+            transmissionStatus: TransmissionStatus(rawValue: out.transmission.rawValue) ?? .sconosciuto,
+            transmissionDetail: out.transmissionDetail, rawResponse: out.rawResponse,
+            staffId: staffId)
+        try await checkout.suspendOrder(orderId: orderId, customerId: customer.id)
         await load()
     }
 
@@ -170,4 +219,15 @@ public final class CheckoutModel {
     }
 }
 
-public enum CheckoutError: Error, Equatable { case notFullyPaid(missing: Money) }
+public enum CheckoutError: Error, Equatable {
+    /// Si è chiesto di battere lo scontrino con del dovuto ancora scoperto.
+    case notFullyPaid(missing: Money)
+    /// Si è chiesto di sospendere senza aver agganciato un cliente: il debito
+    /// dev'essere di qualcuno, o non è un debito.
+    case noCustomer
+    /// Non c'è niente da sospendere: il conto è già saldato.
+    case nothingToSuspend
+    /// Si è chiesto di battere lo scontrino di un conto già sospeso, che il suo
+    /// documento ce l'ha già.
+    case alreadySuspended
+}

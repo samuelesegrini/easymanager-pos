@@ -39,6 +39,17 @@ public struct ClientiView: View {
                     Button("Crea cliente con questa tessera") { creating = true }
                 }
             }
+            // I sospesi stanno in cima: sono soldi che il locale deve ancora
+            // prendere, e finché non li prende è la prima cosa da vedere qui.
+            if !model.openBalances.isEmpty {
+                Section("Da saldare") {
+                    ForEach(model.openBalances) { saldo in
+                        NavigationLink(value: saldo.id) {
+                            SaldoRow(saldo: saldo)
+                        }
+                    }
+                }
+            }
             Section("Clienti") {
                 ForEach(shown) { CustomerRow(customer: $0) }
             }
@@ -75,6 +86,26 @@ public struct ClientiView: View {
             NuovoClienteSheet(model: model)
         }
         .task { await model.load() }
+    }
+}
+
+/// Una riga di debito: chi deve, da quando, e quanto.
+struct SaldoRow: View {
+    let saldo: CustomerOpenBalance
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(saldo.name).font(.headline)
+                if let da = saldo.oldestAt {
+                    Text("dal \(da.formatted(date: .abbreviated, time: .omitted)) · \(saldo.ordersCount) cont\(saldo.ordersCount == 1 ? "o" : "i")")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Text("€ \(Money(cents: saldo.balanceCents).formatted())")
+                .bold().monospacedDigit().foregroundStyle(.orange)
+        }
     }
 }
 

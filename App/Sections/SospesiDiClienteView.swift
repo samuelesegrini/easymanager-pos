@@ -1,0 +1,68 @@
+import SwiftUI
+import EMCore
+import EMHardwareKit
+import EMCheckout
+
+/// I conti che un cliente ha lasciato in sospeso: uno per riga, un tap per
+/// saldarlo.
+///
+/// Vive nell'app e non in `EMLoyalty` perché tiene insieme due pacchetti che non
+/// si importano fra loro (spec §4): i clienti da una parte, il checkout
+/// dall'altra. L'app è l'unico compositore.
+///
+/// Il checkout che si apre **non batte un secondo scontrino**: quello è già
+/// uscito il giorno del pasto, con l'importo non riscosso.
+struct SospesiDiClienteView: View {
+    let client: SupabaseClient
+    let customerId: UUID
+    let staff: Staff
+
+    @State private var ordini: [Order] = []
+    @State private var fiscal: (any FiscalRegister)?
+    @State private var terminal: (any PaymentTerminal)?
+    @State private var caricamento = false
+
+    var body: some View {
+        List(ordini) { ordine in
+            NavigationLink {
+                if let fiscal {
+                    CheckoutView(client: client, orderId: ordine.id, staffId: staff.id,
+                                 fiscal: fiscal, terminal: terminal)
+                } else {
+                    ContentUnavailableView("Registratore fiscale non configurato",
+                        systemImage: "printer.dotmatrix",
+                        description: Text("Serve una RT anche per incassare un sospeso: l'incasso va registrato."))
+                }
+            } label: {
+                LabeledContent {
+                    if let chiuso = ordine.closedAt {
+                        Text(chiuso, format: .dateTime.day().month().year())
+                            .foregroundStyle(.secondary)
+                    }
+                } label: {
+                    Text("Conto del \(ordine.openedAt, format: .dateTime.day().month())")
+                }
+            }
+        }
+        .overlay {
+            if ordini.isEmpty && !caricamento {
+                ContentUnavailableView("Nessun conto in sospeso",
+                                       systemImage: "checkmark.seal")
+            }
+        }
+        .navigationTitle("Da saldare")
+        .task { await carica() }
+    }
+
+    private func carica() async {
+        caricamento = true
+        defer { caricamento = false }
+        ordini = (try? await LoyaltyRepository(client: client)
+            .suspendedOrders(customerId: customerId)) ?? []
+        if let rows = try? await DeviceRepository(client: client).devices() {
+            let registry = await HardwareComposer.buildRegistry(from: rows)
+            fiscal = try? await registry.fiscalRegister()
+            terminal = try? await registry.paymentTerminal()
+        }
+    }
+}

@@ -167,6 +167,13 @@ struct RoleShellView: View {
         case .clienti:
             ClientiView(client: model.client,
                         scanner: CameraBarcodeSource.isAvailable ? CameraBarcodeSource() : nil)
+                // Un tap su un cliente con debito porta ai suoi conti sospesi, e
+                // da lì al checkout. Il legame fra EMLoyalty ed EMCheckout lo fa
+                // qui l'app, che è l'unico compositore (spec §4).
+                .navigationDestination(for: UUID.self) { customerId in
+                    SospesiDiClienteView(client: model.client, customerId: customerId,
+                                         staff: staff)
+                }
         case .documenti: DocumentiView(client: model.client, staff: staff)
         case .integrazioni: IntegrazioniView(client: model.client)
         case .cucina:

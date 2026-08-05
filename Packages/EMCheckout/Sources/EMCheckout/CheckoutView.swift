@@ -8,6 +8,7 @@ public struct CheckoutView: View {
     @State private var model: CheckoutModel
     @State private var splitWays = 2
     @State private var showSettled = false
+    @State private var showSuspended = false
     @State private var showCardEntry = false
     @State private var cardCode = ""
     @State private var pointsToRedeem = 0
@@ -81,7 +82,17 @@ public struct CheckoutView: View {
                         }
                         .disabled(pointsToRedeem == 0)
                     }
+                    if model.outstanding > .zero && !model.isSuspended {
+                        Button("Lascia in sospeso su \(cliente.name)",
+                               systemImage: "clock.arrow.circlepath") {
+                            Task {
+                                do { try await model.suspend(); showSuspended = true }
+                                catch { /* model.lastError è già a schermo */ }
+                            }
+                        }
+                    }
                     Button("Togli cliente", role: .destructive) { model.attachCustomer(nil) }
+                        .disabled(model.isSuspended)
                 } else {
                     Button("Tessera cliente", systemImage: "qrcode.viewfinder") {
                         if scanner != nil { Task { await scanCard() } } else { showCardEntry = true }
@@ -103,6 +114,14 @@ public struct CheckoutView: View {
                         }
                     }
                 }
+            } else if model.isSuspended {
+                // Il documento di questo conto è già uscito il giorno del pasto,
+                // con l'importo non riscosso: qui non si batte niente.
+                Section {
+                    Label("Sospeso saldato. Lo scontrino era già stato battuto come non riscosso.",
+                          systemImage: "checkmark.seal")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             } else {
                 Section {
                     Button("Batti scontrino e chiudi") {
@@ -122,6 +141,11 @@ public struct CheckoutView: View {
         .alert("Conto chiuso", isPresented: $showSettled) {
             Button("OK", role: .cancel) {}
         } message: { Text("Scontrino battuto, tavolo liberato.") }
+        .alert("Conto in sospeso", isPresented: $showSuspended) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Lo scontrino è stato battuto come non riscosso. Il tavolo è libero e il conto resta in capo al cliente.")
+        }
         .alert("Codice tessera", isPresented: $showCardEntry) {
             TextField("Codice", text: $cardCode)
             Button("Cerca") {

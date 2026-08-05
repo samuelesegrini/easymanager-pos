@@ -12,6 +12,9 @@ import EMHardwareKit
 @Observable
 public final class LoyaltyModel {
     public private(set) var customers: [CustomerPoints] = []
+    /// I clienti che hanno conti lasciati in sospeso. Vuoto è la condizione
+    /// normale: chi non deve niente non compare.
+    public private(set) var openBalances: [CustomerOpenBalance] = []
     /// L'ultimo cliente trovato con la tessera; `nil` se il codice non è censito.
     public private(set) var scanned: CustomerPoints?
     /// Le regole punti configurate (per l'anteprima dello sconto).
@@ -41,6 +44,16 @@ public final class LoyaltyModel {
             settings = try await repo.settings()
             lastError = nil
         } catch { lastError = String(describing: error) }
+        // I sospesi non fanno fallire l'anagrafica: contro un database non
+        // ancora migrato la vista non esiste, e i clienti si devono vedere
+        // comunque.
+        openBalances = (try? await repo.openBalances()) ?? []
+    }
+
+    /// I conti che un cliente ha lasciato in sospeso, dal più vecchio.
+    /// - Parameter customerId: Il cliente di cui leggere i sospesi.
+    public func suspendedOrders(of customerId: UUID) async -> [Order] {
+        (try? await repo.suspendedOrders(customerId: customerId)) ?? []
     }
 
     /// Cerca la tessera; aggiorna ``scanned`` e ``cardNotFound``.
