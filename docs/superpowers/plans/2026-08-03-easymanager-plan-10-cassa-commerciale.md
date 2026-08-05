@@ -5979,10 +5979,13 @@ git commit -m "feat(admin): i menu' composti si costruiscono dall'app"
 ## Completion checklist
 
 - [ ] `EM_IT=1 ./scripts/verify.sh` → `VERIFY OK`, inclusi i cinque harness nuovi
-- [ ] **Sul registratore telematico vero, prima del go-live** — sono le tre cose dedotte dal manuale e non provate sull'hardware:
+- [x] **Codici pagamento verificati sul progetto del 2023** (2026-08-05). Il `easymanager` del 2023 girava su una FP-81 vera: da lì e dalla tabella Epson per l'Italia è emerso che il **non riscosso è il tipo 5, non il 3** — il 3 è il ticket. Il codice diceva 3 dal Piano 5: un sospeso sarebbe stato registrato come incassato in buoni pasto. Corretto, con test. L'`index` dell'elettronico è passato da 0 a 1, come nel progetto che stampava.
+- [x] **Diagnostica RT** in Hardware ▸ Diagnostica RT: esegue la domanda sull'esito di trasmissione (sola lettura) e mostra l'XML degli altri comandi da confrontare col manuale, senza emetterli. Serve a chiudere i punti qui sotto **sul posto**, senza ricompilare.
+- [ ] **Sul registratore telematico vero, prima del go-live** — quello che resta dedotto e non provato sull'hardware:
   - [ ] «Verifica invio» in Documenti restituisce un esito vero, non `sconosciuto`; se resta sconosciuto, correggere `FiscalXML.transmissionQuery()` e `EpsonFiscalRegister.transmission(from:)` sui nomi che la RT usa davvero
   - [ ] un reso di prova esce con il riferimento al documento originale stampato sopra; se la RT lo rifiuta, correggere `FiscalXML.refund(_:)`
-  - [ ] un incasso di prova in buoni pasto finisce nella riga giusta del rapporto Z; se no, correggere la coppia `(type, index)` in `FiscalXML.paymentCode(_:)`
+  - [ ] un incasso di prova in buoni pasto finisce nella riga giusta del rapporto Z; il **tipo** `3` è confermato, resta da confermare l'**indice** `1`, che dipende da come è configurato il dispositivo
+  - [ ] un conto sospeso di prova finisce nel rapporto Z alla voce **non riscosso** e non fra i ticket (è il bug corretto il 2026-08-05: vale la pena vederlo con gli occhi)
   - [ ] il **documento di saldo** di un sospeso esce con il richiamo al documento originale stampato sopra; se la RT rifiuta il `printRecMessage`, correggere `FiscalXML.receipt(_:)`
 - [ ] **Far confermare al commercialista del locale** il trattamento del conto sospeso: documento con corrispettivo non riscosso all'ultimazione del servizio, secondo documento commerciale che lo richiama all'incasso (circolare AdE 3/E del 21/02/2020). Il piano lo implementa così, ma chi risponde all'Agenzia delle Entrate è il titolare.
 - [ ] Un ordine delivery importato è prezzato col listino delivery, e lo stesso piatto in sala col listino di sala
