@@ -64,6 +64,24 @@ public struct CheckoutRepository: Sendable {
             params: Params(p_order_id: orderId, p_document: document)).execute()
     }
 
+    /// Lascia il conto in sospeso in capo a un cliente: l'ordine si chiude, il
+    /// tavolo si libera, il debito resta.
+    ///
+    /// Il documento fiscale con l'importo **non riscosso** va battuto *prima* di
+    /// chiamarla: la vendita si registra il giorno del pasto, e l'incasso di
+    /// giorni dopo non è una seconda vendita.
+    /// - Parameters:
+    ///   - orderId: Il conto da lasciare in sospeso.
+    ///   - customerId: Il cliente a cui intestarlo.
+    /// - Throws: Un errore di rete o dell'RPC (`42501` da una postazione che non
+    ///   incassa, `23503` se il cliente non esiste, `23514` se il conto è già
+    ///   saldato o non è aperto).
+    public func suspendOrder(orderId: UUID, customerId: UUID) async throws {
+        struct Params: Encodable { let p_order_id: UUID; let p_customer_id: UUID }
+        _ = try await client.rpc("suspend_order", params: Params(
+            p_order_id: orderId, p_customer_id: customerId)).execute()
+    }
+
     /// Registra nel registro fiscale un documento appena emesso dalla RT.
     ///
     /// Distinto da ``stampFiscalDocument(orderId:document:)``, che lega il numero

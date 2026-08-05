@@ -195,6 +195,13 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     public let priceListId: UUID?
     /// Lo stato corrente dell'ordine.
     public let status: OrderStatus
+    /// Il cliente a cui il conto è intestato quando è stato lasciato in
+    /// sospeso; `nil` per tutti gli altri.
+    ///
+    /// Un ordine ``OrderStatus/chiuso`` con questo campo valorizzato e i
+    /// pagamenti sotto il totale **è** un sospeso: non c'è uno stato apposta,
+    /// è la combinazione che lo definisce.
+    public let settledCustomerId: UUID?
     /// L'istante di apertura.
     public let openedAt: Date
     /// L'istante di chiusura, quando l'ordine è chiuso.
@@ -206,6 +213,7 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
         case coverChargeCents = "cover_charge_cents"
         case waiterId = "waiter_id"
         case priceListId = "price_list_id"
+        case settledCustomerId = "settled_customer_id"
         case openedAt = "opened_at"
         case closedAt = "closed_at"
     }
@@ -226,6 +234,7 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
         // database non ancora migrato manca del tutto. In entrambi i casi
         // significa «prezzi di menù», che è la stessa cosa.
         priceListId = try c.decodeIfPresent(UUID.self, forKey: .priceListId)
+        settledCustomerId = try c.decodeIfPresent(UUID.self, forKey: .settledCustomerId)
         status = try c.decode(OrderStatus.self, forKey: .status)
         openedAt = try c.decode(Date.self, forKey: .openedAt)
         closedAt = try c.decodeIfPresent(Date.self, forKey: .closedAt)
