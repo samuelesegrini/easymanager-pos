@@ -25,6 +25,12 @@ public enum EMStatusRole: String, Sendable, CaseIterable, Codable {
     case neutro
 }
 
+/// La forma che accompagna il ruolo. È il secondo canale, quello che resta
+/// leggibile a chi non distingue i colori e su uno schermo sbiadito dal sole.
+public enum EMStatusShape: String, Sendable, CaseIterable {
+    case cerchio, quadrato, rombo, triangolo, esagono, goccia, capsula
+}
+
 /// I valori della tavolozza.
 ///
 /// Non sono scelti a occhio: escono da una ricerca vincolata a stare dentro le
@@ -106,6 +112,20 @@ public enum EMPalette {
         case .programmato: coppia(rgb(0.957, 0.933, 0.988), rgb(0.059, 0.020, 0.102))
         case .richiamo: coppia(rgb(0.988, 0.933, 0.961), rgb(0.102, 0.020, 0.059))
         case .neutro: coppia(rgb(0.961, 0.961, 0.961), rgb(0.059, 0.059, 0.059))
+        }
+    }
+
+    /// La forma del ruolo. Una per ruolo, mai condivisa: è ciò che rende il
+    /// colore ridondante invece che necessario.
+    public static func forma(_ role: EMStatusRole) -> EMStatusShape {
+        switch role {
+        case .quiete: .cerchio
+        case .attesa: .goccia
+        case .urgenza: .triangolo
+        case .corso: .quadrato
+        case .programmato: .rombo
+        case .richiamo: .esagono
+        case .neutro: .capsula
         }
     }
 }
