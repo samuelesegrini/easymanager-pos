@@ -28,11 +28,46 @@ di iPratico, §1.1-1.9).
 | 9 | **Autonomia del locale** (`2026-07-31-easymanager-plan-9-autonomia-locale.md`) | Info.plist con rete locale (la stampa LAN funziona su dispositivo) + endpoint Supabase compilato nel bundle (TestFlight non punta a localhost) + editor menù completo (prezzi, varianti, allergeni tipizzati, esaurito di giornata) + override di riga con permesso + coperto per sala | confronto §2.1-2.2 e §D; ricerca §1.5-1.6 |
 | 10 | **Cassa commerciale** (`2026-08-03-easymanager-plan-10-cassa-commerciale.md`) | Conto sospeso con addebito al cliente + listini multipli (pranzo/cena/delivery) + registro documenti fiscali con esito Agenzia delle Entrate + reso merce + scontrino parcheggiato + buoni pasto + menù composti | ricerca §1.1, §1.2, §1.3, §1.4, §1.7 |
 | 11 | Fondamenta UI | `EMStatus` (vocabolario unico degli stati, stesso colore e stessa icona in mappa/KDS/conti/agenda) + token colore e tipografia con varianti chiaro/scuro/alto contrasto + tap target ≥ 56pt ovunque + feedback aptico sulle azioni irreversibili + VoiceOver sulle schermate operative | confronto §E |
+| 12 | Chiusura giornaliera e registratori di ogni marca | Chiusura Z e rapporto X dall'app, con la chiusura registrata e ritrovabile + il dialetto fiscale che diventa **un profilo di dispositivo** invece di costanti Swift + un secondo driver non-Epson che dimostri che l'astrazione regge | emerso eseguendo il Piano 10 |
 
 **Dipendenze:** 10 e 11 sono indipendenti tra loro; entrambi assumono fatto il 9
 (il 10 perché i listini estendono le stesse tabelle che il 9 apre in scrittura,
 l'11 perché tocca le view che il 9 aggiunge). Si scrivono in dettaglio quando il
 precedente è eseguito.
+
+### Piano 12 — quello che il Piano 10 ha scoperto e non ha chiuso
+
+Rimandato per scelta (2026-08-05): si fa insieme al supporto multi-marca, perché
+farlo due volte — prima solo per Epson, poi di nuovo per gli altri — sarebbe
+lavoro buttato.
+
+**Cosa manca davvero, con i fatti a supporto:**
+
+1. **La chiusura giornaliera non esiste nell'app.** `FiscalRegister.dailyClose()`
+   e `FiscalXML.zReport()` ci sono dal Piano 2, ma nessuna schermata li chiama:
+   verificato il 2026-08-05 con una ricerca su tutto `App/`. Oggi la giornata la
+   si chiude dal pannello della stampante. È un obbligo di legge, ed è **il
+   momento in cui i corrispettivi vengono trasmessi all'AdE** — quindi il
+   registro dei documenti e il pulsante «Verifica invio» del Piano 10 controllano
+   l'esito di una trasmissione che l'app non sa provocare. Serve anche il
+   **rapporto X**, la lettura intermedia del cambio turno (c'era nel progetto
+   `easymanager` del 2023 e funzionava).
+2. **Il dialetto fiscale è cablato in Swift.** `FiscalXML.paymentCode`,
+   `fiscalDepartment(forVat:)` e i `printRecMessage` di reso e saldo sono
+   costanti con un commento `ponytail:` che dice «se la RT del locale li ha
+   altrove, si cambia QUI». Va bene per una FP-81; non regge per una marca
+   diversa, dove cambiano comandi, codici e perfino il trasporto. Il modo elegante
+   è farne **un profilo di dispositivo** — codici pagamento, reparti IVA, formato
+   dei richiami — così una marca nuova è configurazione più un trasporto sottile,
+   non un pacchetto scritto da capo. È la stessa scelta già presa altrove nel
+   progetto: le regole di dominio come dato, non cablate.
+3. **La prova che l'astrazione regge** è un secondo driver non-Epson. Finché ce
+   n'è uno solo, `FiscalRegister` è un'astrazione dichiarata e non verificata.
+
+**Da portarsi dietro:** i valori confermati il 2026-08-05 (tipi pagamento `0`
+contanti, `2` elettronico, `3` ticket, `5` non riscosso; l'`index` è taratura del
+dispositivo) e la schermata **Hardware ▸ Diagnostica RT**, che è già il posto
+giusto dove far vedere cosa si manda e cosa risponde.
 
 **Le tre domande al titolare, risposte il 2026-08-03** (erano da porre prima del
 Piano 10; ogni "sì" ha aggiunto un task, il "no" ha tolto quel lavoro dallo scope
