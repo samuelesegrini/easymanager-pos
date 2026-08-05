@@ -69,6 +69,22 @@ public enum PaymentMethod: String, Sendable, Equatable, CaseIterable {
     case nonRiscosso
 }
 
+/// Com'è andata l'ultima trasmissione telematica dei corrispettivi all'Agenzia
+/// delle Entrate.
+///
+/// ``sconosciuto`` non è un ripiego: è la risposta corretta quando il
+/// dispositivo non dice niente di interpretabile. Un badge «?» manda qualcuno a
+/// controllare; un falso ``ok`` lascia scoprire il problema settimane dopo, che
+/// è esattamente il guaio per cui questo tipo esiste.
+public enum FiscalTransmission: String, Sendable, Equatable, CaseIterable {
+    /// Il dispositivo non ha riportato un esito interpretabile.
+    case sconosciuto
+    /// L'ultimo invio è andato a buon fine.
+    case ok
+    /// L'ultimo invio è stato rifiutato o non è partito.
+    case errore
+}
+
 /// L'esito di uno scontrino andato a buon fine.
 ///
 /// Restituito da ``FiscalRegister/receipt(_:)``: senza il ``documentNumber`` un
@@ -79,11 +95,29 @@ public struct FiscalOutcome: Sendable, Equatable {
     public var documentNumber: String
     /// Il numero dell'ultimo rapporto Z, se la RT lo riporta.
     public var zNumber: String?
+    /// L'esito dell'ultima trasmissione telematica, se il dispositivo lo riporta.
+    public var transmission: FiscalTransmission
+    /// Il dettaglio dell'esito (codice, data), da mostrare a chi deve capire
+    /// cosa è andato storto.
+    public var transmissionDetail: String?
+    /// La risposta del dispositivo per intero, da conservare nel registro:
+    /// quando si discute con l'assistenza è l'unica cosa che conta.
+    public var rawResponse: String?
 
-    /// Crea l'esito con il numero di documento e, se disponibile, il numero Z.
-    public init(documentNumber: String, zNumber: String? = nil) {
+    /// Crea l'esito con il numero di documento e, se disponibili, il numero Z e
+    /// l'esito di trasmissione.
+    ///
+    /// I tre parametri della trasmissione hanno un default perché la gran parte
+    /// dei chiamanti batte uno scontrino e basta: chi non sa niente dell'invio
+    /// telematico dichiara `sconosciuto` senza doverlo scrivere.
+    public init(documentNumber: String, zNumber: String? = nil,
+                transmission: FiscalTransmission = .sconosciuto,
+                transmissionDetail: String? = nil, rawResponse: String? = nil) {
         self.documentNumber = documentNumber
         self.zNumber = zNumber
+        self.transmission = transmission
+        self.transmissionDetail = transmissionDetail
+        self.rawResponse = rawResponse
     }
 }
 

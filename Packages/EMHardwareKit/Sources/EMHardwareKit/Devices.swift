@@ -82,6 +82,23 @@ public protocol FiscalRegister: Sendable {
     /// Verifica raggiungibilità e stato del dispositivo, per il pannello admin.
     /// - Throws: Un ``HardwareError`` se il dispositivo non risponde o segnala un problema.
     func checkHealth() async throws
+    /// Chiede al dispositivo com'è andata l'ultima trasmissione telematica dei
+    /// corrispettivi all'Agenzia delle Entrate.
+    /// - Returns: Un ``FiscalOutcome`` il cui ``FiscalOutcome/transmission``
+    ///   porta l'esito; il numero di documento qui non è significativo.
+    /// - Throws: Un ``HardwareError`` se il dispositivo non risponde o rifiuta.
+    func transmissionReport() async throws -> FiscalOutcome
+}
+
+public extension FiscalRegister {
+    /// Un driver che non sa interrogare la trasmissione risponde `sconosciuto`.
+    ///
+    /// Mai `ok`: la differenza fra «non lo so» e «è andata bene» è tutta la
+    /// ragione per cui questo metodo esiste. Il default esiste perché un driver
+    /// muto non debba né mentire né smettere di compilare.
+    func transmissionReport() async throws -> FiscalOutcome {
+        FiscalOutcome(documentNumber: "", transmission: .sconosciuto)
+    }
 }
 
 /// Un terminale di pagamento (POS): riceve l'importo e restituisce l'esito.

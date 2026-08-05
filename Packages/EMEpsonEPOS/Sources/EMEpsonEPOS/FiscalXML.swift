@@ -56,6 +56,28 @@ public enum FiscalXML {
         """
     }
 
+    /// La domanda da fare alla RT per sapere com'è andato l'ultimo invio dei
+    /// corrispettivi all'Agenzia delle Entrate.
+    ///
+    /// - Important: comando e nomi degli elementi vengono dal manuale Fiscal
+    ///   ePOS-Print, **non da una prova su una FP-81 II**. Se il dispositivo del
+    ///   locale risponde altro, si corregge qui e in
+    ///   ``EpsonFiscalRegister/transmission(from:)`` — sono i due soli punti, ed
+    ///   entrambi sono coperti da test con risposte finte. Fino ad allora
+    ///   l'esito resta `sconosciuto`, che è la risposta onesta.
+    /// - Parameter operatorID: L'identificativo operatore; `"1"` di default.
+    /// - Returns: Il corpo XML pronto per il POST al registratore.
+    public static func transmissionQuery(operatorID: String = "1") -> String {
+        """
+        <?xml version="1.0" encoding="utf-8"?>
+        <Service>
+        <printerCommand>
+        <queryPrinterStatus operator="\(operatorID)" statusType="6" />
+        </printerCommand>
+        </Service>
+        """
+    }
+
     /// Genera l'XML per la chiusura giornaliera (rapporto Z).
     /// - Parameter operatorID: L'identificativo operatore; `"1"` di default.
     /// - Returns: Il corpo XML pronto per il POST al registratore.
