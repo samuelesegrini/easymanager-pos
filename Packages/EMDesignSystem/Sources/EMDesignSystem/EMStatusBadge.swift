@@ -45,19 +45,10 @@ public struct EMStatusBadge: View {
         .accessibilityLabel(Text(status.label))
     }
 
-    // `AnyShape` e non `some Shape`: i rami restituiscono tipi concreti diversi,
-    // che un tipo opaco non ammette, e `@ViewBuilder` qui non aiuta perche'
-    // costruisce View e non Shape.
+    // Il disegno vero sta su `EMStatusShape.shape(cornerRadius:)`, dove il test
+    // di distinguibilità può interrogarlo senza costruire una view.
     private var forma: AnyShape {
-        switch EMPalette.forma(status.role) {
-        case .cerchio: AnyShape(Circle())
-        case .quadrato: AnyShape(RoundedRectangle(cornerRadius: lato * 0.22))
-        case .rombo: AnyShape(EMRegularPolygon(sides: 4, rotation: .zero))
-        case .triangolo: AnyShape(EMRegularPolygon(sides: 3, rotation: .zero))
-        case .esagono: AnyShape(EMRegularPolygon(sides: 6, rotation: .degrees(30)))
-        case .goccia: AnyShape(EMRegularPolygon(sides: 8, rotation: .degrees(22.5)))
-        case .capsula: AnyShape(Capsule())
-        }
+        EMPalette.forma(status.role).shape(cornerRadius: lato * 0.22)
     }
 }
 

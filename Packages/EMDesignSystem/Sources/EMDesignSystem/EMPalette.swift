@@ -27,8 +27,51 @@ public enum EMStatusRole: String, Sendable, CaseIterable, Codable {
 
 /// La forma che accompagna il ruolo. È il secondo canale, quello che resta
 /// leggibile a chi non distingue i colori e su uno schermo sbiadito dal sole.
+///
+/// Le sette silhouette sono scelte misurando quanto si sovrappongono davvero
+/// (IoU sull'area), non a occhio: la coppia più simile sta a 0.826, e il test
+/// `noTwoShapesDrawTheSameThing` boccia qualunque coppia sopra 0.88.
+///
+/// Due trappole già scattate, da non ripetere: `Capsule()` dentro un frame
+/// **quadrato** ha raggio pari a metà del lato minore, cioè è *esattamente* un
+/// cerchio (IoU 1.000); e un ottagono regolare sta a 0.902 dal cerchio, cioè
+/// indistinguibile a 16 pt. Più lati ha un poligono, più è un cerchio.
 public enum EMStatusShape: String, Sendable, CaseIterable {
-    case cerchio, quadrato, rombo, triangolo, esagono, goccia, capsula
+    case cerchio, quadrato, rombo, triangoloSu, triangoloGiu, esagono, barra
+}
+
+extension EMStatusShape {
+    /// La forma disegnabile.
+    ///
+    /// Interna e non privata di proposito: è ciò che il test di
+    /// distinguibilità deve poter interrogare per confrontare le aree.
+    /// `AnyShape` perché i rami restituiscono tipi concreti diversi.
+    func shape(cornerRadius: CGFloat) -> AnyShape {
+        switch self {
+        case .cerchio: AnyShape(Circle())
+        case .quadrato: AnyShape(RoundedRectangle(cornerRadius: cornerRadius))
+        case .rombo: AnyShape(EMRegularPolygon(sides: 4, rotation: .zero))
+        case .triangoloSu: AnyShape(EMRegularPolygon(sides: 3, rotation: .zero))
+        case .triangoloGiu: AnyShape(EMRegularPolygon(sides: 3, rotation: .degrees(180)))
+        case .esagono: AnyShape(EMRegularPolygon(sides: 6, rotation: .degrees(30)))
+        case .barra: AnyShape(EMHorizontalBar())
+        }
+    }
+}
+
+/// Una barra orizzontale arrotondata, alta poco meno di metà del lato.
+///
+/// Non è `Capsule()`: dentro il frame quadrato del badge una capsula degenera
+/// in un cerchio. Qui l'altezza è imposta, quindi la silhouette resta piatta e
+/// inconfondibile — che è tutto il punto di avere una forma per ruolo.
+struct EMHorizontalBar: Shape {
+    var altezzaRelativa: CGFloat = 0.46
+
+    func path(in rect: CGRect) -> Path {
+        let h = min(rect.width, rect.height) * altezzaRelativa
+        let riquadro = CGRect(x: rect.minX, y: rect.midY - h / 2, width: rect.width, height: h)
+        return Path(roundedRect: riquadro, cornerRadius: h / 2)
+    }
 }
 
 /// I valori della tavolozza.
@@ -117,15 +160,23 @@ public enum EMPalette {
 
     /// La forma del ruolo. Una per ruolo, mai condivisa: è ciò che rende il
     /// colore ridondante invece che necessario.
+    ///
+    /// L'assegnazione non è casuale: le forme più lontane vanno alle coppie che
+    /// compaiono **sulla stessa schermata**. In mappa convivono libero,
+    /// prenotato, occupato e da servire — cerchio, rombo, quadrato e triangolo
+    /// giù, che è la coppia più distante dal cerchio (0.413). L'escalation
+    /// attesa → urgenza è barra → triangolo su (0.547). La coppia più simile
+    /// che resta, cerchio/esagono (0.826), tocca `quiete` e `neutro`: confondere
+    /// «libero» con «chiuso» è l'errore che costa meno.
     public static func forma(_ role: EMStatusRole) -> EMStatusShape {
         switch role {
         case .quiete: .cerchio
-        case .attesa: .goccia
-        case .urgenza: .triangolo
+        case .attesa: .barra
+        case .urgenza: .triangoloSu
         case .corso: .quadrato
         case .programmato: .rombo
-        case .richiamo: .esagono
-        case .neutro: .capsula
+        case .richiamo: .triangoloGiu
+        case .neutro: .esagono
         }
     }
 }
