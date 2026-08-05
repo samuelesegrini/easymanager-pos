@@ -28,7 +28,7 @@ struct MenuListView: View {
                 Section(category.name) {
                     ForEach(items(in: category)) { item in
                         NavigationLink {
-                            MenuEditorView(client: client, item: item,
+                            MenuEditorView(client: client, item: item, tuttiIPiatti: items,
                                            categories: categories) {
                                 Task { await load() }
                             }
@@ -81,7 +81,7 @@ struct MenuListView: View {
             ToolbarItem(id: "new", placement: .primaryAction) {
                 // Senza categorie non c'è dove metterlo: prima si crea la categoria.
                 NavigationLink {
-                    MenuEditorView(client: client, item: nil,
+                    MenuEditorView(client: client, item: nil, tuttiIPiatti: items,
                                    categories: categories) {
                         Task { await load() }
                     }

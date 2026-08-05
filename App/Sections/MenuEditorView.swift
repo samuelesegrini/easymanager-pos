@@ -58,6 +58,9 @@ struct MenuEditorView: View {
 
     let client: SupabaseClient
     let categories: [MenuCategory]
+    /// Tutti i piatti, per scegliere le opzioni di un menù composto. Li ha già
+    /// caricati la lista: rileggerli qui sarebbe una query in più per niente.
+    let tuttiIPiatti: [MenuItem]
     let onSaved: () -> Void
     /// `false` per un piatto che non esiste ancora: niente titolo e niente
     /// pulsante «Elimina» finché non è stato salvato almeno una volta.
@@ -75,9 +78,10 @@ struct MenuEditorView: View {
     ///   - item: Il piatto da modificare; `nil` per crearne uno.
     ///   - categories: Le categorie fra cui scegliere.
     ///   - onSaved: Chiamata dopo un salvataggio riuscito, per ricaricare l'elenco.
-    init(client: SupabaseClient, item: MenuItem?, categories: [MenuCategory],
-         onSaved: @escaping () -> Void) {
+    init(client: SupabaseClient, item: MenuItem?, tuttiIPiatti: [MenuItem] = [],
+         categories: [MenuCategory], onSaved: @escaping () -> Void) {
         self.client = client
+        self.tuttiIPiatti = tuttiIPiatti
         self.categories = categories
         self.onSaved = onSaved
         self.esistente = item != nil
@@ -96,6 +100,26 @@ struct MenuEditorView: View {
             sezioneAllergeni
             if let avviso {
                 Section { Text(avviso).foregroundStyle(.red) }
+            }
+            // La composizione ha bisogno di un piatto che esista già: le opzioni
+            // puntano al suo identificativo.
+            if esistente, let id = draft.id {
+                Section {
+                    NavigationLink {
+                        ComboEditorView(
+                            client: client,
+                            item: MenuItem(id: id, categoryId: draft.categoryId,
+                                           name: draft.name, priceCents: draft.priceCents,
+                                           vatRate: draft.vatRate, department: draft.department,
+                                           variants: draft.variants, allergens: draft.allergens,
+                                           soldOut: false, sort: draft.sort),
+                            piatti: tuttiIPiatti)
+                    } label: {
+                        Label("Composizione", systemImage: "square.stack.3d.up")
+                    }
+                } footer: {
+                    Text("Per i menù di lavoro, le formule e i piatti da comporre: gruppi di scelta con un minimo e un massimo.")
+                }
             }
             if esistente {
                 Section {
@@ -253,6 +277,7 @@ struct MenuEditorView: View {
     NavigationStack {
         MenuEditorView(client: AppModel.preview(.needsSetup).client,
                        item: MenuItem.previewWithVariants,
+                       tuttiIPiatti: MenuItem.previewList,
                        categories: MenuCategory.previewList,
                        onSaved: {})
     }
@@ -262,6 +287,7 @@ struct MenuEditorView: View {
     NavigationStack {
         MenuEditorView(client: AppModel.preview(.needsSetup).client,
                        item: nil,
+                       tuttiIPiatti: MenuItem.previewList,
                        categories: MenuCategory.previewList,
                        onSaved: {})
     }
