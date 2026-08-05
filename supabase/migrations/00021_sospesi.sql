@@ -46,6 +46,11 @@ join lateral (
 ) conto on conto.dovuto > conto.pagato
 group by c.id, c.name, c.card_code;
 grant select on customer_open_balance to authenticated;
+-- Residuo delle default privileges di Supabase: su ogni oggetto nuovo anon si
+-- ritrova TRUNCATE/TRIGGER/REFERENCES. Su una vista non servono a nessuno, e
+-- `check_db.sh` pretende che anon non abbia proprio niente. Stessa revoke che
+-- la 00013 fa su `table_status`.
+revoke all on table customer_open_balance from anon;
 
 -- Lascia il conto in sospeso su un cliente.
 --

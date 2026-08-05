@@ -77,6 +77,37 @@ select count(*) from orders o
  where t.room_id = current_setting('em19.room')::uuid and o.status = 'aperto';
 rollback;"
 
+# La vendita rapida al banco si appoggia a questo: battute le righe su uno slot
+# libero, `open_order` restituisce QUELL'ordine e non ne apre un secondo. Se
+# aprisse un ordine nuovo, la cassa incasserebbe un conto vuoto e le righe
+# resterebbero da un'altra parte.
+assert t "dopo l'invio, aprire lo stesso slot ritrova lo stesso conto" "
+begin;
+do \$\$
+declare v_room uuid; v_table uuid;
+begin
+  insert into rooms (name, is_counter) values ('Banco prova', true) returning id into v_room;
+  insert into tables (room_id, name, seats) values (v_room, 'B1', 1) returning id into v_table;
+  perform set_config('em19.table', v_table::text, true);
+end \$\$;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+do \$\$
+declare v_sub uuid := gen_random_uuid(); v_dalle_righe uuid; v_riaperto uuid;
+begin
+  perform submit_order(v_sub, current_setting('em19.table')::uuid, 1,
+    (select id from staff where name = 'Mario'),
+    jsonb_build_array(jsonb_build_object(
+      'menu_item_id', (select id from menu_items where name = 'Bruschetta'),
+      'quantity', 1)));
+  select order_id into v_dalle_righe from order_lines where submission_id = v_sub limit 1;
+  v_riaperto := open_order(current_setting('em19.table')::uuid, 1,
+                           (select id from staff where name = 'Mario'));
+  perform set_config('em19.uguali', (v_dalle_righe = v_riaperto)::text, true);
+end \$\$;
+select current_setting('em19.uguali')::boolean;
+rollback;"
+
 # «Svuotare uno scontrino»: il conto sbagliato si annulla, non si cancella.
 assert annullato "un conto parcheggiato si annulla" "
 begin;

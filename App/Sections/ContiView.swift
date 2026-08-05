@@ -42,9 +42,16 @@ struct ContiView: View {
                             }
                         }
                     }
+                    // Uno slot libero è dove si batte una vendita al banco: chi
+                    // entra, prende una bottiglia d'acqua, paga e se ne va.
+                    // Senza questo tap il banco saprebbe solo tenere i conti
+                    // che qualcun altro ha aperto — e nessuno poteva aprirli,
+                    // perché la mappa di sala le sale di banco non le mostra.
                     ForEach(slotLiberi) { slot in
-                        Label(slot.name, systemImage: "tray")
-                            .foregroundStyle(.secondary)
+                        NavigationLink(value: slot) {
+                            Label(slot.name, systemImage: "tray")
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -77,6 +84,10 @@ struct ContiView: View {
             if occupied.isEmpty && parcheggiati.isEmpty {
                 ContentUnavailableView("Nessun conto aperto", systemImage: "eurosign.circle")
             }
+        }
+        .navigationDestination(for: TableStatus.self) { slot in
+            VenditaBancoView(client: client, staff: staff, slot: slot,
+                             fiscal: fiscal, terminal: terminal)
         }
         .navigationDestination(for: UUID.self) { orderId in
             if let fiscal {
