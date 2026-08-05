@@ -140,6 +140,24 @@ select count(*) from customer_open_balance
  where customer_id = (select id from customers limit 1);
 rollback;"
 
+# Un cliente che deve dei soldi non si cancella: il debito e' suo, e sparirebbe
+# con lui. Il contrasto con `payments.customer_id` (che e' `on delete set null`)
+# e' voluto: li' si perde l'attribuzione dei punti, qui si perderebbe un credito.
+assert_sql_fails "un cliente con un conto sospeso non si cancella" "
+begin;
+$(prepara_tavolo)
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+$(prepara_conto)
+do \$\$
+begin
+  perform suspend_order(current_setting('em21.order')::uuid,
+                        (select id from customers limit 1));
+end \$\$;
+reset role;
+delete from customers where id = (select id from customers limit 1);
+rollback;"
+
 # 2. SALDARE, GIORNI DOPO -----------------------------------------------------
 assert 0 "saldare un sospeso azzera il debito" "
 begin;
