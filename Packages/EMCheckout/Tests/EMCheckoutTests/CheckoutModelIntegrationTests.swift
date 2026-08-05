@@ -61,6 +61,34 @@ struct CheckoutModelIntegrationTests {
         #expect(after > before)
     }
 
+    @Test func settlingLeavesADocumentInTheFiscalRegister() async throws {
+        let client = try await loggedCassa()
+        let table = try #require(try await TableRepository(client: client)
+            .tableStatus().first { $0.name == "D1" })
+        let item = try #require(try await MenuRepository(client: client)
+            .items().first { $0.name == "Bruschetta" })
+        let lines = try await OrderRepository(client: client).submitOrder(
+            submissionId: UUID(), tableId: table.tableId, covers: 2, waiterId: nil,
+            lines: [NewOrderLine(menuItemId: item.id, quantity: 1)])
+        let orderId = try #require(lines.first).orderId
+
+        let model = CheckoutModel(client: client, orderId: orderId, staffId: nil,
+                                  fiscal: FakeFiscalRegister(), terminal: nil)
+        await model.load()
+        await model.takeCash(model.outstanding)
+        try await model.settle()
+
+        // Il registro sa COSA e' stato emesso, non solo che qualcuno ha pagato.
+        let oggi = Date()
+        let documenti = try await CheckoutRepository(client: client)
+            .fiscalDocuments(from: oggi, to: oggi)
+        let mio = try #require(documenti.first { $0.orderId == orderId })
+        #expect(mio.kind == .scontrino)
+        #expect(mio.totalCents == model.bill.total.cents)
+        // La RT finta non dice niente sulla trasmissione: sconosciuto, mai "ok".
+        #expect(mio.transmissionStatus == .sconosciuto)
+    }
+
     @Test func settlesWholeBillWithCashAndBatchesOneFiscalReceipt() async throws {
         let client = try await loggedCassa()
         let table = try #require(try await TableRepository(client: client)

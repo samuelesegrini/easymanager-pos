@@ -133,12 +133,28 @@ public final class CheckoutModel {
         return outcome
     }
 
-    /// Batte lo scontrino di tutto il conto e ne timbra il numero. Solo a saldo.
+    /// Batte lo scontrino di tutto il conto, ne timbra il numero sull'incasso e
+    /// lo registra nel registro fiscale. Solo a saldo.
+    ///
+    /// La registrazione **non** è in transazione con la battitura: se l'app
+    /// muore fra le due, il documento esiste sulla RT e non nel registro. È il
+    /// male minore fra i due possibili — l'ordine inverso creerebbe nel registro
+    /// documenti mai usciti dalla stampante, che è peggio. L'incoerenza si vede
+    /// (un numero della RT che nel registro manca) e si rimedia da Documenti.
+    ///
+    /// La registrazione è `try?` di proposito: un registro che non risponde non
+    /// deve far fallire un incasso già battuto sulla RT e già saldato.
     public func settle() async throws {
         guard outstanding <= .zero else { throw CheckoutError.notFullyPaid(missing: outstanding) }
         let receipt = buildFiscalReceipt(bill: bill, payments: payments)
         let out = try await fiscal.receipt(receipt)     // errori fiscali risalgono al chiamante
         try await checkout.stampFiscalDocument(orderId: orderId, document: out.documentNumber)
+        _ = try? await checkout.recordFiscalDocument(
+            kind: .scontrino, orderId: orderId, parentDocumentId: nil,
+            docNumber: out.documentNumber, totalCents: bill.total.cents,
+            transmissionStatus: TransmissionStatus(rawValue: out.transmission.rawValue) ?? .sconosciuto,
+            transmissionDetail: out.transmissionDetail, rawResponse: out.rawResponse,
+            staffId: staffId)
         await load()
     }
 

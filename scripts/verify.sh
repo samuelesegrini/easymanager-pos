@@ -48,6 +48,8 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_listini_db.sh
   echo "== Banco DB harness =="
   ./scripts/check_banco_db.sh
+  echo "== Fiscal DB harness =="
+  ./scripts/check_fiscal_db.sh
   echo "== Edge Functions =="
   ./scripts/check_edge_functions.sh
   echo "== Integration tests =="
