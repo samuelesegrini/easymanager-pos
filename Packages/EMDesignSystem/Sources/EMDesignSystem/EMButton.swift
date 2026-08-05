@@ -25,7 +25,7 @@ public struct EMButton: View {
         Button(role: role, action: action) {
             Text(title)
                 .font(.title3.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: EMTheme.tapTargetMinHeight)
+                .emTapTarget(.primario, allargaInLarghezza: true)
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.roundedRectangle(radius: EMTheme.cornerRadius))

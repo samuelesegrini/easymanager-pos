@@ -46,7 +46,7 @@ public struct PinPadView: View {
                                 case .some(let d):
                                     key("\(d)") { onDigit(d) }
                                 case nil:
-                                    Color.clear.frame(width: 72, height: 72)
+                                    Color.clear.emTapTarget(.primario)
                                 }
                             }
                         }
@@ -59,7 +59,7 @@ public struct PinPadView: View {
     private func key(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label).font(.title)
-                .frame(width: 72, height: 72)
+                .emTapTarget(.primario)
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
