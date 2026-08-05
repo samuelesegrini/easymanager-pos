@@ -53,6 +53,17 @@ struct HardwareAdminView: View {
                     }
                 }
             }
+            if rows.contains(where: { $0.kind == "fiscal_register" }) {
+                Section {
+                    NavigationLink {
+                        DiagnosticaFiscaleView(client: client)
+                    } label: {
+                        Label("Diagnostica RT", systemImage: "stethoscope")
+                    }
+                } footer: {
+                    Text("Cosa mandiamo alla RT e cosa risponde. Da guardare prima del go-live: quattro comandi fiscali vengono dal manuale e non sono mai stati provati su questo dispositivo.")
+                }
+            }
             if let message {
                 Section { Text(message) }
             }

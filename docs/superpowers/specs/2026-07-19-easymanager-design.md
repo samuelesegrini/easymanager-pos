@@ -30,7 +30,7 @@ Requisito trasversale: **hardware multi-marca** — stampanti, casse fiscali e P
 
 ## 2. Stack e vincoli
 
-- SwiftUI, Swift 6 (strict concurrency), **iOS 17+** (gli iPad di sala non sono sempre gli ultimi).
+- SwiftUI, Swift 6 (strict concurrency), **iOS 27** — confermato dal titolare il 2026-08-05: gli iPad del locale sono tutti aggiornati. La riga diceva «iOS 17+ (gli iPad di sala non sono sempre gli ultimi)», ma il progetto è compilato per 27 fin dal Piano 1 e il codice usa API che sotto non esistono (`TabView(.sidebarAdaptable)`, Liquid Glass, `#Playground`): la spec era rimasta indietro, non il progetto. Il Piano 9 aveva segnalato la contraddizione senza risolverla. Se un domani servisse scendere, non è una riga di `project.yml`: è un lavoro su shell, sala, cassa e design system.
 - Un solo target app universale iPhone/iPad; distribuzione TestFlight/Ad Hoc (niente App Store pubblico).
 - Unica dipendenza esterna di base: `supabase-swift`. Nessun SDK hardware: i protocolli Epson sono HTTP+XML puri.
 

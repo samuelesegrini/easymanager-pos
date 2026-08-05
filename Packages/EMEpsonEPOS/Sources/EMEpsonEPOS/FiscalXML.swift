@@ -8,20 +8,33 @@ import EMHardwareKit
 public enum FiscalXML {
     /// Codici pagamento della RT: tipo e indice del descrittore.
     ///
-    /// 0 contanti, 2 elettronico, 3 non riscosso. Il buono pasto sta sul tipo 3
-    /// con indice 1: sulle RT italiane i ticket si configurano come corrispettivo
-    /// non riscosso con un proprio descrittore, e l'indice sceglie quale.
+    /// La tabella delle RT italiane, per intero:
+    /// `0` contanti · `1` assegni · `2` pagamento elettronico · `3` ticket ·
+    /// `4` ticket con numero · `5` **non riscosso** · `6` sconto a pagare.
     ///
-    // ponytail: tipo e indice sono la manopola di taratura, come la mappa dei
-    // reparti IVA in EMCheckout/FiscalMapping. Se la RT del locale ha i ticket
-    // altrove si cambia QUI, e basta. Un valore sbagliato non perde denaro:
-    // sbaglia la ripartizione sul rapporto Z, e si vede con una battitura di
-    // prova prima del go-live (vedi la checklist finale del piano).
+    /// L'`index` sceglie *quale* descrittore dentro quel tipo, fra quelli
+    /// configurati sul dispositivo.
+    ///
+    /// - Important: il non riscosso è `5`. Fino al 2026-08-05 questo codice
+    ///   diceva `3`, che è il **ticket**: un conto lasciato in sospeso sarebbe
+    ///   finito nella memoria fiscale come incassato in buoni pasto invece che
+    ///   come corrispettivo non riscosso — soldi dichiarati entrati che non
+    ///   erano entrati. Lo stesso valeva per lo sconto punti, che passa di qui.
+    ///
+    /// Le due fonti che concordano: la tabella Epson per l'Italia, e il progetto
+    /// `easymanager` del 2023 (`PrinterViewModel.swift`), che girava su una
+    /// FP-81 vera e usava `2`/index 1 per l'elettronico e `3`/index 1 per il
+    /// ticket.
+    ///
+    // ponytail: l'indice resta la manopola di taratura, come la mappa dei
+    // reparti IVA in EMCheckout/FiscalMapping: dipende da come è configurato il
+    // dispositivo del locale. I tipi no, quelli sono di legge. Si verifica da
+    // Hardware ▸ Diagnostica RT prima del go-live.
     static func paymentCode(_ method: PaymentMethod) -> (type: Int, index: Int) {
         switch method {
         case .contanti: (0, 0)
-        case .elettronico: (2, 0)
-        case .nonRiscosso: (3, 0)
+        case .elettronico: (2, 1)
+        case .nonRiscosso: (5, 0)
         case .buonoPasto: (3, 1)
         }
     }
