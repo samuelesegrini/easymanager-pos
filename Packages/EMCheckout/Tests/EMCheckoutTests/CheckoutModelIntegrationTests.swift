@@ -109,34 +109,26 @@ struct CheckoutModelIntegrationTests {
         #expect(saldatura.customer?.id == cliente.id)
         await saldatura.takeCash(saldatura.outstanding)
         #expect(saldatura.outstanding == .zero)
-        #expect(fake.receipts.count == 1)      // sempre uno: la vendita era gia' registrata
+
+        // All'incasso esce il SECONDO documento, che richiama il primo. Per una
+        // somministrazione (prestazione di servizi) il momento impositivo IVA e'
+        // il pagamento: circolare AdE 3/E del 21/02/2020.
+        try await saldatura.settle()
+        #expect(fake.receipts.count == 2)
+        // Il secondo richiama il primo: la RT finta numera "DOC-1", "DOC-2"...
+        let documentoDiSaldo = try #require(fake.receipts.last)
+        #expect(documentoDiSaldo.reference?.documentNumber == "DOC-1")
+
+        // Nel registro e' un SALDO, non una seconda vendita: sommare i totali
+        // dei documenti conterebbe due volte lo stesso pasto se si confondessero.
+        let documenti = try await CheckoutRepository(client: client)
+            .fiscalDocuments(orderId: orderId)
+        let attoDiSaldo = try #require(documenti.first { $0.kind == .saldoSospeso })
+        #expect(attoDiSaldo.parentDocumentId != nil)
+        #expect(documenti.filter { $0.kind == .scontrino }.count == 1)
 
         // Saldato, il cliente sparisce da «Da saldare».
         #expect(try await loyalty.openBalances().first { $0.id == cliente.id } == nil)
-    }
-
-    @Test func aSuspendedBillRefusesASecondReceipt() async throws {
-        let client = try await loggedCassa()
-        let cliente = try #require(try await LoyaltyRepository(client: client)
-            .byCard("TESSERA-DEV-1"))
-        let table = try #require(try await TableRepository(client: client)
-            .tableStatus().first { $0.name == "3" })
-        let item = try #require(try await MenuRepository(client: client)
-            .items().first { $0.name == "Bruschetta" })
-        let lines = try await OrderRepository(client: client).submitOrder(
-            submissionId: UUID(), tableId: table.tableId, covers: 1, waiterId: nil,
-            lines: [NewOrderLine(menuItemId: item.id, quantity: 1)])
-        let orderId = try #require(lines.first).orderId
-
-        let model = CheckoutModel(client: client, orderId: orderId, staffId: nil,
-                                  fiscal: FakeFiscalRegister(), terminal: nil)
-        await model.load()
-        model.attachCustomer(cliente)
-        try await model.suspend()
-        await model.takeCash(model.outstanding)
-
-        // Anche a saldo zero: la vendita e' gia' nella memoria fiscale.
-        await #expect(throws: CheckoutError.alreadySuspended) { try await model.settle() }
     }
 
     @Test func settlingLeavesADocumentInTheFiscalRegister() async throws {

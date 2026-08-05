@@ -131,6 +131,18 @@ public struct CheckoutRepository: Sendable {
             p_staff_id: staffId)).execute().value
     }
 
+    /// I documenti emessi per un ordine, dal più recente.
+    ///
+    /// Serve al saldo di un sospeso, che deve richiamare gli estremi del
+    /// documento con cui l'operazione era stata registrata.
+    /// - Parameter orderId: L'ordine di cui cercare i documenti.
+    /// - Throws: Un errore di rete o di decodifica.
+    public func fiscalDocuments(orderId: UUID) async throws -> [FiscalDocument] {
+        try await client.from("fiscal_documents").select()
+            .eq("order_id", value: orderId)
+            .order("created_at", ascending: false).execute().value
+    }
+
     /// I documenti emessi in un intervallo di giornate fiscali, dal più recente.
     /// - Parameters:
     ///   - from: La prima giornata da includere.

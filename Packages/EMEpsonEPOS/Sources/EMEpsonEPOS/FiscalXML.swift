@@ -30,6 +30,15 @@ public enum FiscalXML {
     /// - Returns: Il corpo XML pronto per il POST al registratore.
     public static func receipt(_ receipt: FiscalReceipt, operatorID: String = "1") -> String {
         var rows = "<beginFiscalReceipt operator=\"\(operatorID)\" />"
+        // Il saldo di un corrispettivo non riscosso richiama il documento che
+        // ha registrato l'operazione: senza il richiamo sarebbe una seconda
+        // vendita, e il venduto risulterebbe doppio.
+        if let riferimento = receipt.reference {
+            let giorno = dataDocumento.string(from: riferimento.date)
+            let testo = escape("SALDO DOC \(riferimento.documentNumber) DEL \(giorno)")
+            rows += "<printRecMessage operator=\"\(operatorID)\" messageType=\"4\""
+                + " message=\"\(testo)\" />"
+        }
         for line in receipt.lines {
             rows += "<printRecItem operator=\"\(operatorID)\""
                 + " description=\"\(escape(line.description))\""

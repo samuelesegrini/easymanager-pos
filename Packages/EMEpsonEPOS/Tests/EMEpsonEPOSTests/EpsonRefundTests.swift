@@ -72,6 +72,31 @@ struct EpsonRefundTests {
         await #expect(throws: HardwareError.self) { _ = try await rt.refund(reso()) }
     }
 
+    @Test("Il saldo di un non riscosso richiama il documento originale")
+    func settlementRecallsTheOriginal() {
+        // Per una prestazione di servizi il momento impositivo IVA e' il
+        // pagamento: alla riscossione va emesso un secondo documento che
+        // richiama gli estremi del primo (circolare AdE 3/E del 21/02/2020).
+        let saldo = FiscalReceipt(
+            lines: [.init(description: "Coperto", quantity: 1,
+                          unitPrice: Money(cents: 650), department: 2)],
+            payments: [.init(method: .contanti, amount: Money(cents: 650))],
+            reference: .init(documentNumber: "0042",
+                             date: DateComponents(
+                                calendar: Calendar(identifier: .gregorian),
+                                timeZone: TimeZone(identifier: "Europe/Rome"),
+                                year: 2026, month: 8, day: 1).date!))
+        let xml = FiscalXML.receipt(saldo)
+        #expect(xml.contains("SALDO DOC 0042"))
+        #expect(xml.contains("01/08/2026"))
+        #expect(xml.contains("<printRecMessage"))
+    }
+
+    @Test("Uno scontrino normale non richiama niente")
+    func plainReceiptHasNoReference() {
+        #expect(!FiscalXML.receipt(sampleReceipt()).contains("<printRecMessage"))
+    }
+
     @Test("Un driver che non sa fare resi lo dice invece di fingere")
     func defaultRefusesHonestly() async throws {
         struct MutoRT: FiscalRegister {

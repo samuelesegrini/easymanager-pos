@@ -1,48 +1,116 @@
 {
-  "sourceLanguage" : "it",
-  "strings" : {
-    "Arachidi" : {
-      "comment" : "Etichetta dell'allergene «arachidi» (Reg. UE 1169/2011, Allegato II)."
+  "sourceLanguage": "it",
+  "strings": {
+    "Arachidi": {
+      "comment": "Etichetta dell'allergene «arachidi» (Reg. UE 1169/2011, Allegato II)."
     },
-    "Crostacei" : {
-      "comment" : "Etichetta dell'allergene «crostacei» (Reg. UE 1169/2011, Allegato II)."
+    "Crostacei": {
+      "comment": "Etichetta dell'allergene «crostacei» (Reg. UE 1169/2011, Allegato II)."
     },
-    "Frutta a guscio" : {
-      "comment" : "Etichetta dell'allergene «frutta a guscio» (Reg. UE 1169/2011, Allegato II)."
+    "Frutta a guscio": {
+      "comment": "Etichetta dell'allergene «frutta a guscio» (Reg. UE 1169/2011, Allegato II)."
     },
-    "Glutine" : {
-      "comment" : "Etichetta dell'allergene «glutine» (Reg. UE 1169/2011, Allegato II)."
+    "Glutine": {
+      "comment": "Etichetta dell'allergene «glutine» (Reg. UE 1169/2011, Allegato II)."
     },
-    "Latte" : {
-      "comment" : "Etichetta dell'allergene «latte» (Reg. UE 1169/2011, Allegato II)."
+    "Latte": {
+      "comment": "Etichetta dell'allergene «latte» (Reg. UE 1169/2011, Allegato II)."
     },
-    "Lupini" : {
-      "comment" : "Etichetta dell'allergene «lupini» (Reg. UE 1169/2011, Allegato II)."
+    "Lupini": {
+      "comment": "Etichetta dell'allergene «lupini» (Reg. UE 1169/2011, Allegato II)."
     },
-    "Molluschi" : {
-      "comment" : "Etichetta dell'allergene «molluschi» (Reg. UE 1169/2011, Allegato II)."
+    "Molluschi": {
+      "comment": "Etichetta dell'allergene «molluschi» (Reg. UE 1169/2011, Allegato II)."
     },
-    "Pesce" : {
-      "comment" : "Etichetta dell'allergene «pesce» (Reg. UE 1169/2011, Allegato II)."
+    "Pesce": {
+      "comment": "Etichetta dell'allergene «pesce» (Reg. UE 1169/2011, Allegato II)."
     },
-    "Sedano" : {
-      "comment" : "Etichetta dell'allergene «sedano» (Reg. UE 1169/2011, Allegato II)."
+    "Preconto": {
+      "comment": "Tipo di documento fiscale, nel registro Documenti.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pre-bill"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preconto"
+          }
+        }
+      }
     },
-    "Senape" : {
-      "comment" : "Etichetta dell'allergene «senape» (Reg. UE 1169/2011, Allegato II)."
+    "Reso": {
+      "comment": "Tipo di documento fiscale, nel registro Documenti.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reso"
+          }
+        }
+      }
     },
-    "Sesamo" : {
-      "comment" : "Etichetta dell'allergene «sesamo» (Reg. UE 1169/2011, Allegato II)."
+    "Saldo sospeso": {
+      "comment": "Tipo di documento fiscale, nel registro Documenti.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suspended settlement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saldo sospeso"
+          }
+        }
+      }
     },
-    "Soia" : {
-      "comment" : "Etichetta dell'allergene «soia» (Reg. UE 1169/2011, Allegato II)."
+    "Scontrino": {
+      "comment": "Tipo di documento fiscale, nel registro Documenti.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receipt"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scontrino"
+          }
+        }
+      }
     },
-    "Solfiti" : {
-      "comment" : "Etichetta dell'allergene «solfiti» (Reg. UE 1169/2011, Allegato II)."
+    "Sedano": {
+      "comment": "Etichetta dell'allergene «sedano» (Reg. UE 1169/2011, Allegato II)."
     },
-    "Uova" : {
-      "comment" : "Etichetta dell'allergene «uova» (Reg. UE 1169/2011, Allegato II)."
+    "Senape": {
+      "comment": "Etichetta dell'allergene «senape» (Reg. UE 1169/2011, Allegato II)."
+    },
+    "Sesamo": {
+      "comment": "Etichetta dell'allergene «sesamo» (Reg. UE 1169/2011, Allegato II)."
+    },
+    "Soia": {
+      "comment": "Etichetta dell'allergene «soia» (Reg. UE 1169/2011, Allegato II)."
+    },
+    "Solfiti": {
+      "comment": "Etichetta dell'allergene «solfiti» (Reg. UE 1169/2011, Allegato II)."
+    },
+    "Uova": {
+      "comment": "Etichetta dell'allergene «uova» (Reg. UE 1169/2011, Allegato II)."
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

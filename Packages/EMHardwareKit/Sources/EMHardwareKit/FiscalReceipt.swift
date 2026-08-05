@@ -11,11 +11,36 @@ public struct FiscalReceipt: Sendable, Equatable {
     public var lines: [Line]
     /// I pagamenti che saldano il documento; la loro somma dovrebbe pareggiare ``total``.
     public var payments: [Payment]
+    /// Il documento che questo richiama, quando è il **saldo** di un
+    /// corrispettivo prima non riscosso.
+    ///
+    /// Per le prestazioni di servizi — e la somministrazione di alimenti e
+    /// bevande lo è — il momento impositivo IVA è il pagamento: alla
+    /// riscossione va emesso un secondo documento commerciale che richiama gli
+    /// estremi del primo (circolare AdE 3/E del 21/02/2020). `nil` per un
+    /// documento normale, che è il caso di quasi tutti.
+    public var reference: Reference?
+
+    /// Gli estremi del documento richiamato.
+    public struct Reference: Sendable, Equatable {
+        /// Il numero del documento originale.
+        public var documentNumber: String
+        /// La data del documento originale.
+        public var date: Date
+
+        public init(documentNumber: String, date: Date) {
+            self.documentNumber = documentNumber
+            self.date = date
+        }
+    }
 
     /// Crea uno scontrino con le sue righe e i suoi pagamenti.
-    public init(lines: [Line], payments: [Payment]) {
+    /// - Parameter reference: Gli estremi del documento richiamato, quando
+    ///   questo è il saldo di un corrispettivo non riscosso.
+    public init(lines: [Line], payments: [Payment], reference: Reference? = nil) {
         self.lines = lines
         self.payments = payments
+        self.reference = reference
     }
 
     /// Una riga di vendita: un prodotto, la quantità e il prezzo unitario.

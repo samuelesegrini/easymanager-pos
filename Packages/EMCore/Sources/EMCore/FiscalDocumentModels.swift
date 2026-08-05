@@ -13,6 +13,24 @@ public enum FiscalDocumentKind: String, Codable, Sendable, CaseIterable {
     /// Preconto: non è fiscale, ma è un documento che il locale stampa e che
     /// vale la pena ritrovare.
     case preconto
+    /// Il saldo di un corrispettivo prima non riscosso: il secondo documento
+    /// commerciale di un conto sospeso, che richiama il primo.
+    ///
+    /// È un tipo a sé e non un secondo `scontrino` perché **non è una seconda
+    /// vendita**: sommare i totali dei documenti conterebbe due volte lo stesso
+    /// pasto. Per le prestazioni di servizi va emesso comunque, perché il
+    /// momento impositivo IVA è il pagamento (circolare AdE 3/E del 21/02/2020).
+    case saldoSospeso = "saldo_sospeso"
+
+    /// L'etichetta da mostrare nel registro.
+    public var etichetta: String {
+        switch self {
+        case .scontrino: String(localized: "Scontrino", bundle: .module)
+        case .reso: String(localized: "Reso", bundle: .module)
+        case .preconto: String(localized: "Preconto", bundle: .module)
+        case .saldoSospeso: String(localized: "Saldo sospeso", bundle: .module)
+        }
+    }
 }
 
 /// L'esito dell'invio telematico all'Agenzia delle Entrate, come sta a database.

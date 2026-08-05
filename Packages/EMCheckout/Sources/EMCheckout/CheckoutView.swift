@@ -115,12 +115,18 @@ public struct CheckoutView: View {
                     }
                 }
             } else if model.isSuspended {
-                // Il documento di questo conto è già uscito il giorno del pasto,
-                // con l'importo non riscosso: qui non si batte niente.
+                // Il saldo di un corrispettivo non riscosso vuole il suo
+                // documento, che richiama quello del giorno del pasto: per una
+                // somministrazione il momento impositivo IVA è il pagamento.
                 Section {
-                    Label("Sospeso saldato. Lo scontrino era già stato battuto come non riscosso.",
-                          systemImage: "checkmark.seal")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    Button("Batti il documento di saldo") {
+                        Task {
+                            do { try await model.settle(); showSettled = true }
+                            catch { /* model.lastError mostrato sotto */ }
+                        }
+                    }.buttonStyle(.borderedProminent)
+                } footer: {
+                    Text("Richiama lo scontrino battuto come non riscosso: è il secondo documento che la legge chiede al momento dell'incasso.")
                 }
             } else {
                 Section {

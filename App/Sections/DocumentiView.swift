@@ -178,7 +178,7 @@ private struct RigaDocumento: View {
                 .foregroundStyle(DocumentiView.colore(documento.transmissionStatus))
                 .accessibilityLabel(Text(documento.transmissionStatus.rawValue))
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(documento.kind.rawValue.capitalized) \(documento.docNumber ?? "—")")
+                Text("\(documento.kind.etichetta) \(documento.docNumber ?? "—")")
                     .font(.headline)
                 Text(documento.docDate, format: .dateTime.day().month().year())
                     .font(.caption).foregroundStyle(.secondary)

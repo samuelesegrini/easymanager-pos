@@ -24,10 +24,11 @@ public final class CheckoutModel {
     public private(set) var loyaltySettings: LoyaltySettings = .standard
     /// `true` quando questo conto è già stato lasciato in sospeso.
     ///
-    /// Si può ancora incassare, ma **non** si batte un secondo scontrino: la
-    /// vendita è già stata registrata il giorno del pasto, con l'importo non
-    /// riscosso. Riscuotere un corrispettivo già registrato non è una vendita
-    /// nuova.
+    /// Cambia cosa esce dalla RT al saldo: non un secondo scontrino di vendita,
+    /// ma un documento di **saldo** che richiama quello battuto il giorno del
+    /// pasto con l'importo non riscosso. Per una prestazione di servizi quel
+    /// secondo documento è dovuto — il momento impositivo IVA è il pagamento
+    /// (circolare AdE 3/E del 21/02/2020).
     public private(set) var isSuspended = false
 
     private let orderId: UUID
@@ -160,22 +161,42 @@ public final class CheckoutModel {
     /// La registrazione è `try?` di proposito: un registro che non risponde non
     /// deve far fallire un incasso già battuto sulla RT e già saldato.
     public func settle() async throws {
-        // Un sospeso lo scontrino ce l'ha già, battuto il giorno del pasto con
-        // l'importo non riscosso. Batterne un secondo raddoppierebbe la vendita
-        // nella memoria fiscale. La schermata non lo offre nemmeno, ma questa è
-        // una strada che porta soldi: si difende da sé.
-        guard !isSuspended else { throw CheckoutError.alreadySuspended }
         guard outstanding <= .zero else { throw CheckoutError.notFullyPaid(missing: outstanding) }
-        let receipt = buildFiscalReceipt(bill: bill, payments: payments)
+
+        // Il saldo di un conto sospeso NON è un documento come gli altri: è il
+        // secondo atto della stessa operazione, e deve richiamare il primo.
+        //
+        // Per una cessione di beni basterebbe il documento del giorno della
+        // consegna. Per una prestazione di servizi no, e la somministrazione di
+        // alimenti e bevande lo è (art. 3 c. 2 n. 4 DPR 633/72): il momento
+        // impositivo IVA è il pagamento, quindi alla riscossione va emesso un
+        // nuovo documento commerciale che richiama gli estremi del precedente
+        // (circolare AdE 3/E del 21/02/2020).
+        let richiamato = isSuspended ? try? await documentoOriginale() : nil
+        let receipt = buildFiscalReceipt(bill: bill, payments: payments,
+                                         reference: richiamato.map {
+                                             FiscalReceipt.Reference(
+                                                documentNumber: $0.docNumber ?? "",
+                                                date: $0.docDate)
+                                         })
         let out = try await fiscal.receipt(receipt)     // errori fiscali risalgono al chiamante
         try await checkout.stampFiscalDocument(orderId: orderId, document: out.documentNumber)
         _ = try? await checkout.recordFiscalDocument(
-            kind: .scontrino, orderId: orderId, parentDocumentId: nil,
+            kind: isSuspended ? .saldoSospeso : .scontrino,
+            orderId: orderId, parentDocumentId: richiamato?.id,
             docNumber: out.documentNumber, totalCents: bill.total.cents,
             transmissionStatus: TransmissionStatus(rawValue: out.transmission.rawValue) ?? .sconosciuto,
             transmissionDetail: out.transmissionDetail, rawResponse: out.rawResponse,
             staffId: staffId)
         await load()
+    }
+
+    /// Il documento con cui l'operazione era stata registrata, da richiamare nel
+    /// saldo. È lo `scontrino` di questo ordine — quello battuto col non
+    /// riscosso il giorno del pasto.
+    private func documentoOriginale() async throws -> FiscalDocument? {
+        try await checkout.fiscalDocuments(orderId: orderId)
+            .first { $0.kind == .scontrino }
     }
 
     /// Lascia il conto in sospeso in capo al cliente agganciato.
@@ -227,7 +248,4 @@ public enum CheckoutError: Error, Equatable {
     case noCustomer
     /// Non c'è niente da sospendere: il conto è già saldato.
     case nothingToSuspend
-    /// Si è chiesto di battere lo scontrino di un conto già sospeso, che il suo
-    /// documento ce l'ha già.
-    case alreadySuspended
 }
