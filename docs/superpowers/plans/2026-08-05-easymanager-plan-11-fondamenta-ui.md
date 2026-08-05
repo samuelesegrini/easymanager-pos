@@ -486,7 +486,51 @@ struct StatusTests {
     /// Perché funzioni, forme uguali non devono capitare a ruoli diversi.
     @Test func everyRoleHasItsOwnShape() {
         let forme = EMStatusRole.allCases.map(EMPalette.forma)
-        #expect(Set(forme.map(\.rawValue)).count == EMStatusRole.allCases.count)
+        #expect(Set(forme).count == EMStatusRole.allCases.count)
+    }
+
+    /// Casi dell'enum distinti non bastano: due casi diversi possono **disegnare
+    /// la stessa cosa**, e allora il secondo canale non esiste.
+    ///
+    /// È già successo due volte scrivendo questo piano: `Capsule()` dentro il
+    /// frame quadrato del badge è un cerchio esatto (sovrapposizione 1.000), e
+    /// un ottagono regolare sta a 0.902 dal cerchio. Nessun test sui casi
+    /// dell'enum poteva accorgersene. Qui si confrontano le **aree**: si
+    /// campiona una griglia, si guarda quali punti cadono dentro ciascuna forma,
+    /// e si misura l'intersezione sull'unione.
+    @Test func noTwoShapesDrawTheSameThing() {
+        let lato = 100
+        let rect = CGRect(x: 0, y: 0, width: Double(lato), height: Double(lato))
+
+        func areaCampionata(_ forma: EMStatusShape) -> Set<Int> {
+            let path = forma.shape(cornerRadius: rect.width * 0.22).path(in: rect)
+            var dentro: Set<Int> = []
+            for i in 0..<lato {
+                for j in 0..<lato {
+                    let p = CGPoint(x: Double(i) + 0.5, y: Double(j) + 0.5)
+                    if path.contains(p) { dentro.insert(i * lato + j) }
+                }
+            }
+            return dentro
+        }
+
+        let aree = Dictionary(uniqueKeysWithValues:
+            EMStatusShape.allCases.map { ($0, areaCampionata($0)) })
+
+        // Nessuna forma può essere vuota: un path che non contiene niente
+        // passerebbe ogni confronto di sovrapposizione senza disegnare nulla.
+        for forma in EMStatusShape.allCases {
+            #expect(aree[forma]!.count > lato * lato / 10, "\(forma) è quasi vuota")
+        }
+
+        let tutte = EMStatusShape.allCases
+        for a in 0..<tutte.count {
+            for b in (a + 1)..<tutte.count {
+                let x = aree[tutte[a]]!, y = aree[tutte[b]]!
+                let iou = Double(x.intersection(y).count) / Double(x.union(y).count)
+                #expect(iou < 0.88, "\(tutte[a])/\(tutte[b]) si sovrappongono per \(iou)")
+            }
+        }
     }
 
     @Test func theHighestPriorityStatusWins() {
@@ -524,23 +568,74 @@ In coda a `EMPalette.swift`, dentro `enum EMPalette`, aggiungi il metodo; il tip
 ```swift
 /// La forma che accompagna il ruolo. È il secondo canale, quello che resta
 /// leggibile a chi non distingue i colori e su uno schermo sbiadito dal sole.
+///
+/// Le sette silhouette sono scelte misurando quanto si sovrappongono davvero
+/// (IoU sull'area), non a occhio: la coppia più simile sta a 0.826, e il test
+/// `noTwoShapesDrawTheSameThing` boccia qualunque coppia sopra 0.88.
+///
+/// Due trappole già scattate, da non ripetere: `Capsule()` dentro un frame
+/// **quadrato** ha raggio pari a metà del lato minore, cioè è *esattamente* un
+/// cerchio (IoU 1.000); e un ottagono regolare sta a 0.902 dal cerchio, cioè
+/// indistinguibile a 16 pt. Più lati ha un poligono, più è un cerchio.
 public enum EMStatusShape: String, Sendable, CaseIterable {
-    case cerchio, quadrato, rombo, triangolo, esagono, goccia, capsula
+    case cerchio, quadrato, rombo, triangoloSu, triangoloGiu, esagono, barra
+}
+
+extension EMStatusShape {
+    /// La forma disegnabile.
+    ///
+    /// Interna e non privata di proposito: è ciò che il test di
+    /// distinguibilità deve poter interrogare per confrontare le aree.
+    /// `AnyShape` perché i rami restituiscono tipi concreti diversi.
+    func shape(cornerRadius: CGFloat) -> AnyShape {
+        switch self {
+        case .cerchio: AnyShape(Circle())
+        case .quadrato: AnyShape(RoundedRectangle(cornerRadius: cornerRadius))
+        case .rombo: AnyShape(EMRegularPolygon(sides: 4, rotation: .zero))
+        case .triangoloSu: AnyShape(EMRegularPolygon(sides: 3, rotation: .zero))
+        case .triangoloGiu: AnyShape(EMRegularPolygon(sides: 3, rotation: .degrees(180)))
+        case .esagono: AnyShape(EMRegularPolygon(sides: 6, rotation: .degrees(30)))
+        case .barra: AnyShape(EMHorizontalBar())
+        }
+    }
+}
+
+/// Una barra orizzontale arrotondata, alta poco meno di metà del lato.
+///
+/// Non è `Capsule()`: dentro il frame quadrato del badge una capsula degenera
+/// in un cerchio. Qui l'altezza è imposta, quindi la silhouette resta piatta e
+/// inconfondibile — che è tutto il punto di avere una forma per ruolo.
+struct EMHorizontalBar: Shape {
+    var altezzaRelativa: CGFloat = 0.46
+
+    func path(in rect: CGRect) -> Path {
+        let h = min(rect.width, rect.height) * altezzaRelativa
+        let riquadro = CGRect(x: rect.minX, y: rect.midY - h / 2, width: rect.width, height: h)
+        return Path(roundedRect: riquadro, cornerRadius: h / 2)
+    }
 }
 ```
 
 ```swift
     /// La forma del ruolo. Una per ruolo, mai condivisa: è ciò che rende il
     /// colore ridondante invece che necessario.
+    ///
+    /// L'assegnazione non è casuale: le forme più lontane vanno alle coppie che
+    /// compaiono **sulla stessa schermata**. In mappa convivono libero,
+    /// prenotato, occupato e da servire — cerchio, rombo, quadrato e triangolo
+    /// giù, che è la coppia più distante dal cerchio (0.413). L'escalation
+    /// attesa → urgenza è barra → triangolo su (0.547). La coppia più simile
+    /// che resta, cerchio/esagono (0.826), tocca `quiete` e `neutro`: confondere
+    /// «libero» con «chiuso» è l'errore che costa meno.
     public static func forma(_ role: EMStatusRole) -> EMStatusShape {
         switch role {
         case .quiete: .cerchio
-        case .attesa: .goccia
-        case .urgenza: .triangolo
+        case .attesa: .barra
+        case .urgenza: .triangoloSu
         case .corso: .quadrato
         case .programmato: .rombo
-        case .richiamo: .esagono
-        case .neutro: .capsula
+        case .richiamo: .triangoloGiu
+        case .neutro: .esagono
         }
     }
 ```
@@ -662,19 +757,10 @@ public struct EMStatusBadge: View {
         .accessibilityLabel(Text(status.label))
     }
 
-    // `AnyShape` e non `some Shape`: i rami restituiscono tipi concreti diversi,
-    // che un tipo opaco non ammette, e `@ViewBuilder` qui non aiuta perche'
-    // costruisce View e non Shape.
+    // Il disegno vero sta su `EMStatusShape.shape(cornerRadius:)`, dove il test
+    // di distinguibilità può interrogarlo senza costruire una view.
     private var forma: AnyShape {
-        switch EMPalette.forma(status.role) {
-        case .cerchio: AnyShape(Circle())
-        case .quadrato: AnyShape(RoundedRectangle(cornerRadius: lato * 0.22))
-        case .rombo: AnyShape(EMRegularPolygon(sides: 4, rotation: .zero))
-        case .triangolo: AnyShape(EMRegularPolygon(sides: 3, rotation: .zero))
-        case .esagono: AnyShape(EMRegularPolygon(sides: 6, rotation: .degrees(30)))
-        case .goccia: AnyShape(EMRegularPolygon(sides: 8, rotation: .degrees(22.5)))
-        case .capsula: AnyShape(Capsule())
-        }
+        EMPalette.forma(status.role).shape(cornerRadius: lato * 0.22)
     }
 }
 
@@ -789,7 +875,15 @@ struct TapTargetTests {
     /// controllo più toccato del locale e sta a 56, non al minimo di sistema.
     @Test func theOperationalRowKeepsItsHistoricalHeight() {
         #expect(EMTapTarget.riga.base == 56)
-        #expect(EMTheme.tapTargetMinHeight == EMTapTarget.primario.base)
+    }
+
+    /// L'alias di compatibilità deve valere quello che valeva prima, non un
+    /// numero nuovo: `OrderTakingView` lo usa ancora per i `+`/`−` della
+    /// quantità, e se qui passasse a `primario` quei tasti crescerebbero da 56 a
+    /// 72 senza che nessuno l'abbia chiesto e senza che niente lo dica.
+    @Test func theCompatibilityAliasStillMeansWhatItAlwaysMeant() {
+        #expect(EMTheme.tapTargetMinHeight == 56)
+        #expect(EMTheme.tapTargetMinHeight == EMTapTarget.riga.base)
     }
 }
 ```
@@ -810,12 +904,16 @@ public enum EMTheme {
     /// Il raggio degli angoli arrotondati, condiviso da bottoni e riquadri.
     public static let cornerRadius: CGFloat = 12
 
-    /// Altezza minima di un'azione grossa.
+    /// Altezza minima di un controllo che si tocca in servizio.
     ///
-    /// - Note: resta per compatibilità; il modo previsto è
-    ///   ``EMTapTarget`` con il modifier `emTapTarget(_:allargaInLarghezza:)`,
-    ///   che scala anche col Dynamic Type.
-    public static let tapTargetMinHeight: CGFloat = EMTapTarget.primario.base
+    /// Vale ``EMTapTarget/riga``, cioè **esattamente i 56 pt che valeva prima**:
+    /// è un alias di compatibilità, e un alias che cambia il numero sotto ai
+    /// chiamanti non convertiti non è compatibilità, è una regressione muta.
+    ///
+    /// - Note: resta solo per i chiamanti non ancora convertiti; il modo
+    ///   previsto è ``EMTapTarget`` col modifier
+    ///   `emTapTarget(_:allargaInLarghezza:)`, che scala anche col Dynamic Type.
+    public static let tapTargetMinHeight: CGFloat = EMTapTarget.riga.base
 }
 ```
 
