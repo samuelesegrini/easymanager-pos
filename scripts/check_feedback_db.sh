@@ -17,10 +17,18 @@ assert "true|true|80" "una postazione nuova nasce con suono e aptica accesi, vol
 rollback;"
 
 echo "-- il volume sta nella scala"
+# In begin/rollback come ogni altro assert_sql_fails del repo (check_combo_db.sh,
+# check_fiscal_db.sh, ecc.): se il vincolo dovesse mai regredire l'insert
+# riuscirebbe davvero, e senza rollback la riga fuori scala resterebbe a
+# sporcare le run successive invece di limitarsi a far fallire l'asserzione.
 assert_sql_fails "un volume sopra 100 e' rifiutato dal vincolo" \
-"insert into stations (name, role, sound_volume) values ('P11 fuori', 'sala', 101);"
+"begin;
+insert into stations (name, role, sound_volume) values ('P11 fuori', 'sala', 101);
+rollback;"
 assert_sql_fails "un volume negativo e' rifiutato dal vincolo" \
-"insert into stations (name, role, sound_volume) values ('P11 neg', 'sala', -1);"
+"begin;
+insert into stations (name, role, sound_volume) values ('P11 neg', 'sala', -1);
+rollback;"
 
 echo "-- la funzione tocca solo la riga di chi chiama"
 # auth_user_id referenzia auth.users: senza una riga li' per i due UUID finti,
@@ -28,7 +36,14 @@ echo "-- la funzione tocca solo la riga di chi chiama"
 # al punto della prova. `perform` e' plpgsql, non SQL semplice: va chiuso in un
 # `do $$ ... $$` come fa il resto degli harness quando invocano una funzione
 # void per il suo effetto (vedi check_combo_db.sh).
-assert "false|60|true|80" "set_my_station_feedback cambia la mia postazione e non quella accanto" \
+#
+# I tre parametri sono TUTTI non-default (false, false, 60 contro true, true,
+# 80): con haptics_enabled=true la chiamata sarebbe indistinguibile da un
+# haptics_enabled mai scritto. Per lo stesso motivo entrambe le sub-select
+# leggono tutte e tre le colonne, non solo due: altrimenti una funzione che
+# dimentica di scrivere haptics_enabled passerebbe questa prova.
+assert "false|false|60|true|true|80" \
+  "set_my_station_feedback cambia la mia postazione e non quella accanto" \
 "begin;
   insert into auth.users (id) values
     ('99999999-9999-9999-9999-999999999999'),
@@ -42,12 +57,12 @@ assert "false|60|true|80" "set_my_station_feedback cambia la mia postazione e no
   set local \"request.jwt.claims\" =
     '{\"sub\":\"99999999-9999-9999-9999-999999999999\",\"app_metadata\":{\"station_role\":\"cucina\"}}';
   set local role authenticated;
-  do \$\$ begin perform set_my_station_feedback(false, true, 60::smallint); end \$\$;
+  do \$\$ begin perform set_my_station_feedback(false, false, 60::smallint); end \$\$;
   reset role;
-  select (select sound_enabled || '|' || sound_volume from stations
+  select (select sound_enabled || '|' || haptics_enabled || '|' || sound_volume from stations
             where id = '11111111-1111-1111-1111-111111111111')
       || '|' ||
-         (select sound_enabled || '|' || sound_volume from stations
+         (select sound_enabled || '|' || haptics_enabled || '|' || sound_volume from stations
             where id = '22222222-2222-2222-2222-222222222222');
 rollback;"
 
