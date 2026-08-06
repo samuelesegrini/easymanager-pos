@@ -46,21 +46,13 @@ public struct LoyaltyRepository: Sendable {
     /// - Throws: Un errore di rete, o il conflitto se la tessera è già assegnata.
     @discardableResult
     public func createCustomer(name: String, contact: String?, cardCode: String?) async throws -> UUID {
-        struct Row: Encodable {
-            let name: String
-            let contact: String?
-            let card_code: String?
-            func encode(to encoder: Encoder) throws {
-                var c = encoder.container(keyedBy: CodingKeys.self)
-                try c.encode(name, forKey: .name)
-                try c.encode(contact, forKey: .contact)
-                try c.encode(card_code, forKey: .card_code)
-            }
-            enum CodingKeys: String, CodingKey { case name, contact, card_code }
-        }
         struct Created: Decodable { let id: UUID }
         let created: Created = try await client.from("customers")
-            .insert(Row(name: name, contact: contact, card_code: cardCode))
+            .insert(RPCParams([
+                "name": name,
+                "contact": contact,
+                "card_code": cardCode,
+            ]))
             .select("id").single().execute().value
         return created.id
     }
@@ -70,9 +62,10 @@ public struct LoyaltyRepository: Sendable {
     /// Se i punti non bastano il database rifiuta: non si sconta a vuoto.
     /// - Throws: L'errore dell'RPC (saldo insufficiente, ruolo non abilitato).
     public func redeem(customerId: UUID, points: Int) async throws -> Int {
-        struct Params: Encodable { let p_customer_id: UUID; let p_points: Int }
-        return try await client.rpc("redeem_points",
-            params: Params(p_customer_id: customerId, p_points: points)).execute().value
+        try await client.rpc("redeem_points", params: RPCParams([
+            "p_customer_id": customerId,
+            "p_points": points,
+        ])).execute().value
     }
 
     /// I clienti che hanno conti da saldare, dal debito più alto.

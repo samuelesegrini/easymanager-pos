@@ -35,26 +35,14 @@ public struct InventoryRepository: Sendable {
     @discardableResult
     public func createProduct(barcode: String?, name: String, unit: String,
                               minStock: Double) async throws -> UUID {
-        struct Row: Encodable {
-            let barcode: String?
-            let name: String
-            let unit: String
-            let min_stock: Double
-
-            // encode (non encodeIfPresent) così un barcode assente viaggia come null
-            // esplicito invece di sparire dalla riga.
-            func encode(to encoder: Encoder) throws {
-                var c = encoder.container(keyedBy: CodingKeys.self)
-                try c.encode(barcode, forKey: .barcode)
-                try c.encode(name, forKey: .name)
-                try c.encode(unit, forKey: .unit)
-                try c.encode(min_stock, forKey: .min_stock)
-            }
-            enum CodingKeys: String, CodingKey { case barcode, name, unit, min_stock }
-        }
         struct Created: Decodable { let id: UUID }
         let created: Created = try await client.from("products")
-            .insert(Row(barcode: barcode, name: name, unit: unit, min_stock: minStock))
+            .insert(RPCParams([
+                "barcode": barcode,   // null esplicito, non chiave omessa
+                "name": name,
+                "unit": unit,
+                "min_stock": minStock,
+            ]))
             .select("id").single().execute().value
         return created.id
     }
@@ -66,33 +54,14 @@ public struct InventoryRepository: Sendable {
     public func recordMovement(productId: UUID, quantity: Double, lot: String?,
                                expiry: Date?, kind: MovementKind,
                                staffId: UUID?) async throws -> UUID {
-        struct Params: Encodable {
-            let p_product_id: UUID
-            let p_quantity: Double
-            let p_lot: String?
-            let p_expiry: String?
-            let p_kind: String
-            let p_staff_id: UUID?
-
-            // Tutti e sei i parametri sempre presenti (nil -> null): PostgREST
-            // risolve l'overload della funzione per nome/arità.
-            func encode(to encoder: Encoder) throws {
-                var c = encoder.container(keyedBy: CodingKeys.self)
-                try c.encode(p_product_id, forKey: .p_product_id)
-                try c.encode(p_quantity, forKey: .p_quantity)
-                try c.encode(p_lot, forKey: .p_lot)
-                try c.encode(p_expiry, forKey: .p_expiry)
-                try c.encode(p_kind, forKey: .p_kind)
-                try c.encode(p_staff_id, forKey: .p_staff_id)
-            }
-            enum CodingKeys: String, CodingKey {
-                case p_product_id, p_quantity, p_lot, p_expiry, p_kind, p_staff_id
-            }
-        }
-        return try await client.rpc("record_movement", params: Params(
-            p_product_id: productId, p_quantity: quantity, p_lot: lot,
-            p_expiry: expiry.map(Self.dayFormatter.string(from:)),
-            p_kind: kind.rawValue, p_staff_id: staffId)).execute().value
+        try await client.rpc("record_movement", params: RPCParams([
+            "p_product_id": productId,
+            "p_quantity": quantity,
+            "p_lot": lot,
+            "p_expiry": expiry.map(PostgresDay<UTCDay>.stringa),
+            "p_kind": kind.rawValue,
+            "p_staff_id": staffId,
+        ])).execute().value
     }
 
     /// I lotti con scadenza, i più prossimi prima.
@@ -106,15 +75,4 @@ public struct InventoryRepository: Sendable {
     public func shoppingList() async throws -> [ShoppingItem] {
         try await client.from("shopping_list").select().order("name").execute().value
     }
-
-    /// `date` di Postgres non ha orario: si manda `yyyy-MM-dd` in UTC, così la
-    /// scadenza non slitta di un giorno passando per il fuso locale.
-    private static let dayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .iso8601)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
 }

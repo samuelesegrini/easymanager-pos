@@ -95,9 +95,9 @@ public struct MenuRepository: Sendable {
     ///   - flag: `true` per esaurito, `false` per disponibile.
     /// - Throws: Un errore di rete se l'aggiornamento fallisce.
     public func setSoldOut(itemId: UUID, _ flag: Bool) async throws {
-        struct P: Encodable { let p_item_id: UUID; let p_flag: Bool }
-        _ = try await client.rpc("set_sold_out",
-            params: P(p_item_id: itemId, p_flag: flag)).execute()
+        _ = try await client.rpc("set_sold_out", params: RPCParams([
+            "p_item_id": itemId, "p_flag": flag,
+        ])).execute()
     }
 
     /// Crea o aggiorna un piatto. Scrive direttamente su `menu_items`: la
@@ -141,8 +141,8 @@ public struct MenuRepository: Sendable {
     ///   - cents: Il nuovo coperto, in centesimi.
     /// - Throws: Un errore di rete se l'aggiornamento fallisce.
     public func setCoverCharge(roomId: UUID, cents: Int) async throws {
-        struct P: Encodable { let cover_charge_cents: Int }
-        _ = try await client.from("rooms").update(P(cover_charge_cents: cents))
+        _ = try await client.from("rooms")
+            .update(RPCParams(["cover_charge_cents": cents]))
             .eq("id", value: roomId).execute()
     }
 
@@ -162,8 +162,8 @@ public struct MenuRepository: Sendable {
     ///   - isCounter: `true` per farne un banco.
     /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
     public func setCounterRoom(roomId: UUID, isCounter: Bool) async throws {
-        struct P: Encodable { let is_counter: Bool }
-        _ = try await client.from("rooms").update(P(is_counter: isCounter))
+        _ = try await client.from("rooms")
+            .update(RPCParams(["is_counter": isCounter]))
             .eq("id", value: roomId).execute()
     }
 
@@ -215,9 +215,9 @@ public struct MenuRepository: Sendable {
     /// - Returns: Il listino che si applicherebbe ora, o `nil` per i prezzi di menù.
     /// - Throws: Un errore di rete o dell'RPC.
     public func resolvePriceList(channel: OrderChannel) async throws -> UUID? {
-        struct Params: Encodable { let p_channel: String }
-        return try await client.rpc("resolve_price_list",
-            params: Params(p_channel: channel.rawValue)).execute().value
+        try await client.rpc("resolve_price_list",
+                             params: RPCParams(["p_channel": channel.rawValue]))
+            .execute().value
     }
 
     /// I prezzi di un listino.

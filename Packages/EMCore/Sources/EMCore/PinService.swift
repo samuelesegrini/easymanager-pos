@@ -20,9 +20,8 @@ public struct PinService: Sendable {
     /// - Returns: `true` se il PIN è corretto.
     /// - Throws: Un errore di rete o dell'RPC se la verifica non può essere eseguita.
     public func verify(staffId: UUID, pin: String) async throws -> Bool {
-        struct Params: Encodable { let p_staff_id: UUID; let p_pin: String }
-        return try await client
-            .rpc("verify_pin", params: Params(p_staff_id: staffId, p_pin: pin))
-            .execute().value
+        try await client.rpc("verify_pin", params: RPCParams([
+            "p_staff_id": staffId, "p_pin": pin,
+        ])).execute().value
     }
 }
