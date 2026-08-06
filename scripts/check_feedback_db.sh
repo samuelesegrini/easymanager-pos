@@ -1,6 +1,6 @@
 #!/bin/bash
 # scripts/check_feedback_db.sh
-# Verifica la 00025: default, vincolo di scala, e -- il punto vero -- che la
+# Verifica la 00027: default, vincolo di scala, e -- il punto vero -- che la
 # funzione tocchi soltanto la postazione di chi chiama.
 set -euo pipefail
 cd "$(dirname "$0")/.."

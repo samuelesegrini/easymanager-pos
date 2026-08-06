@@ -1036,12 +1036,12 @@ git commit -m "feat(design): il tocco ha una scala, e la scala segue il testo"
 
 ---
 
-### Task 4: migrazione 00025 — le impostazioni di feedback della postazione
+### Task 4: migrazione 00027 — le impostazioni di feedback della postazione
 
 Tre colonne su `stations` e una funzione che lascia a ogni postazione regolare **le proprie**. Serve la funzione perché la RLS su `stations` è admin-only: senza, l'iPad della cucina non potrebbe abbassarsi il suono da solo, e il locale finirebbe per zittirlo dal volume di sistema — che spegne anche tutto il resto.
 
 **Files:**
-- Create: `supabase/migrations/00025_feedback_postazione.sql`
+- Create: `supabase/migrations/00027_feedback_postazione.sql`
 - Create: `scripts/check_feedback_db.sh`
 - Modify: `scripts/verify.sh` (aggancio del nuovo harness, dopo `check_combo_db.sh`)
 
@@ -1054,7 +1054,7 @@ Tre colonne su `stations` e una funzione che lascia a ogni postazione regolare *
 - [ ] **Step 1: Scrivi la migrazione**
 
 ```sql
--- supabase/migrations/00025_feedback_postazione.sql
+-- supabase/migrations/00027_feedback_postazione.sql
 -- Suono e vibrazione, regolabili per postazione.
 --
 -- Sono preferenze di presentazione, non dati di dominio: nessun importo, nessun
@@ -1103,7 +1103,7 @@ grant execute on function set_my_station_feedback(boolean, boolean, smallint) to
 - [ ] **Step 2: Applica la migrazione**
 
 Run: `supabase db reset`
-Expected: termina senza errori, con `00025_feedback_postazione.sql` fra le applicate.
+Expected: termina senza errori, con `00027_feedback_postazione.sql` fra le applicate.
 
 - [ ] **Step 3: Aggiungi `assert_sql_fails` a `db_assert.sh` se manca**
 
@@ -1124,7 +1124,7 @@ assert_sql_fails() {
 ```bash
 #!/bin/bash
 # scripts/check_feedback_db.sh
-# Verifica la 00025: default, vincolo di scala, e -- il punto vero -- che la
+# Verifica la 00027: default, vincolo di scala, e -- il punto vero -- che la
 # funzione tocchi soltanto la postazione di chi chiama.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -1196,7 +1196,7 @@ In `scripts/verify.sh`, subito dopo le due righe di `check_combo_db.sh`:
 - [ ] **Step 7: Commit**
 
 ```bash
-git add supabase/migrations/00025_feedback_postazione.sql \
+git add supabase/migrations/00027_feedback_postazione.sql \
         scripts/check_feedback_db.sh scripts/db_assert.sh scripts/verify.sh
 git commit -m "feat(db): ogni postazione regola il proprio suono, senza passare da admin"
 ```
