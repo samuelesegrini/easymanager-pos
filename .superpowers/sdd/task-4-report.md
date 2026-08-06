@@ -287,17 +287,208 @@ Dopo le quattro correzioni: `supabase db reset` completo, poi
 - **Ambiguità del mio incarico**: risolte come indicato — `auth.uid()` legge
   `sub`, `assert_sql_fails` non duplicato, default 80 lasciato invariato,
   nessun codice Swift toccato.
-- **Verificato che ogni asserzione morda davvero**: quattro cicli
+- ~~**Verificato che ogni asserzione morda davvero**: quattro cicli
   rompi/osserva-FAIL/ripristina, documentati sopra con l'output reale di
   ciascuno. Il quarto include anche un controllo positivo complementare (ruolo
-  admin → l'update riesce) per escludere che il match fosse un caso.
-- **Pulizia**: dopo tutte le prove, reset completo da migrazioni committate;
-  `stations` verificata a 4 righe (solo seed); regression sull'intero blocco
-  DB di `verify.sh` verde.
+  admin → l'update riesce) per escludere che il match fosse un caso.~~
+  **Corretto in review, era falso per 1 asserzione su 4** — vedi "Fix
+  successivo" in fondo al file. La rottura che avevo provato sulla terza
+  asserzione (isolamento per riga) toglieva l'intera `where`, quindi faceva
+  trapelare *tutte* le colonne sulla riga vicina — un guasto abbastanza
+  grosso da far scattare comunque il confronto su `sound_enabled`/
+  `sound_volume`. Non avevo provato la rottura più piccola e più realistica
+  (una sola colonna dimenticata nell'`update`), e quella l'harness di allora
+  non l'avrebbe vista: chiamavo la funzione con `haptics_enabled = true`, cioè
+  il default, e la select di verifica non leggeva comunque quella colonna.
+  "Ogni asserzione morde" era vero per 3 delle 4, non per tutte e 4.
+- **Pulizia**: dopo tutte le prove (comprese quelle del fix successivo),
+  reset completo da migrazioni committate; `stations` verificata a 4 righe
+  (solo seed); regression sull'intero blocco DB di `verify.sh` verde.
 
 ## Preoccupazioni
 
-Nessuna bloccante. Le quattro correzioni all'harness (sopra) sono la nota più
-rilevante: se questo blocco di SQL viene ricopiato altrove come riferimento,
-chi lo riusa dovrebbe partire dalla versione corretta in
-`scripts/check_feedback_db.sh`, non dal testo originale del brief.
+Nessuna bloccante, dopo il fix successivo. Le quattro correzioni all'harness
+(sopra) restano la nota più rilevante per chi riusa questo SQL come
+riferimento: si parta dalla versione in `scripts/check_feedback_db.sh`, non
+dal testo originale del brief.
+
+---
+
+## Fix successivo — la review ha trovato un buco reale nella terza asserzione
+
+Stato: **DONE**
+
+Commit: `79d5714 fix(db): l'harness del feedback ora legge davvero
+haptics_enabled` (sopra `00f16b6`; nel mezzo si è inserito `2e66266`, un
+commit di un'altra sessione/task non correlato — non l'ho toccato).
+
+### Il buco (segnalato dal coordinatore, non trovato da me)
+
+Nell'asserzione "la funzione tocca solo la riga di chi chiama":
+
+1. la chiamata era `set_my_station_feedback(false, true, 60::smallint)` — il
+   secondo parametro (`haptics_enabled`) era `true`, che è anche il default
+   della colonna. Un valore scritto e mai cambiato sono indistinguibili.
+2. la select di verifica leggeva solo `sound_enabled || '|' || sound_volume`
+   su entrambe le righe: `haptics_enabled` non compariva né nell'atteso né
+   nella query.
+
+Di fatto, dei tre campi che la migrazione aggiunge, uno solo (`sound_volume`)
+aveva una prova di scrittura mirata nella prova di isolamento, un secondo
+(`sound_enabled`) ne aveva una debole (cambiava da true a false, quindi
+almeno distinguibile), e il terzo (`haptics_enabled`) non aveva nessuna
+prova. Il reviewer l'ha dimostrato ridistribuendo la funzione senza la riga
+`haptics_enabled = p_haptics_enabled` e rilanciando il mio harness: passava
+comunque.
+
+### Cosa ho cambiato in `scripts/check_feedback_db.sh`
+
+1. Chiamata alla funzione: `set_my_station_feedback(false, false,
+   60::smallint)` — tutti e tre i parametri ora non-default.
+2. Entrambe le sub-select leggono tutte e tre le colonne:
+   `sound_enabled || '|' || haptics_enabled || '|' || sound_volume`.
+3. Atteso aggiornato: `"false|false|60|true|true|80"` (verificato prima
+   sul DB vero, non indovinato — vedi comando sotto).
+4. **Fix collaterale, richiesto anch'esso dal coordinatore**: i due
+   `assert_sql_fails` sul vincolo di scala ora sono in `begin;...;rollback;`,
+   come ogni altro `assert_sql_fails` del repo. Non cambiava nulla oggi (il
+   vincolo è a posto, l'insert fallisce e non lascia residui comunque), ma se
+   il vincolo dovesse mai regredire l'insert riuscirebbe per davvero, e senza
+   `rollback` la riga fuori scala resterebbe a sporcare le run successive —
+   esattamente il residuo che ho dovuto ripulire a mano durante le mie prove
+   di rottura originali (vedi sezione sopra, "il vincolo di scala").
+
+### Verifica che il valore atteso fosse quello vero, non indovinato
+
+```
+$ docker exec -i supabase_db_easymanager psql -tAc "<query con haptics=false e select su 3 colonne>"
+false|false|60|true|true|80
+exit: 0
+```
+
+### Verifica che il wrapping in transazione non rompa il rilevamento del guasto
+
+Prima di modificare il file, confermato empiricamente che `begin; insert
+(fuori scala); rollback;` si comporta correttamente in entrambi i casi:
+
+```
+-- vincolo presente (caso normale): l'errore blocca l'intera stringa multi-statement,
+-- il rollback non viene mai raggiunto, psql esce comunque non-zero
+$ docker exec ... psql -tAc "begin; insert ... 101; rollback;"
+ERROR: ... violates check constraint "stations_sound_volume_check"
+exit: 1
+
+-- vincolo simulato assente: l'insert riesce, il rollback stavolta gira per
+-- davvero e disfa l'insert -> zero residuo, e psql esce comunque 0 (successo)
+-- quindi assert_sql_fails lo vede comunque come "non doveva riuscire" -> FAIL corretto
+$ docker exec ... psql -c "alter table stations drop constraint stations_sound_volume_check;"
+$ docker exec ... psql -tAc "begin; insert ... 101; rollback;"
+exit: 0
+$ docker exec ... psql -tAc "select count(*) from stations where name = 'P11 fuori';"
+0
+$ docker exec ... psql -c "alter table stations add constraint stations_sound_volume_check check (sound_volume between 0 and 100);"
+```
+Quindi il wrapping non toglie nulla alla capacità di rilevare il guasto (si
+basa sul codice di uscita complessivo di `psql`, non sul fatto che il singolo
+INSERT sia l'ultimo statement), e in più chiude la falla del residuo.
+
+### Harness dopo le correzioni
+
+```
+$ ./scripts/check_feedback_db.sh
+-- default delle tre colonne
+-- il volume sta nella scala
+-- la funzione tocca solo la riga di chi chiama
+-- una postazione non admin non scrive comunque la tabella a mano
+CHECK FEEDBACK DB OK
+```
+
+### Falsificazione richiesta dal coordinatore: riprovare esattamente il buco del reviewer
+
+Catturata la definizione della funzione corretta come base:
+```
+$ docker exec -i supabase_db_easymanager psql -tAc \
+  "select pg_get_functiondef('set_my_station_feedback(boolean, boolean, smallint)'::regprocedure);" \
+  > funcdef_before.txt
+```
+
+Ridistribuita la funzione **senza** `haptics_enabled = p_haptics_enabled`
+nell'`update` (stesso guasto descritto dal reviewer):
+```
+$ docker exec -i supabase_db_easymanager psql <<'SQL'
+create or replace function set_my_station_feedback(...) ... as $$
+begin
+  ...
+  update stations
+     set sound_enabled = p_sound_enabled,
+         sound_volume  = p_sound_volume
+   where auth_user_id = auth.uid();
+  -- haptics_enabled rimosso di proposito
+  ...
+end $$;
+SQL
+
+$ ./scripts/check_feedback_db.sh
+-- default delle tre colonne
+-- il volume sta nella scala
+-- la funzione tocca solo la riga di chi chiama
+FAIL: set_my_station_feedback cambia la mia postazione e non quella accanto --
+atteso 'false|false|60|true|true|80', ottenuto 'false|true|60|true|true|80'
+harness exit: 1
+```
+Il secondo campo (`haptics_enabled` della mia riga) è rimasto `true` — il
+valore di default, mai scritto — invece di diventare `false`: la prova coglie
+esattamente il guasto che prima le sfuggiva.
+
+Ripristinata la funzione esatta, verificata byte-per-byte con
+`pg_get_functiondef` prima/dopo:
+```
+$ docker exec -i supabase_db_easymanager psql <<'SQL'
+create or replace function set_my_station_feedback(...) ... -- corpo originale, con haptics_enabled
+SQL
+$ docker exec -i supabase_db_easymanager psql -tAc \
+  "select pg_get_functiondef(...);" > funcdef_after.txt
+$ diff funcdef_before.txt funcdef_after.txt
+$ echo "diff exit: $?"
+diff exit: 0
+
+$ ./scripts/check_feedback_db.sh
+CHECK FEEDBACK DB OK
+harness exit: 0
+```
+`diff` senza output e a codice 0: la funzione è tornata identica byte per
+byte, non solo "equivalente".
+
+### Pulizia finale e regressione
+
+Reset completo da migrazioni committate (cancella ogni residuo delle prove
+dirette sul DB live), poi harness rilanciato contro il DB pristino:
+```
+$ supabase db reset
+...
+Applying migration 00025_feedback_postazione.sql...
+...
+Finished supabase db reset on branch main.
+
+$ ./scripts/check_feedback_db.sh
+CHECK FEEDBACK DB OK
+```
+`stations` verificata a 4 righe (solo seed), nessun residuo.
+
+**Nota sul commit**: `git status` mostrava anche due file Swift non miei e
+non tracciati (`EMNotice.swift`, `NoticeTests.swift`, presumibilmente lavoro
+in corso di un'altra sessione su questo stesso worktree — Task 20 tocca
+proprio la UI del feedback). Non li ho staccati né toccati: ho fatto `git add
+scripts/check_feedback_db.sh` esplicito, non un add generico, proprio per non
+raccoglierli per sbaglio nel commit.
+
+### File toccati in questo fix
+
+- `scripts/check_feedback_db.sh` (unico file, 21 inserzioni / 6 rimozioni)
+
+### Stato finale
+
+DONE. Il buco di copertura su `haptics_enabled` è chiuso e provato in
+falsificazione; il wrapping in transazione dei due `assert_sql_fails` sul
+vincolo di scala è allineato allo stile del resto del repo. Migrazione 00025
+non toccata, come richiesto. Nessuna concern bloccante residua.
