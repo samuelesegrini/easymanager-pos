@@ -62,6 +62,29 @@ struct PaletteTests {
         }
     }
 
+    /// La terza coppia, quella che nessuno dei due test sopra misura.
+    ///
+    /// `EMStatusBadge` non disegna il bordo e il simbolo sopra `superficie`: li
+    /// disegna sopra il proprio riempimento tinto, `EMPalette.fondo(ruolo)` —
+    /// guarda `forma.stroke(...)` e l'`Image` in `EMStatusBadge.body`. `EMNotice`
+    /// fa lo stesso con l'icona e il bordo del riquadro. `everyAccentReadsAgainstItsSurface`
+    /// prova accento-su-superficie, `textStaysReadableInsideEveryTintedFill` prova
+    /// testo-su-fondo: nessuno dei due prova accento-su-fondo, che è la coppia che
+    /// finisce davvero sotto gli occhi in un badge o in un avviso. Stessi pavimenti
+    /// dell'accento sulla superficie: è lo stesso genere di elemento non testuale,
+    /// cambia solo cosa gli sta sotto.
+    @Test func everyAccentReadsAgainstItsTintedFillToo() {
+        for ruolo in EMStatusRole.allCases {
+            let accento = EMPalette.accento(ruolo).tutteLeVarianti
+            let fondo = EMPalette.fondo(ruolo).tutteLeVarianti
+            for i in 0..<4 {
+                let r = accento[i].contrastRatio(to: fondo[i])
+                #expect(r >= pavimentoAccento[i],
+                        "\(ruolo) \(nomi[i]): \(r) sotto \(pavimentoAccento[i])")
+            }
+        }
+    }
+
     @Test func textStaysReadableInsideEveryTintedFill() {
         for ruolo in EMStatusRole.allCases {
             let fondo = EMPalette.fondo(ruolo).tutteLeVarianti

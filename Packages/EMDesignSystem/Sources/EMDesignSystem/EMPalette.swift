@@ -100,35 +100,47 @@ public enum EMPalette {
         scuroAltoContrasto: rgb(1.000, 1.000, 1.000))
 
     /// Il colore del segno: bordo, simbolo, pallino.
+    ///
+    /// `chiaro` e `chiaroAltoContrasto` sono tarati anche contro `fondo(_:)`, non
+    /// solo contro `superficie`: `EMStatusBadge` disegna bordo e simbolo sopra il
+    /// proprio riempimento tinto, non sopra la superficie bianca, e lo stesso fa
+    /// `EMNotice` con icona e bordo. `PaletteTests.everyAccentReadsAgainstItsTintedFillToo`
+    /// è la prova che chiude quella coppia.
     public static func accento(_ role: EMStatusRole) -> EMColorToken {
         switch role {
         case .quiete: EMColorToken(
-            chiaro: rgb(0.000, 0.659, 0.275), scuro: rgb(0.000, 0.600, 0.251),
-            chiaroAltoContrasto: rgb(0.000, 0.522, 0.216),
+            chiaro: rgb(0.004, 0.653, 0.274), scuro: rgb(0.000, 0.600, 0.251),
+            chiaroAltoContrasto: rgb(0.000, 0.520, 0.215),
             scuroAltoContrasto: rgb(0.000, 0.659, 0.275))
         case .attesa: EMColorToken(
-            chiaro: rgb(0.780, 0.522, 0.000), scuro: rgb(0.698, 0.467, 0.000),
-            chiaroAltoContrasto: rgb(0.620, 0.412, 0.000),
+            chiaro: rgb(0.761, 0.506, 0.000), scuro: rgb(0.698, 0.467, 0.000),
+            chiaroAltoContrasto: rgb(0.600, 0.400, 0.000),
             scuroAltoContrasto: rgb(0.780, 0.522, 0.000))
         case .urgenza: EMColorToken(
             chiaro: rgb(1.000, 0.102, 0.000), scuro: rgb(1.000, 0.102, 0.000),
-            chiaroAltoContrasto: rgb(0.922, 0.090, 0.000),
+            chiaroAltoContrasto: rgb(0.859, 0.086, 0.000),
             scuroAltoContrasto: rgb(1.000, 0.102, 0.000))
         case .corso: EMColorToken(
             chiaro: rgb(0.000, 0.467, 1.000), scuro: rgb(0.000, 0.467, 1.000),
-            chiaroAltoContrasto: rgb(0.000, 0.439, 0.941),
+            chiaroAltoContrasto: rgb(0.008, 0.419, 0.888),
             scuroAltoContrasto: rgb(0.000, 0.467, 1.000))
         case .programmato: EMColorToken(
             chiaro: rgb(0.604, 0.259, 1.000), scuro: rgb(0.541, 0.141, 1.000),
             chiaroAltoContrasto: rgb(0.467, 0.000, 1.000),
-            scuroAltoContrasto: rgb(0.604, 0.259, 1.000))
+            // Le altre sei voci ripetono qui il valore di `chiaro` (è così che il
+            // resto del file ottiene l'alto contrasto al buio); per `programmato`
+            // il valore di `chiaro` non basta più: contro `fondo(.programmato)`
+            // scuroAltoContrasto rendeva 4.349, sotto il pavimento di 4.5 imposto
+            // da `everyAccentReadsAgainstItsTintedFillToo`. Schiarito quanto basta
+            // per superarlo, restando dentro tutti gli altri vincoli.
+            scuroAltoContrasto: rgb(0.615, 0.280, 1.000))
         case .richiamo: EMColorToken(
             chiaro: rgb(1.000, 0.000, 0.502), scuro: rgb(1.000, 0.000, 0.502),
-            chiaroAltoContrasto: rgb(0.902, 0.000, 0.451),
+            chiaroAltoContrasto: rgb(0.843, 0.016, 0.431),
             scuroAltoContrasto: rgb(1.000, 0.000, 0.502))
         case .neutro: EMColorToken(
-            chiaro: rgb(0.580, 0.580, 0.580), scuro: rgb(0.510, 0.510, 0.510),
-            chiaroAltoContrasto: rgb(0.459, 0.459, 0.459),
+            chiaro: rgb(0.549, 0.549, 0.549), scuro: rgb(0.510, 0.510, 0.510),
+            chiaroAltoContrasto: rgb(0.439, 0.439, 0.439),
             scuroAltoContrasto: rgb(0.580, 0.580, 0.580))
         }
     }
