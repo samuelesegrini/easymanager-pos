@@ -22,6 +22,11 @@ echo "== App tests =="
 xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager \
   -destination "${EM_TEST_DESTINATION:-platform=iOS Simulator,name=iPhone 17 Pro}" | tail -3
 
+# Fuori dal blocco EM_IT: e' grep, non gli serve il database. Gira sempre, cosi'
+# una regressione sul design system si vede anche in una verifica veloce.
+echo "== UI check =="
+./scripts/check_ui.sh
+
 if [ "${EM_IT:-0}" = "1" ]; then
   echo "== DB check =="
   ./scripts/check_db.sh
