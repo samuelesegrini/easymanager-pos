@@ -23,27 +23,11 @@ public struct OrderRepository: Sendable {
     /// - Returns: L'identificativo del nuovo ``Order``.
     /// - Throws: Un errore di rete o dell'RPC se l'apertura fallisce.
     public func openOrder(tableId: UUID, covers: Int, waiterId: UUID?) async throws -> UUID {
-        struct Params: Encodable {
-            let p_table_id: UUID
-            let p_covers: Int
-            let p_waiter_id: UUID?
-
-            func encode(to encoder: Encoder) throws {
-                var container = encoder.container(keyedBy: CodingKeys.self)
-                try container.encode(p_table_id, forKey: .p_table_id)
-                try container.encode(p_covers, forKey: .p_covers)
-                try container.encode(p_waiter_id, forKey: .p_waiter_id)
-            }
-
-            private enum CodingKeys: String, CodingKey {
-                case p_table_id, p_covers, p_waiter_id
-            }
-        }
-
-        return try await client.rpc(
-            "open_order",
-            params: Params(p_table_id: tableId, p_covers: covers, p_waiter_id: waiterId)
-        ).execute().value
+        try await client.rpc("open_order", params: RPCParams([
+            "p_table_id": tableId,
+            "p_covers": covers,
+            "p_waiter_id": waiterId,
+        ])).execute().value
     }
 
     /// Invia le righe di una comanda al server, in modo idempotente.
@@ -67,37 +51,13 @@ public struct OrderRepository: Sendable {
         waiterId: UUID?,
         lines: [NewOrderLine]
     ) async throws -> [OrderLine] {
-        struct Params: Encodable {
-            let p_submission_id: UUID
-            let p_table_id: UUID
-            let p_covers: Int
-            let p_waiter_id: UUID?
-            let p_lines: [NewOrderLine]
-
-            func encode(to encoder: Encoder) throws {
-                var container = encoder.container(keyedBy: CodingKeys.self)
-                try container.encode(p_submission_id, forKey: .p_submission_id)
-                try container.encode(p_table_id, forKey: .p_table_id)
-                try container.encode(p_covers, forKey: .p_covers)
-                try container.encode(p_waiter_id, forKey: .p_waiter_id)
-                try container.encode(p_lines, forKey: .p_lines)
-            }
-
-            private enum CodingKeys: String, CodingKey {
-                case p_submission_id, p_table_id, p_covers, p_waiter_id, p_lines
-            }
-        }
-
-        return try await client.rpc(
-            "submit_order",
-            params: Params(
-                p_submission_id: submissionId,
-                p_table_id: tableId,
-                p_covers: covers,
-                p_waiter_id: waiterId,
-                p_lines: lines
-            )
-        ).execute().value
+        try await client.rpc("submit_order", params: RPCParams([
+            "p_submission_id": submissionId,
+            "p_table_id": tableId,
+            "p_covers": covers,
+            "p_waiter_id": waiterId,
+            "p_lines": lines,
+        ])).execute().value
     }
 
     /// Un ordine per intero: canale, coperti e **coperto congelato**.
@@ -178,8 +138,8 @@ public struct OrderRepository: Sendable {
     /// - Returns: L'incasso in centesimi interi; `0` se non c'è ancora nulla di chiuso.
     /// - Throws: Un errore di rete o dell'RPC se la query fallisce.
     public func todayRevenueCents(timeZone: String = "Europe/Rome") async throws -> Int {
-        struct Params: Encodable { let p_tz: String }
-        return try await client.rpc("revenue_today", params: Params(p_tz: timeZone)).execute().value
+        try await client.rpc("revenue_today", params: RPCParams(["p_tz": timeZone]))
+            .execute().value
     }
 
     /// Annulla un conto aperto: le righe restano nello storico, il tavolo (o lo
@@ -193,8 +153,8 @@ public struct OrderRepository: Sendable {
     /// - Throws: Un errore di rete o dell'RPC (`42501` da un ruolo non
     ///   autorizzato, `23514` se il conto non è aperto o ha già incassi).
     public func cancelOrder(_ orderId: UUID) async throws {
-        struct Params: Encodable { let p_order_id: UUID }
-        _ = try await client.rpc("cancel_order", params: Params(p_order_id: orderId)).execute()
+        _ = try await client.rpc("cancel_order", params: RPCParams(["p_order_id": orderId]))
+            .execute()
     }
 
     /// Cambia a mano il listino di un ordine aperto.
@@ -210,26 +170,10 @@ public struct OrderRepository: Sendable {
     /// - Throws: Un errore di rete o dell'RPC (`42501` senza permesso, `23514`
     ///   se l'ordine non è aperto).
     public func setPriceList(orderId: UUID, priceListId: UUID?, staffId: UUID?) async throws {
-        struct Params: Encodable {
-            let p_order_id: UUID
-            let p_price_list_id: UUID?
-            let p_staff_id: UUID?
-
-            // encode (non encodeIfPresent) così i nil viaggiano come `null` e la
-            // RPC riceve sempre tutti e tre i parametri: PostgREST risolve
-            // l'overload per arità.
-            func encode(to encoder: Encoder) throws {
-                var c = encoder.container(keyedBy: CodingKeys.self)
-                try c.encode(p_order_id, forKey: .p_order_id)
-                try c.encode(p_price_list_id, forKey: .p_price_list_id)
-                try c.encode(p_staff_id, forKey: .p_staff_id)
-            }
-            enum CodingKeys: String, CodingKey {
-                case p_order_id, p_price_list_id, p_staff_id
-            }
-        }
-        _ = try await client.rpc("set_order_price_list", params: Params(
-            p_order_id: orderId, p_price_list_id: priceListId,
-            p_staff_id: staffId)).execute()
+        _ = try await client.rpc("set_order_price_list", params: RPCParams([
+            "p_order_id": orderId,
+            "p_price_list_id": priceListId,
+            "p_staff_id": staffId,
+        ])).execute()
     }
 }
