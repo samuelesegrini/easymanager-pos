@@ -24,7 +24,10 @@ public struct PriceList: Codable, Sendable, Identifiable, Equatable, Hashable {
     public let isDefault: Bool
 
     /// Crea un listino.
-    init(id: UUID, name: String, channel: OrderChannel? = nil,
+    /// Crea un listino.
+    ///
+    /// Resta pubblico: lo usa `ListiniView` nel target App, che crea listini nuovi.
+    public init(id: UUID, name: String, channel: OrderChannel? = nil,
                 activeFrom: String? = nil, activeTo: String? = nil,
                 weekdays: [Int]? = nil, isDefault: Bool = false) {
         self.id = id

@@ -83,7 +83,9 @@ struct PassBadgeTests {
         {"table_id":"\(UUID())","room_id":"\(UUID())","name":"7","seats":4,
          "pos_x":0,"pos_y":0,"shape":"square","occupied":false}
         """
-        let decoded = try JSONDecoder().decode(TableStatus.self, from: Data(json.utf8))
+        // EMJSON.decoder e non un JSONDecoder nudo: è quello che l'app usa
+        // davvero, e da cui dipende la conversione snake_case ↔ camelCase.
+        let decoded = try EMJSON.decoder.decode(TableStatus.self, from: Data(json.utf8))
         #expect(decoded.readyCount == 0)
     }
 }
