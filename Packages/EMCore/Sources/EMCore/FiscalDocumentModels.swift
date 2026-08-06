@@ -58,7 +58,10 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     /// Il numero assegnato dalla RT.
     public let docNumber: String?
     /// La giornata fiscale del documento.
-    public let docDate: Date
+    ///
+    /// È un `date` di Postgres (`"2026-08-05"`), letto nel fuso del locale: la
+    /// giornata fiscale è quella di Roma, non di UTC.
+    @PostgresDay<RomeDay> public private(set) var docDate: Date
     /// Il totale in centesimi interi.
     public let totalCents: Int
     /// Com'è andato l'invio telematico.
@@ -83,71 +86,7 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
         self.createdAt = createdAt
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, kind
-        case orderId = "order_id"
-        case parentDocumentId = "parent_document_id"
-        case docNumber = "doc_number"
-        case docDate = "doc_date"
-        case totalCents = "total_cents"
-        case transmissionStatus = "transmission_status"
-        case transmissionDetail = "transmission_detail"
-        case createdAt = "created_at"
-    }
-
-    /// `doc_date` è un `date` di Postgres (`"2026-08-05"`), non un timestamp: il
-    /// decoder di data configurato per gli ISO8601 completi lo rifiuterebbe.
-    /// Si legge a mano, nel fuso del locale — è una giornata fiscale, e la
-    /// giornata fiscale è quella di Roma, non di UTC.
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(UUID.self, forKey: .id)
-        kind = try c.decode(FiscalDocumentKind.self, forKey: .kind)
-        orderId = try c.decodeIfPresent(UUID.self, forKey: .orderId)
-        parentDocumentId = try c.decodeIfPresent(UUID.self, forKey: .parentDocumentId)
-        docNumber = try c.decodeIfPresent(String.self, forKey: .docNumber)
-        totalCents = try c.decode(Int.self, forKey: .totalCents)
-        transmissionStatus = try c.decode(TransmissionStatus.self, forKey: .transmissionStatus)
-        transmissionDetail = try c.decodeIfPresent(String.self, forKey: .transmissionDetail)
-        createdAt = try c.decode(Date.self, forKey: .createdAt)
-
-        let giorno = try c.decode(String.self, forKey: .docDate)
-        guard let data = FiscalDocument.dayFormatter.date(from: giorno) else {
-            throw DecodingError.dataCorruptedError(
-                forKey: .docDate, in: c,
-                debugDescription: "giornata fiscale non leggibile: \(giorno)")
-        }
-        docDate = data
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(id, forKey: .id)
-        try c.encode(kind, forKey: .kind)
-        try c.encodeIfPresent(orderId, forKey: .orderId)
-        try c.encodeIfPresent(parentDocumentId, forKey: .parentDocumentId)
-        try c.encodeIfPresent(docNumber, forKey: .docNumber)
-        try c.encode(FiscalDocument.dayFormatter.string(from: docDate), forKey: .docDate)
-        try c.encode(totalCents, forKey: .totalCents)
-        try c.encode(transmissionStatus, forKey: .transmissionStatus)
-        try c.encodeIfPresent(transmissionDetail, forKey: .transmissionDetail)
-        try c.encode(createdAt, forKey: .createdAt)
-    }
-
-    /// Il formato `date` di Postgres, nel fuso del locale.
-    ///
-    /// `en_US_POSIX` e calendario gregoriano espliciti: con la lingua di sistema
-    /// un calendario non gregoriano scriverebbe un anno diverso, e la query per
-    /// giornata non troverebbe più niente.
-    static let dayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.calendar = Calendar(identifier: .gregorian)
-        f.timeZone = TimeZone(identifier: "Europe/Rome") ?? .current
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
 
     /// La giornata fiscale di una data, nella forma che il database si aspetta.
-    public static func day(_ date: Date) -> String { dayFormatter.string(from: date) }
+    public static func day(_ date: Date) -> String { PostgresDay<RomeDay>.stringa(date) }
 }

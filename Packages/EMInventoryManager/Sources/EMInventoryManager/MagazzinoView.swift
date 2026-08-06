@@ -221,7 +221,7 @@ struct NuovoProdottoSheet: View {
 
 #if DEBUG
 #Preview("Carico") {
-    CaricoSheet(product: ProductStock(id: UUID(), name: "Farina", barcode: "800123",
+    CaricoSheet(product: ProductStock(productId: UUID(), name: "Farina", barcode: "800123",
                                       unit: "kg", minStock: 5, giacenza: 10)) { _, _, _ in }
 }
 

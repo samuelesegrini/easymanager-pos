@@ -29,11 +29,6 @@ public struct Station: Codable, Sendable, Identifiable, Equatable {
     /// L'istante di creazione della postazione.
     public let createdAt: Date
 
-    enum CodingKeys: String, CodingKey {
-        case id, name, role, department
-        case authUserId = "auth_user_id"
-        case createdAt = "created_at"
-    }
 }
 
 /// Un membro del personale, con i suoi permessi operativi.
@@ -153,20 +148,8 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
             self.priceDeltaCents = priceDeltaCents
         }
 
-        enum CodingKeys: String, CodingKey {
-            case name
-            case priceDeltaCents = "price_delta_cents"
-        }
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, name, department, variants, allergens, sort
-        case categoryId = "category_id"
-        case priceCents = "price_cents"
-        case vatRate = "vat_rate"
-        case soldOut = "sold_out"
-        case soldOutAt = "sold_out_at"
-    }
 }
 
 #if DEBUG

@@ -23,12 +23,6 @@ public struct WebhookEvent: Codable, Sendable, Identifiable, Equatable {
     public var isFailed: Bool { error != nil }
     public var isPending: Bool { processedAt == nil && error == nil }
 
-    enum CodingKeys: String, CodingKey {
-        case id, source, kind, error
-        case externalId = "external_id"
-        case receivedAt = "received_at"
-        case processedAt = "processed_at"
-    }
 }
 
 /// La lettura del diario delle integrazioni (solo admin, per policy).

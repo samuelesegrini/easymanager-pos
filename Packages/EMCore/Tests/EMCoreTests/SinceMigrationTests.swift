@@ -44,6 +44,8 @@ private struct RigaFinta: Codable, Equatable {
         RigaFinta.self,
         from: Data(#"{"name":"7","readyCount":3,"isCounter":true}"#.utf8))
     let testo = String(decoding: try EMJSON.encoder.encode(r), as: UTF8.self)
-    #expect(testo.contains("\"readyCount\":3"))
-    #expect(testo.contains("\"isCounter\":true"))
+    // Riscritte in snake_case: l'encoder porta le chiavi nella forma del
+    // database, e il wrapper non si mette in mezzo.
+    #expect(testo.contains("\"ready_count\":3"))
+    #expect(testo.contains("\"is_counter\":true"))
 }

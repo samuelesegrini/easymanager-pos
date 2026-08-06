@@ -65,17 +65,6 @@ public struct Reservation: Codable, Sendable, Identifiable, Equatable {
         self.externalSource = externalSource
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, phone, covers, status, note
-        case customerName = "customer_name"
-        case startsAt = "starts_at"
-        case endsAt = "ends_at"
-        case tableId = "table_id"
-        case tableName = "table_name"
-        case customerId = "customer_id"
-        case orderId = "order_id"
-        case externalSource = "external_source"
-    }
 }
 
 #if DEBUG

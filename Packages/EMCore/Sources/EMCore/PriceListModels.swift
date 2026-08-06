@@ -36,12 +36,6 @@ public struct PriceList: Codable, Sendable, Identifiable, Equatable, Hashable {
         self.isDefault = isDefault
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, name, channel, weekdays
-        case activeFrom = "active_from"
-        case activeTo = "active_to"
-        case isDefault = "is_default"
-    }
 }
 
 /// Il prezzo di un piatto dentro un listino.
@@ -58,11 +52,6 @@ public struct PriceListItem: Codable, Sendable, Equatable, Hashable {
         self.priceCents = priceCents
     }
 
-    enum CodingKeys: String, CodingKey {
-        case priceListId = "price_list_id"
-        case menuItemId = "menu_item_id"
-        case priceCents = "price_cents"
-    }
 }
 
 /// Applica gli override di un listino a un menù, per mostrare in sala il prezzo

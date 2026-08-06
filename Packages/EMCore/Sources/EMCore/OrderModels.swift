@@ -9,10 +9,15 @@ public struct Room: Codable, Sendable, Identifiable, Equatable, Hashable {
     public let sort: Int
     /// Il coperto della sala, in centesimi. `open_order` lo congela
     /// sull'ordine all'apertura: cambiarlo qui non tocca i conti già aperti.
-    public let coverChargeCents: Int
+    ///
+    /// Arrivata con la migrazione `00019`: assente su un database non ancora
+    /// migrato significa zero, come il default della colonna.
+    @SinceMigration public private(set) var coverChargeCents: Int
     /// `true` per la sala che è il banco: i suoi tavoli sono gli slot dei conti
     /// parcheggiati, la mappa di sala non la disegna e la cassa mostra solo quelli.
-    public let isCounter: Bool
+    ///
+    /// Arrivata con la migrazione `00019`: assente significa «non è un banco».
+    @SinceMigration public private(set) var isCounter: Bool
 
     /// Crea una sala.
     public init(id: UUID, name: String, sort: Int, coverChargeCents: Int = 0,
@@ -24,24 +29,6 @@ public struct Room: Codable, Sendable, Identifiable, Equatable, Hashable {
         self.isCounter = isCounter
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, name, sort
-        case coverChargeCents = "cover_charge_cents"
-        case isCounter = "is_counter"
-    }
-
-    /// `is_counter` è arrivato con la migrazione `00019` e non è opzionale:
-    /// contro un database non ancora migrato il decoder sintetizzato farebbe
-    /// fallire il caricamento dell'intera mappa invece di mostrarla senza banco.
-    /// Qui manca = falso, come il default della colonna.
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(UUID.self, forKey: .id)
-        name = try c.decode(String.self, forKey: .name)
-        sort = try c.decode(Int.self, forKey: .sort)
-        coverChargeCents = try c.decodeIfPresent(Int.self, forKey: .coverChargeCents) ?? 0
-        isCounter = try c.decodeIfPresent(Bool.self, forKey: .isCounter) ?? false
-    }
 }
 
 /// Lo stato di un tavolo sulla mappa della sala: posizione, capienza e occupazione.
@@ -80,10 +67,14 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
     public let reservedName: String?
     /// Quanti piatti di questo tavolo sono pronti al passe e aspettano di essere
     /// ritirati. È il ritorno della cucina verso la sala (spec §5 flusso 2).
-    public let readyCount: Int
+    ///
+    /// Arrivata con la migrazione `00013`: assente significa zero.
+    @SinceMigration public private(set) var readyCount: Int
     /// `true` se questo "tavolo" è uno slot di banco: non compare sulla mappa di
     /// sala, e in cassa è un conto parcheggiato. Viene dalla ``Room``.
-    public let isCounter: Bool
+    ///
+    /// Arrivata con la migrazione `00019`: assente significa «non è un banco».
+    @SinceMigration public private(set) var isCounter: Bool
 
     public var id: UUID { tableId }
 
@@ -113,43 +104,6 @@ public struct TableStatus: Codable, Sendable, Identifiable, Equatable, Hashable 
         self.isCounter = isCounter
     }
 
-    enum CodingKeys: String, CodingKey {
-        case name, seats, shape, covers, occupied
-        case isCounter = "is_counter"
-        case tableId = "table_id"
-        case roomId = "room_id"
-        case posX = "pos_x"
-        case posY = "pos_y"
-        case orderId = "order_id"
-        case openedAt = "opened_at"
-        case reservedAt = "reserved_at"
-        case reservedName = "reserved_name"
-        case readyCount = "ready_count"
-    }
-
-    /// `ready_count` è arrivato dopo (migrazione `00013`) e non è opzionale: contro
-    /// un database non ancora migrato il decoder sintetizzato farebbe fallire tutta
-    /// la mappa di sala invece di mostrarla senza badge. Qui manca = zero.
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        tableId = try c.decode(UUID.self, forKey: .tableId)
-        roomId = try c.decode(UUID.self, forKey: .roomId)
-        name = try c.decode(String.self, forKey: .name)
-        seats = try c.decode(Int.self, forKey: .seats)
-        posX = try c.decode(Double.self, forKey: .posX)
-        posY = try c.decode(Double.self, forKey: .posY)
-        shape = try c.decode(String.self, forKey: .shape)
-        orderId = try c.decodeIfPresent(UUID.self, forKey: .orderId)
-        covers = try c.decodeIfPresent(Int.self, forKey: .covers)
-        openedAt = try c.decodeIfPresent(Date.self, forKey: .openedAt)
-        occupied = try c.decode(Bool.self, forKey: .occupied)
-        reservedAt = try c.decodeIfPresent(Date.self, forKey: .reservedAt)
-        reservedName = try c.decodeIfPresent(String.self, forKey: .reservedName)
-        readyCount = try c.decodeIfPresent(Int.self, forKey: .readyCount) ?? 0
-        // Come `ready_count`: arrivata dopo (`00019`), e mancante vuol dire
-        // «non è un banco», che è il caso di ogni sala esistente.
-        isCounter = try c.decodeIfPresent(Bool.self, forKey: .isCounter) ?? false
-    }
 }
 
 /// Il canale attraverso cui arriva un ordine.
@@ -185,7 +139,9 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     /// del tavolo: ritoccare il coperto della sala a servizio iniziato non
     /// riscrive i conti già aperti. `0` per asporto, delivery e sale senza
     /// coperto. Il dovuto è ``covers`` × questo valore.
-    public let coverChargeCents: Int
+    ///
+    /// Arrivata con la migrazione `00014`: assente significa zero.
+    @SinceMigration public private(set) var coverChargeCents: Int
     /// Il membro del personale che ha aperto l'ordine.
     public let waiterId: UUID?
     /// Il ``PriceList`` con cui l'ordine è nato, **congelato all'apertura**:
@@ -207,38 +163,6 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     /// L'istante di chiusura, quando l'ordine è chiuso.
     public let closedAt: Date?
 
-    enum CodingKeys: String, CodingKey {
-        case id, channel, covers, status
-        case tableId = "table_id"
-        case coverChargeCents = "cover_charge_cents"
-        case waiterId = "waiter_id"
-        case priceListId = "price_list_id"
-        case settledCustomerId = "settled_customer_id"
-        case openedAt = "opened_at"
-        case closedAt = "closed_at"
-    }
-
-    /// `cover_charge_cents` è arrivato dopo (migrazione `00014`): contro un
-    /// database non ancora migrato il decoder sintetizzato farebbe fallire il
-    /// caricamento del conto invece di mostrarlo senza coperto. Qui manca = zero,
-    /// come il default della colonna.
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(UUID.self, forKey: .id)
-        tableId = try c.decodeIfPresent(UUID.self, forKey: .tableId)
-        channel = try c.decode(OrderChannel.self, forKey: .channel)
-        covers = try c.decode(Int.self, forKey: .covers)
-        coverChargeCents = try c.decodeIfPresent(Int.self, forKey: .coverChargeCents) ?? 0
-        waiterId = try c.decodeIfPresent(UUID.self, forKey: .waiterId)
-        // `price_list_id` è arrivato con la 00018: è nullable, e contro un
-        // database non ancora migrato manca del tutto. In entrambi i casi
-        // significa «prezzi di menù», che è la stessa cosa.
-        priceListId = try c.decodeIfPresent(UUID.self, forKey: .priceListId)
-        settledCustomerId = try c.decodeIfPresent(UUID.self, forKey: .settledCustomerId)
-        status = try c.decode(OrderStatus.self, forKey: .status)
-        openedAt = try c.decode(Date.self, forKey: .openedAt)
-        closedAt = try c.decodeIfPresent(Date.self, forKey: .closedAt)
-    }
 }
 
 /// Una variante scelta su una riga d'ordine, con il suo scarto di prezzo.
@@ -258,10 +182,6 @@ public struct OrderVariant: Codable, Sendable, Equatable, Hashable {
         self.priceDeltaCents = priceDeltaCents
     }
 
-    enum CodingKeys: String, CodingKey {
-        case name
-        case priceDeltaCents = "price_delta_cents"
-    }
 }
 
 /// L'avanzamento di una riga d'ordine dalla presa al servizio.
@@ -345,16 +265,6 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         self.parentLineId = parentLineId
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, department, quantity, variants, note, course, status
-        case parentLineId = "parent_line_id"
-        case orderId = "order_id"
-        case menuItemId = "menu_item_id"
-        case itemName = "item_name"
-        case unitPriceCents = "unit_price_cents"
-        case vatRate = "vat_rate"
-        case createdAt = "created_at"
-    }
 }
 
 /// Una riga viva vista dal Kitchen Display: la riga d'ordine più il contesto che
@@ -411,15 +321,6 @@ public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
         self.parentLineId = parentLineId
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, quantity, variants, note, department, course, status, channel
-        case parentLineId = "parent_line_id"
-        case orderId = "order_id"
-        case itemName = "item_name"
-        case createdAt = "created_at"
-        case orderOpenedAt = "order_opened_at"
-        case tableName = "table_name"
-    }
 }
 
 /// Una riga d'ordine da inviare al server: il minimo indispensabile per crearla.
@@ -480,12 +381,6 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     // ed è quel che serve: `submit_order` attiva il controllo del permesso solo
     // se `price_override_cents` arriva come numero. Mandare `null` esplicito
     // non cambierebbe l'esito ma allargherebbe il payload di ogni riga.
-    enum CodingKeys: String, CodingKey {
-        case quantity, variants, note, course, choices
-        case menuItemId = "menu_item_id"
-        case nameOverride = "name_override"
-        case priceOverrideCents = "price_override_cents"
-    }
 }
 
 /// Il metodo di un ``Payment`` come persistito (schema §5). Distinto dal
@@ -532,16 +427,6 @@ public struct Payment: Codable, Sendable, Identifiable, Equatable {
         self.createdAt = createdAt
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, method
-        case orderId = "order_id"
-        case amountCents = "amount_cents"
-        case posReference = "pos_reference"
-        case fiscalDocument = "fiscal_document"
-        case customerId = "customer_id"
-        case staffId = "staff_id"
-        case createdAt = "created_at"
-    }
 }
 
 #if DEBUG

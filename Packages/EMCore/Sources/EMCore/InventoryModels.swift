@@ -16,7 +16,8 @@ public enum MovementKind: String, Codable, Sendable, CaseIterable {
 /// dai movimenti che la compongono.
 public struct ProductStock: Codable, Sendable, Identifiable, Equatable {
     /// L'identificativo del prodotto.
-    public let id: UUID
+    public let productId: UUID
+    public var id: UUID { productId }
     /// Il nome del prodotto.
     public let name: String
     /// Il codice a barre, se censito.
@@ -28,9 +29,9 @@ public struct ProductStock: Codable, Sendable, Identifiable, Equatable {
     /// La giacenza attuale: somma di tutti i movimenti.
     public let giacenza: Double
 
-    public init(id: UUID, name: String, barcode: String?, unit: String,
+    public init(productId: UUID, name: String, barcode: String?, unit: String,
                 minStock: Double, giacenza: Double) {
-        self.id = id
+        self.productId = productId
         self.name = name
         self.barcode = barcode
         self.unit = unit
@@ -38,11 +39,6 @@ public struct ProductStock: Codable, Sendable, Identifiable, Equatable {
         self.giacenza = giacenza
     }
 
-    enum CodingKeys: String, CodingKey {
-        case name, barcode, unit, giacenza
-        case id = "product_id"
-        case minStock = "min_stock"
-    }
 }
 
 /// Un lotto con scadenza (vista `expiring_lots`), per l'alert scadenze.
@@ -57,7 +53,11 @@ public struct ExpiringLot: Codable, Sendable, Identifiable, Equatable {
     /// Il codice di lotto, se indicato.
     public let lot: String?
     /// La data di scadenza.
-    public let expiry: Date
+    ///
+    /// È un `date` di Postgres (`"2026-08-26"`): si legge e si scrive a
+    /// mezzanotte UTC, lo stesso fuso in entrambi i versi, così la scadenza non
+    /// slitta di un giorno.
+    @PostgresDay<UTCDay> public private(set) var expiry: Date
 
     public init(id: UUID, productId: UUID, name: String, quantity: Double,
                 lot: String?, expiry: Date) {
@@ -69,43 +69,13 @@ public struct ExpiringLot: Codable, Sendable, Identifiable, Equatable {
         self.expiry = expiry
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, name, quantity, lot, expiry
-        case productId = "product_id"
-    }
-
-    /// `expiry` è un `date` di Postgres: arriva come `"2026-08-15"`, non come
-    /// timestamp ISO completo, quindi il decoder standard lo rifiuterebbe.
-    /// Si interpreta a mezzanotte UTC, lo stesso fuso con cui lo si scrive.
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(UUID.self, forKey: .id)
-        productId = try c.decode(UUID.self, forKey: .productId)
-        name = try c.decode(String.self, forKey: .name)
-        quantity = try c.decode(Double.self, forKey: .quantity)
-        lot = try c.decodeIfPresent(String.self, forKey: .lot)
-        let raw = try c.decode(String.self, forKey: .expiry)
-        guard let date = ExpiringLot.dayFormatter.date(from: raw) else {
-            throw DecodingError.dataCorruptedError(
-                forKey: .expiry, in: c, debugDescription: "data di scadenza non valida: \(raw)")
-        }
-        expiry = date
-    }
-
-    static let dayFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.calendar = Calendar(identifier: .iso8601)
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
 }
 
 /// Una voce della lista della spesa (vista `shopping_list`): sotto soglia.
 public struct ShoppingItem: Codable, Sendable, Identifiable, Equatable {
     /// L'identificativo del prodotto.
-    public let id: UUID
+    public let productId: UUID
+    public var id: UUID { productId }
     public let name: String
     public let unit: String
     /// La soglia minima desiderata.
@@ -113,8 +83,8 @@ public struct ShoppingItem: Codable, Sendable, Identifiable, Equatable {
     /// Quanto ce n'è adesso.
     public let giacenza: Double
 
-    public init(id: UUID, name: String, unit: String, minStock: Double, giacenza: Double) {
-        self.id = id
+    public init(productId: UUID, name: String, unit: String, minStock: Double, giacenza: Double) {
+        self.productId = productId
         self.name = name
         self.unit = unit
         self.minStock = minStock
@@ -124,9 +94,4 @@ public struct ShoppingItem: Codable, Sendable, Identifiable, Equatable {
     /// Quanto manca per tornare a soglia.
     public var manca: Double { max(0, minStock - giacenza) }
 
-    enum CodingKeys: String, CodingKey {
-        case name, unit, giacenza
-        case id = "product_id"
-        case minStock = "min_stock"
-    }
 }

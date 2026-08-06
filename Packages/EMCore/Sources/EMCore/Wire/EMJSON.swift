@@ -17,6 +17,9 @@ public enum EMJSON {
     /// Il decoder delle risposte del database.
     public static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
+        // La regola «snake_case sul database, camelCase in Swift» sta qui, una
+        // volta sola. Prima era riscritta a mano in 37 enum CodingKeys.
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
             let stringa = try container.decode(String.self)
@@ -32,6 +35,7 @@ public enum EMJSON {
     /// L'encoder dei corpi delle richieste.
     public static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
         encoder.dateEncodingStrategy = .custom { data, encoder in
             var container = encoder.singleValueContainer()
             try container.encode(data.formatted(timestampStyle(frazioni: true)))

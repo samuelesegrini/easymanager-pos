@@ -46,7 +46,7 @@ struct PriceListTests {
          "channel":"delivery","active_from":null,"active_to":null,
          "weekdays":null,"is_default":false}
         """
-        let listino = try JSONDecoder().decode(PriceList.self, from: Data(json.utf8))
+        let listino = try EMJSON.decoder.decode(PriceList.self, from: Data(json.utf8))
         #expect(listino.name == "Delivery")
         #expect(listino.channel == .delivery)
         #expect(listino.isDefault == false)
@@ -59,7 +59,7 @@ struct PriceListTests {
          "channel":null,"active_from":"12:00:00","active_to":"15:00:00",
          "weekdays":[1,2,3,4,5],"is_default":false}
         """
-        let listino = try JSONDecoder().decode(PriceList.self, from: Data(json.utf8))
+        let listino = try EMJSON.decoder.decode(PriceList.self, from: Data(json.utf8))
         #expect(listino.channel == nil)
         #expect(listino.activeFrom == "12:00:00")
         #expect(listino.weekdays == [1, 2, 3, 4, 5])

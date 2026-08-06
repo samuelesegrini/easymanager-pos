@@ -27,12 +27,6 @@ public struct ComboGroup: Codable, Sendable, Identifiable, Equatable, Hashable {
         self.sort = sort
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, name, sort
-        case menuItemId = "menu_item_id"
-        case minChoices = "min_choices"
-        case maxChoices = "max_choices"
-    }
 
     /// La regola del gruppo in italiano, per il piede della sezione: «Scegli 1»,
     /// «Scegli da 2 a 5», «Fino a 3, facoltativo».
@@ -67,12 +61,6 @@ public struct ComboOption: Codable, Sendable, Identifiable, Equatable, Hashable 
         self.priceDeltaCents = priceDeltaCents
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id
-        case groupId = "group_id"
-        case menuItemId = "menu_item_id"
-        case priceDeltaCents = "price_delta_cents"
-    }
 }
 
 /// Una scelta fatta su un menù composto, come viaggia verso il server.
@@ -88,8 +76,4 @@ public struct ComboChoice: Codable, Sendable, Equatable, Hashable {
         self.menuItemId = menuItemId
     }
 
-    enum CodingKeys: String, CodingKey {
-        case groupId = "group_id"
-        case menuItemId = "menu_item_id"
-    }
 }

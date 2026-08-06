@@ -55,12 +55,6 @@ public struct MenuItemDraft: Codable, Sendable {
         self.sort = item.sort
     }
 
-    enum CodingKeys: String, CodingKey {
-        case id, name, department, variants, allergens, sort
-        case categoryId = "category_id"
-        case priceCents = "price_cents"
-        case vatRate = "vat_rate"
-    }
 }
 
 /// L'accesso al menù su Supabase: categorie, piatti e disponibilità.
