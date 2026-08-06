@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 
 /// "3m 05s" o "45s": l'attesa in forma compatta.
 func waitText(_ seconds: TimeInterval) -> String {
@@ -120,7 +121,7 @@ struct KitchenLineRow: View {
                 }
             }
             Spacer()
-            Circle().fill(level.color).frame(width: 12, height: 12)
+            EMStatusBadge(level.status, size: .compatto)
         }
         .padding(6)
         .background(line.status == .inPreparazione ? Color.blue.opacity(0.12) : .clear)
@@ -147,7 +148,7 @@ struct KitchenAggregateBoard: View {
                     }
                 }
                 Spacer()
-                Circle().fill(level.color).frame(width: 14, height: 14)
+                EMStatusBadge(level.status, size: .compatto)
             }
         }
         .overlay {
