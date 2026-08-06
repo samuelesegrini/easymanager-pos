@@ -44,9 +44,12 @@ I quattro insiemi si sovrappongono (le `Params` contengono le proprie
 Estratte **tutte e 56** le mappature di `CodingKeys` presenti nel pacchetto: con
 **due sole eccezioni** sono *esattamente* la trasformazione snake_case.
 
-Le eccezioni non sono conversioni ma alias per `Identifiable`:
+Le eccezioni non sono conversioni ma alias per `Identifiable`. Sono due
+mappature distinte, su **quattro** tipi (corretto il 2026-08-06: la prima
+stesura ne contava tre, perché la ricerca che le ha estratte deduplicava le
+mappature invece dei tipi):
 
-- `case id = "customer_id"` — `CustomerPoints`
+- `case id = "customer_id"` — `CustomerPoints`, `CustomerOpenBalance`
 - `case id = "product_id"` — `ProductStock`, `ShoppingItem`
 
 Il client Supabase non imposta nessuna `keyDecodingStrategy`: verificato in
@@ -104,11 +107,26 @@ public var id: UUID { productId }
 che è più onesto dell'alias, perché il nome Swift torna a dire quello che il
 database dice.
 
-**Proprietà che rende la migrazione frazionabile:** `convertToSnakeCase` è
-idempotente sulle chiavi già in snake_case — verificato empiricamente:
-`p_table_id`, `card_code`, `min_stock` passano invariate. Si può quindi
-convertire un file per volta, con il pacchetto che compila e i test che passano
-a ogni passo, invece di un big-bang.
+**Correzione del 2026-08-06, dopo verifica empirica.** La prima stesura di questo
+spec diceva che la migrazione era frazionabile un file per volta. **È falso per
+la decodifica, ed è stato dimostrato:** `CodingKeys` esplicite e
+`keyDecodingStrategy` si escludono a vicenda. Con la strategia attiva, il
+decoder converte `cover_charge_cents` in `coverChargeCents` e *poi* lo cerca fra
+i `rawValue` delle `CodingKeys`, che dicono `cover_charge_cents`: non lo trova e
+solleva `keyNotFound`. Un modello con `CodingKeys` funziona **solo** senza
+strategia; senza `CodingKeys` funziona **solo** con la strategia. Non esiste uno
+stato intermedio in cui convivono.
+
+Conseguenza sul piano: **il passaggio della strategia e la rimozione di tutte le
+`CodingKeys` dei modelli sono un unico commit atomico.** È proprio per questo che
+`WireFormatTests` (§Verifica, punto 1) si scrive *prima*: un cambiamento atomico
+si rende sicuro con un contratto scritto in anticipo, non frazionandolo.
+
+**Resta frazionabile la metà in scrittura:** `convertToSnakeCase` è idempotente
+sulle chiavi già in snake_case — verificato: `p_table_id`, `card_code`,
+`min_stock` passano invariate. Le 17 `struct Params` si convertono quindi a
+`RPCParams` un repository per volta, prima del commit atomico e
+indipendentemente da esso.
 
 **Cosa le strategie non toccano, e non deve toccarle nessun altro:**
 
