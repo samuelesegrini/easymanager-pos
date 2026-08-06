@@ -62,9 +62,16 @@ public struct EMNoticeState: Sendable, Equatable, Identifiable {
 /// L'avviso, disegnato. Da usare inline — dentro una `Form`, sotto un campo —
 /// oppure lasciato comporre a ``SwiftUI/View/emNotice(_:azione:)``.
 ///
-/// Il contrasto qui è garantito perché fondo e testo sono token con un test
-/// dietro: è la ragione per cui questo componente non usa il Liquid Glass, che
-/// prende il colore di ciò che ha sotto e non può promettere nulla.
+/// Il contrasto qui è garantito perché **entrambe** le coppie che questo
+/// componente disegna hanno un test dietro: il testo sopra il riempimento
+/// (`textStaysReadableInsideEveryTintedFill`) e l'icona col bordo sopra lo
+/// stesso riempimento (`everyAccentReadsAgainstItsTintedFillToo`). La seconda
+/// è arrivata dopo: per un po' questo commento prometteva una garanzia che
+/// copriva solo metà di ciò che c'è a schermo, e tre ruoli su sette stavano
+/// sotto il pavimento in tema chiaro.
+///
+/// È anche la ragione per cui questo componente non usa il Liquid Glass, che
+/// prende il colore di ciò che ha sotto e quindi non può promettere nulla.
 public struct EMNotice: View {
     private let state: EMNoticeState
     private let azione: (() -> Void)?
