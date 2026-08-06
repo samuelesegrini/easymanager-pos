@@ -1,0 +1,158 @@
+// Packages/EMDesignSystem/Sources/EMDesignSystem/EMNotice.swift
+import SwiftUI
+
+/// Che tipo di avviso è.
+public enum EMNoticeKind: Sendable, CaseIterable {
+    case errore, avviso, conferma, informazione
+
+    /// Il ruolo da cui prende colore e forma.
+    public var role: EMStatusRole {
+        switch self {
+        case .errore: .urgenza
+        case .avviso: .attesa
+        case .conferma: .quiete
+        case .informazione: .corso
+        }
+    }
+
+    public var symbol: String {
+        switch self {
+        case .errore: "exclamationmark.triangle.fill"
+        case .avviso: "exclamationmark.circle.fill"
+        case .conferma: "checkmark.circle.fill"
+        case .informazione: "info.circle.fill"
+        }
+    }
+
+    /// Se sparisce da solo. Una conferma sì; un errore no, o lo si perde mentre
+    /// si guarda altrove.
+    public var sparisceDaSolo: Bool { self == .conferma }
+}
+
+/// L'azione di riparo che un avviso può portare con sé — la «Ristampa» di sala
+/// è esattamente questa cosa.
+public struct EMNoticeAction: Sendable, Equatable {
+    public let title: String
+    public let disabled: Bool
+
+    public init(title: String, disabled: Bool = false) {
+        self.title = title
+        self.disabled = disabled
+    }
+}
+
+/// Un avviso da mostrare.
+public struct EMNoticeState: Sendable, Equatable, Identifiable {
+    public let id = UUID()
+    public var kind: EMNoticeKind
+    public var text: String
+    public var azione: EMNoticeAction?
+
+    public init(_ kind: EMNoticeKind, _ text: String, azione: EMNoticeAction? = nil) {
+        self.kind = kind
+        self.text = text
+        self.azione = azione
+    }
+
+    public static func == (a: EMNoticeState, b: EMNoticeState) -> Bool {
+        a.kind == b.kind && a.text == b.text && a.azione == b.azione
+    }
+}
+
+/// L'avviso, disegnato. Da usare inline — dentro una `Form`, sotto un campo —
+/// oppure lasciato comporre a ``SwiftUI/View/emNotice(_:azione:)``.
+///
+/// Il contrasto qui è garantito perché fondo e testo sono token con un test
+/// dietro: è la ragione per cui questo componente non usa il Liquid Glass, che
+/// prende il colore di ciò che ha sotto e non può promettere nulla.
+public struct EMNotice: View {
+    private let state: EMNoticeState
+    private let azione: (() -> Void)?
+
+    public init(_ state: EMNoticeState, azione: (() -> Void)? = nil) {
+        self.state = state
+        self.azione = azione
+    }
+
+    public var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: state.kind.symbol)
+                .foregroundStyle(EMPalette.accento(state.kind.role))
+            Text(state.text)
+                .foregroundStyle(EMPalette.suFondo)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if let azioneState = state.azione, let azione {
+                Button(azioneState.title, action: azione)
+                    .buttonStyle(.bordered)
+                    .disabled(azioneState.disabled)
+                    .emTapTarget(.compatto)
+            }
+        }
+        .padding(12)
+        .background(EMPalette.fondo(state.kind.role),
+                    in: RoundedRectangle(cornerRadius: EMTheme.cornerRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: EMTheme.cornerRadius)
+                .stroke(EMPalette.accento(state.kind.role), lineWidth: 1.5)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(state.kind == .errore ? .isStaticText : [])
+    }
+}
+
+private struct EMNoticeOverlay: ViewModifier {
+    @Binding var state: EMNoticeState?
+    let azione: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                if let corrente = state {
+                    EMNotice(corrente, azione: azione)
+                        .padding()
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .task(id: corrente.id) {
+                            guard corrente.kind.sparisceDaSolo else { return }
+                            try? await Task.sleep(for: .seconds(3))
+                            withAnimation { state = nil }
+                        }
+                }
+            }
+            .animation(.snappy, value: state)
+            // Un avviso che compare mentre si guarda altrove va detto, non solo
+            // disegnato: e' la meta' che oggi manca in tutte e sei le varianti.
+            .onChange(of: state) { _, nuovo in
+                guard let nuovo else { return }
+                AccessibilityNotification.Announcement(nuovo.text).post()
+            }
+    }
+}
+
+public extension View {
+    /// Mostra un avviso in fondo alla schermata, se ce n'è uno.
+    func emNotice(_ state: Binding<EMNoticeState?>,
+                  azione: (() -> Void)? = nil) -> some View {
+        modifier(EMNoticeOverlay(state: state, azione: azione))
+    }
+}
+
+#if DEBUG
+// @MainActor per la stessa ragione di EMStatusBadge: una proprietà globale è
+// nonisolated e costruire view da lì fa warning sotto Swift 6.
+@MainActor private var tutti: some View {
+    VStack(spacing: 12) {
+        EMNotice(EMNoticeState(.errore, "Stampa fallita sulla stampante di cucina",
+                               azione: EMNoticeAction(title: "Ristampa"))) {}
+        EMNotice(EMNoticeState(.avviso, "Tre piatti sono esauriti"))
+        EMNotice(EMNoticeState(.conferma, "Comanda inviata"))
+        EMNotice(EMNoticeState(.informazione, "Listino serale attivo dalle 19:00"))
+    }.padding()
+}
+
+#Preview("Chiaro") { tutti }
+#Preview("Scuro") { tutti.preferredColorScheme(.dark) }
+#Preview("Dynamic Type massimo") {
+    tutti.environment(\.dynamicTypeSize, .accessibility5)
+}
+#endif
