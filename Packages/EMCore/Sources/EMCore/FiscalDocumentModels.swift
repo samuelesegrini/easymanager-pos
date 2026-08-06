@@ -70,7 +70,7 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     public let transmissionDetail: String?
     public let createdAt: Date
 
-    public init(id: UUID, kind: FiscalDocumentKind, orderId: UUID?,
+    init(id: UUID, kind: FiscalDocumentKind, orderId: UUID?,
                 parentDocumentId: UUID?, docNumber: String?, docDate: Date,
                 totalCents: Int, transmissionStatus: TransmissionStatus,
                 transmissionDetail: String?, createdAt: Date) {

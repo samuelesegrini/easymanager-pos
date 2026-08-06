@@ -29,6 +29,9 @@ public struct ProductStock: Codable, Sendable, Identifiable, Equatable {
     /// La giacenza attuale: somma di tutti i movimenti.
     public let giacenza: Double
 
+    /// Crea una giacenza di prodotto.
+    ///
+    /// Resta pubblico: lo usa la preview di `MagazzinoView`, in EMInventoryManager.
     public init(productId: UUID, name: String, barcode: String?, unit: String,
                 minStock: Double, giacenza: Double) {
         self.productId = productId
@@ -59,8 +62,8 @@ public struct ExpiringLot: Codable, Sendable, Identifiable, Equatable {
     /// slitta di un giorno.
     @PostgresDay<UTCDay> public private(set) var expiry: Date
 
-    public init(id: UUID, productId: UUID, name: String, quantity: Double,
-                lot: String?, expiry: Date) {
+    init(id: UUID, productId: UUID, name: String, quantity: Double,
+         lot: String?, expiry: Date) {
         self.id = id
         self.productId = productId
         self.name = name
@@ -83,7 +86,7 @@ public struct ShoppingItem: Codable, Sendable, Identifiable, Equatable {
     /// Quanto ce n'è adesso.
     public let giacenza: Double
 
-    public init(productId: UUID, name: String, unit: String, minStock: Double, giacenza: Double) {
+    init(productId: UUID, name: String, unit: String, minStock: Double, giacenza: Double) {
         self.productId = productId
         self.name = name
         self.unit = unit

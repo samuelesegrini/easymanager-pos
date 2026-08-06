@@ -16,7 +16,7 @@ public struct CustomerPoints: Codable, Sendable, Identifiable, Equatable {
     /// Il saldo punti disponibile.
     public let punti: Int
 
-    public init(customerId: UUID, name: String, cardCode: String?, contact: String?, punti: Int) {
+    init(customerId: UUID, name: String, cardCode: String?, contact: String?, punti: Int) {
         self.customerId = customerId
         self.name = name
         self.cardCode = cardCode
@@ -49,8 +49,8 @@ public struct CustomerOpenBalance: Codable, Sendable, Identifiable, Equatable {
     /// Su quanti conti è distribuito il debito.
     public let ordersCount: Int
 
-    public init(customerId: UUID, name: String, cardCode: String?, chargedCents: Int,
-                paidCents: Int, balanceCents: Int, oldestAt: Date?, ordersCount: Int) {
+    init(customerId: UUID, name: String, cardCode: String?, chargedCents: Int,
+         paidCents: Int, balanceCents: Int, oldestAt: Date?, ordersCount: Int) {
         self.customerId = customerId
         self.name = name
         self.cardCode = cardCode
@@ -70,7 +70,7 @@ public struct LoyaltySettings: Codable, Sendable, Equatable {
     /// Quanto vale un punto in sconto, in centesimi.
     public let pointValueCents: Int
 
-    public init(centsPerPoint: Int, pointValueCents: Int) {
+    init(centsPerPoint: Int, pointValueCents: Int) {
         self.centsPerPoint = centsPerPoint
         self.pointValueCents = pointValueCents
     }

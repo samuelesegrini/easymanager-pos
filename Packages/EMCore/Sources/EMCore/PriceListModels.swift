@@ -24,7 +24,7 @@ public struct PriceList: Codable, Sendable, Identifiable, Equatable, Hashable {
     public let isDefault: Bool
 
     /// Crea un listino.
-    public init(id: UUID, name: String, channel: OrderChannel? = nil,
+    init(id: UUID, name: String, channel: OrderChannel? = nil,
                 activeFrom: String? = nil, activeTo: String? = nil,
                 weekdays: [Int]? = nil, isDefault: Bool = false) {
         self.id = id
@@ -46,7 +46,7 @@ public struct PriceListItem: Codable, Sendable, Equatable, Hashable {
     public let priceCents: Int
 
     /// Crea l'override di prezzo di un piatto su un listino.
-    public init(priceListId: UUID, menuItemId: UUID, priceCents: Int) {
+    init(priceListId: UUID, menuItemId: UUID, priceCents: Int) {
         self.priceListId = priceListId
         self.menuItemId = menuItemId
         self.priceCents = priceCents
