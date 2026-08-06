@@ -130,10 +130,16 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
     public var isSoldOut: Bool {
         guard soldOut else { return false }
         guard let soldOutAt else { return true }
+        return Self.calendarioLocale.isDateInToday(soldOutAt)
+    }
+
+    /// Costruire un `Calendar` e un `TimeZone` costa, e ``isSoldOut`` è
+    /// chiamata per ogni piatto a ogni ridisegno del menù.
+    private static let calendarioLocale: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Rome") ?? .current
-        return calendar.isDateInToday(soldOutAt)
-    }
+        return calendar
+    }()
 
     /// Una variante di un piatto (per esempio «senza cipolla», «porzione doppia»).
     public struct Variant: Codable, Sendable, Equatable, Hashable {

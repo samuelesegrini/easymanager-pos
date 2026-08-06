@@ -223,11 +223,15 @@ public struct MenuRepository: Sendable {
     }
 
     /// I prezzi di un listino in forma pronta per ``applyPriceList(_:to:)``.
+    ///
+    /// Nessun vincolo impedisce due righe per lo stesso piatto: se capita vince
+    /// l'ultima, invece di terminare il processo come faceva
+    /// `Dictionary(uniqueKeysWithValues:)`.
     /// - Parameter listId: Il listino da leggere.
     /// - Returns: I prezzi in centesimi, per identificativo di piatto.
     public func priceOverrides(listId: UUID) async throws -> [UUID: Int] {
-        Dictionary(uniqueKeysWithValues:
-            try await priceListItems(listId: listId).map { ($0.menuItemId, $0.priceCents) })
+        Dictionary(try await priceListItems(listId: listId).map { ($0.menuItemId, $0.priceCents) },
+                   uniquingKeysWith: { _, ultimo in ultimo })
     }
 
     /// Crea o aggiorna un listino. `id` lo genera il chiamante, come per le

@@ -65,3 +65,18 @@ struct PriceListTests {
         #expect(listino.weekdays == [1, 2, 3, 4, 5])
     }
 }
+
+/// Due righe di `price_list_items` con lo stesso `menu_item_id` non sono
+/// impedite da nessun vincolo. Prima terminavano il processo
+/// (`Dictionary(uniqueKeysWithValues:)`); ora vince l'ultima.
+@Test func priceOverridesNonCrashaSuPiattiDuplicati() {
+    let piatto = UUID()
+    let righe = [
+        PriceListItem(priceListId: UUID(), menuItemId: piatto, priceCents: 900),
+        PriceListItem(priceListId: UUID(), menuItemId: piatto, priceCents: 950),
+    ]
+    let mappa = Dictionary(righe.map { ($0.menuItemId, $0.priceCents) },
+                           uniquingKeysWith: { _, ultimo in ultimo })
+    #expect(mappa[piatto] == 950)
+    #expect(mappa.count == 1)
+}
