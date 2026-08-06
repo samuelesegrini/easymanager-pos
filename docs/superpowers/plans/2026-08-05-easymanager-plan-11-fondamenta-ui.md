@@ -528,7 +528,12 @@ struct StatusTests {
             for b in (a + 1)..<tutte.count {
                 let x = aree[tutte[a]]!, y = aree[tutte[b]]!
                 let iou = Double(x.intersection(y).count) / Double(x.union(y).count)
-                #expect(iou < 0.88, "\(tutte[a])/\(tutte[b]) si sovrappongono per \(iou)")
+                // 0.85 e non 0.88: un ettagono regolare sta a 0.869 dal cerchio,
+                // cioè quasi quanto l'ottagono che questo test è nato per
+                // bocciare. Con la soglia più alta, «un lato in più» avrebbe
+                // rimesso dentro un cerchio travestito senza che niente
+                // protestasse. La coppia peggiore fra le sette forme è 0.823.
+                #expect(iou < 0.85, "\(tutte[a])/\(tutte[b]) si sovrappongono per \(iou)")
             }
         }
     }
@@ -570,8 +575,8 @@ In coda a `EMPalette.swift`, dentro `enum EMPalette`, aggiungi il metodo; il tip
 /// leggibile a chi non distingue i colori e su uno schermo sbiadito dal sole.
 ///
 /// Le sette silhouette sono scelte misurando quanto si sovrappongono davvero
-/// (IoU sull'area), non a occhio: la coppia più simile sta a 0.826, e il test
-/// `noTwoShapesDrawTheSameThing` boccia qualunque coppia sopra 0.88.
+/// (IoU sull'area), non a occhio: la coppia più simile sta a 0.823, e il test
+/// `noTwoShapesDrawTheSameThing` boccia qualunque coppia sopra 0.85.
 ///
 /// Due trappole già scattate, da non ripetere: `Capsule()` dentro un frame
 /// **quadrato** ha raggio pari a metà del lato minore, cioè è *esattamente* un
@@ -620,22 +625,35 @@ struct EMHorizontalBar: Shape {
     /// La forma del ruolo. Una per ruolo, mai condivisa: è ciò che rende il
     /// colore ridondante invece che necessario.
     ///
-    /// L'assegnazione non è casuale: le forme più lontane vanno alle coppie che
-    /// compaiono **sulla stessa schermata**. In mappa convivono libero,
-    /// prenotato, occupato e da servire — cerchio, rombo, quadrato e triangolo
-    /// giù, che è la coppia più distante dal cerchio (0.413). L'escalation
-    /// attesa → urgenza è barra → triangolo su (0.547). La coppia più simile
-    /// che resta, cerchio/esagono (0.826), tocca `quiete` e `neutro`: confondere
-    /// «libero» con «chiuso» è l'errore che costa meno.
+    /// L'assegnazione è calcolata, non scelta: fra tutte le 5040 possibili si
+    /// prende quella che tiene più lontane le coppie che un operatore deve
+    /// distinguere **guardando la stessa schermata** — la mappa (libero,
+    /// prenotato, occupato, da servire), il KDS (inviata, in preparazione,
+    /// pronta, servita) e il semaforo dell'attesa.
+    ///
+    /// Su quelle quattordici coppie la sovrapposizione peggiore è **0.674**.
+    /// Una versione precedente, assegnata a occhio, ne aveva una a 0.819 — ed
+    /// era `quiete`/`corso`, cioè libero contro occupato in mappa: la
+    /// distinzione più importante dell'app aveva quasi la coppia peggiore.
+    ///
+    /// Un solo vincolo imposto a mano: il triangolo con la punta in su resta
+    /// su `urgenza`. È il cartello di pericolo, la convenzione più radicata che
+    /// esista, e spostarla altrove costa più di quanto qualunque numero renda.
+    ///
+    /// Che `richiamo` prenda una barra e `neutro` un cerchio stona a leggerlo,
+    /// ma è coerente con la divisione che regge tutto il tipo: **il simbolo
+    /// porta il significato, la forma porta la distinzione**. A dire «vieni a
+    /// prendere» è `bell.badge.fill`; alla forma si chiede solo di non
+    /// somigliare alle altre.
     public static func forma(_ role: EMStatusRole) -> EMStatusShape {
         switch role {
-        case .quiete: .cerchio
-        case .attesa: .barra
+        case .quiete: .quadrato
+        case .attesa: .rombo
         case .urgenza: .triangoloSu
-        case .corso: .quadrato
-        case .programmato: .rombo
-        case .richiamo: .triangoloGiu
-        case .neutro: .esagono
+        case .corso: .triangoloGiu
+        case .programmato: .esagono
+        case .richiamo: .barra
+        case .neutro: .cerchio
         }
     }
 ```

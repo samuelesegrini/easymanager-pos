@@ -1,237 +1,303 @@
-# Piano 9 — Task 4 — EMCore: allergeni tipizzati, scrittura del menù, coperto
+# Task 4 report: migrazione 00025 — le impostazioni di feedback della postazione
 
-Stato: **DONE**
+## Status: DONE
 
-Nota: questo file sostituisce un report omonimo di un piano precedente
-("Task 4 — OrderTaking draft report", Plan 2, non correlato a questo lavoro).
+Nota: questo file sostituisce un report omonimo di un piano precedente ("Piano 9
+— Task 4 — EMCore: allergeni tipizzati..."), non correlato a questo lavoro.
+
+## Cosa ho implementato
+
+Seguiti gli step del brief in ordine.
+
+1. **`supabase/migrations/00025_feedback_postazione.sql`** (nuovo) — l'SQL dello
+   Step 1 del brief, **verbatim, zero modifiche**: tre colonne su `stations`
+   (`sound_enabled`, `haptics_enabled`, `sound_volume` con vincolo 0-100) e la
+   funzione `security definer` `set_my_station_feedback(...)`, che aggiorna solo
+   la riga con `auth_user_id = auth.uid()`.
+2. **`scripts/db_assert.sh`** — verificato con `grep -n "assert_sql_fails"`: **già
+   presente** (righe 34-37, con anche `assert_sql_fails_with` per il caso in cui
+   serve l'SQLSTATE). Non ho aggiunto nulla, come da nota di risoluzione
+   ambiguità #2 del mio incarico.
+3. **`scripts/check_feedback_db.sh`** (nuovo) — l'harness, con **quattro
+   correzioni necessarie** rispetto al testo letterale dello Step 4 del brief
+   (dettagliate sotto: la SQL così com'era scritta non gira, o non prova quello
+   che dice di provare). L'intento e le etichette di ogni asserzione sono
+   invariati; ho corretto solo ciò che era tecnicamente sbagliato.
+4. **`scripts/verify.sh`** — aggiunte le due righe subito dopo
+   `check_combo_db.sh`, prima di `Edge Functions`, come richiesto.
+
+## Le quattro correzioni all'harness (con evidenza)
+
+Il testo del brief per lo Step 4 è impreciso, in quattro punti concreti e
+verificabili — non ipotetici. Per ciascuno: la prova che il testo originale non
+funziona, e cosa ho cambiato.
+
+### 1. Boolean concatenato con `||` stampa `true`/`false`, non `t`/`f`
+
+Il brief si aspetta `"t|t|80"` e `"f|60|t|80"`. `psql` stampa `t`/`f` solo
+quando la colonna resta di tipo `boolean` fino al client; `||` forza un cast
+implicito a `text`, e quel cast produce `'true'`/`'false'`.
+
+```
+$ docker exec -i supabase_db_easymanager psql -tAc "select true || '|' || false;"
+true|false
+$ docker exec -i supabase_db_easymanager psql -tAc "select true, false;"
+t|f
+```
+
+Corretto: gli attesi diventano `"true|true|80"` e `"false|60|true|80"`.
+
+### 2. `auth_user_id` referenzia `auth.users`: gli UUID finti falliscono la FK
+
+Il brief inserisce postazioni con `auth_user_id = '99999999-...'` e
+`'88888888-...'`, UUID inventati per far combaciare il claim `sub`. Ma la
+colonna ha `references auth.users (id)`, e nessuna riga con quegli id esiste
+(il seed usa `gen_random_uuid()`):
+
+```
+$ docker exec -i supabase_db_easymanager psql -tAc "
+begin;
+insert into stations (id, name, role, auth_user_id)
+  values ('11111111-1111-1111-1111-111111111111', 'FK test', 'cucina',
+          '99999999-9999-9999-9999-999999999999');
+rollback;"
+ERROR:  insert or update on table "stations" violates foreign key constraint
+"stations_auth_user_id_fkey"
+DETAIL:  Key (auth_user_id)=(99999999-9999-9999-9999-999999999999) is not
+present in table "users".
+```
+
+Corretto: dentro la stessa transazione (che va comunque in `rollback`, quindi
+nessun residuo), inserisco prima due righe minime in `auth.users` con quegli
+stessi id (`id` è l'unica colonna NOT NULL senza default; verificato via
+`information_schema.columns`; nessun trigger applicativo su `auth.users` in
+questo progetto, verificato via `pg_trigger`).
+
+### 3. `perform` è plpgsql, non SQL semplice
+
+Il brief chiama `perform set_my_station_feedback(...)` come statement diretto
+dentro il blocco `begin;...;rollback;`. `perform` esiste solo dentro un corpo
+plpgsql:
+
+```
+ERROR:  syntax error at or near "perform"
+LINE 15:   perform set_my_station_feedback(false, true, 60::smallint)...
+```
+
+Corretto: chiuso in `do $$ begin perform ...; end $$;`, lo stesso pattern già
+usato da `check_combo_db.sh` per invocare funzioni per il loro effetto
+collaterale.
+
+Con le correzioni 2 e 3 insieme, il valore reale prodotto dal blocco è:
+
+```
+$ docker exec -i supabase_db_easymanager psql -tAc "<query corretta>"
+false|60|true|80
+```
+— che è anche l'atteso giusto (combinato con la correzione 1).
+
+### 4. La UPDATE sotto RLS filtra in silenzio, non solleva errore
+
+L'ultima asserzione del brief usa `assert_sql_fails` su una `update stations
+set sound_volume = 0;` fatta da una postazione non-admin. Ma su una `UPDATE`
+(a differenza della `INSERT`) la clausola `USING` della policy fa da filtro
+implicito: se nessuna riga soddisfa `station_role() = 'admin'`, la `UPDATE`
+**va comunque a buon fine**, semplicemente non tocca nessuna riga. Nessun
+errore da intercettare:
+
+```
+$ docker exec -i supabase_db_easymanager psql -tAc "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cucina\"}}';
+set local role authenticated;
+update stations set sound_volume = 0;
+select 'after-update';
+rollback;"
+after-update
+---EXIT CODE: 0
+```
+
+Con `assert_sql_fails` così com'è, questa riga dell'harness avrebbe sempre
+riportato **FAIL** (lo statement riesce sempre, quindi "doveva fallire" è
+falso) — indipendentemente dal fatto che l'RLS funzioni o no. Non è
+un'asserzione troppo permissiva: è un'asserzione rotta, che non gira mai fino
+in fondo.
+
+Corretto: cambiata da `assert_sql_fails` a `assert`, mirata su una riga
+identificata per id, verificando che il valore **resti quello di partenza**
+(`80`) dopo il tentativo di scrittura diretta da non-admin — che è
+esattamente ciò che l'etichetta dell'asserzione dichiara di provare.
+
+## Comandi eseguiti e output
+
+```
+$ supabase db reset
+...
+Applying migration 00024_menu_composto.sql...
+Applying migration 00025_feedback_postazione.sql...
+Seeding data from supabase/seed.sql...
+Restarting containers...
+Finished supabase db reset on branch main.
+```
+
+```
+$ chmod +x scripts/check_feedback_db.sh
+$ ./scripts/check_feedback_db.sh
+-- default delle tre colonne
+-- il volume sta nella scala
+-- la funzione tocca solo la riga di chi chiama
+-- una postazione non admin non scrive comunque la tabella a mano
+CHECK FEEDBACK DB OK
+```
+
+Confermato anche esplicitamente sotto `/bin/bash` (3.2.57, quello di sistema —
+vedi vincolo sull'ambiente):
+```
+$ /bin/bash scripts/check_feedback_db.sh
+CHECK FEEDBACK DB OK
+```
+
+**Regressione**: rieseguito l'intero blocco DB di `verify.sh` (tutti i
+`check_*_db.sh`, in ordine, prima di Edge Functions/Swift — quella parte non
+tocca il DB e non è nel perimetro di questo task) contro il DB resettato dopo
+il mio commit. Tutti verdi, incluso il mio:
+```
+DB OK
+ORDER DB OK / OPEN ORDER CONCURRENCY OK / ORDER LINE LOCK OK / ORDER HARNESS CLEANUP OK
+KITCHEN DB OK
+PAYMENTS DB OK
+INVENTORY DB OK
+RESERVATIONS DB OK
+LOYALTY DB OK
+INTEGRATIONS DB OK
+MENU EDITOR DB OK
+LISTINI DB OK
+BANCO DB OK
+SOSPESI DB OK
+FISCAL DB OK
+COMBO DB OK
+CHECK FEEDBACK DB OK
+```
+Nessuna regressione: le tre nuove colonne (tutte `not null default ...`) non
+rompono nessun insert esistente su `stations` negli altri harness.
+
+## Prova che le asserzioni mordono davvero
+
+Per ciascuna delle quattro asserzioni ho rotto **il codice sotto test** (non
+l'harness) direttamente sul DB live, rilanciato l'harness e osservato il FAIL
+esatto, poi ripristinato. Alla fine, `supabase db reset` completo per
+garantire che lo stato finale del DB coincida esattamente con le migrazioni
+committate (nessun residuo delle prove).
+
+**1. Default (`sound_volume` 80 → 100 sulla colonna live):**
+```
+$ docker exec ... psql -c "alter table stations alter column sound_volume set default 100;"
+$ ./scripts/check_feedback_db.sh
+-- default delle tre colonne
+FAIL: una postazione nuova nasce con suono e aptica accesi, volume 80 --
+atteso 'true|true|80', ottenuto 'true|true|100'
+```
+Ripristinato: `alter table stations alter column sound_volume set default 80;`
+
+**2. Vincolo di scala (`drop constraint stations_sound_volume_check`):**
+```
+$ docker exec ... psql -c "alter table stations drop constraint stations_sound_volume_check;"
+$ ./scripts/check_feedback_db.sh
+-- il volume sta nella scala
+FAIL: un volume sopra 100 e' rifiutato dal vincolo -- doveva fallire
+```
+Nota operativa: le due righe di questo blocco sono `insert` nudi (non in
+`begin;...;rollback;`, coerente con lo stile del brief — un insert che
+normalmente fallisce per il vincolo non lascia residui). Con il vincolo
+rimosso l'insert **è realmente riuscito e si è committato** (comportamento
+corretto per la prova, ma sporca la tabella): ho ripulito le righe `P11
+fuori`/`P11 neg` prima di ripristinare il vincolo, altrimenti il `add
+constraint` fallisce contro righe esistenti fuori scala. Ripristinato:
+`delete ... ; alter table stations add constraint ... check (sound_volume
+between 0 and 100);`.
+
+**3. Isolamento della funzione (tolta la `where auth_user_id = auth.uid()`):**
+```
+$ docker exec ... psql <<< "create or replace function set_my_station_feedback(...) ...
+  update stations set sound_enabled = ..., haptics_enabled = ..., sound_volume = ...;
+  -- niente WHERE
+..."
+$ ./scripts/check_feedback_db.sh
+-- la funzione tocca solo la riga di chi chiama
+FAIL: set_my_station_feedback cambia la mia postazione e non quella accanto --
+atteso 'false|60|true|80', ottenuto 'false|60|false|60'
+```
+La postazione "altrui" cambia anche lei: la prova coglie esattamente la
+regressione che la funzione esiste per evitare. Ripristinata la funzione
+esatta della migrazione.
+
+**4. RLS (`admin_write_stations` allargata a `using (true)`):**
+```
+$ docker exec ... psql -c "alter policy admin_write_stations on stations using (true) with check (true);"
+$ ./scripts/check_feedback_db.sh
+-- una postazione non admin non scrive comunque la tabella a mano
+FAIL: la scrittura diretta su stations resta admin: l'update non tocca nulla
+-- atteso '80', ottenuto '0'
+```
+Ripristinata: `alter policy admin_write_stations on stations using
+(station_role() = 'admin') with check (station_role() = 'admin');`
+
+Controllo positivo complementare (prova che l'asserzione 4 è davvero sensibile
+al ruolo, non solo al fatto che ci sia un `where id = ...`): con
+`station_role` impostato a `admin` invece di `cucina`, lo stesso update diretto
+**riesce** e porta `sound_volume` a `0` — la stessa transazione, cambiando
+solo il ruolo, dà l'esito opposto.
+
+Dopo le quattro correzioni: `supabase db reset` completo, poi
+`./scripts/check_feedback_db.sh` → `CHECK FEEDBACK DB OK`, e verificato che
+`stations` contenga solo le 4 righe di seed (nessun residuo delle prove).
+
+## File modificati
+
+- `supabase/migrations/00025_feedback_postazione.sql` (nuovo)
+- `scripts/check_feedback_db.sh` (nuovo, eseguibile)
+- `scripts/verify.sh` (2 righe aggiunte dopo `check_combo_db.sh`)
+- `scripts/db_assert.sh` — nessuna modifica (già conteneva `assert_sql_fails`);
+  incluso comunque nel `git add` come da comando dello Step 7 del brief (nessun
+  diff, quindi nessun effetto).
 
 ## Commit
 
 ```
-3d5e748 fix(core): loadsSeededMenu non assume piu' stato di seed assoluto
-7e93fe0 test(core): copre saveCategory e setCoverCharge contro il DB vero
-dc6f8b8 fix(app,order-taking): adegua i consumatori di MenuItem.allergens al nuovo tipo
-1461d0c feat(core): allergeni tipizzati, esaurito di giornata e scrittura del menu
+00f16b6 feat(db): ogni postazione regola il proprio suono, senza passare da admin
+3 files changed, 117 insertions(+)
+ create mode 100755 scripts/check_feedback_db.sh
+ create mode 100644 supabase/migrations/00025_feedback_postazione.sql
 ```
-Base: `d16a323` (Task 3, migrazione `00014_menu_editor.sql`). Branch `piano-9-autonomia-locale`, nessun nuovo branch creato.
+(`scripts/db_assert.sh` non compare nel diff perché non aveva modifiche.)
 
-## Cosa è stato fatto
+## Self-review
 
-- `Packages/EMCore/Sources/EMCore/Allergen.swift` (nuovo): enum chiuso sui 14 codici di legge, `label` localizzata, `symbol` SF.
-- `Packages/EMCore/Package.swift`: aggiunto `defaultLocalization: "it"` (mancava: senza, `String(localized:bundle:.module)` non si sarebbe localizzato — lo stesso inciampo già visto altrove, vedi memoria `docc-cross-module-links.md` sul tema catalogo/bundle).
-- `Packages/EMCore/Sources/EMCore/Localizable.xcstrings` (nuovo): catalogo con le 14 etichette, `sourceLanguage: "it"`, sullo stesso modello di `EMOrderTaking`.
-- `Packages/EMCore/Sources/EMCore/Models.swift` (`MenuItem`): `allergens: [Allergen]` (era `[String]`), nuovo `soldOutAt: Date?` (default `nil` nell'init per non rompere tutti i chiamanti esistenti), nuova proprietà `isSoldOut: Bool` — vedi sotto, corretta rispetto al testo del brief. `previewList` aggiornato ai nuovi tipi.
-- `Packages/EMCore/Sources/EMCore/OrderModels.swift` (`Room`): `coverChargeCents: Int` con default `0` (stesso default della colonna DB), `CodingKeys` su `cover_charge_cents`.
-- `Packages/EMCore/Sources/EMCore/MenuRepository.swift`: `MenuItemDraft` (nuovo tipo) + `save`, `delete`, `saveCategory`, `setCoverCharge`, come da interfacce del brief.
-- Test nuovi: `Fixtures.swift`, `AllergenTests.swift` (7 test, 2 in più del brief), `MenuWriteTests.swift` (3 test, 2 in più del brief).
-- `ModelDecodingTests.swift`: aggiornato il letterale `allergens` al nuovo tipo (test preesistente, non nel brief, ma da tenere verde).
+- **Migrazione**: SQL dello Step 1 usato byte-per-byte, nessuna deviazione.
+  Applicata due volte con `supabase db reset` senza errori; colonne e funzione
+  verificate con `\d stations` e `\df set_my_station_feedback` dopo l'apply.
+- **Harness**: intento e coperture identiche al brief (default, vincolo di
+  scala, isolamento per riga, RLS ancora admin-only sulla scrittura diretta);
+  solo la meccanica SQL/bash è stata corretta dove non funzionava. Le quattro
+  correzioni sono spiegate anche come commenti nel file, non solo qui, per chi
+  lo manterrà in futuro.
+- **YAGNI**: nessuna colonna, funzione o grant oltre a quanto richiesto.
+  Nessun tocco a Swift/UI (Task 20), nessuna riga aggiunta a
+  `supabase_realtime` (non richiesta dall'interfaccia).
+- **Ambiguità del mio incarico**: risolte come indicato — `auth.uid()` legge
+  `sub`, `assert_sql_fails` non duplicato, default 80 lasciato invariato,
+  nessun codice Swift toccato.
+- **Verificato che ogni asserzione morda davvero**: quattro cicli
+  rompi/osserva-FAIL/ripristina, documentati sopra con l'output reale di
+  ciascuno. Il quarto include anche un controllo positivo complementare (ruolo
+  admin → l'update riesce) per escludere che il match fosse un caso.
+- **Pulizia**: dopo tutte le prove, reset completo da migrazioni committate;
+  `stations` verificata a 4 righe (solo seed); regression sull'intero blocco
+  DB di `verify.sh` verde.
 
-## La divergenza che ho trovato e corretto (isSoldOut)
+## Preoccupazioni
 
-Il codice suggerito dal brief per `isSoldOut` era:
-```swift
-guard soldOut, let soldOutAt else { return false }
-```
-Confrontato con `is_sold_out()` di Postgres (migrazione `00014`):
-```sql
-select p_item.sold_out
-   and (p_item.sold_out_at is null
-        or (p_item.sold_out_at at time zone 'Europe/Rome')::date
-           = (now() at time zone 'Europe/Rome')::date);
-```
-la regola SQL tratta `sold_out_at IS NULL` con `sold_out` vero come **esaurito** (`true`); il codice del brief lo tratta come **disponibile** (`false`). I due test dati dal brief non discriminano questo caso (usano solo `soldOutAt` non-nil), quindi non l'avrebbero preso. Ho scritto due test aggiuntivi in TDD (`notSoldOutIsAvailable`, `soldOutWithoutStampStillHolds`) che lo coprono, e implementato:
-```swift
-guard soldOut else { return false }
-guard let soldOutAt else { return true }
-```
-che replica esattamente la regola SQL. In pratica il trigger `stamp_sold_out_at` lato server garantisce che `sold_out=true` implichi sempre `sold_out_at` valorizzato, quindi il caso non dovrebbe capitare da dati reali — ma è esattamente il caso per cui il vincolo del task ("se le due regole divergono, un piatto esaurito risulta vendibile su un lato") mi chiedeva di controllare, ed era effettivamente sbagliato nel testo del brief.
-
-## Consumatori fuori da EMCore (non nel brief, ma rotti dal cambio di tipo)
-
-Cambiare `MenuItem.allergens` da `[String]` a `[Allergen]` rompe la build di tutto ciò che lo consuma fuori da EMCore. Ho verificato (e sistemato) invece di lasciare il repo non compilabile in attesa dei Task 5/7:
-
-- `App/Sections/MenuSearchView.swift:40` e `Packages/EMOrderTaking/Sources/EMOrderTaking/OrderTakingView.swift:189`: `item.allergens.joined(...)` su `[Allergen]` non compila (non è `StringProtocol`) → `item.allergens.map(\.label).joined(...)`.
-- `App/Services/MenuSearch.swift:57`: `item.allergens.map { $0.lowercased() }` non compila (niente `lowercased()` su un enum) → `item.allergens.map(\.rawValue)` (`rawValue` è già minuscolo, stesso comportamento di prima — il confronto è con `c.excludeAllergens.map { $0.lowercased() }`, testo libero dell'interpretazione LLM).
-- I costruttori di `MenuItem(...)` in `AppTests/SalaFlowModelTests.swift` e `Packages/EMOrderTaking/Tests/EMOrderTakingTests/OrderDraftTests.swift` **non** hanno richiesto modifiche: passano tutti `allergens: []`, e il default `soldOutAt: nil` dell'init copre l'assenza del nuovo parametro.
-- Tutti i costruttori di `Room(...)` esistenti (preview in `OrderModels.swift`, test di `EMFloorPlanManager`) non hanno richiesto modifiche grazie al default `coverChargeCents: 0`.
-
-Verificato con:
-```
-$ cd Packages/EMOrderTaking && swift build
-Build complete!
-
-$ cd Packages/EMOrderTaking && swift test
-Test run with 51 tests in 1 suite passed after 0.030 seconds.
-
-$ xcodebuild -project EasyManager.xcodeproj -scheme EasyManager \
-    -destination 'platform=iOS Simulator,id=C9FF232C-C8D0-4CEA-ABBA-662A0B48F330' build
-** BUILD SUCCEEDED **
-
-$ xcodebuild ... test
-(compila e gira; vedi sotto per i 13 fallimenti, preesistenti e non miei)
-```
-
-### I 13 fallimenti in AppTests non sono miei
-
-Lanciando `xcodebuild test` sullo scheme `EasyManager` (non richiesto dalla verifica del task — l'ho fatto per due diligence, dato che ho toccato file in `App/`) risultano 13 test falliti in `MarkSoldOutIntentTests`, `RevenueSummaryTests`, `TableAvailabilitySummaryTests`, `MenuSearchTests.summaryHandlesNoneOneMany` — tutti per stringhe attese in italiano ma prodotte in inglese dal processo di test lanciato da CLI (il simulatore ha `AppleLocale=it_IT` ma non `AppleLanguages`, e il progetto non ha un `.xctestplan` che fissi lingua/regione del test runner). Ho verificato che sono **preesistenti**: worktree isolato sul commit `d16a323` (prima del mio lavoro) con `git worktree add`, rigenerato il progetto con `xcodegen generate` (il `.xcodeproj` è in `.gitignore`), rilanciate le stesse 4 suite → stessi 13 fallimenti, stessi identificatori di test, stesso motivo (`Failing tests:` identico). Nessuna relazione con `MenuItem`/`Allergen`/`Room`. Non li ho toccati: causa (lingua del runner CLI) fuori dallo scope di questo task e non introdotta da me. Worktree di verifica rimosso a fine controllo (`git worktree remove --force`).
-
-## Un problema reale trovato e corretto: flakiness dei test paralleli
-
-Il test `roundTrip` prescritto **testualmente dal brief** crea e cancella un vero `menu_items` durante la corsa. `RepositoryIntegrationTests.loadsSeededMenu` (preesistente, non nel brief) gira in parallelo sullo stesso DB e faceva:
-```swift
-#expect(cats.map(\.name) == ["Antipasti", "Pizze", "Bar"])
-#expect(items.count == 6)
-```
-Con `swift test` che esegue i test concorrentemente, questa uguaglianza assoluta a volte intercetta lo stato "a metà vita" del piatto di prova (creato e non ancora cancellato) e fallisce. Misurato **prima** della correzione:
-```
-RUN 1: Test loadsSeededMenu() — Expectation failed: cats.map(\.name) == [...]  (FAIL)
-RUN 2: Test loadsSeededMenu() — Expectation failed: items.count == 6           (FAIL)
-RUN 3: passed
-```
-~2 run su 3 fallivano. Verificato via query diretta al container Postgres che non c'era una vera perdita di dati (`select count(*) from menu_categories` → 3, `menu_items` → 6 a riposo): è una finestra di corsa, non un bug del mio `delete`/cleanup. Ho reso l'assert robusto alla concorrenza (presenza del seed, non uguaglianza/conteggio esatto) invece di rimuovere copertura:
-```swift
-#expect(Set(["Antipasti", "Pizze", "Bar"]).isSubset(of: Set(cats.map(\.name))))
-#expect(items.count >= 6)
-```
-Dopo la correzione:
-```
-$ for i in 1 2 3 4 5; do EM_IT=1 swift test; done   → 5/5 "Test run ... passed"
-$ for i in 1 2 3; do EM_IT=1 swift test; done       → 3/3 "Test run ... passed"
-$ swift test                                         → "Test run ... passed"
-```
-8/8 run consecutivi verdi. Questo è esattamente il principio "mai asserire su stato di seed condiviso in valore assoluto" datomi come vincolo per i *miei* test — l'ho applicato anche a un test preesistente perché la collisione era inevitabile (il test in conflitto con esso è quello scritto testualmente dal brief, non uno mio: non potevo evitarla omettendo un mio test).
-
-## Copertura oltre il brief
-
-Il brief dava un test solo per `save`/`delete` di `MenuItemDraft`. `saveCategory` e `setCoverCharge` erano nell'interfaccia richiesta (`MenuRepository.saveCategory(_:) async throws -> MenuCategory`, `MenuRepository.setCoverCharge(roomId:cents:) async throws`) ma senza test dato — codice altrimenti mai eseguito contro upsert/RLS/nomi colonna reali. Ho aggiunto due test d'integrazione in `MenuWriteTests.swift` che si autopuliscono (cancellano la categoria di prova; leggono e ripristinano il coperto originale della sala, che è seed condiviso non fixture di test). Nota di rigore: non erano in RED prima della mia implementazione (l'avevo già scritta nello stesso commit, essendo parte dello stesso file di `MenuRepository.swift` richiesto dal brief) — la deviazione dal ciclo rosso/verde stretto è consapevole; il valore cercato era verificare il comportamento contro il DB vero, non la sequenza dei colori.
-
-## Verifica finale (output reale)
-
-```
-$ cd Packages/EMCore && swift test
-[...]
-Test Suite 'All tests' passed at 2026-08-01 ...
-Test run with 47 tests in 11 suites passed after 0.005 seconds.
-
-$ EM_IT=1 swift test
-[...]
-Test run with 47 tests in 11 suites passed after 0.597 seconds.
-```
-
-Il flake noto di cold-start su `RealtimeIntegrationTests.receivesMenuItemUpdate` si è manifestato una volta durante il lavoro (primo `EM_IT=1 swift test` dopo un periodo di inattività del canale Realtime):
-```
-Test receivesMenuItemUpdate() recorded an issue: Nessun update ricevuto entro 20s
-```
-rilanciato subito dopo (`EM_IT=1 swift test --filter RealtimeIntegrationTests`) → verde in 0.6s. Non è una mia regressione, comportamento già documentato nelle istruzioni del task.
-
-## Self-review / dubbi
-
-1. **`isSoldOut` corretto rispetto al testo del brief** (vedi sopra). Sono ragionevolmente sicuro della correzione perché replica testualmente la funzione SQL e ho aggiunto test mirati; segnalo comunque che il *testo del brief* andava corretto, non solo trascritto — vale la pena che chi revisiona il Task 5/7 lo sappia, nel caso quel testo venga ricopiato altrove.
-2. **Ho modificato un file fuori dalla lista "Files" del brief** (`RepositoryIntegrationTests.swift`) per una flakiness reale e misurata (~66% di fallimento), non ipotetica o precauzionale.
-3. **Ho anche toccato `App/Sections/MenuSearchView.swift`, `App/Services/MenuSearch.swift`, `Packages/EMOrderTaking/Sources/EMOrderTaking/OrderTakingView.swift`**, fuori dal perimetro dichiarato ("dentro il package EMCore"). Necessario perché altrimenti l'app e `EMOrderTaking` non avrebbero compilato affatto fino ai Task 5/7. Se l'intento del piano era lasciarli intenzionalmente rotti fino a quei task, il commit `dc6f8b8` va rivisto isolatamente (è separato apposta dal commit "core" per poterlo scartare senza toccare il resto).
-4. **`saveCategory`/`setCoverCharge`**: copertura aggiunta di mia iniziativa, TDD solo parziale come detto sopra.
-5. **I 13 fallimenti locale-dipendenti in AppTests** esistevano già sul commit base (verificato con worktree isolato); non li ho toccati perché fuori scope, non causati da questo task, e la causa probabile (assenza di un `.xctestplan` con lingua/regione fissate per `xcodebuild test` da CLI) non è specifica di Task 4.
-6. **Non ho toccato `orders.cover_charge_cents` lato Swift** (solo `rooms.cover_charge_cents`): il brief produce solo `Room.coverChargeCents`, e `Order` non decodifica quella colonna (il decoder sintetizzato la ignora semplicemente, non essendo in `CodingKeys`). Presumo sia compito del Task 7 quando "congela" il coperto sul conto — da confermare con chi pianifica quel task.
-7. **Nota operativa, non tecnica**: durante la verifica ho lanciato `git stash` per un confronto rapido e questo ha temporaneamente rimosso dall'albero di lavoro le modifiche non ancora committate a 3 file; me ne sono accorto subito (il sistema segnala le modifiche "perse" ai file toccati) e ho fatto `git stash pop`, verificando poi il diff per conferma che tutto fosse tornato. Nessuna perdita reale, ma un comando imprudente da non ripetere: per i confronti successivi ho usato `git worktree`, che non tocca l'albero di lavoro corrente.
-
-## Comandi eseguiti (riepilogo)
-
-```
-cd Packages/EMCore && swift test --filter Allergen        # RED poi GREEN
-cd Packages/EMCore && swift test                          # 45 → 47 test, sempre verde
-cd Packages/EMCore && EM_IT=1 swift test --filter MenuWrite
-cd Packages/EMCore && EM_IT=1 swift test                  # 45 → 47 test, verde (dopo fix flakiness)
-cd Packages/EMOrderTaking && swift build && swift test
-xcodebuild -project EasyManager.xcodeproj -scheme EasyManager \
-  -destination 'platform=iOS Simulator,id=C9FF232C-C8D0-4CEA-ABBA-662A0B48F330' build
-xcodebuild ... test
-git worktree add <scratch>/baseline-check d16a323 && xcodegen generate && xcodebuild ... test
-git worktree remove <scratch>/baseline-check --force
-```
-
-## Follow-up — correzione dei 2 rilievi Important della review
-
-Stato: **DONE**
-
-Commit: `73b67da fix(core): fixture IVA in percentuale, ordine categorie riprovato davvero`
-(sopra a `46aac04`, in cima al branch `piano-9-autonomia-locale`; nessun nuovo branch).
-
-### 1. `vatRate: 0.10` nelle fixture
-
-Corretto a `10.0` in `Packages/EMCore/Tests/EMCoreTests/Fixtures.swift:14` (in `MenuItem.sample`),
-`Fixtures.swift:24` (in `MenuItemDraft.sample`) e `MenuWriteTests.swift:16` (nella draft del test
-`roundTrip`), coerente con `menu_items.vat_rate numeric(4,2)` (percentuale, es. `10.00`) e con
-`fiscalDepartment(forVat:)` in `FiscalMapping.swift` che confronta contro `10.00`/`22.00`.
-
-`roundTrip` non si limitava già prima a fidarsi dell'eco della `save()`: ora rilegge esplicitamente
-il piatto appena creato con `repo.items().first { $0.id == creato.id }` e verifica
-`riletto.vatRate == 10.0`, oltre a `creato.vatRate == 10.0` e `modificato.vatRate == 10.0` dopo
-l'update. Prova che il valore scritto sul DB vero (non solo quello restituito dalla stessa chiamata
-di `insert`) è davvero `10.00` e non `0.10`.
-
-### 2. `loadsSeededMenu` — ordinamento perso col passaggio a `Set`
-
-Ripristinata la copertura di `.order("sort")` senza tornare a un'uguaglianza fragile sull'elenco
-intero (che le fixture parallele di `MenuWriteTests` continuano a rendere instabile). Due parti:
-
-- Si filtrano da `cats` solo le categorie di seed per nome (`Antipasti`, `Pizze`, `Bar`, che nessun
-  altro test crea/cancella) e si verifica `seedCats.map(\.name) == ["Antipasti", "Pizze", "Bar"]`.
-- **Questo da solo non bastava**: l'ho provato togliendo `.order("sort")` da
-  `MenuRepository.categories()` e il solo controllo sulle 3 categorie di seed continuava a passare,
-  perché erano già state inserite dal seed in ordine fisico crescente di sort — uno scan sequenziale
-  senza `ORDER BY` le restituiva comunque "in ordine" per coincidenza di storage, non per merito del
-  codice. Aggiunta quindi una prova che disaccoppia ordine fisico da ordine logico: il test crea (con
-  un client admin dedicato, perché la scrittura su `menu_categories` è RLS-ristretta a
-  `station_role() = 'admin'`) due categorie con sort **decrescente rispetto all'ordine di
-  inserimento** (`altaId` sort `1_000_001` inserita per prima, `bassaId` sort `1_000_000` inserita
-  dopo), poi verifica che nell'elenco restituito l'indice di `bassaId` preceda quello di `altaId`.
-  Senza `.order("sort")` uno scan fisico le restituisce nell'ordine di inserimento (alta poi bassa),
-  quindi l'assert cade esattamente quando manca l'`order by`. Le due categorie vengono cancellate a
-  fine test (in un blocco `do/catch` che ripulisce anche se l'assert fallisce, prima di rilanciare
-  l'errore).
-
-Prova diretta, come richiesto — rimosso temporaneamente `.order("sort")` da
-`Packages/EMCore/Sources/EMCore/MenuRepository.swift` (`categories()`) e rilanciato
-`EM_IT=1 swift test --filter RepositoryIntegrationTests`:
-
-```
-􀢄  Test loadsSeededMenu() recorded an issue at RepositoryIntegrationTests.swift:49:13: Expectation failed: indiceBassa < indiceAlta
-􀄵  categories() deve rispettare .order("sort")
-􀄵  indiceBassa < indiceAlta → false
-􀄵    indiceBassa → 4
-􀄵    indiceAlta → 3
-􀢄  Test loadsSeededMenu() failed after 0.259 seconds with 1 issue.
-􀢄  Suite RepositoryIntegrationTests failed after 0.259 seconds with 1 issue.
-```
-
-`.order("sort")` ripristinato subito dopo (nessuna modifica netta a `MenuRepository.swift` nel
-commit finale — `git diff --stat` del commit tocca solo i 3 file di test).
-
-Verificato che il test si pulisce da solo anche nella corsa che fallisce (query REST diretta su
-`menu_categories?name=like.ZZZ*` → `[]`, nessuna riga `ZZZ ordine prova …` residua).
-
-### Verifica finale (output reale)
-
-```
-$ cd Packages/EMCore && swift test
-[...]
-Test run with 47 tests in 11 suites passed after 0.006 seconds.
-
-$ EM_IT=1 swift test
-[...]
-Test run with 47 tests in 11 suites passed after 0.805 seconds.
-```
-
-Nessun flake di `RealtimeIntegrationTests.receivesMenuItemUpdate` in questa corsa.
-
-### Dubbi
-
-- La prova dell'ordinamento usa un client admin dedicato (`signInAdmin`, stesso helper di
-  `MenuWriteTests`) per inserire/cancellare due categorie con sort molto alto (`1_000_000` /
-  `1_000_001`): scelto per non interferire con `repo.categories().first!` usato altrove (es.
-  `MenuWriteTests.roundTrip`), che continua a prendere una categoria di seed a sort basso. Nessun
-  altro test legge `categories()` aspettandosi un elenco esatto, quindi l'iniezione temporanea non
-  dovrebbe rompere nulla in parallelo — ma è comunque scrittura reale sul DB condiviso per la durata
-  di un `await`, segnalo per trasparenza.
-- Non ho toccato `MenuRepository.swift` nel commit finale (l'ho modificato solo temporaneamente per
-  la prova RED, poi ripristinato) né altri file oltre ai 3 elencati sopra.
+Nessuna bloccante. Le quattro correzioni all'harness (sopra) sono la nota più
+rilevante: se questo blocco di SQL viene ricopiato altrove come riferimento,
+chi lo riusa dovrebbe partire dalla versione corretta in
+`scripts/check_feedback_db.sh`, non dal testo originale del brief.

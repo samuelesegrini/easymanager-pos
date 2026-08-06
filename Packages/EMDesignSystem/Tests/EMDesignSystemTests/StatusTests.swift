@@ -49,7 +49,12 @@ struct StatusTests {
             for b in (a + 1)..<tutte.count {
                 let x = aree[tutte[a]]!, y = aree[tutte[b]]!
                 let iou = Double(x.intersection(y).count) / Double(x.union(y).count)
-                #expect(iou < 0.88, "\(tutte[a])/\(tutte[b]) si sovrappongono per \(iou)")
+                // 0.85 e non 0.88: un ettagono regolare sta a 0.869 dal cerchio,
+                // cioè quasi quanto l'ottagono che questo test è nato per
+                // bocciare. Con la soglia più alta, «un lato in più» avrebbe
+                // rimesso dentro un cerchio travestito senza che niente
+                // protestasse. La coppia peggiore fra le sette forme è 0.823.
+                #expect(iou < 0.85, "\(tutte[a])/\(tutte[b]) si sovrappongono per \(iou)")
             }
         }
     }
