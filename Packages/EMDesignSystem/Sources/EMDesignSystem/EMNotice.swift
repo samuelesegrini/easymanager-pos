@@ -114,16 +114,40 @@ private struct EMNoticeOverlay: ViewModifier {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .task(id: corrente.id) {
                             guard corrente.kind.sparisceDaSolo else { return }
-                            try? await Task.sleep(for: .seconds(3))
-                            withAnimation { state = nil }
+                            do {
+                                try await Task.sleep(for: .seconds(3))
+                                withAnimation { state = nil }
+                            } catch {
+                                // La cancellazione è cooperativa: senza questo catch,
+                                // dopo `try?` l'esecuzione proseguirebbe comunque fino
+                                // a `state = nil`. A cancellare è sempre un avviso
+                                // nuovo che ha già preso il posto di questo in
+                                // `state` — azzerarlo qui cancellerebbe quello nuovo,
+                                // non questo: un errore arrivato subito dopo una
+                                // conferma sparirebbe da solo, esattamente ciò che
+                                // `sparisceDaSolo` esiste per impedire.
+                            }
                         }
                 }
             }
             .animation(.snappy, value: state)
             // Un avviso che compare mentre si guarda altrove va detto, non solo
             // disegnato: e' la meta' che oggi manca in tutte e sei le varianti.
-            .onChange(of: state) { _, nuovo in
-                guard let nuovo else { return }
+            //
+            // Si osserva `state?.id`, non `state`: la `==` di `EMNoticeState` ignora
+            // `id` di proposito, per non far ripartire l'animazione qui sopra quando
+            // lo stato viene ricreato con lo stesso contenuto (vedi
+            // `equalityIgnoresIdButNotContent`). Per l'annuncio vale l'opposto — un
+            // errore non sparisce mai da solo, quindi un identico che ricompare
+            // mentre il precedente è ancora a schermo è comune, non raro, ed è
+            // comunque un evento nuovo da dire. Osservando `state` invece dell'id
+            // quella ricomparsa risulterebbe "uguale" alla precedente e l'annuncio
+            // non partirebbe mai — la stessa perdita del difetto corretto sopra,
+            // spostata dal testo a schermo al testo detto a voce. Effetto collaterale
+            // accettato: due conferme di fila con lo stesso testo vengono annunciate
+            // due volte, ridondante ma innocuo; un errore perso non lo è.
+            .onChange(of: state?.id) { _, _ in
+                guard let nuovo = state else { return }
                 AccessibilityNotification.Announcement(nuovo.text).post()
             }
     }
