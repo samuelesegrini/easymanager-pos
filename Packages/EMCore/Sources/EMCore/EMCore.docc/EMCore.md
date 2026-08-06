@@ -79,4 +79,4 @@ Per il quadro d'insieme di tutti i pacchetti, vedi <doc:Architettura>.
 ### Configurazione
 
 - ``SupabaseConfig``
-- ``emJSONDecoder``
+- ``EMJSON``

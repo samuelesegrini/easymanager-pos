@@ -10,7 +10,7 @@ import Testing
      "department":"pizzeria","variants":[],"allergens":["glutine"],
      "sold_out":false,"sort":0}
     """.utf8)
-    let item = try emJSONDecoder.decode(MenuItem.self, from: json)
+    let item = try EMJSON.decoder.decode(MenuItem.self, from: json)
     #expect(item.name == "Margherita")
     #expect(item.priceCents == 800)
     #expect(item.department == "pizzeria")
@@ -23,6 +23,6 @@ import Testing
      "role":"cassa","department":null,
      "auth_user_id":null,"created_at":"2026-07-19T10:00:00Z"}
     """.utf8)
-    let s = try emJSONDecoder.decode(Station.self, from: json)
+    let s = try EMJSON.decoder.decode(Station.self, from: json)
     #expect(s.role == .cassa)
 }

@@ -224,19 +224,3 @@ public extension MenuItem {
     static var previewPlain: MenuItem { previewList[0] }
 }
 #endif
-
-/// Decoder allineato al formato date/JSON di PostgREST.
-public let emJSONDecoder: JSONDecoder = {
-    let d = JSONDecoder()
-    d.dateDecodingStrategy = .custom { decoder in
-        let s = try decoder.singleValueContainer().decode(String.self)
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = iso.date(from: s) { return date }
-        iso.formatOptions = [.withInternetDateTime]
-        if let date = iso.date(from: s) { return date }
-        throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
-                                                debugDescription: "Data non ISO8601: \(s)"))
-    }
-    return d
-}()

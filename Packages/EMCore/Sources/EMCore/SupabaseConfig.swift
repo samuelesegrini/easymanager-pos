@@ -84,15 +84,21 @@ public enum SupabaseConfig {
         guard sandboxed else {
             return SupabaseClient(
                 supabaseURL: url, supabaseKey: key,
-                options: .init(auth: .init(emitLocalSessionAsInitialSession: true))
+                options: .init(
+                    db: .init(encoder: EMJSON.encoder, decoder: EMJSON.decoder),
+                    auth: .init(emitLocalSessionAsInitialSession: true)
+                )
             )
         }
         return SupabaseClient(
             supabaseURL: url, supabaseKey: key,
-            options: .init(auth: .init(
-                storage: InMemoryAuthStorage(),
-                emitLocalSessionAsInitialSession: true
-            ))
+            options: .init(
+                db: .init(encoder: EMJSON.encoder, decoder: EMJSON.decoder),
+                auth: .init(
+                    storage: InMemoryAuthStorage(),
+                    emitLocalSessionAsInitialSession: true
+                )
+            )
         )
     }
 
