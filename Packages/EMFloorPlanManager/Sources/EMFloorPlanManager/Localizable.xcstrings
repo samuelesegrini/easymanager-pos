@@ -218,6 +218,17 @@
           }
         }
       }
+    },
+    "Tavolo %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tavolo %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

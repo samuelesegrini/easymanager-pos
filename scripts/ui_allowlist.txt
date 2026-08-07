@@ -11,7 +11,6 @@ App/Intents/MarkSoldOutIntent.swift
 App/Intents/SearchMenuIntent.swift
 App/Intents/TableAvailabilityIntent.swift
 App/Intents/TodayRevenueIntent.swift
-App/Sections/ComandeAperteView.swift
 App/Sections/ComboEditorView.swift
 App/Sections/ContiView.swift
 App/Sections/CopertoSaleView.swift
@@ -27,7 +26,6 @@ App/Sections/MenuSearchView.swift
 App/Sections/PersonaleView.swift
 App/Sections/ResoView.swift
 App/Sections/SalaFlowModel.swift
-App/Sections/SalaHomeView.swift
 App/Sections/SospesiDiClienteView.swift
 App/Sections/VenditaBancoView.swift
 App/Services/MenuSearch.swift
@@ -83,7 +81,6 @@ Packages/EMEpsonEPOS/Sources/EMEpsonEPOS/EpsonReceiptPrinter.swift
 Packages/EMEpsonEPOS/Sources/EMEpsonEPOS/FiscalXML.swift
 Packages/EMFloorPlanManager/Package.swift
 Packages/EMFloorPlanManager/Sources/EMFloorPlanManager/FloorPlanModel.swift
-Packages/EMFloorPlanManager/Sources/EMFloorPlanManager/FloorPlanView.swift
 Packages/EMGoogleReserve/Package.swift
 Packages/EMGoogleReserve/Sources/EMGoogleReserve/GoogleReserveProvider.swift
 Packages/EMHardwareKit/Package.swift
