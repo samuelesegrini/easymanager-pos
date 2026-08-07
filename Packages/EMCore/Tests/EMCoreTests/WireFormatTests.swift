@@ -458,3 +458,33 @@ private func decodifica<T: Decodable>(_ tipo: T.Type, _ json: String) throws -> 
     #expect(testo.contains("\"group_id\""))
     #expect(testo.contains("\"menu_item_id\""))
 }
+
+// MARK: - L'aliquota IVA
+
+/// Il difetto che `AliquotaIVA` chiude, e che il progetto ha già pagato due
+/// volte: la frazione al posto della percentuale fa cadere il piatto sul
+/// reparto fiscale di default e lo scontrino esce sbagliato. Non si vede — il
+/// conto torna e la stampa parte — e la differenza la trova il commercialista.
+@Test func unAliquotaScrittaComeFrazioneVieneRifiutata() {
+    #expect(throws: (any Error).self) {
+        try decodifica(MenuItem.self, """
+        {"id":"3fef3958-8d71-4712-ba2b-432c399a4966",
+         "category_id":"c8b2f1fb-46d1-4d45-82e7-b28e5e9fedfd","name":"Tagliere",
+         "price_cents":1400,"vat_rate":0.10,"department":"cucina",
+         "variants":[],"allergens":[],"sold_out":false,"sort":1}
+        """)
+    }
+}
+
+/// Le aliquote vere passano tutte, zero compreso: le operazioni esenti esistono.
+@Test func leAliquoteItalianePassano() throws {
+    for aliquota in ["0", "4.0", "5.0", "10.0", "22.0"] {
+        let item = try decodifica(MenuItem.self, """
+        {"id":"3fef3958-8d71-4712-ba2b-432c399a4966",
+         "category_id":"c8b2f1fb-46d1-4d45-82e7-b28e5e9fedfd","name":"Tagliere",
+         "price_cents":1400,"vat_rate":\(aliquota),"department":"cucina",
+         "variants":[],"allergens":[],"sold_out":false,"sort":1}
+        """)
+        #expect(item.vatRate == Double(aliquota))
+    }
+}

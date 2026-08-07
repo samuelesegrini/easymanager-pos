@@ -98,3 +98,77 @@ public struct ShoppingItem: Codable, Sendable, Identifiable, Equatable {
     public var manca: Double { max(0, minStock - giacenza) }
 
 }
+
+/// Il costo corrente e il valore di un prodotto (vista `product_cost`).
+///
+/// Il costo è la media ponderata dei lotti **che ci sono ancora**, non di
+/// quelli comprati in una finestra arbitraria di giorni: se il lotto pagato un
+/// euro è finito e resta quello pagato due, il magazzino vale due.
+public struct ProductCost: Codable, Sendable, Identifiable, Equatable {
+    /// L'identificativo del prodotto.
+    public let productId: UUID
+    public var id: UUID { productId }
+    /// Il nome del prodotto.
+    public let name: String
+    /// Quanto ce n'è, sommando i residui dei lotti.
+    public let giacenza: Double
+    /// Quanto vale la giacenza, in centesimi; `nil` se nessun lotto ha un prezzo.
+    public let valoreCents: Int?
+    /// Il costo di una unità, in centesimi.
+    ///
+    /// `nil` vuol dire **non lo so**, ed è un'informazione: uno zero sarebbe una
+    /// bugia, e si propagherebbe fino al food cost.
+    public let costoUnitarioCents: Int?
+}
+
+/// Il costo di un piatto e quanto se ne sa (vista `dish_cost`).
+///
+/// Porta anche quanti ingredienti hanno un prezzo, perché una percentuale
+/// calcolata su dati parziali è peggio di nessuna percentuale: sui food cost si
+/// prendono decisioni.
+public struct DishCost: Codable, Sendable, Identifiable, Equatable {
+    /// Il piatto.
+    public let menuItemId: UUID
+    public var id: UUID { menuItemId }
+    /// Il nome del piatto.
+    public let name: String
+    /// Il prezzo di vendita, in centesimi.
+    public let priceCents: Int
+    /// Quanti ingredienti ha la ricetta.
+    public let ingredienti: Int
+    /// Di quanti si conosce il costo.
+    public let ingredientiConPrezzo: Int
+    /// Il costo degli ingredienti di cui si sa il prezzo, in centesimi.
+    public let costoCents: Int?
+
+    /// `true` se il costo è calcolato su **tutti** gli ingredienti.
+    ///
+    /// Finché è `false` il numero è un minimo, non il food cost: la schermata
+    /// deve dirlo, non arrotondarlo via.
+    public var completo: Bool { ingredienti > 0 && ingredienti == ingredientiConPrezzo }
+
+    /// Il food cost in percentuale sul prezzo di vendita; `nil` se non si sa
+    /// tutto, o se il piatto è gratis.
+    public var incidenzaPercentuale: Double? {
+        guard completo, let costoCents, priceCents > 0 else { return nil }
+        return Double(costoCents) / Double(priceCents) * 100
+    }
+}
+
+/// Una riga di ricetta: quanto di un prodotto serve per una unità di piatto.
+public struct RecipeItem: Codable, Sendable, Identifiable, Equatable {
+    public let id: UUID
+    /// Il piatto.
+    public let menuItemId: UUID
+    /// L'ingrediente.
+    public let productId: UUID
+    /// Quanto ne serve per **una** unità del piatto.
+    public let quantity: Double
+
+    public init(id: UUID, menuItemId: UUID, productId: UUID, quantity: Double) {
+        self.id = id
+        self.menuItemId = menuItemId
+        self.productId = productId
+        self.quantity = quantity
+    }
+}

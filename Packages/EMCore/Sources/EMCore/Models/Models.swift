@@ -129,8 +129,9 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
     /// È la forma in cui la tiene il database (`menu_items.vat_rate numeric(4,2)`)
     /// ed è quella che `EMCheckout/FiscalMapping` si aspetta per scegliere il
     /// reparto fiscale. Scriverla come frazione fa cadere ogni piatto sul
-    /// reparto di default e sbaglia lo scontrino: è già successo due volte.
-    public let vatRate: Double
+    /// reparto di default e sbaglia lo scontrino: è già successo due volte, e
+    /// ``AliquotaIVA`` è lì perché non succeda una terza.
+    @AliquotaIVA public private(set) var vatRate: Double
     /// Il reparto di produzione (cucina, bar…), che decide la stampante di comanda.
     public let department: String
     /// Le varianti selezionabili, ciascuna con il proprio scarto di prezzo.

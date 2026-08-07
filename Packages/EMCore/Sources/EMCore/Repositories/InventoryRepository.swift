@@ -54,12 +54,56 @@ public struct InventoryRepository: Sendable {
     @discardableResult
     public func recordMovement(productId: UUID, quantity: Double, lot: String?,
                                expiry: Date?, kind: MovementKind,
-                               staffId: UUID?) async throws -> UUID {
+                               staffId: UUID?,
+                               unitCostCents: Int? = nil) async throws -> UUID {
         let expiry = expiry.map(PostgresDay<UTCDay>.stringa)
         return try await client.rpc(
             "record_movement",
-            params: #rpcParams(productId, quantity, lot, expiry, kind, staffId)
+            params: #rpcParams(productId, quantity, lot, expiry, kind, staffId,
+                               unitCostCents)
         ).execute().value
+    }
+
+    /// Il costo e il valore di ogni prodotto in giacenza.
+    /// - Throws: Un errore di rete o di decodifica.
+    public func costs() async throws -> [ProductCost] {
+        try await client.from("product_cost").select().order("name").execute().value
+    }
+
+    /// Il costo dei piatti che hanno una ricetta.
+    /// - Throws: Un errore di rete o di decodifica.
+    public func dishCosts() async throws -> [DishCost] {
+        try await client.from("dish_cost").select().order("name").execute().value
+    }
+
+    /// Le righe di ricetta di un piatto.
+    /// - Parameter menuItemId: Il piatto di cui leggere la ricetta.
+    /// - Throws: Un errore di rete o di decodifica.
+    public func recipe(menuItemId: UUID) async throws -> [RecipeItem] {
+        try await client.from("recipe_items").select()
+            .eq("menu_item_id", value: menuItemId).execute().value
+    }
+
+    /// Aggiunge o aggiorna un ingrediente della ricetta.
+    ///
+    /// `upsert` sul vincolo `(menu_item_id, product_id)`: ripetere lo stesso
+    /// ingrediente ne cambia la quantità invece di crearne un doppione.
+    /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
+    public func saveRecipeItem(menuItemId: UUID, productId: UUID,
+                               quantity: Double) async throws {
+        _ = try await client.from("recipe_items")
+            .upsert(RPCParams([
+                "menu_item_id": menuItemId,
+                "product_id": productId,
+                "quantity": quantity,
+            ]), onConflict: "menu_item_id,product_id")
+            .execute()
+    }
+
+    /// Toglie un ingrediente dalla ricetta.
+    /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
+    public func deleteRecipeItem(id: UUID) async throws {
+        _ = try await client.from("recipe_items").delete().eq("id", value: id).execute()
     }
 
     /// I lotti con scadenza, i più prossimi prima.

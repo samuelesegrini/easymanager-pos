@@ -106,10 +106,9 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     public let unitPriceCents: Int
     /// Il reparto di produzione, che indirizza la comanda alla stampante.
     public let department: String
-    /// L'aliquota IVA (es. `0.10`), congelata al momento dell'ordine per lo scontrino.
     /// L'aliquota IVA in **percentuale** (`10.0` per il 10%), congelata sulla
-    /// riga al momento dell'invio. Mai come frazione: vedi ``MenuItem/vatRate``.
-    public let vatRate: Double
+    /// riga al momento dell'invio. Mai come frazione: vedi ``AliquotaIVA``.
+    @AliquotaIVA public private(set) var vatRate: Double
     /// Il numero di unità ordinate.
     public let quantity: Int
     /// Le varianti scelte per questa riga.

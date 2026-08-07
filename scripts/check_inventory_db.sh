@@ -20,7 +20,7 @@ assert_sql_succeeds() {
 assert f "authenticated non inserisce movimenti direttamente" \
   "select has_table_privilege('authenticated','stock_movements','insert')"
 assert t "record_movement usa security definer" \
-  "select prosecdef from pg_proc where oid='public.record_movement(uuid,numeric,text,date,text,uuid)'::regprocedure"
+  "select prosecdef from pg_proc where oid='public.record_movement(uuid,numeric,text,date,text,uuid,integer)'::regprocedure"
 
 # Lo scarico automatico per ricetta scarica gli ingredienti quando si invia una comanda.
 assert_sql_succeeds "submit_order scarica la ricetta; piatto senza ricetta non tocca il magazzino" "
