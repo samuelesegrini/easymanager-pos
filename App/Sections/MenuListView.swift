@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 
 /// Il listino: categorie e piatti col prezzo e lo stato esaurito, e da qui si
@@ -43,7 +44,9 @@ struct MenuListView: View {
                                     ? Label("Disponibile", systemImage: "checkmark.circle")
                                     : Label("Esaurito", systemImage: "xmark.circle")
                             }
-                            .tint(item.isSoldOut ? .green : .orange)
+                            .tint(item.isSoldOut
+                                  ? AnyShapeStyle(EMPalette.accento(.quiete))
+                                  : AnyShapeStyle(EMPalette.accento(.attesa)))
                         }
                     }
                 }
@@ -109,11 +112,12 @@ struct MenuListView: View {
         HStack {
             Text(item.name)
             if item.isSoldOut {
-                Text("Esaurito oggi")
-                    .font(.caption2).foregroundStyle(.red)
+                EMStatusBadge(EMStatus(role: .urgenza, symbol: "xmark.octagon",
+                                       label: String(localized: "Esaurito oggi")),
+                              size: .compatto)
             }
             Spacer()
-            Text("€ \(Money(cents: item.priceCents).formatted())")
+            EMMoneyText(cents: item.priceCents)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }

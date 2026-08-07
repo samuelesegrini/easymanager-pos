@@ -27,7 +27,7 @@ struct UnlockView: View {
                        onDigit: { pinPad.tap($0) },
                        onDelete: { pinPad.deleteLast() })
 
-            if let err = model.lastError { Text(err).foregroundStyle(.red) }
+            if let err = model.lastError { EMNotice(EMNoticeState(.errore, err)) }
         }
         .padding()
         .task {

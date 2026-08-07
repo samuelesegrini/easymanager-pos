@@ -71,6 +71,27 @@ final class AppModel {
         }
     }
 
+    /// L'accesso alle postazioni, per chi deve scriverne le impostazioni.
+    var stationRepository: StationRepository { StationRepository(client: client) }
+
+    /// Rilegge la postazione dal server e la rimette nella fase corrente.
+    ///
+    /// Serve dopo aver cambiato le impostazioni di avviso: la `Station` viaggia
+    /// dentro `phase`, e senza rileggerla lo shell continuerebbe a iniettare
+    /// nell'ambiente i valori di prima.
+    func reloadStation() async {
+        do {
+            let station = try await StationRepository(client: client).myStation()
+            switch phase {
+            case .locked: phase = .locked(station)
+            case .ready(_, let staff): phase = .ready(station, staff)
+            default: break
+            }
+        } catch {
+            lastError = "Postazione non riletta: \(error.localizedDescription)"
+        }
+    }
+
     /// Sblocca il turno di una persona verificandone il PIN, portando a ``Phase/ready(_:_:)``.
     ///
     /// Ha effetto solo dalla fase ``Phase/locked(_:)``. Un PIN errato aggiorna

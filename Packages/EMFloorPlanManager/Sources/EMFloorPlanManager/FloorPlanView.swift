@@ -61,40 +61,30 @@ public struct FloorPlanView: View {
             }
 
             if let error = model.lastError {
-                Text(error).font(.caption).foregroundStyle(.orange).padding(.horizontal)
+                EMNotice(EMNoticeState(.errore, error)).padding(.horizontal)
             }
         }
     }
 
-    /// Il colore del tavolo. La precedenza è occupato > prenotato > libero: un
-    /// tavolo in servizio resta arancione anche se ha una prenotazione più tardi,
-    /// altrimenti la sala perderebbe di vista chi sta mangiando adesso.
-    private func tint(_ table: TableStatus) -> Color {
-        if table.occupied { return .orange }
-        if table.reservedAt != nil { return .blue }
-        return .green
-    }
-
     private func tile(_ table: TableStatus) -> some View {
-        let color = tint(table)
+        let stato = EMStatus(table: table)
         return VStack(spacing: 6) {
-            Text(table.name).font(.title2.bold())
+            HStack(spacing: 6) {
+                EMStatusBadge(stato, size: .compatto)
+                Text(table.name).font(.title2.bold())
+            }
             Text("\(table.seats) posti", bundle: .module).font(.caption)
             if table.occupied {
                 Label(String(localized: "\(table.covers ?? 0) coperti", bundle: .module),
                       systemImage: "person.2.fill")
                     .font(.caption2)
             }
-            // Il ritorno della cucina: quanti piatti aspettano al passe. Sta sopra
-            // tutto il resto perché è l'unica informazione che chiede un'azione
-            // immediata al cameriere.
+            // Il conteggio del passe sta dentro lo stato, non sopra: la piastrella
+            // e' gia' tutta del colore del richiamo, e una capsula in piu' era il
+            // secondo segnale che competeva col primo.
             if table.readyCount > 0 {
-                Label(String(localized: "\(table.readyCount) al passe", bundle: .module),
-                      systemImage: "bell.badge.fill")
+                Text("\(table.readyCount) al passe", bundle: .module)
                     .font(.caption.bold())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(.blue, in: .capsule)
             }
             if !table.occupied, let reservedAt = table.reservedAt {
                 Label(reservedAt.formatted(date: .omitted, time: .shortened),
@@ -105,13 +95,20 @@ public struct FloorPlanView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 96)
-        .background(color.opacity(table.occupied ? 0.25 : 0.18))
-        .clipShape(RoundedRectangle(cornerRadius: EMTheme.cornerRadius))
+        .foregroundStyle(EMPalette.suFondo)
+        .emTapTarget(.primario, allargaInLarghezza: true)
+        .frame(minHeight: 96)
+        .background(EMPalette.fondo(stato.role),
+                    in: RoundedRectangle(cornerRadius: EMTheme.cornerRadius))
         .overlay {
             RoundedRectangle(cornerRadius: EMTheme.cornerRadius)
-                .stroke(color, lineWidth: 2)
+                .stroke(EMPalette.accento(stato.role), lineWidth: 2)
         }
+        // Prima la piastrella si leggeva come stringhe scollegate, con lo stato
+        // codificato solo nel colore -- cioe' invisibile al lettore.
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Tavolo \(table.name)", bundle: .module))
+        .accessibilityValue(Text(stato.label))
     }
 }
 

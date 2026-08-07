@@ -46,7 +46,7 @@ public struct PinPadView: View {
                                 case .some(let d):
                                     key("\(d)") { onDigit(d) }
                                 case nil:
-                                    Color.clear.frame(width: 72, height: 72)
+                                    Color.clear.emTapTarget(.primario)
                                 }
                             }
                         }
@@ -59,7 +59,7 @@ public struct PinPadView: View {
     private func key(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label).font(.title)
-                .frame(width: 72, height: 72)
+                .emTapTarget(.primario)
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
@@ -81,8 +81,9 @@ public struct PinPadView: View {
     }
 }
 
-// I tasti hanno frame fisso 72×72 con .font(.title): questo è il contesto in
-// cui si rompono.
+// I tasti seguono emTapTarget(.primario), che scala col Dynamic Type: qui si
+// vede che reggono anche al testo più grande, invece di restare tagliati nei
+// 72×72 fissi di prima.
 #Preview("Dynamic Type massimo") {
     PinPadView(digitsCount: 2, onDigit: { _ in }, onDelete: {})
         .environment(\.dynamicTypeSize, .accessibility5)

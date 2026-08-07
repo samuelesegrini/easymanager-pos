@@ -15,7 +15,7 @@ struct StationSetupView: View {
                 SecureField("Password", text: $password)
             }
             if let err = model.lastError {
-                Text(err).foregroundStyle(.red)
+                EMNotice(EMNoticeState(.errore, err))
             }
             EMButton("Collega postazione") {
                 Task { await model.configure(email: email, password: password) }

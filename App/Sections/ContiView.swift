@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 import EMCheckout
 
@@ -77,7 +78,7 @@ struct ContiView: View {
             }
 
             if let errore {
-                Section { Text(errore).font(.footnote).foregroundStyle(.red) }
+                Section { EMNotice(EMNoticeState(.errore, errore)) }
             }
         }
         .overlay {

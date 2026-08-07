@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 
 /// Il magazzino: giacenze in lista, e in cima il gesto che conta — scansiona.
@@ -86,8 +87,7 @@ public struct MagazzinoView: View {
         }
         .safeAreaInset(edge: .bottom) {
             if let err = model.lastError {
-                Text(err).font(.footnote).foregroundStyle(.red)
-                    .padding(8).frame(maxWidth: .infinity).background(.bar)
+                EMNotice(EMNoticeState(.errore, err)).padding(8)
             }
         }
     }
@@ -102,16 +102,20 @@ public struct MagazzinoView: View {
                         Text(item.name).font(.headline)
                         if item.giacenza < item.minStock {
                             Text("sotto soglia (min \(quantita(item.minStock)) \(item.unit))")
-                                .font(.caption).foregroundStyle(.orange)
+                                .font(.caption)
+                                .foregroundStyle(EMPalette.accento(.attesa))
                         }
                     }
                     Spacer()
                     Text("\(quantita(item.giacenza)) \(item.unit)")
                         .monospacedDigit()
-                        .foregroundStyle(item.giacenza < item.minStock ? .orange : .primary)
+                        .foregroundStyle(item.giacenza < item.minStock
+                                         ? AnyShapeStyle(EMPalette.accento(.attesa))
+                                         : AnyShapeStyle(.primary))
                 }
             }
             .buttonStyle(.plain)
+            .emTapTarget(.riga, allargaInLarghezza: true)
         }
         .overlay {
             if model.stock.isEmpty {

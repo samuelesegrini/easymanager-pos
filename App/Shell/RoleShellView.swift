@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMInventoryManager
 import EMKitchenDisplay
 import EMLoyalty
@@ -114,6 +115,8 @@ struct RoleShellView: View {
     /// iPad) si ritrova la sezione di prima, non sempre la prima della lista.
     /// Tenuta come stringa perché è ciò che il ripristino di scena sa persistere.
     @SceneStorage("shell.section") private var storedSection = ""
+    /// Il pannello del suono, alzato dal menu operatore.
+    @State private var feedbackAperto = false
 
     private var sections: [RoleSection] { RoleSection.forRole(station.role) }
 
@@ -134,12 +137,22 @@ struct RoleShellView: View {
                     value: section, role: section.tabRole) {
                     NavigationStack {
                         content(for: section)
-                            .toolbar { OperatorMenu(model: model, station: station, staff: staff) }
+                            .toolbar { OperatorMenu(model: model, station: station, staff: staff,
+                                                    feedbackAperto: $feedbackAperto) }
                     }
                 }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // Le impostazioni di avviso della postazione valgono per tutto lo shell:
+        // una sola iniezione, e ogni .emFeedback dentro le rispetta.
+        .environment(\.emFeedbackSettings,
+                     EMFeedbackSettings(soundEnabled: station.soundEnabled,
+                                        hapticsEnabled: station.hapticsEnabled,
+                                        volume: station.soundVolume))
+        .sheet(isPresented: $feedbackAperto) {
+            NavigationStack { FeedbackPostazioneView(model: model, station: station) }
+        }
         .onOpenURL { url in
             // Deep link (widget, Siri, futuri universal link): salta alla sezione,
             // ma solo se è tra quelle del ruolo di questa postazione.

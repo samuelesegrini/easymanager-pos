@@ -89,6 +89,17 @@
         }
       }
     },
+    "%lld per cento": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld per cento"
+          }
+        }
+      }
+    },
     "%lld persone": {
       "comment": "Conteggio del personale attivo, in fondo alla sezione Personale.",
       "extractionState": "stale",
@@ -345,6 +356,17 @@
         }
       }
     },
+    "Accettato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accettato"
+          }
+        }
+      }
+    },
     "Agenda": {
       "localizations": {
         "en": {
@@ -408,6 +430,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Annullato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annullato"
+          }
+        }
+      }
+    },
+    "Aperto": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperto"
           }
         }
       }
@@ -515,6 +559,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Who are you?"
+          }
+        }
+      }
+    },
+    "Chiuso": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiuso"
           }
         }
       }
@@ -848,6 +903,17 @@
         }
       }
     },
+    "Esito sconosciuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esito sconosciuto"
+          }
+        }
+      }
+    },
     "Hardware": {
       "extractionState": "stale",
       "localizations": {
@@ -980,6 +1046,17 @@
         }
       }
     },
+    "Impostazioni salvate": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostazioni salvate"
+          }
+        }
+      }
+    },
     "In arrivo": {
       "extractionState": "stale",
       "localizations": {
@@ -1039,6 +1116,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Integrations"
+          }
+        }
+      }
+    },
+    "Inviato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inviato"
+          }
+        }
+      }
+    },
+    "Invio fallito": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invio fallito"
           }
         }
       }
@@ -1198,6 +1297,17 @@
         }
       }
     },
+    "Non risponde: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non risponde: %@"
+          }
+        }
+      }
+    },
     "Nuovo piatto": {
       "comment": "Titolo della scheda di un piatto che non esiste ancora, e pulsante + nel listino.",
       "localizations": {
@@ -1326,6 +1436,39 @@
         }
       }
     },
+    "Pronto": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronto"
+          }
+        }
+      }
+    },
+    "Pronto per il ritiro": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronto per il ritiro"
+          }
+        }
+      }
+    },
+    "Prova": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prova"
+          }
+        }
+      }
+    },
     "Quando i portali inizieranno a mandare ordini o prenotazioni, li vedrai qui.": {
       "localizations": {
         "en": {
@@ -1392,6 +1535,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Station"
+          }
+        }
+      }
+    },
+    "Rifiutato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rifiutato"
           }
         }
       }
@@ -1546,6 +1700,17 @@
         }
       }
     },
+    "Sospeso": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sospeso"
+          }
+        }
+      }
+    },
     "Stampa di prova — %@": {
       "extractionState": "stale",
       "localizations": {
@@ -1568,6 +1733,17 @@
         }
       }
     },
+    "Su iPad la vibrazione non è disponibile: l'avviso arriva come suono e come lampeggio.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su iPad la vibrazione non è disponibile: l'avviso arriva come suono e come lampeggio."
+          }
+        }
+      }
+    },
     "Su questo dispositivo la ricerca è per nome: l'intelligenza on-device non è disponibile.": {
       "comment": "Apple Intelligence non disponibile: si ripiega sulla ricerca testuale.",
       "extractionState": "stale",
@@ -1576,6 +1752,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "On this device search is by name: on-device intelligence isn’t available."
+          }
+        }
+      }
+    },
+    "Suono": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suono"
+          }
+        }
+      }
+    },
+    "Suono e vibrazione": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suono e vibrazione"
           }
         }
       }
@@ -1640,6 +1838,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check status"
+          }
+        }
+      }
+    },
+    "Vibrazione": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrazione"
+          }
+        }
+      }
+    },
+    "Volume %lld%%": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume %lld%%"
+          }
+        }
+      }
+    },
+    "Volume degli avvisi": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume degli avvisi"
           }
         }
       }

@@ -303,9 +303,13 @@ private func decodifica<T: Decodable>(_ tipo: T.Type, _ json: String) throws -> 
 // MARK: - Postazioni, personale, dispositivi
 
 /// Il payload vero di `stations` porta anche `sound_enabled`, `haptics_enabled`
-/// e `sound_volume` (Piano 11), che `Station` non dichiara: le chiavi in più
-/// vanno ignorate, non far fallire la decodifica.
-@Test func decodificaStationIgnorandoLeColonneInPiù() throws {
+/// e `sound_volume` (migrazione `00027`).
+///
+/// Quando questo contratto è stato scritto `Station` non le dichiarava, e il
+/// test pretendeva solo che le chiavi in più non facessero fallire la lettura.
+/// Il Piano 11 le ha aggiunte al modello: l'asserzione si **allarga** — ora
+/// pretende anche che arrivino ai campi giusti — invece di restare a metà.
+@Test func decodificaStationConLeImpostazioniDiAvviso() throws {
     let s = try decodifica(Station.self, """
     {"id":"4c8787e5-fd4e-4ff7-8073-c6b7512ad289","name":"Cassa dev",
      "role":"cassa","department":null,
@@ -317,6 +321,23 @@ private func decodifica<T: Decodable>(_ tipo: T.Type, _ json: String) throws -> 
     #expect(s.name == "Cassa dev")
     #expect(s.department == nil)
     #expect(s.authUserId != nil)
+    #expect(s.soundEnabled)
+    #expect(s.hapticsEnabled)
+    #expect(s.soundVolume == 80)
+}
+
+/// Contro un database non ancora migrato le tre colonne mancano del tutto, e la
+/// postazione deve partire lo stesso — con i default della colonna, che **non**
+/// sono i valori neutri: suono acceso e volume 80, non spento e zero.
+@Test func decodificaStationSenzaLeImpostazioniDiAvviso() throws {
+    let s = try decodifica(Station.self, """
+    {"id":"4c8787e5-fd4e-4ff7-8073-c6b7512ad289","name":"Cassa dev",
+     "role":"cassa","department":null,"auth_user_id":null,
+     "created_at":"2026-08-06T07:42:17.973964+00:00"}
+    """)
+    #expect(s.soundEnabled)
+    #expect(s.hapticsEnabled)
+    #expect(s.soundVolume == 80)
 }
 
 @Test func decodificaStaff() throws {

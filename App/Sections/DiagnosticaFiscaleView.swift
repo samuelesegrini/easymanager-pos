@@ -45,9 +45,8 @@ struct DiagnosticaFiscaleView: View {
                     Task { await interroga() }
                 }.disabled(inCorso || registratore == nil)
                 if registratore == nil {
-                    Label("Nessun registratore fiscale fra i dispositivi",
-                          systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.orange)
+                    EMNotice(EMNoticeState(.avviso, String(
+                        localized: "Nessun registratore fiscale fra i dispositivi")))
                 }
             } header: {
                 Text("1 · Esito trasmissione all'Agenzia delle Entrate")
@@ -58,16 +57,15 @@ struct DiagnosticaFiscaleView: View {
             if let esito {
                 Section("Risposta della RT") {
                     LabeledContent("Esito letto") {
-                        Text(esito.transmission.rawValue)
-                            .foregroundStyle(esito.transmission == .ok ? .green
-                                             : esito.transmission == .errore ? .red : .secondary)
+                        let stato = EMStatus(fiscal: esito.transmission)
+                        Label(stato.label, systemImage: stato.symbol)
+                            .foregroundStyle(EMPalette.accento(stato.role))
                     }
                     if let dettaglio = esito.transmissionDetail {
                         LabeledContent("Dettaglio") { Text(dettaglio) }
                     }
                     if esito.transmission == .sconosciuto {
-                        Text("«Sconosciuto» qui vuol dire che la RT non ha risposto con gli elementi che ci aspettiamo. Leggi il grezzo qui sotto e correggi FiscalXML.transmissionQuery() e EpsonFiscalRegister.transmission(from:).")
-                            .font(.caption).foregroundStyle(.orange)
+                        EMNotice(EMNoticeState(.avviso, String(localized: "«Sconosciuto» qui vuol dire che la RT non ha risposto con gli elementi che ci aspettiamo. Leggi il grezzo qui sotto e correggi FiscalXML.transmissionQuery() e EpsonFiscalRegister.transmission(from:).")))
                     }
                     if let grezzo = esito.rawResponse {
                         XMLBlock(titolo: "Risposta grezza", xml: grezzo)
@@ -75,7 +73,7 @@ struct DiagnosticaFiscaleView: View {
                 }
             }
             if let errore {
-                Section { Text(errore).foregroundStyle(.red) }
+                Section { EMNotice(EMNoticeState(.errore, errore)) }
             }
 
             Section {

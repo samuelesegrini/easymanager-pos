@@ -1,5 +1,7 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
+import EMFloorPlanManager
 
 /// Le comande aperte: i tavoli occupati, con i coperti e da quanto sono aperti.
 ///
@@ -25,7 +27,9 @@ struct ComandeAperteView: View {
 
     var body: some View {
         List(shown) { table in
+            let stato = EMStatus(table: table)
             HStack {
+                EMStatusBadge(stato, size: .riga)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(table.name).font(.headline)
                     if let covers = table.covers {
@@ -37,6 +41,11 @@ struct ComandeAperteView: View {
                     Text(openedAt, style: .relative).font(.caption).foregroundStyle(.secondary)
                 }
             }
+            .emTapTarget(.riga, allargaInLarghezza: true)
+            // Il tempo di apertura e i coperti si leggevano come frammenti
+            // scollegati: qui diventano una riga sola, con lo stato come valore.
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(Text(stato.label))
         }
         .overlay {
             if tables.isEmpty {

@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 
 /// La ricerca del menù a parole: «primi senza glutine sotto 12 euro».
@@ -11,6 +12,13 @@ import EMHardwareKit
 /// Se Apple Intelligence non è disponibile su questo device, ``MenuSearch``
 /// ripiega su una ricerca testuale e la vista lo dice, invece di far finta.
 struct MenuSearchView: View {
+    /// L'esempio di cosa si può digitare.
+    ///
+    /// Il simbolo dell'euro qui è **prosa**, non un importo da rendere: è parte
+    /// della frase che l'utente potrebbe scrivere. `EMMoneyText` formatta un
+    /// numero, e qui non c'è un numero da formattare.
+    private static let esempioRicerca = String(localized: "Primi senza glutine sotto 12 €")  // prosa, non un importo
+
     let client: SupabaseClient
 
     @State private var query = ""
@@ -32,7 +40,7 @@ struct MenuSearchView: View {
                 HStack {
                     Text(item.name)
                     Spacer()
-                    Text("€ \(Money(cents: item.priceCents).formatted())")
+                    EMMoneyText(cents: item.priceCents)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
@@ -44,7 +52,7 @@ struct MenuSearchView: View {
         }
         .overlay { status }
         .navigationTitle("Cerca")
-        .searchable(text: $query, prompt: "Primi senza glutine sotto 12 €")
+        .searchable(text: $query, prompt: Self.esempioRicerca)
         .onSubmit(of: .search) { Task { await search() } }
         .task { await loadMenu() }
     }

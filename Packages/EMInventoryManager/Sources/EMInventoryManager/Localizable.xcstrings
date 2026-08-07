@@ -131,8 +131,6 @@
         }
       }
     },
-    "kg": {},
-    "l": {},
     "Lista spesa": {
       "localizations": {
         "en": {
@@ -143,22 +141,22 @@
         }
       }
     },
-    "Lotto (facoltativo)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lot (optional)"
-          }
-        }
-      }
-    },
     "Lotto %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Lot %@"
+          }
+        }
+      }
+    },
+    "Lotto (facoltativo)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lot (optional)"
           }
         }
       }
@@ -179,16 +177,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inventory is empty"
-          }
-        }
-      }
-    },
-    "manca %@ %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "need %@ %@"
           }
         }
       }
@@ -233,16 +221,6 @@
         }
       }
     },
-    "pz": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pcs"
-          }
-        }
-      }
-    },
     "Quantità %@ %@": {
       "localizations": {
         "en": {
@@ -259,16 +237,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save"
-          }
-        }
-      }
-    },
-    "scade oggi": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "expires today"
           }
         }
       }
@@ -303,16 +271,6 @@
         }
       }
     },
-    "scaduto da %lld g": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "expired %lld d ago"
-          }
-        }
-      }
-    },
     "Scansiona": {
       "localizations": {
         "en": {
@@ -343,26 +301,6 @@
         }
       }
     },
-    "sotto soglia (min %@ %@)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "below threshold (min %@ %@)"
-          }
-        }
-      }
-    },
-    "tra %lld g": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "in %lld d"
-          }
-        }
-      }
-    },
     "Unità": {
       "localizations": {
         "en": {
@@ -379,6 +317,68 @@
           "stringUnit": {
             "state": "translated",
             "value": "View"
+          }
+        }
+      }
+    },
+    "kg": {},
+    "l": {},
+    "manca %@ %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "need %@ %@"
+          }
+        }
+      }
+    },
+    "pz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pcs"
+          }
+        }
+      }
+    },
+    "scade oggi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "expires today"
+          }
+        }
+      }
+    },
+    "scaduto da %lld g": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "expired %lld d ago"
+          }
+        }
+      }
+    },
+    "sotto soglia (min %@ %@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "below threshold (min %@ %@)"
+          }
+        }
+      }
+    },
+    "tra %lld g": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in %lld d"
           }
         }
       }

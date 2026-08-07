@@ -423,7 +423,10 @@ public enum EMPalette {
         func coppia(_ c: EMColorToken.RGB, _ s: EMColorToken.RGB) -> EMColorToken {
             EMColorToken(chiaro: c, scuro: s, chiaroAltoContrasto: c, scuroAltoContrasto: s)
         }
-        switch role {
+        // `return` esplicito, e serve: il ritorno implicito di uno switch-espressione
+        // vale solo se lo switch è l'**unica** istruzione del corpo (SE-0380), e qui
+        // sopra c'è `coppia`. In `accento(_:)` lo switch è da solo e il return non serve.
+        return switch role {
         case .quiete: coppia(rgb(0.933, 0.988, 0.957), rgb(0.020, 0.102, 0.055))
         case .attesa: coppia(rgb(0.988, 0.969, 0.933), rgb(0.102, 0.075, 0.020))
         case .urgenza: coppia(rgb(0.988, 0.937, 0.933), rgb(0.102, 0.027, 0.020))
@@ -483,7 +486,56 @@ struct StatusTests {
     /// Perché funzioni, forme uguali non devono capitare a ruoli diversi.
     @Test func everyRoleHasItsOwnShape() {
         let forme = EMStatusRole.allCases.map(EMPalette.forma)
-        #expect(Set(forme.map(\.rawValue)).count == EMStatusRole.allCases.count)
+        #expect(Set(forme).count == EMStatusRole.allCases.count)
+    }
+
+    /// Casi dell'enum distinti non bastano: due casi diversi possono **disegnare
+    /// la stessa cosa**, e allora il secondo canale non esiste.
+    ///
+    /// È già successo due volte scrivendo questo piano: `Capsule()` dentro il
+    /// frame quadrato del badge è un cerchio esatto (sovrapposizione 1.000), e
+    /// un ottagono regolare sta a 0.902 dal cerchio. Nessun test sui casi
+    /// dell'enum poteva accorgersene. Qui si confrontano le **aree**: si
+    /// campiona una griglia, si guarda quali punti cadono dentro ciascuna forma,
+    /// e si misura l'intersezione sull'unione.
+    @Test func noTwoShapesDrawTheSameThing() {
+        let lato = 100
+        let rect = CGRect(x: 0, y: 0, width: Double(lato), height: Double(lato))
+
+        func areaCampionata(_ forma: EMStatusShape) -> Set<Int> {
+            let path = forma.shape(cornerRadius: rect.width * 0.22).path(in: rect)
+            var dentro: Set<Int> = []
+            for i in 0..<lato {
+                for j in 0..<lato {
+                    let p = CGPoint(x: Double(i) + 0.5, y: Double(j) + 0.5)
+                    if path.contains(p) { dentro.insert(i * lato + j) }
+                }
+            }
+            return dentro
+        }
+
+        let aree = Dictionary(uniqueKeysWithValues:
+            EMStatusShape.allCases.map { ($0, areaCampionata($0)) })
+
+        // Nessuna forma può essere vuota: un path che non contiene niente
+        // passerebbe ogni confronto di sovrapposizione senza disegnare nulla.
+        for forma in EMStatusShape.allCases {
+            #expect(aree[forma]!.count > lato * lato / 10, "\(forma) è quasi vuota")
+        }
+
+        let tutte = EMStatusShape.allCases
+        for a in 0..<tutte.count {
+            for b in (a + 1)..<tutte.count {
+                let x = aree[tutte[a]]!, y = aree[tutte[b]]!
+                let iou = Double(x.intersection(y).count) / Double(x.union(y).count)
+                // 0.85 e non 0.88: un ettagono regolare sta a 0.869 dal cerchio,
+                // cioè quasi quanto l'ottagono che questo test è nato per
+                // bocciare. Con la soglia più alta, «un lato in più» avrebbe
+                // rimesso dentro un cerchio travestito senza che niente
+                // protestasse. La coppia peggiore fra le sette forme è 0.823.
+                #expect(iou < 0.85, "\(tutte[a])/\(tutte[b]) si sovrappongono per \(iou)")
+            }
+        }
     }
 
     @Test func theHighestPriorityStatusWins() {
@@ -521,23 +573,87 @@ In coda a `EMPalette.swift`, dentro `enum EMPalette`, aggiungi il metodo; il tip
 ```swift
 /// La forma che accompagna il ruolo. È il secondo canale, quello che resta
 /// leggibile a chi non distingue i colori e su uno schermo sbiadito dal sole.
+///
+/// Le sette silhouette sono scelte misurando quanto si sovrappongono davvero
+/// (IoU sull'area), non a occhio: la coppia più simile sta a 0.823, e il test
+/// `noTwoShapesDrawTheSameThing` boccia qualunque coppia sopra 0.85.
+///
+/// Due trappole già scattate, da non ripetere: `Capsule()` dentro un frame
+/// **quadrato** ha raggio pari a metà del lato minore, cioè è *esattamente* un
+/// cerchio (IoU 1.000); e un ottagono regolare sta a 0.902 dal cerchio, cioè
+/// indistinguibile a 16 pt. Più lati ha un poligono, più è un cerchio.
 public enum EMStatusShape: String, Sendable, CaseIterable {
-    case cerchio, quadrato, rombo, triangolo, esagono, goccia, capsula
+    case cerchio, quadrato, rombo, triangoloSu, triangoloGiu, esagono, barra
+}
+
+extension EMStatusShape {
+    /// La forma disegnabile.
+    ///
+    /// Interna e non privata di proposito: è ciò che il test di
+    /// distinguibilità deve poter interrogare per confrontare le aree.
+    /// `AnyShape` perché i rami restituiscono tipi concreti diversi.
+    func shape(cornerRadius: CGFloat) -> AnyShape {
+        switch self {
+        case .cerchio: AnyShape(Circle())
+        case .quadrato: AnyShape(RoundedRectangle(cornerRadius: cornerRadius))
+        case .rombo: AnyShape(EMRegularPolygon(sides: 4, rotation: .zero))
+        case .triangoloSu: AnyShape(EMRegularPolygon(sides: 3, rotation: .zero))
+        case .triangoloGiu: AnyShape(EMRegularPolygon(sides: 3, rotation: .degrees(180)))
+        case .esagono: AnyShape(EMRegularPolygon(sides: 6, rotation: .degrees(30)))
+        case .barra: AnyShape(EMHorizontalBar())
+        }
+    }
+}
+
+/// Una barra orizzontale arrotondata, alta poco meno di metà del lato.
+///
+/// Non è `Capsule()`: dentro il frame quadrato del badge una capsula degenera
+/// in un cerchio. Qui l'altezza è imposta, quindi la silhouette resta piatta e
+/// inconfondibile — che è tutto il punto di avere una forma per ruolo.
+struct EMHorizontalBar: Shape {
+    var altezzaRelativa: CGFloat = 0.46
+
+    func path(in rect: CGRect) -> Path {
+        let h = min(rect.width, rect.height) * altezzaRelativa
+        let riquadro = CGRect(x: rect.minX, y: rect.midY - h / 2, width: rect.width, height: h)
+        return Path(roundedRect: riquadro, cornerRadius: h / 2)
+    }
 }
 ```
 
 ```swift
     /// La forma del ruolo. Una per ruolo, mai condivisa: è ciò che rende il
     /// colore ridondante invece che necessario.
+    ///
+    /// L'assegnazione è calcolata, non scelta: fra tutte le 5040 possibili si
+    /// prende quella che tiene più lontane le coppie che un operatore deve
+    /// distinguere **guardando la stessa schermata** — la mappa (libero,
+    /// prenotato, occupato, da servire), il KDS (inviata, in preparazione,
+    /// pronta, servita) e il semaforo dell'attesa.
+    ///
+    /// Su quelle quattordici coppie la sovrapposizione peggiore è **0.674**.
+    /// Una versione precedente, assegnata a occhio, ne aveva una a 0.819 — ed
+    /// era `quiete`/`corso`, cioè libero contro occupato in mappa: la
+    /// distinzione più importante dell'app aveva quasi la coppia peggiore.
+    ///
+    /// Un solo vincolo imposto a mano: il triangolo con la punta in su resta
+    /// su `urgenza`. È il cartello di pericolo, la convenzione più radicata che
+    /// esista, e spostarla altrove costa più di quanto qualunque numero renda.
+    ///
+    /// Che `richiamo` prenda una barra e `neutro` un cerchio stona a leggerlo,
+    /// ma è coerente con la divisione che regge tutto il tipo: **il simbolo
+    /// porta il significato, la forma porta la distinzione**. A dire «vieni a
+    /// prendere» è `bell.badge.fill`; alla forma si chiede solo di non
+    /// somigliare alle altre.
     public static func forma(_ role: EMStatusRole) -> EMStatusShape {
         switch role {
-        case .quiete: .cerchio
-        case .attesa: .goccia
-        case .urgenza: .triangolo
-        case .corso: .quadrato
-        case .programmato: .rombo
-        case .richiamo: .esagono
-        case .neutro: .capsula
+        case .quiete: .quadrato
+        case .attesa: .rombo
+        case .urgenza: .triangoloSu
+        case .corso: .triangoloGiu
+        case .programmato: .esagono
+        case .richiamo: .barra
+        case .neutro: .cerchio
         }
     }
 ```
@@ -659,19 +775,10 @@ public struct EMStatusBadge: View {
         .accessibilityLabel(Text(status.label))
     }
 
-    // `AnyShape` e non `some Shape`: i rami restituiscono tipi concreti diversi,
-    // che un tipo opaco non ammette, e `@ViewBuilder` qui non aiuta perche'
-    // costruisce View e non Shape.
+    // Il disegno vero sta su `EMStatusShape.shape(cornerRadius:)`, dove il test
+    // di distinguibilità può interrogarlo senza costruire una view.
     private var forma: AnyShape {
-        switch EMPalette.forma(status.role) {
-        case .cerchio: AnyShape(Circle())
-        case .quadrato: AnyShape(RoundedRectangle(cornerRadius: lato * 0.22))
-        case .rombo: AnyShape(EMRegularPolygon(sides: 4, rotation: .zero))
-        case .triangolo: AnyShape(EMRegularPolygon(sides: 3, rotation: .zero))
-        case .esagono: AnyShape(EMRegularPolygon(sides: 6, rotation: .degrees(30)))
-        case .goccia: AnyShape(EMRegularPolygon(sides: 8, rotation: .degrees(22.5)))
-        case .capsula: AnyShape(Capsule())
-        }
+        EMPalette.forma(status.role).shape(cornerRadius: lato * 0.22)
     }
 }
 
@@ -706,7 +813,10 @@ private let esempi: [EMStatus] = [
     EMStatus(role: .neutro, symbol: "archivebox", label: "Chiuso"),
 ]
 
-private var griglia: some View {
+// @MainActor: una proprietà globale è nonisolated, e costruire una view da lì
+// fa scattare «call to main actor-isolated initializer in a synchronous
+// nonisolated context» sotto Swift 6.
+@MainActor private var griglia: some View {
     HStack(spacing: 12) {
         ForEach(esempi) { EMStatusBadge($0, size: .grande) }
     }.padding()
@@ -783,7 +893,15 @@ struct TapTargetTests {
     /// controllo più toccato del locale e sta a 56, non al minimo di sistema.
     @Test func theOperationalRowKeepsItsHistoricalHeight() {
         #expect(EMTapTarget.riga.base == 56)
-        #expect(EMTheme.tapTargetMinHeight == EMTapTarget.primario.base)
+    }
+
+    /// L'alias di compatibilità deve valere quello che valeva prima, non un
+    /// numero nuovo: `OrderTakingView` lo usa ancora per i `+`/`−` della
+    /// quantità, e se qui passasse a `primario` quei tasti crescerebbero da 56 a
+    /// 72 senza che nessuno l'abbia chiesto e senza che niente lo dica.
+    @Test func theCompatibilityAliasStillMeansWhatItAlwaysMeant() {
+        #expect(EMTheme.tapTargetMinHeight == 56)
+        #expect(EMTheme.tapTargetMinHeight == EMTapTarget.riga.base)
     }
 }
 ```
@@ -804,12 +922,16 @@ public enum EMTheme {
     /// Il raggio degli angoli arrotondati, condiviso da bottoni e riquadri.
     public static let cornerRadius: CGFloat = 12
 
-    /// Altezza minima di un'azione grossa.
+    /// Altezza minima di un controllo che si tocca in servizio.
     ///
-    /// - Note: resta per compatibilità; il modo previsto è
-    ///   ``EMTapTarget`` con il modifier `emTapTarget(_:allargaInLarghezza:)`,
-    ///   che scala anche col Dynamic Type.
-    public static let tapTargetMinHeight: CGFloat = EMTapTarget.primario.base
+    /// Vale ``EMTapTarget/riga``, cioè **esattamente i 56 pt che valeva prima**:
+    /// è un alias di compatibilità, e un alias che cambia il numero sotto ai
+    /// chiamanti non convertiti non è compatibilità, è una regressione muta.
+    ///
+    /// - Note: resta solo per i chiamanti non ancora convertiti; il modo
+    ///   previsto è ``EMTapTarget`` col modifier
+    ///   `emTapTarget(_:allargaInLarghezza:)`, che scala anche col Dynamic Type.
+    public static let tapTargetMinHeight: CGFloat = EMTapTarget.riga.base
 }
 ```
 
@@ -914,12 +1036,12 @@ git commit -m "feat(design): il tocco ha una scala, e la scala segue il testo"
 
 ---
 
-### Task 4: migrazione 00025 — le impostazioni di feedback della postazione
+### Task 4: migrazione 00027 — le impostazioni di feedback della postazione
 
 Tre colonne su `stations` e una funzione che lascia a ogni postazione regolare **le proprie**. Serve la funzione perché la RLS su `stations` è admin-only: senza, l'iPad della cucina non potrebbe abbassarsi il suono da solo, e il locale finirebbe per zittirlo dal volume di sistema — che spegne anche tutto il resto.
 
 **Files:**
-- Create: `supabase/migrations/00025_feedback_postazione.sql`
+- Create: `supabase/migrations/00027_feedback_postazione.sql`
 - Create: `scripts/check_feedback_db.sh`
 - Modify: `scripts/verify.sh` (aggancio del nuovo harness, dopo `check_combo_db.sh`)
 
@@ -932,7 +1054,7 @@ Tre colonne su `stations` e una funzione che lascia a ogni postazione regolare *
 - [ ] **Step 1: Scrivi la migrazione**
 
 ```sql
--- supabase/migrations/00025_feedback_postazione.sql
+-- supabase/migrations/00027_feedback_postazione.sql
 -- Suono e vibrazione, regolabili per postazione.
 --
 -- Sono preferenze di presentazione, non dati di dominio: nessun importo, nessun
@@ -981,7 +1103,7 @@ grant execute on function set_my_station_feedback(boolean, boolean, smallint) to
 - [ ] **Step 2: Applica la migrazione**
 
 Run: `supabase db reset`
-Expected: termina senza errori, con `00025_feedback_postazione.sql` fra le applicate.
+Expected: termina senza errori, con `00027_feedback_postazione.sql` fra le applicate.
 
 - [ ] **Step 3: Aggiungi `assert_sql_fails` a `db_assert.sh` se manca**
 
@@ -1002,7 +1124,7 @@ assert_sql_fails() {
 ```bash
 #!/bin/bash
 # scripts/check_feedback_db.sh
-# Verifica la 00025: default, vincolo di scala, e -- il punto vero -- che la
+# Verifica la 00027: default, vincolo di scala, e -- il punto vero -- che la
 # funzione tocchi soltanto la postazione di chi chiama.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -1074,7 +1196,7 @@ In `scripts/verify.sh`, subito dopo le due righe di `check_combo_db.sh`:
 - [ ] **Step 7: Commit**
 
 ```bash
-git add supabase/migrations/00025_feedback_postazione.sql \
+git add supabase/migrations/00027_feedback_postazione.sql \
         scripts/check_feedback_db.sh scripts/db_assert.sh scripts/verify.sh
 git commit -m "feat(db): ogni postazione regola il proprio suono, senza passare da admin"
 ```
@@ -1592,7 +1714,9 @@ public extension View {
 }
 
 #if DEBUG
-private var tutti: some View {
+// @MainActor per la stessa ragione di EMStatusBadge: una proprietà globale è
+// nonisolated e costruire view da lì fa warning sotto Swift 6.
+@MainActor private var tutti: some View {
     VStack(spacing: 12) {
         EMNotice(EMNoticeState(.errore, "Stampa fallita sulla stampante di cucina",
                                azione: EMNoticeAction(title: "Ristampa"))) {}

@@ -1,0 +1,3 @@
+# File non ancora convertiti al design system (Piano 11).
+# Ogni task della Parte C cancella le proprie righe. Quando resta solo
+# questa intestazione, la conversione e' finita.

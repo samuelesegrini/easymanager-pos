@@ -11,12 +11,18 @@ struct OperatorMenu: ToolbarContent {
     let model: AppModel
     let station: Station
     let staff: Staff
+    /// Alzato dalla voce «Suono e vibrazione»; il foglio lo presenta lo shell,
+    /// perché un `ToolbarContent` non può presentarne da sé.
+    @Binding var feedbackAperto: Bool
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Section(staff.name) {
                     Label("Postazione \(station.name)", systemImage: "ipad")
+                }
+                Button("Suono e vibrazione", systemImage: "speaker.wave.2") {
+                    feedbackAperto = true
                 }
                 Button("Blocca turno", systemImage: "lock") { model.lock() }
             } label: {

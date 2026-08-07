@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 
 /// I documenti emessi dal registratore telematico: oggi, ultima settimana,
@@ -44,22 +45,6 @@ struct DocumentiView: View {
 
     /// Il simbolo di un esito. Tre simboli diversi di proposito: «non lo so» non
     /// deve somigliare a «è andata bene».
-    nonisolated static func simbolo(_ stato: TransmissionStatus) -> String {
-        switch stato {
-        case .ok: "checkmark.circle.fill"
-        case .errore: "exclamationmark.triangle.fill"
-        case .sconosciuto: "questionmark.circle"
-        }
-    }
-
-    nonisolated static func colore(_ stato: TransmissionStatus) -> Color {
-        switch stato {
-        case .ok: .green
-        case .errore: .red
-        case .sconosciuto: .secondary
-        }
-    }
-
     let client: SupabaseClient
     let staff: Staff
 
@@ -76,9 +61,8 @@ struct DocumentiView: View {
         List {
             if inErrore > 0 {
                 Section {
-                    Label("\(inErrore) documenti non trasmessi all'Agenzia delle Entrate",
-                          systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                    EMNotice(EMNoticeState(.errore, String(
+                        localized: "\(inErrore) documenti non trasmessi all'Agenzia delle Entrate")))
                 }
             }
             Section {
@@ -174,9 +158,8 @@ private struct RigaDocumento: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: DocumentiView.simbolo(documento.transmissionStatus))
-                .foregroundStyle(DocumentiView.colore(documento.transmissionStatus))
-                .accessibilityLabel(Text(documento.transmissionStatus.rawValue))
+            EMStatusBadge(EMStatus(transmission: documento.transmissionStatus),
+                          size: .compatto)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(documento.kind.etichetta) \(documento.docNumber ?? "—")")
                     .font(.headline)
@@ -184,14 +167,13 @@ private struct RigaDocumento: View {
                     .font(.caption).foregroundStyle(.secondary)
                 if let dettaglio = documento.transmissionDetail,
                    documento.transmissionStatus == .errore {
-                    Text(dettaglio).font(.caption).foregroundStyle(.red)
+                    Text(dettaglio).font(.caption).foregroundStyle(EMPalette.accento(.urgenza))
                 }
             }
             Spacer()
             // Un reso è denaro che esce: si legge come tale.
-            Text("\(documento.kind == .reso ? "−" : "")€ \(Money(cents: documento.totalCents).formatted())")
-                .monospacedDigit()
-                .foregroundStyle(documento.kind == .reso ? .red : .primary)
+            EMMoneyText(cents: documento.kind == .reso
+                        ? -documento.totalCents : documento.totalCents)
         }
     }
 }

@@ -28,7 +28,56 @@ public struct Station: Codable, Sendable, Identifiable, Equatable {
     public let authUserId: UUID?
     /// L'istante di creazione della postazione.
     public let createdAt: Date
+    /// Se questa postazione fa sentire i suoni di avviso.
+    public let soundEnabled: Bool
+    /// Se questa postazione vibra — dove c'è un motore che lo permetta.
+    public let hapticsEnabled: Bool
+    /// Il volume degli avvisi, da 0 a 100.
+    public let soundVolume: Int
 
+    /// Crea una postazione.
+    ///
+    /// I tre parametri del feedback hanno un default: chi costruisce una
+    /// `Station` senza pensarci (preview, test) non deve sapere che esistono.
+    public init(id: UUID, name: String, role: StationRole, department: String?,
+                authUserId: UUID?, createdAt: Date,
+                soundEnabled: Bool = true, hapticsEnabled: Bool = true,
+                soundVolume: Int = 80) {
+        self.id = id
+        self.name = name
+        self.role = role
+        self.department = department
+        self.authUserId = authUserId
+        self.createdAt = createdAt
+        self.soundEnabled = soundEnabled
+        self.hapticsEnabled = hapticsEnabled
+        self.soundVolume = soundVolume
+    }
+
+    /// Le tre colonne del feedback sono arrivate con la migrazione `00027`:
+    /// contro un database non ancora migrato mancano dal payload, e la
+    /// postazione deve partire lo stesso invece di non configurarsi affatto.
+    ///
+    /// - Note: qui **non** si usa ``SinceMigration``, ed è deliberato. Quel
+    ///   wrapper promette «colonna assente = valore neutro, che è anche il
+    ///   default della colonna», e le due cose qui non coincidono: i default
+    ///   sono `true`, `true` e `80`, mentre i neutri sarebbero `false`, `false`
+    ///   e `0`. Usarlo spegnerebbe il suono e azzererebbe il volume contro un
+    ///   database vecchio — in silenzio, che è il modo peggiore. Le `CodingKeys`
+    ///   non servono: la conversione snake_case ↔ camelCase la fa ``EMJSON``,
+    ///   e quelle sintetizzate portano già i nomi giusti.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        role = try c.decode(StationRole.self, forKey: .role)
+        department = try c.decodeIfPresent(String.self, forKey: .department)
+        authUserId = try c.decodeIfPresent(UUID.self, forKey: .authUserId)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? true
+        hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? true
+        soundVolume = try c.decodeIfPresent(Int.self, forKey: .soundVolume) ?? 80
+    }
 }
 
 /// Un membro del personale, con i suoi permessi operativi.

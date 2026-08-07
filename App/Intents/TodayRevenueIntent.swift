@@ -1,12 +1,17 @@
 import Foundation
 import AppIntents
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 
-/// La frase con l'incasso di oggi, centesimi → euro con la formattazione di sala
-/// (``Money``, virgola decimale). È l'unica logica dell'intent: il resto è I/O.
+/// La frase con l'incasso di oggi.
+///
+/// L'importo passa da ``EMMoney/testo(cents:locale:)``, la stessa regola che
+/// scrive i numeri a schermo: se un giorno cambia la valuta o la spaziatura,
+/// cambia in un posto e Siri lo dice già giusto.
 func revenueSummary(cents: Int, locale: Locale = .current) -> String {
-    String(localized: "Incasso di oggi: € \(Money(cents: cents).formatted()).", locale: locale)
+    String(localized: "Incasso di oggi: \(EMMoney.testo(cents: cents, locale: locale)).",
+           locale: locale)
 }
 
 /// «Ehi Siri, quanto ho incassato oggi?» — legge l'incasso di giornata e risponde.

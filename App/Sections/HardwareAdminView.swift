@@ -29,12 +29,13 @@ struct HardwareAdminView: View {
                             .font(.caption).foregroundStyle(.secondary)
                         if let department = row.department, let state = health[department] {
                             switch state {
-                            case .ok:
-                                Label("Raggiungibile", systemImage: "checkmark.circle")
-                                    .font(.caption).foregroundStyle(.green)
-                            case .failing(let why):
-                                Label(why, systemImage: "exclamationmark.triangle")
-                                    .font(.caption).foregroundStyle(.red)
+                            default:
+                                // Un vocabolario solo: lo stato del dispositivo
+                                // porta simbolo ed etichetta con se'.
+                                let stato = EMStatus(device: state)
+                                Label(stato.label, systemImage: stato.symbol)
+                                    .font(.caption)
+                                    .foregroundStyle(EMPalette.accento(stato.role))
                             }
                         }
                     }

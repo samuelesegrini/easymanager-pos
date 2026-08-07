@@ -2,9 +2,10 @@ import SwiftUI
 
 /// Un bottone «da sala»: grande, ad alto contrasto, si preme senza guardare.
 ///
-/// Occupa tutta la larghezza disponibile e rispetta ``EMTheme/tapTargetMinHeight``,
-/// così resta comodo anche con le dita bagnate e di fretta. Usa lo stile
-/// prominente di sistema; passa `role: .destructive` per le azioni pericolose.
+/// Occupa tutta la larghezza disponibile e usa la scala ``EMTapTarget/primario``,
+/// che scala col Dynamic Type invece di restare fissa, così resta comodo anche
+/// con le dita bagnate e di fretta. Usa lo stile prominente di sistema; passa
+/// `role: .destructive` per le azioni pericolose.
 public struct EMButton: View {
     let title: String
     let role: ButtonRole?
@@ -25,7 +26,7 @@ public struct EMButton: View {
         Button(role: role, action: action) {
             Text(title)
                 .font(.title3.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: EMTheme.tapTargetMinHeight)
+                .emTapTarget(.primario, allargaInLarghezza: true)
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.roundedRectangle(radius: EMTheme.cornerRadius))
@@ -39,8 +40,9 @@ public struct EMButton: View {
     }.padding()
 }
 
-// tapTargetMinHeight è fisso: qui si vede se col testo al massimo la scritta
-// sfonda il bottone. È il contesto che conta davvero in sala.
+// emTapTarget scala col Dynamic Type invece di restare fisso: qui si vede che
+// la scritta resta dentro il bottone anche al testo più grande. È il contesto
+// che conta davvero in sala.
 #Preview("Dynamic Type massimo", traits: .sizeThatFitsLayout) {
     VStack(spacing: 12) {
         EMButton("Invia comanda") {}

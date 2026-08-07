@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 
 /// I listini del locale: si creano, si datano (fascia oraria, giorni, canale) e
@@ -80,7 +81,7 @@ struct ListiniView: View {
             }
 
             if let avviso {
-                Section { Text(avviso).foregroundStyle(.red) }
+                Section { EMNotice(EMNoticeState(.errore, avviso)) }
             }
         }
         .overlay {
@@ -186,7 +187,7 @@ struct PrezziListinoView: View {
                 Text("Vuoto = prezzo di menù. Il prezzo si applica agli ordini aperti da qui in avanti: quelli già seduti tengono il loro.")
             }
             if let avviso {
-                Section { Text(avviso).foregroundStyle(.red) }
+                Section { EMNotice(EMNoticeState(.errore, avviso)) }
             }
         }
         .navigationTitle(listino.name)
@@ -233,7 +234,7 @@ private struct RigaPrezzoListino: View {
     var body: some View {
         LabeledContent {
             HStack(spacing: 8) {
-                Text("€ \(Money(cents: piatto.priceCents).formatted())")
+                EMMoneyText(cents: piatto.priceCents)
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 TextField("—", text: $testo)
                     .multilineTextAlignment(.trailing)

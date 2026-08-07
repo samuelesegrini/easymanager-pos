@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import EMCore
+import EMDesignSystem
 @testable import EasyManager
 
 /// I filtri temporali e i simboli della schermata Documenti, senza montare la view.
@@ -41,12 +42,22 @@ struct DocumentiViewTests {
         }
     }
 
+    /// L'asserzione e' la stessa di prima; e' cambiato dove vive la risposta.
+    ///
+    /// DocumentiView aveva un proprio `simbolo(_:)` e un proprio `colore(_:)`,
+    /// cioe' una copia del vocabolario degli esiti che poteva divergere da
+    /// quella vera senza che niente lo dicesse. Ora c'e' un posto solo, e il
+    /// test interroga quello.
     @Test("Un errore di trasmissione si riconosce a colpo d'occhio")
     func failureIsLoud() {
-        #expect(DocumentiView.simbolo(.errore) == "exclamationmark.triangle.fill")
-        #expect(DocumentiView.simbolo(.ok) == "checkmark.circle.fill")
+        #expect(EMStatus(transmission: .errore).role == .urgenza)
+        #expect(EMStatus(transmission: .ok).role == .quiete)
         // «Non lo so» non deve somigliare a «è andata bene»: tre simboli diversi.
-        #expect(DocumentiView.simbolo(.sconosciuto) == "questionmark.circle")
-        #expect(Set(TransmissionStatus.allCases.map(DocumentiView.simbolo)).count == 3)
+        let simboli = TransmissionStatus.allCases.map { EMStatus(transmission: $0).symbol }
+        #expect(Set(simboli).count == 3)
+        // E nessuno dei tre e' muto: il lettore deve poterli annunciare.
+        for stato in TransmissionStatus.allCases {
+            #expect(!EMStatus(transmission: stato).label.isEmpty)
+        }
     }
 }

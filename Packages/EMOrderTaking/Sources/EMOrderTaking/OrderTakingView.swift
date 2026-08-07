@@ -254,45 +254,8 @@ public struct OrderTakingView: View {
     }
 
     private var dishGrid: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)],
-                      spacing: 12) {
-                ForEach(items.filter { $0.categoryId == selectedCategoryID }) { item in
-                    Button { configuringItem = item } label: {
-                        VStack(spacing: 4) {
-                            Text(item.name).font(.headline).multilineTextAlignment(.center)
-                            Text(Money(cents: item.priceCents).formatted()).font(.caption)
-                            if !item.variants.isEmpty {
-                                Text("\(item.variants.count) varianti", bundle: .module)
-                                    .font(.caption2).foregroundStyle(.secondary)
-                            }
-                            if !item.allergens.isEmpty {
-                                // Il simbolo accanto al nome: in servizio si
-                                // scorre la griglia, e un'icona si prende con
-                                // la coda dell'occhio prima di una parola.
-                                HStack(spacing: 2) {
-                                    ForEach(item.allergens) { allergene in
-                                        Image(systemName: allergene.symbol)
-                                            .accessibilityLabel(allergene.label)
-                                    }
-                                }
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                Text(item.allergens.map(\.label).joined(separator: " · "))
-                                    .font(.caption2).foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 90)
-                        .background(Color.secondary.opacity(item.isSoldOut ? 0.05 : 0.12))
-                        .clipShape(RoundedRectangle(cornerRadius: EMTheme.cornerRadius))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(item.isSoldOut || isSending)
-                    .opacity(item.isSoldOut ? 0.4 : 1)
-                }
-            }
-            .padding()
-        }
+        MenuDishGrid(items: items, selectedCategoryID: selectedCategoryID,
+                     isSending: isSending, configuringItem: $configuringItem)
     }
 
     private var summaryColumn: some View {
@@ -347,6 +310,7 @@ public struct OrderTakingView: View {
                             .disabled(!OrderTakingViewState.allowsDraftInteraction(
                                 isSending: isSending
                             ))
+                            .accessibilityLabel(Text("Togli uno", bundle: .module))
                             Text("\(line.quantity) × \(line.effectiveName)")
                             Button { draft.changeQuantity(line.id, to: line.quantity + 1) } label: {
                                 Image(systemName: "plus.circle")
@@ -361,16 +325,17 @@ public struct OrderTakingView: View {
                                         isSending: isSending
                                     )
                             )
+                            .accessibilityLabel(Text("Aggiungi uno", bundle: .module))
                             Spacer()
                             if line.priceOverrideCents != nil {
                                 // Un prezzo concordato deve vedersi: al passaggio
                                 // di consegne fra camerieri, un totale strano
                                 // senza spiegazione sembra un errore di battitura.
                                 Image(systemName: "pencil.circle.fill")
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(EMPalette.accento(.richiamo))
                                     .accessibilityLabel(Text("Prezzo concordato, non di listino", bundle: .module))
                             }
-                            Text(line.total.formatted())
+                            EMMoneyText(cents: line.total.cents)
                         }
                         ForEach(line.variants, id: \.self) { variant in
                             Text("  \(variant.name)")
@@ -417,7 +382,7 @@ public struct OrderTakingView: View {
             HStack {
                 Text("Totale", bundle: .module).font(.headline)
                 Spacer()
-                Text(draft.total.formatted()).font(.headline)
+                EMMoneyText(cents: draft.total.cents, stile: .totale)
             }
             .padding(.horizontal)
             .alert(
@@ -445,16 +410,13 @@ public struct OrderTakingView: View {
             }
 
             if let rejectedLineWarning {
-                Text(rejectedLineWarning)
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
+                EMNotice(EMNoticeState(.avviso, rejectedLineWarning))
                     .padding(.horizontal)
             }
 
             if pendingQuantity > 0 {
-                Text(OrderTakingViewState.pendingSubmissionNotice(pendingQuantity))
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
+                EMNotice(EMNoticeState(.avviso,
+                    OrderTakingViewState.pendingSubmissionNotice(pendingQuantity)))
                     .padding(.horizontal)
                     .accessibilityIdentifier("pendingSubmissionNotice")
             }
@@ -484,7 +446,7 @@ public struct OrderTakingView: View {
                     Text(OrderTakingViewState.sendingAnnouncement)
                         .font(.caption)
                 } else {
-                    Text(draft.total.formatted()).font(.headline)
+                    EMMoneyText(cents: draft.total.cents, stile: .totale)
                 }
                 Image(systemName: "cart")
             }
@@ -507,166 +469,6 @@ public struct OrderTakingView: View {
         selectedCategoryID = OrderTakingViewState.reconciledCategorySelection(
             selectedCategoryID, categories: categories
         )
-    }
-}
-
-private struct DishConfigurationView: View {
-    let item: MenuItem
-    let isSending: Bool
-    /// I gruppi di scelta di questo piatto, se è un menù composto.
-    let gruppi: [ComboGroup]
-    /// Le opzioni dei gruppi, e i piatti a cui puntano per nome e prezzo.
-    let opzioni: [ComboOption]
-    let piatti: [MenuItem]
-    let onAdd: (Int, [MenuItem.Variant], String?, Int, [ComboChoice], Int) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var quantity = 1
-    @State private var selectedVariants: Set<MenuItem.Variant> = []
-    @State private var note = ""
-    @State private var course = 1
-    @State private var scelte: [ComboChoice] = []
-
-    /// Il supplemento delle scelte fatte finora.
-    private var supplemento: Int {
-        scelte.reduce(0) { somma, scelta in
-            somma + (opzioni.first {
-                $0.groupId == scelta.groupId && $0.menuItemId == scelta.menuItemId
-            }?.priceDeltaCents ?? 0)
-        }
-    }
-
-    /// `true` quando ogni gruppo ha almeno il minimo di scelte che pretende.
-    ///
-    /// Il server rifiuterebbe comunque, ma farlo scoprire dopo l'invio è un giro
-    /// inutile in mezzo al servizio.
-    private var composizioneCompleta: Bool {
-        gruppi.allSatisfy { gruppo in
-            scelte.filter { $0.groupId == gruppo.id }.count >= gruppo.minChoices
-        }
-    }
-
-    private func nome(_ menuItemId: UUID) -> String {
-        piatti.first { $0.id == menuItemId }?.name ?? String(localized: "piatto rimosso", bundle: .module)
-    }
-
-    /// Aggiunge o toglie una scelta rispettando la cardinalità del gruppo.
-    ///
-    /// Raggiunto il massimo, la scelta nuova sostituisce la più vecchia di quel
-    /// gruppo: è quello che ci si aspetta da un menù a scelta singola, dove
-    /// toccare un'altra opzione vuol dire cambiare idea, non sbagliare.
-    private func tocca(_ opzione: ComboOption, in gruppo: ComboGroup) {
-        let scelta = ComboChoice(groupId: gruppo.id, menuItemId: opzione.menuItemId)
-        if let indice = scelte.firstIndex(of: scelta) {
-            scelte.remove(at: indice)
-            return
-        }
-        var delGruppo = scelte.filter { $0.groupId == gruppo.id }
-        if delGruppo.count >= gruppo.maxChoices, let piuVecchia = delGruppo.first {
-            scelte.removeAll { $0 == piuVecchia }
-            delGruppo.removeFirst()
-        }
-        scelte.append(scelta)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section(String(localized: "Quantità", bundle: .module)) {
-                    Stepper("\(quantity)", value: $quantity, in: 1...99)
-                }
-                if !item.variants.isEmpty {
-                    Section(String(localized: "Varianti", bundle: .module)) {
-                        ForEach(item.variants, id: \.self) { variant in
-                            Toggle(isOn: Binding(
-                                get: { selectedVariants.contains(variant) },
-                                set: { selected in
-                                    selectedVariants = OrderTakingViewState.setting(
-                                        variant, selected: selected, in: selectedVariants
-                                    )
-                                }
-                            )) {
-                                HStack {
-                                    Text(variant.name)
-                                    Spacer()
-                                    Text(OrderTakingViewState.formattedVariantDelta(
-                                        variant.priceDeltaCents
-                                    ))
-                                    .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
-                ForEach(gruppi) { gruppo in
-                    Section {
-                        ForEach(opzioni.filter { $0.groupId == gruppo.id }) { opzione in
-                            Button {
-                                tocca(opzione, in: gruppo)
-                            } label: {
-                                HStack {
-                                    Text(nome(opzione.menuItemId))
-                                    Spacer()
-                                    if opzione.priceDeltaCents != 0 {
-                                        Text(OrderTakingViewState.formattedVariantDelta(
-                                            opzione.priceDeltaCents))
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    if scelte.contains(ComboChoice(groupId: gruppo.id,
-                                                                   menuItemId: opzione.menuItemId)) {
-                                        Image(systemName: "checkmark")
-                                            .foregroundStyle(.tint)
-                                    }
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    } header: {
-                        Text(gruppo.name)
-                    } footer: {
-                        Text(gruppo.regola)
-                    }
-                }
-                Section(String(localized: "Portata", bundle: .module)) {
-                    Picker(String(localized: "Portata", bundle: .module), selection: $course) {
-                        Text("1ª", bundle: .module).tag(1)
-                        Text("2ª", bundle: .module).tag(2)
-                        Text("Dessert", bundle: .module).tag(3)
-                    }
-                    .pickerStyle(.segmented)
-                }
-                Section(String(localized: "Nota", bundle: .module)) {
-                    TextField("Es. ben cotta", text: $note, axis: .vertical)
-                }
-            }
-            .disabled(!OrderTakingViewState.allowsDraftInteraction(isSending: isSending))
-            .navigationTitle(item.name)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Annulla", bundle: .module)) { dismiss() }
-                        .disabled(!OrderTakingViewState.allowsDraftInteraction(
-                            isSending: isSending
-                        ))
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(String(localized: "Aggiungi", bundle: .module)) {
-                        let variants = item.variants.filter {
-                            selectedVariants.contains($0)
-                        }
-                        onAdd(quantity, variants, note, course, scelte, supplemento)
-                        dismiss()
-                    }
-                    // Un menù composto senza le scelte obbligatorie il server lo
-                    // rifiuta: meglio non farlo partire che farlo tornare
-                    // indietro in mezzo al servizio.
-                    .disabled(!OrderTakingViewState.allowsDraftInteraction(
-                        isSending: isSending
-                    ) || !composizioneCompleta)
-                }
-            }
-        }
-        .interactiveDismissDisabled(isSending)
-        .presentationDetents([.medium, .large])
     }
 }
 

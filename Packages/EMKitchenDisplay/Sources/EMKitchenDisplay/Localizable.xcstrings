@@ -1,59 +1,57 @@
 {
-  "sourceLanguage" : "it",
-  "strings" : {
-    "%lld" : {
-
-    },
-    "%lld inviate · %lld in corso · %lld pronte" : {
-      "comment" : "Barra di riepilogo della cucina: righe per stato. In italiano gli aggettivi si accordano al numero; in inglese no.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld sent · %2$lld in progress · %3$lld ready"
+  "sourceLanguage": "it",
+  "strings": {
+    "%lld": {},
+    "%lld inviate · %lld in corso · %lld pronte": {
+      "comment": "Barra di riepilogo della cucina: righe per stato. In italiano gli aggettivi si accordano al numero; in inglese no.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld sent · %2$lld in progress · %3$lld ready"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@arg1@ · %2$lld in corso · %#@arg3@"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@arg1@ · %2$lld in corso · %#@arg3@"
           },
-          "substitutions" : {
-            "arg1" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg inviata"
+          "substitutions": {
+            "arg1": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg inviata"
                     }
                   },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg inviate"
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg inviate"
                     }
                   }
                 }
               }
             },
-            "arg3" : {
-              "argNum" : 3,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg pronta"
+            "arg3": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg pronta"
                     }
                   },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg pronte"
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg pronte"
                     }
                   }
                 }
@@ -63,97 +61,181 @@
         }
       }
     },
-    "%lld×" : {
-
-    },
-    "Cucina · %@" : {
-      "comment" : "Titolo del monitor di cucina; %@ è il reparto.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kitchen · %@"
+    "%lld×": {},
+    "Cucina · %@": {
+      "comment": "Titolo del monitor di cucina; %@ è il reparto.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kitchen · %@"
           }
         }
       }
     },
-    "Delivery" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delivery"
+    "Delivery": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delivery"
           }
         }
       }
     },
-    "Nessuna comanda" : {
-      "comment" : "Nessun ticket aperto per questo reparto.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No orders"
+    "In attesa": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In attesa"
           }
         }
       }
     },
-    "Niente da preparare" : {
-      "comment" : "Vista aggregata vuota: nessun piatto da preparare.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing to prepare"
+    "In preparazione": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In preparazione"
           }
         }
       }
     },
-    "Per piatto" : {
-      "comment" : "Modo di visualizzazione: raggruppa per piatto invece che per ticket.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "By dish"
+    "In ritardo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In ritardo"
           }
         }
       }
     },
-    "Tavolo %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Table %@"
+    "In tempo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In tempo"
           }
         }
       }
     },
-    "Ticket" : {
-      "comment" : "Modo di visualizzazione: un riquadro per comanda.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ticket"
+    "Inviata": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inviata"
           }
         }
       }
     },
-    "Tocca per nascondere" : {
-
+    "Nessuna comanda": {
+      "comment": "Nessun ticket aperto per questo reparto.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No orders"
+          }
+        }
+      }
     },
-    "Vista" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View"
+    "Niente da preparare": {
+      "comment": "Vista aggregata vuota: nessun piatto da preparare.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing to prepare"
+          }
+        }
+      }
+    },
+    "Nota: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota: %@"
+          }
+        }
+      }
+    },
+    "Per piatto": {
+      "comment": "Modo di visualizzazione: raggruppa per piatto invece che per ticket.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By dish"
+          }
+        }
+      }
+    },
+    "Pronta": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronta"
+          }
+        }
+      }
+    },
+    "Servita": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servita"
+          }
+        }
+      }
+    },
+    "Tavolo %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Table %@"
+          }
+        }
+      }
+    },
+    "Ticket": {
+      "comment": "Modo di visualizzazione: un riquadro per comanda.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ticket"
+          }
+        }
+      }
+    },
+    "Tocca per nascondere": {},
+    "Vista": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
           }
         }
       }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

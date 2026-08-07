@@ -154,6 +154,28 @@
         }
       }
     },
+    "Da servire": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da servire"
+          }
+        }
+      }
+    },
+    "Libero": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Libero"
+          }
+        }
+      }
+    },
     "Nessuna sala configurata": {
       "comment": "Stato vuoto della piantina: non ci sono sale a database.",
       "localizations": {
@@ -165,12 +187,45 @@
         }
       }
     },
+    "Occupato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Occupato"
+          }
+        }
+      }
+    },
+    "Prenotato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prenotato"
+          }
+        }
+      }
+    },
     "Sala": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Room"
+          }
+        }
+      }
+    },
+    "Tavolo %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tavolo %@"
           }
         }
       }

@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 
 /// Il coperto per sala: quanto si addebita a persona in ciascuna sala.
@@ -35,7 +36,7 @@ struct CopertoSaleView: View {
 
             if let errore {
                 Section {
-                    Text(errore).foregroundStyle(.red)
+                    EMNotice(EMNoticeState(.errore, errore))
                 }
             }
         }

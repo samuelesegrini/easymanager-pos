@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMFloorPlanManager
 import EMOrderTaking
 
@@ -114,6 +115,11 @@ struct SalaHomeView: View {
         }
         .overlay(alignment: .bottom) { banner }
         .overlay(alignment: .top) { offlineBadge }
+        // L'invio di una comanda non si torna indietro: il polpastrello lo sente
+        // senza dover guardare, che in servizio è la differenza fra accorgersene
+        // e non accorgersene.
+        .emFeedback(.confermato, trigger: flow.lastMessage)
+        .emFeedback(.errore, trigger: flow.lastError)
         .task {
             await floor.startLiveUpdates(client: client)
             await flow.load()
@@ -140,13 +146,17 @@ struct SalaHomeView: View {
     @ViewBuilder
     private var offlineBadge: some View {
         if pendingOrders > 0 {
+            let stato = EMStatus(role: .attesa, symbol: "arrow.triangle.2.circlepath",
+                                 label: String(localized: "Comande in attesa di invio"))
             Label("Offline — \(pendingOrders) comande in attesa",
                   systemImage: "arrow.triangle.2.circlepath")
                 .font(.callout.bold())
-                .foregroundStyle(.white)
+                .foregroundStyle(EMPalette.suFondo)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(.orange, in: Capsule())
+                .background(EMPalette.fondo(stato.role), in: Capsule())
+                .overlay(Capsule().stroke(EMPalette.accento(stato.role), lineWidth: 1.5))
                 .padding(.top, 8)
+                .accessibilityLabel(Text(stato.label))
         }
     }
 
@@ -165,8 +175,12 @@ struct SalaHomeView: View {
     }
 }
 
-/// Avviso a comparsa in fondo alla sala: verde per un invio riuscito, rosso per
-/// un errore. Se l'errore è una stampa fallita mostra il pulsante di ristampa.
+/// Avviso a comparsa in fondo alla sala. Se l'errore è una stampa fallita porta
+/// il pulsante di ristampa.
+///
+/// Era bianco su vetro tinto: il vetro prende il colore di ciò che ha sotto,
+/// quindi il contrasto non si poteva promettere. `EMNotice` usa token con un
+/// test dietro.
 struct OrderStatusBanner: View {
     let text: String
     let isError: Bool
@@ -174,22 +188,13 @@ struct OrderStatusBanner: View {
     var reprint: (() -> Void)? = nil
     var reprintDisabled = false
 
-    @State private var daAprire: TableStatus?
-    @State private var copertiProposti = 1
-
     var body: some View {
-        VStack(spacing: 8) {
-            Text(text)
-            if let reprint {
-                Button("Ristampa", action: reprint)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(reprintDisabled)
-            }
-        }
-        .padding()
-        .foregroundStyle(.white)
-        .glassEffect(.regular.tint(isError ? .red : .green),
-                     in: RoundedRectangle(cornerRadius: 10))
+        EMNotice(
+            EMNoticeState(isError ? .errore : .conferma, text,
+                          azione: reprint == nil ? nil
+                            : EMNoticeAction(title: String(localized: "Ristampa"),
+                                             disabled: reprintDisabled)),
+            azione: reprint)
         .padding()
     }
 }

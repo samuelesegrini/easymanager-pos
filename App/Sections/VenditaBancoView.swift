@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 import EMCheckout
 import EMOrderTaking
@@ -94,11 +95,7 @@ struct VenditaBancoView: View {
     @ViewBuilder
     private var banner: some View {
         if let messaggio = errore ?? flow.lastError {
-            Text(messaggio)
-                .font(.footnote)
-                .padding(8)
-                .background(.red.opacity(0.15), in: .rect(cornerRadius: 8))
-                .padding()
+            EMNotice(EMNoticeState(.errore, messaggio)).padding()
         }
     }
 
