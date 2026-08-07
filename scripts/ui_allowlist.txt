@@ -96,7 +96,6 @@ Packages/EMIntegrationsKit/Package.swift
 Packages/EMIntegrationsKit/Sources/EMIntegrationsKit/ExternalModels.swift
 Packages/EMIntegrationsKit/Sources/EMIntegrationsKit/Providers.swift
 Packages/EMInventoryManager/Package.swift
-Packages/EMInventoryManager/Sources/EMInventoryManager/ExpiryLevel+Color.swift
 Packages/EMInventoryManager/Sources/EMInventoryManager/ExpiryLevel.swift
 Packages/EMInventoryManager/Sources/EMInventoryManager/InventoryModel.swift
 Packages/EMInventoryManager/Sources/EMInventoryManager/ListaSpesaView.swift
@@ -111,7 +110,6 @@ Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenOverview.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenTicket.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenViews.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/LineStatus+Next.swift
-Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/WaitLevel+Color.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/WaitLevel.swift
 Packages/EMLoyalty/Package.swift
 Packages/EMLoyalty/Sources/EMLoyalty/ClientiView.swift

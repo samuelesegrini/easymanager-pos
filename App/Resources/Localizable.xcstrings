@@ -345,6 +345,17 @@
         }
       }
     },
+    "Accettato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accettato"
+          }
+        }
+      }
+    },
     "Agenda": {
       "localizations": {
         "en": {
@@ -408,6 +419,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Annullato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annullato"
+          }
+        }
+      }
+    },
+    "Aperto": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aperto"
           }
         }
       }
@@ -515,6 +548,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Who are you?"
+          }
+        }
+      }
+    },
+    "Chiuso": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiuso"
           }
         }
       }
@@ -848,6 +892,17 @@
         }
       }
     },
+    "Esito sconosciuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esito sconosciuto"
+          }
+        }
+      }
+    },
     "Hardware": {
       "extractionState": "stale",
       "localizations": {
@@ -1043,6 +1098,28 @@
         }
       }
     },
+    "Inviato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inviato"
+          }
+        }
+      }
+    },
+    "Invio fallito": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invio fallito"
+          }
+        }
+      }
+    },
     "Invio già in corso: attendi.": {
       "extractionState": "stale",
       "localizations": {
@@ -1198,6 +1275,17 @@
         }
       }
     },
+    "Non risponde: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non risponde: %@"
+          }
+        }
+      }
+    },
     "Nuovo piatto": {
       "comment": "Titolo della scheda di un piatto che non esiste ancora, e pulsante + nel listino.",
       "localizations": {
@@ -1326,6 +1414,28 @@
         }
       }
     },
+    "Pronto": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronto"
+          }
+        }
+      }
+    },
+    "Pronto per il ritiro": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronto per il ritiro"
+          }
+        }
+      }
+    },
     "Quando i portali inizieranno a mandare ordini o prenotazioni, li vedrai qui.": {
       "localizations": {
         "en": {
@@ -1392,6 +1502,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Station"
+          }
+        }
+      }
+    },
+    "Rifiutato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rifiutato"
           }
         }
       }

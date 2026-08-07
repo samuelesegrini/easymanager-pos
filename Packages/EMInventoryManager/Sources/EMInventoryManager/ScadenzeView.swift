@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 
 /// Le scadenze a semaforo: i lotti più prossimi in cima, col colore che dice se
 /// c'è tempo, se stringe, o se è andata. `TimelineView` a granularità oraria basta:
@@ -14,7 +15,7 @@ struct ScadenzeView: View {
                 let level = ExpiryLevel.of(expiry: lot.expiry, now: context.date,
                                            thresholds: thresholds)
                 HStack {
-                    Circle().fill(level.color).frame(width: 12, height: 12)
+                    EMStatusBadge(level.status, size: .compatto)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(lot.name).font(.headline)
                         if let lot = lot.lot {
@@ -26,11 +27,14 @@ struct ScadenzeView: View {
                         Text(lot.expiry, format: .dateTime.day().month().year())
                             .monospacedDigit()
                         Text(scadenzaText(daysToExpiry(lot.expiry, now: context.date)))
-                            .font(.caption).foregroundStyle(level == .ok ? .secondary : level.color)
+                            .font(.caption)
+                            .foregroundStyle(level == .ok
+                                             ? AnyShapeStyle(.secondary)
+                                             : AnyShapeStyle(EMPalette.accento(level.status.role)))
                     }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(level.label))
+                .accessibilityLabel(Text(level.status.label))
             }
             .overlay {
                 if model.expiring.isEmpty {
