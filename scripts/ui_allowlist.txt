@@ -1,9 +1,7 @@
 # File non ancora convertiti al design system (Piano 11).
 # Ogni task della Parte C cancella le proprie righe. Quando resta solo
 # questa intestazione, la conversione e' finita.
-App/Application/AppModel.swift
 App/Application/EasyManagerApp.swift
-App/Application/RootView.swift
 App/Hardware/CameraBarcodeSource.swift
 App/Hardware/HardwareComposer.swift
 App/Intents/EasyManagerShortcuts.swift
@@ -15,11 +13,7 @@ App/Sections/SalaFlowModel.swift
 App/Services/MenuSearch.swift
 App/Services/Metrics.swift
 App/Services/OfflineOrderQueue.swift
-App/Setup/StationSetupView.swift
-App/Setup/UnlockView.swift
 App/Shell/Deeplink.swift
-App/Shell/RoleShellView.swift
-App/Shell/Toolbars.swift
 Packages/EMCheckout/Package.swift
 Packages/EMCheckout/Sources/EMCheckout/Bill.swift
 Packages/EMCheckout/Sources/EMCheckout/CheckoutModel.swift

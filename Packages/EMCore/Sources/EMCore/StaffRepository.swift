@@ -38,4 +38,27 @@ public struct StationRepository: Sendable {
         guard let station = rows.first else { throw NoStationForUser() }
         return station
     }
+
+    /// Cambia le impostazioni di avviso **di questa postazione**.
+    ///
+    /// Passa da una funzione `security definer` perché la RLS su `stations` è
+    /// admin-only: senza, l'iPad della cucina non potrebbe nemmeno abbassarsi il
+    /// suono. La funzione tocca solo la riga di chi chiama.
+    /// - Parameters:
+    ///   - soundEnabled: Se la postazione fa sentire i suoni.
+    ///   - hapticsEnabled: Se vibra, dove c'è un motore che lo permetta.
+    ///   - volume: Il volume degli avvisi, da 0 a 100.
+    /// - Throws: Un errore di rete o dell'RPC.
+    public func setMyFeedback(soundEnabled: Bool, hapticsEnabled: Bool,
+                              volume: Int) async throws {
+        struct Params: Encodable {
+            let p_sound_enabled: Bool
+            let p_haptics_enabled: Bool
+            let p_sound_volume: Int
+        }
+        _ = try await client.rpc("set_my_station_feedback",
+            params: Params(p_sound_enabled: soundEnabled,
+                           p_haptics_enabled: hapticsEnabled,
+                           p_sound_volume: volume)).execute()
+    }
 }
