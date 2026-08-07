@@ -1,8 +1,6 @@
 import SwiftUI
 import EMCore
-#if canImport(AudioToolbox)
-import AudioToolbox
-#endif
+import EMDesignSystem
 
 /// La schermata del passe per un reparto: barra di riepilogo sempre in cima,
 /// interruttore ticket/aggregata, e la board che si aggiorna da sola via Realtime.
@@ -33,13 +31,10 @@ public struct KitchenBoardView: View {
                 // la board, e ci resta finché non lo si tocca.
                 if let error = board.lastError {
                     Button { board.dismissError() } label: {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .font(.callout)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal).padding(.vertical, 8)
-                            .background(.red.opacity(0.25))
+                        EMNotice(EMNoticeState(.errore, error))
                     }
                     .buttonStyle(.plain)
+                    .emTapTarget(.riga, allargaInLarghezza: true)
                     .accessibilityHint(Text("Tocca per nascondere", bundle: .module))
                 }
                 Picker("Vista", selection: $mode) {
@@ -64,10 +59,10 @@ public struct KitchenBoardView: View {
         .navigationTitle(String(localized: "Cucina · \(board.department)", bundle: .module))
         .task { await board.start() }
         .onDisappear { Task { await board.stop() } }
-        .onChange(of: board.arrivals) { _, _ in
-            #if canImport(AudioToolbox)
-            AudioServicesPlaySystemSound(1007)   // "Tock": nuova comanda al passe
-            #endif
-        }
+        // Il richiamo di una comanda nuova. Rispetta le impostazioni della
+        // postazione, ha un volume, pulsa — che in cucina conta piu' dell'aptica,
+        // visto che l'iPad non ce l'ha — e si annuncia a VoiceOver, cosa che il
+        // tock di sistema non faceva.
+        .emFeedback(.richiamo, trigger: board.arrivals)
     }
 }

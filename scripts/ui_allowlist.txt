@@ -101,11 +101,9 @@ Packages/EMInventoryManager/Sources/EMInventoryManager/ScadenzeView.swift
 Packages/EMKitchenDisplay/Package.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenAggregate.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenBoard.swift
-Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenBoardView.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenNesting.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenOverview.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenTicket.swift
-Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenViews.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/LineStatus+Next.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/WaitLevel.swift
 Packages/EMLoyalty/Package.swift

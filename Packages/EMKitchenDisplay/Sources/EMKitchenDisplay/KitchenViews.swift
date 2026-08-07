@@ -71,8 +71,8 @@ struct KitchenTicketColumn: View {
                     Text("Delivery", bundle: .module)
                         .font(.caption2.bold())
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(.purple.opacity(0.25), in: .capsule)
-                        .foregroundStyle(.purple)
+                        .background(EMPalette.fondo(.programmato), in: .capsule)
+                        .foregroundStyle(EMPalette.accento(.programmato))
                 }
                 Spacer()
                 Text(waitText(now.timeIntervalSince(ticket.openedAt)))
@@ -111,20 +111,26 @@ struct KitchenLineRow: View {
             }
             Text("\(line.quantity)×").monospacedDigit().bold()
             VStack(alignment: .leading, spacing: 2) {
-                Text(line.itemName).strikethrough(line.status == .pronta)
+                Text(line.itemName)
                 if !line.variants.isEmpty {
                     Text(line.variants.map(\.name).joined(separator: ", "))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let note = line.note, !note.isEmpty {
-                    Text(note).font(.caption).italic().foregroundStyle(.orange)
+                    Text(note).font(.caption).italic()
+                        .foregroundStyle(EMPalette.accento(.richiamo))
+                        .accessibilityLabel(Text("Nota: \(note)", bundle: .module))
                 }
             }
             Spacer()
+            EMStatusBadge(EMStatus(line: line.status), size: .compatto)
             EMStatusBadge(level.status, size: .compatto)
         }
-        .padding(6)
-        .background(line.status == .inPreparazione ? Color.blue.opacity(0.12) : .clear)
+        .padding(.horizontal, 8)
+        .emTapTarget(.riga, allargaInLarghezza: true)
+        .background(line.status == .inPreparazione
+                    ? AnyShapeStyle(EMPalette.fondo(.corso)) : AnyShapeStyle(.clear),
+                    in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

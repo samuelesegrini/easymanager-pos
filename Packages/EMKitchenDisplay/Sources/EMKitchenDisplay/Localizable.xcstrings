@@ -160,6 +160,17 @@
         }
       }
     },
+    "Nota: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota: %@"
+          }
+        }
+      }
+    },
     "Per piatto": {
       "comment": "Modo di visualizzazione: raggruppa per piatto invece che per ticket.",
       "localizations": {
