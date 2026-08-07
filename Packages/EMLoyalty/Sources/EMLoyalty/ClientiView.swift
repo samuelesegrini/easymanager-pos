@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 
 /// L'anagrafica clienti con il saldo punti: si cerca, si scansiona una tessera,
@@ -34,8 +35,8 @@ public struct ClientiView: View {
             }
             if model.cardNotFound {
                 Section {
-                    Label("Tessera non riconosciuta", systemImage: "questionmark.circle")
-                        .foregroundStyle(.orange)
+                    EMNotice(EMNoticeState(.avviso,
+                        String(localized: "Tessera non riconosciuta", bundle: .module)))
                     Button("Crea cliente con questa tessera") { creating = true }
                 }
             }
@@ -103,8 +104,7 @@ struct SaldoRow: View {
                 }
             }
             Spacer()
-            Text("€ \(Money(cents: saldo.balanceCents).formatted())")
-                .bold().monospacedDigit().foregroundStyle(.orange)
+            EMMoneyText(cents: saldo.balanceCents, stile: .totale)
         }
     }
 }
@@ -148,7 +148,7 @@ struct NuovoClienteSheet: View {
                 // package compila anche per macOS (i test girano sull'host).
                 TextField("Codice tessera", text: $card)
                 if let err = model.lastError {
-                    Text(err).font(.footnote).foregroundStyle(.red)
+                    EMNotice(EMNoticeState(.errore, err))
                 }
             }
             .navigationTitle("Nuovo cliente")

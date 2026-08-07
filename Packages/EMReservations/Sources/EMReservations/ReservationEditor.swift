@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 
 /// L'editor di una prenotazione: nome, telefono, orario, coperti, tavolo, note.
 ///
@@ -52,16 +53,16 @@ struct ReservationEditor: View {
                         }
                     }
                     if let clash = model.conflictPreview(for: candidate) {
-                        Label("Si accavalla con \(clash.customerName) delle \(clash.startsAt.formatted(date: .omitted, time: .shortened))",
-                              systemImage: "exclamationmark.triangle")
-                            .font(.footnote).foregroundStyle(.orange)
+                        EMNotice(EMNoticeState(.avviso, String(
+                            localized: "Si accavalla con \(clash.customerName) delle \(clash.startsAt.formatted(date: .omitted, time: .shortened))",
+                            bundle: .module)))
                     }
                 }
                 Section("Note") {
                     TextField("Note", text: $note, axis: .vertical)
                 }
                 if let err = model.lastError {
-                    Section { Text(err).font(.footnote).foregroundStyle(.red) }
+                    Section { EMNotice(EMNoticeState(.errore, err)) }
                 }
             }
             .navigationTitle(existing == nil ? "Nuova prenotazione" : "Prenotazione")

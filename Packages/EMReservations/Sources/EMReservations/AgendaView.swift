@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 
 /// L'agenda del giorno: si sceglie la data, si vedono le prenotazioni per fascia,
 /// e da lì si conferma, si segna un no show o si fa accomodare il cliente.
@@ -24,12 +25,13 @@ public struct AgendaView: View {
                     }
                     ForEach(fascia.items) { r in
                         ReservationRow(reservation: r)
+                            .emTapTarget(.riga, allargaInLarghezza: true)
                             .contentShape(.rect)
                             .onTapGesture { editing = r }
                             .swipeActions(edge: .leading) {
                                 Button("Accomoda", systemImage: "figure.seated.side") {
                                     Task { await model.seat(r.id) }
-                                }.tint(.green)
+                                }.tint(EMPalette.accento(.quiete))
                             }
                             .swipeActions(edge: .trailing) {
                                 Button("No show", systemImage: "person.slash", role: .destructive) {
@@ -37,13 +39,13 @@ public struct AgendaView: View {
                                 }
                                 Button("Conferma", systemImage: "checkmark") {
                                     Task { await model.setStatus(r.id, .confermata) }
-                                }.tint(.blue)
+                                }.tint(EMPalette.accento(.programmato))
                             }
                     }
                 }
             }
             if let err = model.lastError {
-                Section { Text(err).font(.footnote).foregroundStyle(.red) }
+                Section { EMNotice(EMNoticeState(.errore, err)) }
             }
         }
         .overlay {
@@ -85,8 +87,8 @@ struct ReservationRow: View {
                         Text(portale.capitalized)
                             .font(.caption2)
                             .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(.secondary.opacity(0.2), in: .capsule)
-                            .foregroundStyle(.secondary)
+                            .background(EMPalette.fondo(.neutro), in: .capsule)
+                            .foregroundStyle(EMPalette.accento(.neutro))
                     }
                 }
                 Text("\(reservation.covers) coperti · \(reservation.tableName.map { "tavolo \($0)" } ?? "tavolo da assegnare")")
@@ -99,34 +101,11 @@ struct ReservationRow: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(reservation.startsAt.formatted(date: .omitted, time: .shortened))
                     .monospacedDigit()
-                Text(label(for: reservation.status))
-                    .font(.caption2)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(color(for: reservation.status).opacity(0.2), in: .capsule)
-                    .foregroundStyle(color(for: reservation.status))
+                EMStatusBadge(EMStatus(reservation: reservation.status), size: .compatto)
             }
         }
     }
 
-    private func color(for status: ReservationStatus) -> Color {
-        switch status {
-        case .attesa: .orange
-        case .confermata: .blue
-        case .arrivata: .green
-        case .noShow: .red
-        }
-    }
-
-    /// L'etichetta dello stato, tradotta. Sta qui e non in `EMCore` perché è testo
-    /// da mostrare: il catalogo di stringhe vive nel pacchetto che disegna.
-    private func label(for status: ReservationStatus) -> LocalizedStringKey {
-        switch status {
-        case .attesa: "In attesa"
-        case .confermata: "Confermata"
-        case .arrivata: "Arrivata"
-        case .noShow: "No show"
-        }
-    }
 }
 
 #if DEBUG

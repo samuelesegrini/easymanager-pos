@@ -102,7 +102,6 @@ Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenTicket.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/LineStatus+Next.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/WaitLevel.swift
 Packages/EMLoyalty/Package.swift
-Packages/EMLoyalty/Sources/EMLoyalty/ClientiView.swift
 Packages/EMLoyalty/Sources/EMLoyalty/LoyaltyModel.swift
 Packages/EMLoyalty/Sources/EMLoyalty/PointsMath.swift
 Packages/EMOrderTaking/Package.swift
@@ -111,8 +110,6 @@ Packages/EMOrderTaking/Sources/EMOrderTaking/OrderPrintBuilder.swift
 Packages/EMOrderTaking/Sources/EMOrderTaking/OrderSubmissionService.swift
 Packages/EMReservations/Package.swift
 Packages/EMReservations/Sources/EMReservations/AgendaLogic.swift
-Packages/EMReservations/Sources/EMReservations/AgendaView.swift
-Packages/EMReservations/Sources/EMReservations/ReservationEditor.swift
 Packages/EMReservations/Sources/EMReservations/ReservationsModel.swift
 Packages/EMTheFork/Package.swift
 Packages/EMTheFork/Sources/EMTheFork/TheForkProvider.swift
