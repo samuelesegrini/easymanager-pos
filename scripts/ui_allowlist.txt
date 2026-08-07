@@ -90,9 +90,6 @@ Packages/EMIntegrationsKit/Sources/EMIntegrationsKit/Providers.swift
 Packages/EMInventoryManager/Package.swift
 Packages/EMInventoryManager/Sources/EMInventoryManager/ExpiryLevel.swift
 Packages/EMInventoryManager/Sources/EMInventoryManager/InventoryModel.swift
-Packages/EMInventoryManager/Sources/EMInventoryManager/ListaSpesaView.swift
-Packages/EMInventoryManager/Sources/EMInventoryManager/MagazzinoView.swift
-Packages/EMInventoryManager/Sources/EMInventoryManager/ScadenzeView.swift
 Packages/EMKitchenDisplay/Package.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenAggregate.swift
 Packages/EMKitchenDisplay/Sources/EMKitchenDisplay/KitchenBoard.swift

@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 
 /// La lista della spesa: i prodotti sotto soglia, con quanto manca per tornarci.
 /// Si genera da sé (è una vista sul database), non si compila a mano.
@@ -12,8 +13,10 @@ struct ListaSpesaView: View {
                 Text(item.name).font(.headline)
                 Spacer()
                 Text("manca \(quantita(item.manca)) \(item.unit)")
-                    .monospacedDigit().foregroundStyle(.orange)
+                    .monospacedDigit()
+                    .foregroundStyle(EMPalette.accento(.attesa))
             }
+            .emTapTarget(.riga, allargaInLarghezza: true)
         }
         .overlay {
             if model.shopping.isEmpty {
