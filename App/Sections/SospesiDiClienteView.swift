@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 import EMCheckout
 
@@ -40,9 +41,15 @@ struct SospesiDiClienteView: View {
                             .foregroundStyle(.secondary)
                     }
                 } label: {
-                    Text("Conto del \(ordine.openedAt, format: .dateTime.day().month())")
+                    HStack(spacing: 8) {
+                        EMStatusBadge(EMStatus(role: .attesa, symbol: "clock.arrow.circlepath",
+                                               label: String(localized: "Sospeso")),
+                                      size: .compatto)
+                        Text("Conto del \(ordine.openedAt, format: .dateTime.day().month())")
+                    }
                 }
             }
+            .emTapTarget(.riga, allargaInLarghezza: true)
         }
         .overlay {
             if ordini.isEmpty && !caricamento {

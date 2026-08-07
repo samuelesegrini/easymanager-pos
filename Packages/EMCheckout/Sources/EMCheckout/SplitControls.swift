@@ -1,4 +1,5 @@
 import SwiftUI
+import EMDesignSystem
 import EMCore
 import EMHardwareKit
 
@@ -14,7 +15,10 @@ struct SplitControls: View {
     var body: some View {
         Stepper("Alla romana in \(ways)", value: $ways, in: 2...12)
         HStack {
-            Text("Quota € \(quota.formatted())").monospacedDigit()
+            HStack(spacing: 4) {
+                Text("Quota")
+                EMMoneyText(cents: quota.cents)
+            }
             Spacer()
             Button("Contanti") { onPay(quota, .contanti) }
             Button("Elettronico") { onPay(quota, .pos) }

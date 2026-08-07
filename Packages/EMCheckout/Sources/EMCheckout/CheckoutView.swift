@@ -1,4 +1,5 @@
 import SwiftUI
+import EMDesignSystem
 import EMCore
 import EMHardwareKit
 
@@ -42,7 +43,7 @@ public struct CheckoutView: View {
                     HStack {
                         Text("\(item.quantity)× \(item.name)")
                         Spacer()
-                        Text("€ \(item.total.formatted())").monospacedDigit()
+                        EMMoneyText(cents: item.total.cents)
                     }
                 }
                 // Il coperto non è una riga d'ordine ma è dovuto: senza questa
@@ -53,7 +54,7 @@ public struct CheckoutView: View {
                     HStack {
                         Text("\(model.bill.covers)× \(String(localized: "Coperto", bundle: .module))")
                         Spacer()
-                        Text("€ \(model.bill.coverCharge.formatted())").monospacedDigit()
+                        EMMoneyText(cents: model.bill.coverCharge.cents)
                     }
                 }
             }
@@ -61,7 +62,7 @@ public struct CheckoutView: View {
                 HStack {
                     Text("Resta").font(.headline)
                     Spacer()
-                    Text("€ \(model.outstanding.formatted())")
+                    EMMoneyText(cents: model.outstanding.cents, stile: .totale)
                         .font(.title2.bold()).monospacedDigit()
                         .contentTransition(.numericText())
                 }
@@ -103,10 +104,10 @@ public struct CheckoutView: View {
             }
             if model.outstanding > .zero {
                 Section("Incassa") {
-                    Button("Contanti — tutto (€ \(model.outstanding.formatted()))") {
+                    Button("Contanti — tutto (\(EMMoney.testo(cents: model.outstanding.cents)))") {
                         Task { await model.takeCash(model.outstanding) }
                     }
-                    Button("Elettronico — tutto (€ \(model.outstanding.formatted()))") {
+                    Button("Elettronico — tutto (\(EMMoney.testo(cents: model.outstanding.cents)))") {
                         Task { await model.takeElectronic(model.outstanding) }
                     }
                     SplitControls(outstanding: model.outstanding, ways: $splitWays) { quota, method in
@@ -126,7 +127,7 @@ public struct CheckoutView: View {
                         if let valore = Money(euroText: valoreBuono) {
                             let quota = voucherAmount(value: valore, count: numeroBuoni,
                                                       outstanding: model.outstanding)
-                            Button("Incassa € \(quota.formatted())") {
+                            Button("Incassa \(EMMoney.testo(cents: quota.cents))") {
                                 Task {
                                     await model.takeVoucher(value: valore, count: numeroBuoni)
                                     valoreBuono = ""; numeroBuoni = 1
@@ -166,7 +167,7 @@ public struct CheckoutView: View {
                 }
             }
             if let err = model.lastError {
-                Section { Text(err).font(.footnote).foregroundStyle(.red) }
+                Section { EMNotice(EMNoticeState(.errore, err)) }
             }
         }
         .navigationTitle("Cassa")
