@@ -1,5 +1,6 @@
 import Foundation
 import Supabase
+import EMMacros
 
 /// L'accesso all'agenda prenotazioni.
 ///
@@ -47,26 +48,19 @@ public struct ReservationRepository: Sendable {
     public func save(id: UUID?, customerName: String, phone: String?,
                      startsAt: Date, endsAt: Date, covers: Int, tableId: UUID?,
                      note: String?, customerId: UUID?) async throws -> UUID {
-        try await client.rpc("save_reservation", params: RPCParams([
-            "p_id": id,
-            "p_customer_name": customerName,
-            "p_phone": phone,
-            "p_starts_at": Self.iso.format(startsAt),
-            "p_ends_at": Self.iso.format(endsAt),
-            "p_covers": covers,
-            "p_table_id": tableId,
-            "p_note": note,
-            "p_customer_id": customerId,
-        ])).execute().value
+        let startsAt = Self.iso.format(startsAt)
+        let endsAt = Self.iso.format(endsAt)
+        return try await client.rpc(
+            "save_reservation",
+            params: #rpcParams(id, customerName, phone, startsAt, endsAt,
+                               covers, tableId, note, customerId)
+        ).execute().value
     }
 
     /// Cambia lo stato (confermata, no show…).
     /// - Throws: Un errore di rete o dell'RPC.
     public func setStatus(_ id: UUID, _ status: ReservationStatus) async throws {
-        _ = try await client.rpc("set_reservation_status", params: RPCParams([
-            "p_id": id,
-            "p_status": status.rawValue,
-        ])).execute()
+        _ = try await client.rpc("set_reservation_status", params: #rpcParams(id, status)).execute()
     }
 
     /// Fa accomodare: segna `arrivata` e apre il conto sul tavolo prenotato.
@@ -74,9 +68,6 @@ public struct ReservationRepository: Sendable {
     /// - Throws: Un errore dell'RPC se manca il tavolo o il ruolo non è abilitato.
     @discardableResult
     public func seat(_ id: UUID, waiterId: UUID?) async throws -> UUID {
-        try await client.rpc("seat_reservation", params: RPCParams([
-            "p_id": id,
-            "p_waiter_id": waiterId,
-        ])).execute().value
+        try await client.rpc("seat_reservation", params: #rpcParams(id, waiterId)).execute().value
     }
 }

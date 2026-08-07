@@ -1,5 +1,6 @@
 import Foundation
 import Supabase
+import EMMacros
 
 /// L'accesso agli incassi: legge i pagamenti di un ordine e ne registra di nuovi.
 ///
@@ -27,25 +28,15 @@ public struct CheckoutRepository: Sendable {
     public func recordPayment(orderId: UUID, method: PaymentMethodDB, amountCents: Int,
                               posReference: String?, fiscalDocument: String?,
                               staffId: UUID?, customerId: UUID?) async throws -> UUID {
-        try await client.rpc("record_payment", params: RPCParams([
-            "p_order_id": orderId,
-            "p_method": method.rawValue,
-            "p_amount_cents": amountCents,
-            "p_pos_reference": posReference,
-            "p_fiscal_document": fiscalDocument,
-            "p_staff_id": staffId,
-            "p_customer_id": customerId,
-        ])).execute().value
+        try await client.rpc("record_payment", params: #rpcParams(orderId, method, amountCents,
+                   posReference, fiscalDocument, staffId, customerId)).execute().value
     }
 
     /// Timbra il numero di documento fiscale sull'ultimo pagamento dell'ordine,
     /// dopo che la RT lo ha assegnato.
     /// - Throws: Un errore di rete o dell'RPC.
     public func stampFiscalDocument(orderId: UUID, document: String) async throws {
-        _ = try await client.rpc("stamp_fiscal_document", params: RPCParams([
-            "p_order_id": orderId,
-            "p_document": document,
-        ])).execute()
+        _ = try await client.rpc("stamp_fiscal_document", params: #rpcParams(orderId, document)).execute()
     }
 
     /// Lascia il conto in sospeso in capo a un cliente: l'ordine si chiude, il
@@ -61,10 +52,7 @@ public struct CheckoutRepository: Sendable {
     ///   incassa, `23503` se il cliente non esiste, `23514` se il conto è già
     ///   saldato o non è aperto).
     public func suspendOrder(orderId: UUID, customerId: UUID) async throws {
-        _ = try await client.rpc("suspend_order", params: RPCParams([
-            "p_order_id": orderId,
-            "p_customer_id": customerId,
-        ])).execute()
+        _ = try await client.rpc("suspend_order", params: #rpcParams(orderId, customerId)).execute()
     }
 
     /// Registra nel registro fiscale un documento appena emesso dalla RT.
@@ -81,17 +69,8 @@ public struct CheckoutRepository: Sendable {
         docNumber: String?, totalCents: Int, transmissionStatus: TransmissionStatus,
         transmissionDetail: String?, rawResponse: String?, staffId: UUID?
     ) async throws -> UUID {
-        try await client.rpc("record_fiscal_document", params: RPCParams([
-            "p_kind": kind.rawValue,
-            "p_order_id": orderId,
-            "p_parent_document_id": parentDocumentId,
-            "p_doc_number": docNumber,
-            "p_total_cents": totalCents,
-            "p_transmission_status": transmissionStatus.rawValue,
-            "p_transmission_detail": transmissionDetail,
-            "p_raw_response": rawResponse,
-            "p_staff_id": staffId,
-        ])).execute().value
+        try await client.rpc("record_fiscal_document", params: #rpcParams(kind, orderId, parentDocumentId, docNumber, totalCents,
+                   transmissionStatus, transmissionDetail, rawResponse, staffId)).execute().value
     }
 
     /// I documenti emessi per un ordine, dal più recente.
@@ -128,11 +107,9 @@ public struct CheckoutRepository: Sendable {
     @discardableResult
     public func setTransmissionStatus(date: Date, status: TransmissionStatus,
                                       detail: String?, raw: String?) async throws -> Int {
-        try await client.rpc("set_transmission_status", params: RPCParams([
-            "p_doc_date": FiscalDocument.day(date),
-            "p_status": status.rawValue,
-            "p_detail": detail,
-            "p_raw": raw,
-        ])).execute().value
+        let docDate = FiscalDocument.day(date)
+        return try await client.rpc("set_transmission_status",
+                                    params: #rpcParams(docDate, status, detail, raw))
+            .execute().value
     }
 }

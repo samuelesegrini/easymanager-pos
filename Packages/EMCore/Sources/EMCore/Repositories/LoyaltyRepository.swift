@@ -1,5 +1,6 @@
 import Foundation
 import Supabase
+import EMMacros
 
 /// L'accesso ai clienti loyalty: ricerca per tessera, saldo, riscatto.
 ///
@@ -62,10 +63,7 @@ public struct LoyaltyRepository: Sendable {
     /// Se i punti non bastano il database rifiuta: non si sconta a vuoto.
     /// - Throws: L'errore dell'RPC (saldo insufficiente, ruolo non abilitato).
     public func redeem(customerId: UUID, points: Int) async throws -> Int {
-        try await client.rpc("redeem_points", params: RPCParams([
-            "p_customer_id": customerId,
-            "p_points": points,
-        ])).execute().value
+        try await client.rpc("redeem_points", params: #rpcParams(customerId, points)).execute().value
     }
 
     /// I clienti che hanno conti da saldare, dal debito più alto.

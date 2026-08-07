@@ -1,5 +1,6 @@
 import Foundation
 import Supabase
+import EMMacros
 
 /// I dati di un piatto in fase di modifica: `id` nullo significa "nuovo".
 ///
@@ -89,9 +90,7 @@ public struct MenuRepository: Sendable {
     ///   - flag: `true` per esaurito, `false` per disponibile.
     /// - Throws: Un errore di rete se l'aggiornamento fallisce.
     public func setSoldOut(itemId: UUID, _ flag: Bool) async throws {
-        _ = try await client.rpc("set_sold_out", params: RPCParams([
-            "p_item_id": itemId, "p_flag": flag,
-        ])).execute()
+        _ = try await client.rpc("set_sold_out", params: #rpcParams(itemId, flag)).execute()
     }
 
     /// Crea o aggiorna un piatto. Scrive direttamente su `menu_items`: la
@@ -210,7 +209,7 @@ public struct MenuRepository: Sendable {
     /// - Throws: Un errore di rete o dell'RPC.
     public func resolvePriceList(channel: OrderChannel) async throws -> UUID? {
         try await client.rpc("resolve_price_list",
-                             params: RPCParams(["p_channel": channel.rawValue]))
+                             params: #rpcParams(channel))
             .execute().value
     }
 

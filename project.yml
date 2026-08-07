@@ -17,6 +17,8 @@ schemes:
       region: IT
       targets: [EasyManagerTests]
 packages:
+  EMMacros:
+    path: Packages/EMMacros
   EMCore:
     path: Packages/EMCore
   EMDesignSystem:

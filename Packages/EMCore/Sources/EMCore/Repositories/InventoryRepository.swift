@@ -1,5 +1,6 @@
 import Foundation
 import Supabase
+import EMMacros
 
 /// L'accesso al magazzino: giacenze, ricerca per barcode, movimenti, scadenze, lista spesa.
 ///
@@ -54,14 +55,11 @@ public struct InventoryRepository: Sendable {
     public func recordMovement(productId: UUID, quantity: Double, lot: String?,
                                expiry: Date?, kind: MovementKind,
                                staffId: UUID?) async throws -> UUID {
-        try await client.rpc("record_movement", params: RPCParams([
-            "p_product_id": productId,
-            "p_quantity": quantity,
-            "p_lot": lot,
-            "p_expiry": expiry.map(PostgresDay<UTCDay>.stringa),
-            "p_kind": kind.rawValue,
-            "p_staff_id": staffId,
-        ])).execute().value
+        let expiry = expiry.map(PostgresDay<UTCDay>.stringa)
+        return try await client.rpc(
+            "record_movement",
+            params: #rpcParams(productId, quantity, lot, expiry, kind, staffId)
+        ).execute().value
     }
 
     /// I lotti con scadenza, i più prossimi prima.
