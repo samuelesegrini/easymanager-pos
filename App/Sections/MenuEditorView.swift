@@ -121,6 +121,21 @@ struct MenuEditorView: View {
                 } footer: {
                     Text("Per i menù di lavoro, le formule e i piatti da comporre: gruppi di scelta con un minimo e un massimo.")
                 }
+                Section {
+                    NavigationLink {
+                        RicettaView(
+                            client: client,
+                            item: MenuItem(id: id, categoryId: draft.categoryId,
+                                           name: draft.name, priceCents: draft.priceCents,
+                                           vatRate: draft.vatRate, department: draft.department,
+                                           variants: draft.variants, allergens: draft.allergens,
+                                           soldOut: false, sort: draft.sort))
+                    } label: {
+                        Label("Ricetta e costo", systemImage: "list.bullet.clipboard")
+                    }
+                } footer: {
+                    Text("Quali prodotti consuma il piatto, e quanto. Con la ricetta il magazzino si scarica da sé quando la comanda parte; senza, venderlo non muove niente.")
+                }
             }
             if esistente {
                 Section {

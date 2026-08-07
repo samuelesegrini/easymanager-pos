@@ -70,9 +70,10 @@ public struct MagazzinoView: View {
         }
         .sheet(isPresented: $showCarico) {
             if let product = model.scanned {
-                CaricoSheet(product: product) { qty, expiry, lot in
+                CaricoSheet(product: product) { qty, expiry, lot, costo in
                     Task { await model.carico(productId: product.id, quantity: qty,
-                                              expiry: expiry, lot: lot) }
+                                              expiry: expiry, lot: lot,
+                                              unitCostCents: costo) }
                 }
             }
         }
@@ -92,8 +93,41 @@ public struct MagazzinoView: View {
         }
     }
 
+    /// Il valore del magazzino, in cima alle giacenze.
+    ///
+    /// Dice anche quanti prodotti restano fuori dal conto: un totale che
+    /// fingesse di essere completo varrebbe meno di nessun totale.
+    @ViewBuilder
+    private var valoreDelMagazzino: some View {
+        if !model.costs.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                LabeledContent("Valore del magazzino") {
+                    EMMoneyText(cents: model.valoreCents, stile: .totale)
+                }
+                if model.prodottiSenzaPrezzo > 0 {
+                    Text("\(model.prodottiSenzaPrezzo) prodotti senza prezzo non ci sono dentro.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     private var giacenze: some View {
-        List(model.stock) { item in
+        List {
+            Section { valoreDelMagazzino }
+            righeGiacenze
+        }
+        .overlay {
+            if model.stock.isEmpty {
+                ContentUnavailableView("Magazzino vuoto", systemImage: "shippingbox",
+                                       description: Text("Scansiona un prodotto per iniziare."))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var righeGiacenze: some View {
+        ForEach(model.stock) { item in
             Button {
                 Task { await model.lookup(barcode: item.barcode ?? ""); showCarico = true }
             } label: {
@@ -107,21 +141,25 @@ public struct MagazzinoView: View {
                         }
                     }
                     Spacer()
-                    Text("\(quantita(item.giacenza)) \(item.unit)")
-                        .monospacedDigit()
-                        .foregroundStyle(item.giacenza < item.minStock
-                                         ? AnyShapeStyle(EMPalette.accento(.attesa))
-                                         : AnyShapeStyle(.primary))
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("\(quantita(item.giacenza)) \(item.unit)")
+                            .monospacedDigit()
+                        if let costo = model.costs.first(where: { $0.productId == item.id })?
+                            .costoUnitarioCents {
+                            HStack(spacing: 2) {
+                                EMMoneyText(cents: costo)
+                                Text("/ \(item.unit)")
+                            }
+                            .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .foregroundStyle(item.giacenza < item.minStock
+                                     ? AnyShapeStyle(EMPalette.accento(.attesa))
+                                     : AnyShapeStyle(.primary))
                 }
             }
             .buttonStyle(.plain)
             .emTapTarget(.riga, allargaInLarghezza: true)
-        }
-        .overlay {
-            if model.stock.isEmpty {
-                ContentUnavailableView("Magazzino vuoto", systemImage: "shippingbox",
-                                       description: Text("Scansiona un prodotto per iniziare."))
-            }
         }
     }
 
@@ -145,13 +183,16 @@ public struct MagazzinoView: View {
 /// Il carico in due tap: quantità e (se serve) scadenza e lotto.
 struct CaricoSheet: View {
     let product: ProductStock
-    let onSave: (Double, Date?, String?) -> Void
+    let onSave: (Double, Date?, String?, Int?) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var quantity = 1.0
     @State private var hasExpiry = false
     @State private var expiry = Date()
     @State private var lot = ""
+    /// Il costo di una unità, in euro. Vuoto significa **non lo so**, e resta
+    /// così: inventarlo lo farebbe arrivare fino al food cost.
+    @State private var costo: Decimal?
 
     var body: some View {
         NavigationStack {
@@ -169,13 +210,23 @@ struct CaricoSheet: View {
                     }
                     TextField("Lotto (facoltativo)", text: $lot)
                 }
+                Section {
+                    TextField("Costo per \(product.unit)", value: $costo,
+                              format: .currency(code: "EUR"))
+                        #if os(iOS)
+                        .keyboardType(.decimalPad)
+                        #endif
+                } footer: {
+                    Text("Si può lasciare vuoto. Senza prezzo il prodotto resta in giacenza ma non entra nel valore del magazzino né nel food cost — che è meglio di una percentuale inventata.")
+                }
             }
             .navigationTitle("Carico")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salva") {
                         onSave(quantity, hasExpiry ? expiry : nil,
-                               lot.isEmpty ? nil : lot)
+                               lot.isEmpty ? nil : lot,
+                               costo.map { NSDecimalNumber(decimal: $0 * 100).intValue })
                         dismiss()
                     }
                 }
@@ -226,7 +277,7 @@ struct NuovoProdottoSheet: View {
 #if DEBUG
 #Preview("Carico") {
     CaricoSheet(product: ProductStock(productId: UUID(), name: "Farina", barcode: "800123",
-                                      unit: "kg", minStock: 5, giacenza: 10)) { _, _, _ in }
+                                      unit: "kg", minStock: 5, giacenza: 10)) { _, _, _, _ in }
 }
 
 #Preview("Nuovo prodotto") {

@@ -387,6 +387,28 @@
         }
       }
     },
+    "Aggiungi": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi"
+          }
+        }
+      }
+    },
+    "Aggiungi ingrediente": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi ingrediente"
+          }
+        }
+      }
+    },
     "Aggiungi una RT in Hardware per battere gli scontrini.": {
       "localizations": {
         "en": {
@@ -730,6 +752,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "What are you looking for"
+          }
+        }
+      }
+    },
+    "Costo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Costo"
           }
         }
       }
@@ -1110,6 +1143,39 @@
         }
       }
     },
+    "Incidenza": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incidenza"
+          }
+        }
+      }
+    },
+    "Ingrediente": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingrediente"
+          }
+        }
+      }
+    },
+    "Ingredienti": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingredienti"
+          }
+        }
+      }
+    },
     "Integrazioni": {
       "localizations": {
         "en": {
@@ -1270,6 +1336,17 @@
         }
       }
     },
+    "Nessuna ricetta": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna ricetta"
+          }
+        }
+      }
+    },
     "Nessuna sala configurata": {
       "extractionState": "manual",
       "localizations": {
@@ -1416,6 +1493,17 @@
         }
       }
     },
+    "Prezzo di vendita": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prezzo di vendita"
+          }
+        }
+      }
+    },
     "Prezzo non valido.": {
       "localizations": {
         "en": {
@@ -1432,6 +1520,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gluten-free first courses under €12"
+          }
+        }
+      }
+    },
+    "Prodotto": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prodotto"
+          }
+        }
+      }
+    },
+    "Prodotto rimosso": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prodotto rimosso"
           }
         }
       }
@@ -1539,6 +1649,17 @@
         }
       }
     },
+    "Ricetta e costo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricetta e costo"
+          }
+        }
+      }
+    },
     "Rifiutato": {
       "extractionState": "manual",
       "localizations": {
@@ -1599,6 +1720,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Could not save: only the admin station can edit the menu."
+          }
+        }
+      }
+    },
+    "Scegli…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli…"
           }
         }
       }
@@ -1871,6 +2003,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volume degli avvisi"
+          }
+        }
+      }
+    },
+    "senza prezzo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "senza prezzo"
           }
         }
       }

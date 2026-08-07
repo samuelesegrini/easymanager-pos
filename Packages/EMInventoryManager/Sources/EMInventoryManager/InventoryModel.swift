@@ -16,6 +16,24 @@ public final class InventoryModel {
     public private(set) var expiring: [ExpiringLot] = []
     /// I prodotti sotto soglia.
     public private(set) var shopping: [ShoppingItem] = []
+    /// Il costo e il valore di ogni prodotto in giacenza.
+    public private(set) var costs: [ProductCost] = []
+
+    /// Quanto vale il magazzino, in centesimi — la somma di quel che si sa.
+    ///
+    /// È una domanda che il titolare non ha mai avuto modo di fare all'app. La
+    /// risposta è parziale per costruzione: ci sta dentro solo la merce che ha
+    /// un prezzo, e ``prodottiSenzaPrezzo`` dice quanta ne resta fuori. Un
+    /// totale che fingesse di essere completo varrebbe meno di nessun totale.
+    public var valoreCents: Int {
+        costs.compactMap(\.valoreCents).reduce(0, +)
+    }
+
+    /// Quanti prodotti in giacenza non hanno un prezzo, e quindi non entrano
+    /// nel valore.
+    public var prodottiSenzaPrezzo: Int {
+        costs.count { $0.costoUnitarioCents == nil }
+    }
     /// L'ultimo prodotto trovato per barcode; `nil` se il codice non è censito.
     public private(set) var scanned: ProductStock?
     /// L'ultimo barcode letto, anche quando non corrisponde a nulla: serve alla UI
@@ -41,6 +59,7 @@ public final class InventoryModel {
             stock = try await repo.stock()
             expiring = try await repo.expiring()
             shopping = try await repo.shoppingList()
+            costs = try await repo.costs()
         } catch {
             lastError = String(describing: error)
         }
@@ -61,13 +80,19 @@ public final class InventoryModel {
     }
 
     /// Registra un carico (quantità, con lotto e scadenza opzionali) e ricarica.
+    /// - Parameter unitCostCents: Quanto è costata una unità di questo carico.
+    ///   `nil` quando non lo si sa, e resta `nil`: un costo inventato si
+    ///   propaga fino al food cost, dove diventa una percentuale su cui il
+    ///   titolare prende decisioni.
     public func carico(productId: UUID, quantity: Double,
-                       expiry: Date? = nil, lot: String? = nil) async {
+                       expiry: Date? = nil, lot: String? = nil,
+                       unitCostCents: Int? = nil) async {
         guard quantity > 0 else { return }
         do {
             _ = try await repo.recordMovement(productId: productId, quantity: quantity,
                                               lot: lot, expiry: expiry, kind: .carico,
-                                              staffId: staffId)
+                                              staffId: staffId,
+                                              unitCostCents: unitCostCents)
             await load()
             scanned = stock.first { $0.id == productId }
         } catch {
