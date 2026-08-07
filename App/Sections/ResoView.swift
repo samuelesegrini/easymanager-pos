@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 import EMCheckout
 
@@ -45,7 +46,7 @@ struct ResoView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(riga.itemName)
-                                    Text("€ \(Money(cents: riga.unitPriceCents).formatted()) · \(riga.quantity) vendut\(riga.quantity == 1 ? "o" : "i")")
+                                    Text("\(EMMoney.testo(cents: riga.unitPriceCents)) · \(riga.quantity) vendut\(riga.quantity == 1 ? "o" : "i")")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -60,7 +61,7 @@ struct ResoView: View {
 
             Section {
                 LabeledContent("Totale reso") {
-                    Text("€ \(totale.formatted())").bold().monospacedDigit()
+                    EMMoneyText(cents: totale.cents, stile: .totale)
                 }
                 Button("Emetti il reso") { Task { await emetti() } }
                     .disabled(totale <= .zero || inCorso)
@@ -69,7 +70,7 @@ struct ResoView: View {
             }
 
             if let avviso {
-                Section { Text(avviso).foregroundStyle(.red) }
+                Section { EMNotice(EMNoticeState(.errore, avviso)) }
             }
         }
         .navigationTitle("Reso \(documento.docNumber ?? "")")

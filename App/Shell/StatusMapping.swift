@@ -28,6 +28,21 @@ extension EMStatus {
         }
     }
 
+    /// L'esito che la RT **dichiara** di aver avuto sull'ultimo invio.
+    ///
+    /// Distinto da ``init(transmission:)``: quello e' l'esito registrato nel
+    /// registro documenti (`EMCore`), questo e' cio' che il dispositivo risponde
+    /// adesso (`EMHardwareKit`). I casi coincidono, i tipi no — e tenerli
+    /// separati e' cio' che impedisce di scambiare «cosa dice la RT» con «cosa
+    /// abbiamo scritto».
+    init(fiscal: FiscalTransmission) {
+        switch fiscal {
+        case .ok: self.init(transmission: .ok)
+        case .errore: self.init(transmission: .errore)
+        case .sconosciuto: self.init(transmission: .sconosciuto)
+        }
+    }
+
     /// Il ciclo di vita di un conto.
     init(order: OrderStatus) {
         switch order {

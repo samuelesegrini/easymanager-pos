@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 
 /// L'incasso di oggi, in grande, per la cassa. Sola lettura; si riaggiorna a mano.
@@ -21,7 +22,7 @@ struct IncassoView: View {
             Text("Incasso di oggi")
                 .font(.headline).foregroundStyle(.secondary)
             if let cents {
-                Text("€ \(Money(cents: cents).formatted())")
+                EMMoneyText(cents: cents, stile: .totale)
                     .font(.system(size: 52, weight: .bold, design: .rounded))
                     .contentTransition(.numericText())
             } else {

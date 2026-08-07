@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 
 /// Il diario delle integrazioni: cosa è arrivato dai portali, cosa è fallito e perché.
 ///
@@ -20,7 +21,7 @@ struct IntegrazioniView: View {
                     ForEach(failed) { event in row(event) }
                 } header: {
                     Label("\(failed.count) da controllare", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(EMPalette.accento(.urgenza))
                 }
             }
             Section("Ultimi eventi") {
@@ -51,9 +52,9 @@ struct IntegrazioniView: View {
             }
             Text(event.externalId).font(.caption2).monospaced().foregroundStyle(.secondary)
             if let error = event.error {
-                Text(error).font(.caption).foregroundStyle(.red)
+                Text(error).font(.caption).foregroundStyle(EMPalette.accento(.urgenza))
             } else if event.isPending {
-                Text("In lavorazione").font(.caption).foregroundStyle(.orange)
+                Text("In lavorazione").font(.caption).foregroundStyle(EMPalette.accento(.attesa))
             }
         }
     }

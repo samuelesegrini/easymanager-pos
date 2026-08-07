@@ -11,13 +11,6 @@ App/Intents/MarkSoldOutIntent.swift
 App/Intents/SearchMenuIntent.swift
 App/Intents/TableAvailabilityIntent.swift
 App/Intents/TodayRevenueIntent.swift
-App/Sections/DiagnosticaFiscaleView.swift
-App/Sections/DocumentiView.swift
-App/Sections/HardwareAdminView.swift
-App/Sections/IncassoView.swift
-App/Sections/IntegrazioniView.swift
-App/Sections/PersonaleView.swift
-App/Sections/ResoView.swift
 App/Sections/SalaFlowModel.swift
 App/Services/MenuSearch.swift
 App/Services/Metrics.swift
