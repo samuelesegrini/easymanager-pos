@@ -114,7 +114,6 @@ Packages/EMOrderTaking/Package.swift
 Packages/EMOrderTaking/Sources/EMOrderTaking/OrderDraft.swift
 Packages/EMOrderTaking/Sources/EMOrderTaking/OrderPrintBuilder.swift
 Packages/EMOrderTaking/Sources/EMOrderTaking/OrderSubmissionService.swift
-Packages/EMOrderTaking/Sources/EMOrderTaking/OrderTakingView.swift
 Packages/EMReservations/Package.swift
 Packages/EMReservations/Sources/EMReservations/AgendaLogic.swift
 Packages/EMReservations/Sources/EMReservations/AgendaView.swift

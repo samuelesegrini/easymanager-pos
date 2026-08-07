@@ -127,6 +127,17 @@
         }
       }
     },
+    "Aggiungi uno": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi uno"
+          }
+        }
+      }
+    },
     "Annulla": {
       "localizations": {
         "en": {
@@ -427,6 +438,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
+          }
+        }
+      }
+    },
+    "Togli uno": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Togli uno"
           }
         }
       }
