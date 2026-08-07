@@ -35,6 +35,28 @@ di iPratico, §1.1-1.9).
 l'11 perché tocca le view che il 9 aggiunge). Si scrivono in dettaglio quando il
 precedente è eseguito.
 
+## Piani 13-17 — dall'audit del 6 agosto 2026
+
+Nascono da `docs/analisi/2026-08-06-audit-admin.md`, che guarda il progetto con
+gli occhi di chi **amministra** il locale invece di chi ci lavora dentro. La
+diagnosi in una riga: l'app sa far lavorare il locale, non sa farlo
+amministrare.
+
+| # | Piano | Consegna verificabile | Stato |
+|---|-------|----------------------|-------|
+| 13 | **Il magazzino che dice la verità** (`2026-08-07-piano-13-magazzino-design.md`) | Editor ricette (il motore del Piano 6 finalmente acceso) + costo sui movimenti + residuo FIFO che sistema scadenze e valore + food cost che non finge + la cucina registra lo spreco + `@AliquotaIVA` | **fatto** |
+| 14 | Il locale si configura da solo | CRUD personale con `set_pin` e permessi, dispositivi, postazioni, editor mappa sala/tavoli, regole punti, `deleteCategory` | da fare |
+| 15 | I numeri del titolare | Viste + `report_day` con soli aggregati, `ReportView` con Swift Charts al posto di `IncassoView`, venduto vs incassato separati, aggregati per metodo (buoni pasto), export CSV | da fare |
+| 16 | Identità, permessi e registro delle azioni | `staff_sessions` + `has_permission`, le RPC sensibili derivano l'identità server-side, `cancel_order` che sa chi, registro delle azioni sensibili | da fare, **dopo il 14** |
+| 17 | Le rifiniture che sbloccano il venduto | Canale asporto in `open_order`, capienza prenotazioni + legame cliente, mappatura menù esterno + retry, topic realtime univoco, `unique` su `price_list_items` | da fare |
+
+Fatta prima di tutti, da sola: la **migrazione 00025**, i tre timestamp su
+`order_lines`. Un tempo non registrato oggi non si recupera domani, e il Piano
+15 lo troverà già accumulato.
+
+**Dipendenze:** solo 14 → 16. I permessi vanno prima assegnabili, poi resi
+vincolanti.
+
 ### Piano 12 — quello che il Piano 10 ha scoperto e non ha chiuso
 
 Rimandato per scelta (2026-08-05): si fa insieme al supporto multi-marca, perché
