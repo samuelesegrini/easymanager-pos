@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 
 /// La composizione di un piatto: i gruppi di scelta e le loro opzioni.
@@ -47,7 +48,7 @@ struct ComboEditorView: View {
                             Spacer()
                             Text(opzione.priceDeltaCents == 0
                                  ? String(localized: "compreso")
-                                 : "+ € \(Money(cents: opzione.priceDeltaCents).formatted())")
+                                 : "+ \(EMMoney.testo(cents: opzione.priceDeltaCents))")
                                 .foregroundStyle(.secondary).monospacedDigit()
                         }
                     }
@@ -82,7 +83,7 @@ struct ComboEditorView: View {
                 Button("Nuovo gruppo", systemImage: "plus") { Task { await nuovoGruppo() } }
             }
             if let avviso {
-                Section { Text(avviso).foregroundStyle(.red) }
+                Section { EMNotice(EMNoticeState(.errore, avviso)) }
             }
         }
         .overlay {

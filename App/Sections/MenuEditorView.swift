@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 
 /// La scheda di un piatto: nome, prezzo, IVA, categoria, reparto, varianti, allergeni.
@@ -99,7 +100,7 @@ struct MenuEditorView: View {
             sezioneVarianti
             sezioneAllergeni
             if let avviso {
-                Section { Text(avviso).foregroundStyle(.red) }
+                Section { EMNotice(EMNoticeState(.errore, avviso)) }
             }
             // La composizione ha bisogno di un piatto che esista già: le opzioni
             // puntano al suo identificativo.
