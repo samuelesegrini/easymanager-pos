@@ -1,5 +1,7 @@
 import EMDesignSystem
 
+extension WaitLevel: VocabolarioDiStato {}
+
 public extension WaitLevel {
     /// L'escalation dell'attesa nel vocabolario comune: in tempo, in accumulo,
     /// in ritardo. Prima era un `Color` scelto qui; adesso è un significato, e il

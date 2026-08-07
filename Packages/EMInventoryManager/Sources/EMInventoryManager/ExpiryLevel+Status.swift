@@ -1,5 +1,7 @@
 import EMDesignSystem
 
+extension ExpiryLevel: VocabolarioDiStato {}
+
 public extension ExpiryLevel {
     /// Il semaforo delle scadenze nel vocabolario comune.
     var status: EMStatus {

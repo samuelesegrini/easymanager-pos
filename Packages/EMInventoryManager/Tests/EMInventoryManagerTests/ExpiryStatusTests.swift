@@ -11,8 +11,6 @@ struct ExpiryStatusTests {
         #expect(ExpiryLevel.scaduta.status.role == .urgenza)
     }
 
-    @Test func symbolsAreDistinct() {
-        let simboli = ExpiryLevel.allCases.map(\.status.symbol)
-        #expect(Set(simboli).count == ExpiryLevel.allCases.count)
-    }
+    // La distinzione dei simboli non si asserisce piu' qui: vale per tutti i
+    // vocabolari insieme in AppTests/VocabolariDiStatoTests.
 }

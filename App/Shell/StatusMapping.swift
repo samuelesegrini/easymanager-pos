@@ -87,3 +87,23 @@ extension EMStatus {
         }
     }
 }
+
+
+// Le conformanze dei quattro vocabolari che l'app traduce. Stanno qui per la
+// stessa ragione delle conversioni: i tipi nascono in pacchetti che il design
+// system non lo conoscono, e l'app e' il compositore.
+extension TransmissionStatus: @retroactive VocabolarioDiStato {
+    public var status: EMStatus { EMStatus(transmission: self) }
+}
+
+extension OrderStatus: @retroactive VocabolarioDiStato {
+    public var status: EMStatus { EMStatus(order: self) }
+}
+
+extension ExternalOrderState: @retroactive VocabolarioDiStato {
+    public var status: EMStatus { EMStatus(external: self) }
+}
+
+extension FiscalTransmission: @retroactive VocabolarioDiStato {
+    public var status: EMStatus { EMStatus(fiscal: self) }
+}

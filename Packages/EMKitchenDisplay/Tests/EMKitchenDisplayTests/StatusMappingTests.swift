@@ -31,10 +31,8 @@ struct StatusMappingTests {
         #expect(EMStatus(line: .pronta).role == .richiamo)
     }
 
-    /// Dentro un vocabolario i simboli non si ripetono: è la garanzia che regge
-    /// quando il colore non arriva — daltonismo, sole a picco, schermo sbiadito.
-    @Test func symbolsAreDistinctWithinTheVocabulary() {
-        let simboli = OrderLineStatus.allCases.map { EMStatus(line: $0).symbol }
-        #expect(Set(simboli).count == OrderLineStatus.allCases.count)
-    }
+    // «I simboli non si ripetono» e «nessuna etichetta è vuota» stavano qui e
+    // in ExpiryStatusTests, copiati. Ora l'invariante vale per tutti i
+    // vocabolari insieme, in AppTests/VocabolariDiStatoTests: un vocabolario
+    // nuovo ci entra conformando il protocollo, non ricopiando due test.
 }
