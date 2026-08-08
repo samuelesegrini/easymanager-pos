@@ -150,7 +150,20 @@ l'accesso al database.
 
 Era il punto **F2** del 30 luglio. **Stato: aperto, con un aggravante scoperto oggi.**
 
-### B1 — «Incasso di oggi» non è l'incasso di oggi.
+### B1 — ~~«Incasso di oggi» non è l'incasso di oggi~~ — **SBAGLIATO, corretto il 2026-08-08**
+
+> Questa voce era un errore di lettura. Citavo la definizione di `revenue_today`
+> in [00016:81](../../supabase/migrations/00016_coperto_nel_coperto.sql), ma la
+> **00020 la ridefinisce**: dal 3 agosto somma i **pagamenti** del giorno meno i
+> resi del giorno. È quindi davvero l'incasso, e il caso del sospeso che
+> descrivevo — «entra nell'incasso senza che sia arrivato un euro» — non si
+> verifica, perché un sospeso non ha pagamenti.
+>
+> Ho controllato la prima definizione e non l'ultima. Il testo originale resta
+> qui sotto per non riscrivere la storia; quel che segue è falso dal 3 agosto.
+> Restano veri B2 e B3, che sono la ragione per cui il Piano 15 esiste comunque.
+
+### B1 (testo originale, superato)
 
 [`IncassoView`](../../App/Sections/IncassoView.swift) mostra un numero solo, in
 grande, e lo chiama *Incasso*. Quel numero viene da `revenue_today`, che somma le
