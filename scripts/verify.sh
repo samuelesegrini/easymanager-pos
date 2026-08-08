@@ -42,6 +42,7 @@ if [ "${EM_IT:-0}" = "1" ]; then
   echo "== Inventory DB harness =="
   ./scripts/check_inventory_db.sh
   ./scripts/check_magazzino_costo_db.sh
+  ./scripts/check_personale_db.sh
   echo "== Reservations DB harness =="
   ./scripts/check_reservations_db.sh
   echo "== Loyalty DB harness =="

@@ -89,6 +89,17 @@
         }
       }
     },
+    "%lld in forza": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld in forza"
+          }
+        }
+      }
+    },
     "%lld per cento": {
       "extractionState": "manual",
       "localizations": {
@@ -495,6 +506,17 @@
         }
       }
     },
+    "Assumi": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assumi"
+          }
+        }
+      }
+    },
     "Attendere…": {
       "extractionState": "stale",
       "localizations": {
@@ -514,6 +536,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lock shift"
+          }
+        }
+      }
+    },
+    "Cambia PIN": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia PIN"
           }
         }
       }
@@ -1101,6 +1134,17 @@
         }
       }
     },
+    "In forza": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In forza"
+          }
+        }
+      }
+    },
     "In lavorazione": {
       "localizations": {
         "en": {
@@ -1374,6 +1418,17 @@
         }
       }
     },
+    "Non più in forza": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non più in forza"
+          }
+        }
+      }
+    },
     "Non risponde: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -1381,6 +1436,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non risponde: %@"
+          }
+        }
+      }
+    },
+    "Nuova persona": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova persona"
           }
         }
       }
@@ -1402,6 +1468,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Every option needs a name."
+          }
+        }
+      }
+    },
+    "PIN": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN"
+          }
+        }
+      }
+    },
+    "PIN (almeno 4 cifre)": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN (almeno 4 cifre)"
           }
         }
       }
@@ -1446,6 +1534,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "By name"
+          }
+        }
+      }
+    },
+    "Permessi": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permessi"
+          }
+        }
+      }
+    },
+    "Persona": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persona"
           }
         }
       }
@@ -1500,6 +1610,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prezzo di vendita"
+          }
+        }
+      }
+    },
+    "Prezzo libero": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prezzo libero"
           }
         }
       }
@@ -1667,6 +1788,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rifiutato"
+          }
+        }
+      }
+    },
+    "Ripeti il PIN": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ripeti il PIN"
           }
         }
       }

@@ -1,49 +1,90 @@
 import SwiftUI
 import EMCore
+import EMDesignSystem
 
-/// Il personale attivo, con i permessi. Sola lettura: qui si vede chi è in forza,
-/// non si modifica (quello è amministrazione più avanti).
+/// Chi è in forza, e chi non lo è più.
+///
+/// Fino al Piano 14 questa schermata era in sola lettura e lo diceva nel proprio
+/// doc comment. Il risultato è che assumere un cameriere richiedeva una query
+/// SQL — e licenziarlo, cioè togliergli il PIN con cui entra in cassa, pure.
 struct PersonaleView: View {
     let client: SupabaseClient
     @State private var staff: [Staff] = []
     @State private var loading = false
+    @State private var nuova = false
 
     init(client: SupabaseClient, staff: [Staff] = []) {
         self.client = client
         _staff = State(initialValue: staff)
     }
 
+    private var inForza: [Staff] { staff.filter(\.active) }
+    private var usciti: [Staff] { staff.filter { !$0.active } }
+
     var body: some View {
-        List(staff) { person in
-            VStack(alignment: .leading, spacing: 2) {
-                Text(person.name).font(.headline)
-                if !person.permissions.isEmpty {
-                    Text(person.permissions.joined(separator: ", "))
-                        .font(.caption).foregroundStyle(.secondary)
+        List {
+            Section("In forza") {
+                ForEach(inForza) { riga($0) }
+            }
+            // Chi non è più in forza resta visibile, in fondo: serve a
+            // riattivare qualcuno che rientra, e a capire perché il suo nome
+            // compare ancora sulle comande vecchie.
+            if !usciti.isEmpty {
+                Section("Non più in forza") {
+                    ForEach(usciti) { riga($0) }
                 }
             }
         }
         .overlay {
-            if staff.isEmpty {
-                ContentUnavailableView("Nessuna persona", systemImage: "person.2")
+            if staff.isEmpty && !loading {
+                ContentUnavailableView("Nessuna persona", systemImage: "person.2",
+                                       description: Text("Aggiungi chi lavora qui: senza, nessuno può entrare in turno."))
             }
         }
         .navigationTitle("Personale")
         .toolbar {
             RefreshButton(isLoading: loading) { Task { await load() } }
-            // Conteggio a colpo d'occhio, come i coperti in Comande.
+            ToolbarItem(placement: .primaryAction) {
+                Button("Assumi", systemImage: "person.badge.plus") { nuova = true }
+            }
             ToolbarItem(placement: .bottomBar) {
-                Text("\(staff.count) persone")
+                Text("\(inForza.count) in forza")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
+        .navigationDestination(for: Staff.self) { persona in
+            PersonaleEditorView(client: client, persona: persona)
+        }
+        .sheet(isPresented: $nuova) {
+            NavigationStack { PersonaleEditorView(client: client, persona: nil) }
+        }
         .task { await load() }
+        // Al rientro dalla scheda o dal foglio l'elenco si rilegge: senza,
+        // un'assunzione appena fatta non comparirebbe finché non si tocca
+        // «Aggiorna».
+        .onChange(of: nuova) { _, aperto in
+            if !aperto { Task { await load() } }
+        }
+    }
+
+    @ViewBuilder
+    private func riga(_ persona: Staff) -> some View {
+        NavigationLink(value: persona) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(persona.name).font(.headline)
+                if !persona.permissions.isEmpty {
+                    Text(persona.permissions.joined(separator: ", "))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .emTapTarget(.riga, allargaInLarghezza: true)
     }
 
     private func load() async {
         loading = true; defer { loading = false }
-        if let active = try? await StaffRepository(client: client).activeStaff() {
-            staff = active
+        if let tutti = try? await StaffRepository(client: client).allStaff() {
+            staff = tutti
         }
     }
 }
