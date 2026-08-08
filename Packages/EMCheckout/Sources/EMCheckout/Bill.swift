@@ -4,11 +4,18 @@ import EMHardwareKit
 
 /// Una voce del conto: una riga d'ordine vista dalla cassa.
 public struct BillItem: Identifiable, Sendable, Equatable {
-    public let id: UUID          // order_line id
+    /// L'`id` della riga d'ordine (`order_line`) da cui nasce la voce.
+    public let id: UUID
+    /// Il nome del piatto, come mostrato in cassa e stampato sul documento.
     public let name: String
+    /// Quante unità di questa voce.
     public let quantity: Int
+    /// Il prezzo di una singola unità, congelato al momento dell'ordine.
     public let unitPrice: Money
+    /// L'aliquota IVA **in percentuale** (es. `10.00`, `22.00`), da mappare sul
+    /// reparto fiscale con ``fiscalDepartment(forVat:)``.
     public let vatRate: Double
+    /// Il totale della voce: prezzo unitario per quantità.
     public var total: Money { Money(cents: unitPrice.cents * quantity) }
 }
 

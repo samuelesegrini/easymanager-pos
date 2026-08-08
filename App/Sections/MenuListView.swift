@@ -71,6 +71,23 @@ struct MenuListView: View {
                           systemImage: "person.2.badge.gearshape")
                 }
             }
+            // La sala e le categorie sono anagrafiche del locale, e stanno
+            // accanto al coperto per la stessa ragione: e' da qui che l'admin
+            // configura com'e' fatto il posto in cui lavora.
+            ToolbarItem(id: "sale", placement: .secondaryAction) {
+                NavigationLink {
+                    SalaEditorView(client: client)
+                } label: {
+                    Label("Sale e tavoli", systemImage: "square.grid.2x2")
+                }
+            }
+            ToolbarItem(id: "categorie", placement: .secondaryAction) {
+                NavigationLink {
+                    CategorieView(client: client)
+                } label: {
+                    Label("Categorie", systemImage: "square.stack")
+                }
+            }
             ToolbarItem(id: "listini", placement: .secondaryAction) {
                 // Stessa ragione del coperto: un listino è un prezzo, e i prezzi
                 // si toccano da qui.

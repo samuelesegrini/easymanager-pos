@@ -53,10 +53,43 @@ struct InventoryRepositoryIntegrationTests {
         #expect(!list.contains { $0.id == sopra })    // 10 > 1: non serve comprarlo
     }
 
+    /// Un lotto con scadenza compare, e con il **residuo**.
+    ///
+    /// Il test si crea le proprie condizioni invece di appoggiarsi alla farina
+    /// del seed, ed è cambiato per una ragione precisa: dalla migrazione `00028`
+    /// `expiring_lots` mostra solo i lotti che ci sono ancora, e la farina del
+    /// seed si consuma a ogni comanda di Margherita che un'altra suite invia.
+    /// L'asserzione passava finché il residuo era positivo e sarebbe diventata
+    /// rossa da sola, un giorno, senza che nulla fosse rotto.
     @Test func expiringLotsCarryTheirDate() async throws {
         let repo = InventoryRepository(client: try await loggedAdmin())
-        // Il carico di seed della farina ha una scadenza a +20 giorni.
-        let lots = try await repo.expiring()
-        #expect(lots.contains { $0.name == "Farina" })
+        let prodotto = try await repo.createProduct(
+            barcode: "TEST-SCAD-\(UUID().uuidString.prefix(8))",
+            name: "Scadenza Test", unit: "kg", minStock: 0)
+        let scadenza = Date().addingTimeInterval(20 * 24 * 3600)
+        _ = try await repo.recordMovement(productId: prodotto, quantity: 10, lot: "L1",
+                                          expiry: scadenza, kind: .carico, staffId: nil)
+
+        let lotto = try #require(try await repo.expiring().first { $0.productId == prodotto })
+        #expect(lotto.quantity == 10)
+        #expect(lotto.lot == "L1")
+    }
+
+    /// Il difetto che la `00028` chiude: prima il lotto restava in elenco con la
+    /// quantità **caricata**, per sempre. Dieci chili finiti da tre mesi
+    /// risultavano ancora dieci chili in scadenza, e una schermata di alert di
+    /// cui non ci si fida è peggio che non averla.
+    @Test func aConsumedLotLeavesTheExpiryList() async throws {
+        let repo = InventoryRepository(client: try await loggedAdmin())
+        let prodotto = try await repo.createProduct(
+            barcode: "TEST-FINITO-\(UUID().uuidString.prefix(8))",
+            name: "Finito Test", unit: "kg", minStock: 0)
+        _ = try await repo.recordMovement(productId: prodotto, quantity: 4, lot: nil,
+                                          expiry: Date().addingTimeInterval(86400),
+                                          kind: .carico, staffId: nil)
+        _ = try await repo.recordMovement(productId: prodotto, quantity: -4, lot: nil,
+                                          expiry: nil, kind: .scarico, staffId: nil)
+
+        #expect(!(try await repo.expiring()).contains { $0.productId == prodotto })
     }
 }

@@ -10,6 +10,7 @@ struct HardwareAdminView: View {
     @State private var health: [String: DeviceHealth]
     @State private var message: String?
     @State private var busy = false
+    @State private var nuovo = false
 
     init(client: SupabaseClient, rows: [DeviceRow] = [],
          health: [String: DeviceHealth] = [:], message: String? = nil) {
@@ -23,6 +24,9 @@ struct HardwareAdminView: View {
         List {
             Section("Dispositivi") {
                 ForEach(rows) { row in
+                    NavigationLink {
+                        DispositivoEditorView(client: client, dispositivo: row)
+                    } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(row.name).font(.headline)
                         Text("\(row.driver) · \(row.host)" + (row.department.map { " · \($0)" } ?? ""))
@@ -39,6 +43,8 @@ struct HardwareAdminView: View {
                             }
                         }
                     }
+                    }
+                    .emTapTarget(.riga, allargaInLarghezza: true)
                 }
             }
             Section {
@@ -70,14 +76,32 @@ struct HardwareAdminView: View {
             }
         }
         .navigationTitle("Hardware")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Aggiungi", systemImage: "plus") { nuovo = true }
+            }
+        }
+        .sheet(isPresented: $nuovo) {
+            NavigationStack { DispositivoEditorView(client: client, dispositivo: nil) }
+        }
+        // Al rientro dalla scheda l'elenco si rilegge: senza, un dispositivo
+        // appena aggiunto non comparirebbe finche' non si riapre la sezione.
+        .onChange(of: nuovo) { _, aperto in
+            if !aperto { Task { await ricarica() } }
+        }
         .onAppear { Metrics.report(.hardwareAdmin) }
         .onDisappear { Metrics.report(.home) }
-        .task {
-            // Se la lettura fallisce si tiene la lista attuale: azzerarla a ogni
-            // errore di rete toglierebbe dallo schermo i dispositivi già noti.
-            if let devices = try? await DeviceRepository(client: client).devices() {
-                rows = devices
-            }
+        .task { await ricarica() }
+    }
+
+    /// Ricarica **tutti** i dispositivi, dismessi compresi: chi amministra deve
+    /// poter rimettere in servizio una stampante messa da parte.
+    ///
+    /// Se la lettura fallisce si tiene la lista attuale: azzerarla a ogni errore
+    /// di rete toglierebbe dallo schermo i dispositivi già noti.
+    private func ricarica() async {
+        if let devices = try? await DeviceRepository(client: client).allDevices() {
+            rows = devices
         }
     }
 

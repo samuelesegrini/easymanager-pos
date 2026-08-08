@@ -1,0 +1,18 @@
+@Tutorials(name: "EMCheckout") {
+    @Intro(title: "Imparare la cassa") {
+        Percorsi guidati per portare un ordine dalla sala allo scontrino:
+        costruire il modello di cassa, incassare in ogni forma, saldare e
+        sospendere.
+
+        @Image(source: "cassa-hero.png", alt: "La cassa di EasyManager.")
+    }
+
+    @Chapter(name: "Dall'ordine allo scontrino") {
+        Un percorso completo attraverso ``CheckoutModel``: carica il conto,
+        incassa, e chiudilo — o lascialo in sospeso.
+
+        @Image(source: "cassa-chapter.png", alt: "Il ciclo di un conto.")
+
+        @TutorialReference(tutorial: "doc:IncassareUnConto")
+    }
+}

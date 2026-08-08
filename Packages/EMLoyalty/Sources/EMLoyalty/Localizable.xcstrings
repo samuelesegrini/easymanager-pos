@@ -12,6 +12,17 @@
         }
       }
     },
+    "Attendere…": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attendere…"
+          }
+        }
+      }
+    },
     "Cerca": {
       "localizations": {
         "en": {
@@ -58,6 +69,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Card code"
+          }
+        }
+      }
+    },
+    "Come si maturano": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come si maturano"
           }
         }
       }
@@ -142,6 +164,72 @@
         }
       }
     },
+    "Quanta parte di quello che spende gli torna indietro. È il costo del programma fedeltà, e non si legge da nessuna delle due righe qui sopra.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanta parte di quello che spende gli torna indietro. È il costo del programma fedeltà, e non si legge da nessuna delle due righe qui sopra."
+          }
+        }
+      }
+    },
+    "Quanto deve spendere il cliente per guadagnare un punto.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto deve spendere il cliente per guadagnare un punto."
+          }
+        }
+      }
+    },
+    "Quanto sconto fa un punto quando il cliente lo riscatta.": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto sconto fa un punto quando il cliente lo riscatta."
+          }
+        }
+      }
+    },
+    "Quanto valgono": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quanto valgono"
+          }
+        }
+      }
+    },
+    "Regole punti": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regole punti"
+          }
+        }
+      }
+    },
+    "Regole salvate": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regole salvate"
+          }
+        }
+      }
+    },
     "Riga cliente": {
       "extractionState": "stale",
       "localizations": {
@@ -149,6 +237,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Customer row"
+          }
+        }
+      }
+    },
+    "Ritorno per il cliente": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ritorno per il cliente"
           }
         }
       }
@@ -199,6 +298,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Card not recognised"
+          }
+        }
+      }
+    },
+    "Un punto ogni": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un punto ogni"
+          }
+        }
+      }
+    },
+    "Un punto vale": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un punto vale"
           }
         }
       }

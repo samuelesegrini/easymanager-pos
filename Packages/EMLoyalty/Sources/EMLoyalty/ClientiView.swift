@@ -7,6 +7,9 @@ import EMHardwareKit
 /// si crea un cliente nuovo. Alla cassa il riscatto avviene sul conto (Checkout);
 /// qui si gestiscono le persone.
 public struct ClientiView: View {
+    /// Conservato per le schermate figlie che hanno un proprio repository —
+    /// finora serviva solo a costruire il modello e si buttava via.
+    private let client: SupabaseClient
     @State private var model: LoyaltyModel
     @State private var search = ""
     @State private var manualCode = ""
@@ -14,6 +17,7 @@ public struct ClientiView: View {
     @State private var creating = false
 
     public init(client: SupabaseClient, scanner: (any BarcodeSource)? = nil) {
+        self.client = client
         _model = State(initialValue: LoyaltyModel(client: client, scanner: scanner))
     }
 
@@ -64,6 +68,13 @@ public struct ClientiView: View {
         }
         .navigationTitle("Clienti")
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink {
+                    RegolePuntiView(client: client)
+                } label: {
+                    Label("Regole punti", systemImage: "slider.horizontal.3")
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button("Nuovo", systemImage: "person.badge.plus") { creating = true }
             }

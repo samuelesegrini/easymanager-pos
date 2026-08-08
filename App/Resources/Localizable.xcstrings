@@ -153,6 +153,28 @@
         }
       }
     },
+    "%lld piatti": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld piatti"
+          }
+        }
+      }
+    },
+    "%lld posti": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld posti"
+          }
+        }
+      }
+    },
     "%lld tavoli liberi su %lld (%lld posti).": {
       "comment": "Risposta di Siri: quanti tavoli liberi sul totale e quanti posti.",
       "localizations": {
@@ -420,6 +442,17 @@
         }
       }
     },
+    "Aggiungi tavolo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi tavolo"
+          }
+        }
+      }
+    },
     "Aggiungi una RT in Hardware per battere gli scontrini.": {
       "localizations": {
         "en": {
@@ -446,6 +479,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allergens"
+          }
+        }
+      }
+    },
+    "Alto %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alto %lld"
           }
         }
       }
@@ -569,6 +613,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Category"
+          }
+        }
+      }
+    },
+    "Categorie": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Categorie"
           }
         }
       }
@@ -888,6 +943,28 @@
         }
       }
     },
+    "Dispositivo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispositivo"
+          }
+        }
+      }
+    },
+    "Driver": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Driver"
+          }
+        }
+      }
+    },
     "Elimina": {
       "localizations": {
         "en": {
@@ -898,12 +975,45 @@
         }
       }
     },
+    "Elimina categoria": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina categoria"
+          }
+        }
+      }
+    },
     "Elimina piatto": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Delete dish"
+          }
+        }
+      }
+    },
+    "Elimina sala": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina sala"
+          }
+        }
+      }
+    },
+    "Elimina tavolo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina tavolo"
           }
         }
       }
@@ -976,6 +1086,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esito sconosciuto"
+          }
+        }
+      }
+    },
+    "Forma": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forma"
+          }
+        }
+      }
+    },
+    "Genere": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genere"
           }
         }
       }
@@ -1155,6 +1287,17 @@
         }
       }
     },
+    "In servizio": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In servizio"
+          }
+        }
+      }
+    },
     "Incasso": {
       "extractionState": "stale",
       "localizations": {
@@ -1194,6 +1337,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Incidenza"
+          }
+        }
+      }
+    },
+    "Indirizzo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indirizzo"
           }
         }
       }
@@ -1358,6 +1512,17 @@
         }
       }
     },
+    "Nessuna categoria": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna categoria"
+          }
+        }
+      }
+    },
     "Nessuna comanda aperta": {
       "extractionState": "stale",
       "localizations": {
@@ -1387,6 +1552,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessuna ricetta"
+          }
+        }
+      }
+    },
+    "Nessuna sala": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna sala"
           }
         }
       }
@@ -1440,6 +1616,17 @@
         }
       }
     },
+    "Nuova categoria": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova categoria"
+          }
+        }
+      }
+    },
     "Nuova persona": {
       "extractionState": "manual",
       "localizations": {
@@ -1447,6 +1634,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nuova persona"
+          }
+        }
+      }
+    },
+    "Nuova sala": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova sala"
+          }
+        }
+      }
+    },
+    "Nuovo dispositivo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo dispositivo"
           }
         }
       }
@@ -1462,12 +1671,34 @@
         }
       }
     },
+    "Nuovo tavolo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo tavolo"
+          }
+        }
+      }
+    },
     "Ogni variante deve avere un nome.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Every option needs a name."
+          }
+        }
+      }
+    },
+    "Ordine %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordine %lld"
           }
         }
       }
@@ -1501,6 +1732,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wrong PIN"
+          }
+        }
+      }
+    },
+    "POS": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "POS"
           }
         }
       }
@@ -1577,6 +1819,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dish"
+          }
+        }
+      }
+    },
+    "Posizione sulla mappa": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posizione sulla mappa"
           }
         }
       }
@@ -1700,6 +1953,17 @@
         }
       }
     },
+    "Quadrato": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quadrato"
+          }
+        }
+      }
+    },
     "Quando i portali inizieranno a mandare ordini o prenotazioni, li vedrai qui.": {
       "localizations": {
         "en": {
@@ -1738,6 +2002,17 @@
         }
       }
     },
+    "Registratore fiscale": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registratore fiscale"
+          }
+        }
+      }
+    },
     "Registratore fiscale non configurato": {
       "extractionState": "stale",
       "localizations": {
@@ -1770,6 +2045,28 @@
         }
       }
     },
+    "Rete": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rete"
+          }
+        }
+      }
+    },
+    "Rettangolare": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rettangolare"
+          }
+        }
+      }
+    },
     "Ricetta e costo": {
       "extractionState": "manual",
       "localizations": {
@@ -1788,6 +2085,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rifiutato"
+          }
+        }
+      }
+    },
+    "Rinomina": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina"
           }
         }
       }
@@ -1824,6 +2132,17 @@
         }
       }
     },
+    "Rotondo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotondo"
+          }
+        }
+      }
+    },
     "Sala": {
       "comment": "La sala del locale: piantina dei tavoli.",
       "extractionState": "stale",
@@ -1832,6 +2151,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dining room"
+          }
+        }
+      }
+    },
+    "Sale e tavoli": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sale e tavoli"
           }
         }
       }
@@ -1954,6 +2284,17 @@
         }
       }
     },
+    "Sinistra %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sinistra %lld"
+          }
+        }
+      }
+    },
     "Solo esauriti": {
       "localizations": {
         "en": {
@@ -1993,6 +2334,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Print sent to %@."
+          }
+        }
+      }
+    },
+    "Stampante di comanda": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stampante di comanda"
           }
         }
       }
@@ -2049,6 +2401,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Free tables"
+          }
+        }
+      }
+    },
+    "Tavolo": {
+      "extractionState": "manual",
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tavolo"
           }
         }
       }

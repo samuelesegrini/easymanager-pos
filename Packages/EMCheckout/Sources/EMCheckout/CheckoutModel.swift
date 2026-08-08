@@ -39,6 +39,15 @@ public final class CheckoutModel {
     private let fiscal: any FiscalRegister
     private let terminal: (any PaymentTerminal)?
 
+    /// Costruisce il modello di un conto. Nulla viene letto qui: le righe, i
+    /// pagamenti e le regole punti arrivano con ``load()``, da chiamare in `.task`.
+    /// - Parameters:
+    ///   - client: Il client verso il database.
+    ///   - orderId: L'ordine da incassare.
+    ///   - staffId: Chi sta alla cassa; timbrato su ogni pagamento e documento.
+    ///   - fiscal: Il registratore telematico che batte i documenti.
+    ///   - terminal: Il terminale di pagamento (POS), o `nil` per POS manuale —
+    ///     l'esito elettronico si registra a mano.
     public init(client: SupabaseClient, orderId: UUID, staffId: UUID?,
                 fiscal: any FiscalRegister, terminal: (any PaymentTerminal)?) {
         self.orderId = orderId

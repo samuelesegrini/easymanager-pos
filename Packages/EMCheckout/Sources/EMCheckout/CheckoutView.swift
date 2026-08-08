@@ -19,6 +19,14 @@ public struct CheckoutView: View {
     /// codice si digita: la strada è la stessa, cambia solo l'ingresso.
     private let scanner: (any BarcodeSource)?
 
+    /// Costruisce la schermata di cassa per un ordine.
+    /// - Parameters:
+    ///   - client: Il client verso il database.
+    ///   - orderId: L'ordine da incassare.
+    ///   - staffId: Chi sta alla cassa; timbrato su ogni pagamento e documento.
+    ///   - fiscal: Il registratore telematico che batte i documenti.
+    ///   - terminal: Il terminale di pagamento (POS), o `nil` per POS manuale.
+    ///   - scanner: Il lettore per la tessera fedeltà; senza, il codice si digita.
     public init(client: SupabaseClient, orderId: UUID, staffId: UUID?,
                 fiscal: any FiscalRegister, terminal: (any PaymentTerminal)?,
                 scanner: (any BarcodeSource)? = nil) {

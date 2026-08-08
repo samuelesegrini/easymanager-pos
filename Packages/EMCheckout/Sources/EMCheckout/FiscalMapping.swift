@@ -37,8 +37,11 @@ private let coverChargeVat = 10.00
 ///
 /// Il coperto è dovuto ma non è una riga d'ordine: senza questa riga la RT
 /// batterebbe un totale più basso di quanto si è incassato.
+/// - Parameter bill: Il conto da battere: righe e coperto.
+/// - Parameter payments: I pagamenti registrati, tradotti nei metodi della RT
+///   con ``fiscalMethod(_:)``.
 /// - Parameter unpaid: L'importo lasciato in sospeso, che entra sul documento
-///   come ``PaymentMethod/nonRiscosso``. È così che un conto sospeso si
+///   come `PaymentMethod.nonRiscosso`. È così che un conto sospeso si
 ///   registra: la vendita risulta il giorno del pasto, e l'incasso di giorni
 ///   dopo non è una seconda vendita. `.zero` (il default) per un conto saldato.
 /// - Parameter reference: Gli estremi del documento richiamato, quando questo è

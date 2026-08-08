@@ -44,10 +44,29 @@ struct InventoryModelIntegrationTests {
         #expect(model.lastError == nil)                   // e non è un errore
     }
 
+    /// Il modello riempie le tre liste con una lettura sola.
+    ///
+    /// Le scadenze se le crea il test invece di cercare la farina del seed: da
+    /// quando `expiring_lots` mostra il **residuo** (migrazione `00028`), quel
+    /// lotto sparisce appena le altre suite hanno consumato abbastanza
+    /// Margherite. L'asserzione passava per un residuo positivo e sarebbe
+    /// diventata rossa da sola, un giorno, senza che nulla fosse rotto.
     @Test func loadFillsShoppingListAndExpiring() async throws {
-        let model = InventoryModel(client: try await loggedAdmin(), staffId: nil)
+        let client = try await loggedAdmin()
+        let repo = InventoryRepository(client: client)
+        let prodotto = try await repo.createProduct(
+            barcode: "TEST-MOD-\(UUID().uuidString.prefix(8))",
+            name: "Scadenza Modello", unit: "kg", minStock: 0)
+        _ = try await repo.recordMovement(productId: prodotto, quantity: 6, lot: nil,
+                                          expiry: Date().addingTimeInterval(5 * 86400),
+                                          kind: .carico, staffId: nil)
+
+        let model = InventoryModel(client: client, staffId: nil)
         await model.load()
         #expect(model.shopping.contains { $0.name == "Pomodoro" })  // sotto soglia
-        #expect(model.expiring.contains { $0.name == "Farina" })    // lotto con scadenza
+        #expect(model.expiring.contains { $0.productId == prodotto })
+        // Il costo si carica insieme al resto: e' la lettura che alimenta il
+        // valore del magazzino in cima alle giacenze.
+        #expect(model.costs.contains { $0.productId == prodotto })
     }
 }
