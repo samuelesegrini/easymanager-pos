@@ -1,14 +1,14 @@
-import SwiftUI
-import EMDesignSystem
-import EMCore
-import EMHardwareKit
+internal import SwiftUI
+internal import EMDesignSystem
+internal import EMCore
+internal import EMHardwareKit
 
 /// I controlli "alla romana": scegli in quanti, e paga UNA quota per volta col
 /// metodo scelto. Le quote sommano esatte (resto sulle prime), da `splitEqually`.
 struct SplitControls: View {
     let outstanding: Money
     @Binding var ways: Int
-    let onPay: (Money, PaymentMethodDB) -> Void
+    let onPay: (Money, PaymentMethodDB) async -> Void
 
     private var quota: Money { splitEqually(outstanding, ways: max(1, ways)).first ?? outstanding }
 
@@ -20,8 +20,8 @@ struct SplitControls: View {
                 EMMoneyText(cents: quota.cents)
             }
             Spacer()
-            Button("Contanti") { onPay(quota, .contanti) }
-            Button("Elettronico") { onPay(quota, .pos) }
+            AsyncButton("Contanti") { await onPay(quota, .contanti) }
+            AsyncButton("Elettronico") { await onPay(quota, .pos) }
         }
     }
 }

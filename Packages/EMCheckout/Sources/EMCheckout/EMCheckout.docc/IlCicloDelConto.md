@@ -3,7 +3,7 @@
 Come un ordine attraversa la cassa: dalla lettura al saldo, e cosa cambia a
 ogni passo.
 
-## Overview
+## Panoramica
 
 Un conto in cassa vive in quattro momenti: **carica**, **incassa**, e infine
 **salda** oppure **sospende**. ``CheckoutModel`` li tiene tutti; questa pagina

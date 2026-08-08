@@ -3,7 +3,7 @@
 I tre modi di dividere un conto, e la regola che li tiene onesti fino
 all'ultimo centesimo.
 
-## Overview
+## Panoramica
 
 Un tavolo che paga in più persone può dividere il conto in tre modi. Due
 partono dal totale; uno lo ricostruisce riga per riga. La cosa che non deve mai

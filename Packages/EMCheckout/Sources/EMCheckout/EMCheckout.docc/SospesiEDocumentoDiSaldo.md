@@ -3,7 +3,7 @@
 Perché un conto lasciato in sospeso produce due documenti, e come il secondo
 richiama il primo.
 
-## Overview
+## Panoramica
 
 A volte il cliente non paga il giorno del pasto: lo si segna «sul conto» e si
 salda dopo. In un gestionale di ristorazione questo non è un dettaglio
@@ -42,11 +42,12 @@ e riaggancia quel cliente così i punti maturano a chi ha davvero mangiato. Al
 saldo, ``CheckoutModel/settle()`` ritrova lo scontrino originale — quello
 battuto con il non riscosso — e lo passa come riferimento al nuovo documento.
 
-È qui che entra ``buildFiscalReceipt(bill:payments:unpaid:reference:)``: il
-parametro `reference` porta numero e data del documento richiamato, e il
+È qui che entra
+``buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)``:
+il parametro `reference` porta numero e data del documento richiamato, e il
 parametro `unpaid` porta il non riscosso quando invece si sta *creando* un
 sospeso. Due parametri, i due lati della stessa operazione a cavallo di più
-giorni.
+giorni, con la garanzia che pagamenti e non riscosso pareggino il totale.
 
 ## Come si legge in cassa
 
@@ -66,7 +67,8 @@ In ``CheckoutView`` il pulsante cambia da solo:
 
 ### Il documento
 
-- ``buildFiscalReceipt(bill:payments:unpaid:reference:)``
+- ``buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)``
+- ``buildFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)``
 - ``fiscalMethod(_:)``
 
 ### Errori
