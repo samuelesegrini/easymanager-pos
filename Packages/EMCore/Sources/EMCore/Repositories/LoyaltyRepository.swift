@@ -36,6 +36,25 @@ public struct LoyaltyRepository: Sendable {
     }
 
     /// Le regole punti configurate.
+    /// Cambia le regole punti.
+    ///
+    /// La 00010 diceva già che «il titolare le cambia **senza una release**»,
+    /// ma la scrittura non esisteva da nessuna parte: la promessa del commento
+    /// non era mantenuta. La riga è unica (primary key booleana), quindi si
+    /// aggiorna senza `where`.
+    /// - Parameters:
+    ///   - centsPerPoint: Quanti centesimi di spesa valgono un punto.
+    ///   - pointValueCents: Quanto vale un punto in sconto.
+    /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
+    public func saveSettings(centsPerPoint: Int, pointValueCents: Int) async throws {
+        _ = try await client.from("loyalty_settings")
+            .update(RPCParams([
+                "cents_per_point": centsPerPoint,
+                "point_value_cents": pointValueCents,
+            ]))
+            .eq("id", value: true).execute()
+    }
+
     public func settings() async throws -> LoyaltySettings {
         let rows: [LoyaltySettings] = try await client.from("loyalty_settings")
             .select("cents_per_point,point_value_cents").limit(1).execute().value

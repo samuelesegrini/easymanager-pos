@@ -21,9 +21,21 @@ public struct DeviceRow: Codable, Sendable, Identifiable, Equatable {
     public let department: String?
     /// `false` per un dispositivo dismesso: resta a database ma non viene caricato.
     public let active: Bool
+
+    /// Crea la configurazione di un dispositivo.
+    public init(id: UUID, name: String, kind: String, driver: String,
+                host: String, department: String?, active: Bool) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        self.driver = driver
+        self.host = host
+        self.department = department
+        self.active = active
+    }
 }
 
-/// L'accesso in sola lettura alla tabella `devices` su Supabase.
+/// L'accesso alla tabella `devices` su Supabase.
 public struct DeviceRepository: Sendable {
     let client: SupabaseClient
     /// Crea il repository sul client Supabase condiviso.
@@ -36,6 +48,37 @@ public struct DeviceRepository: Sendable {
         try await client.from("devices").select()
             .eq("active", value: true)
             .order("name").execute().value
+    }
+
+    /// Tutti i dispositivi, **anche quelli dismessi**.
+    ///
+    /// Distinta da ``devices()``: quella carica ciò che l'app deve pilotare,
+    /// questa serve a chi amministra e deve poter rimettere in servizio una
+    /// stampante messa da parte.
+    /// - Throws: Un errore di rete o di decodifica.
+    public func allDevices() async throws -> [DeviceRow] {
+        try await client.from("devices").select().order("name").execute().value
+    }
+
+    /// Crea o aggiorna un dispositivo.
+    ///
+    /// `upsert` sull'identificativo, come le categorie di menù: l'id lo genera
+    /// il chiamante, e un solo giro copre creazione e modifica.
+    /// - Throws: Un errore di rete, `42501` da una postazione non admin, o la
+    ///   violazione dell'indice unico se si accende un **secondo** registratore
+    ///   fiscale — due RT insieme spaccherebbero i corrispettivi su due
+    ///   dispositivi.
+    public func save(_ device: DeviceRow) async throws {
+        _ = try await client.from("devices").upsert(device).execute()
+    }
+
+    /// Cancella un dispositivo mai usato.
+    ///
+    /// Per uno già in servizio conviene `active = false`: resta a database e la
+    /// diagnostica passata continua ad avere senso.
+    /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
+    public func delete(id: UUID) async throws {
+        _ = try await client.from("devices").delete().eq("id", value: id).execute()
     }
 }
 

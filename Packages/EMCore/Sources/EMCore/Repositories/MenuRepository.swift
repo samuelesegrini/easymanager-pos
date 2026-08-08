@@ -128,6 +128,17 @@ public struct MenuRepository: Sendable {
             .select().single().execute().value
     }
 
+    /// Cancella una categoria di menù.
+    ///
+    /// Fallisce se ci sono piatti che la citano — `menu_items.category_id` è
+    /// `not null` e senza cascata — ed è giusto così: una categoria che sparisce
+    /// sotto i piatti li lascerebbe orfani. Prima vanno spostati.
+    /// - Throws: Un errore di rete, `42501` da una postazione non admin, o un
+    ///   errore di integrità referenziale se la categoria ha ancora piatti.
+    public func deleteCategory(id: UUID) async throws {
+        _ = try await client.from("menu_categories").delete().eq("id", value: id).execute()
+    }
+
     /// Imposta il coperto di una sala, in centesimi.
     /// - Parameters:
     ///   - roomId: La ``Room`` da aggiornare.
