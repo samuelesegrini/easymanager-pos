@@ -44,6 +44,53 @@ struct VoucherTests {
                               outstanding: Money(cents: 2000)) == .zero)
     }
 
+    @Test("Contanti e POS non possono superare il residuo")
+    func cashAndPosRejectOverpayment() {
+        #expect(throws: CheckoutFailure.overpayment(
+            method: .contanti,
+            amount: Money(cents: 700),
+            outstanding: Money(cents: 600)
+        )) {
+            try validatePaymentRecording(
+                method: .contanti,
+                amount: Money(cents: 700),
+                outstanding: Money(cents: 600)
+            )
+        }
+        #expect(throws: CheckoutFailure.overpayment(
+            method: .pos,
+            amount: Money(cents: 700),
+            outstanding: Money(cents: 600)
+        )) {
+            try validatePaymentRecording(
+                method: .pos,
+                amount: Money(cents: 700),
+                outstanding: Money(cents: 600)
+            )
+        }
+    }
+
+    @Test("Un pagamento a zero non viene registrato")
+    func zeroPaymentIsRejected() {
+        #expect(throws: CheckoutFailure.invalidPaymentAmount(method: .contanti, amount: .zero)) {
+            try validatePaymentRecording(method: .contanti, amount: .zero, outstanding: Money(cents: 600))
+        }
+    }
+
+    @Test("Gli errori di pagamento formattano gli importi per la UI")
+    func paymentFailuresUseMoneyFormatting() {
+        #expect(CheckoutFailure.overpayment(
+            method: .contanti,
+            amount: Money(cents: 700),
+            outstanding: Money(cents: 600)
+        ).displayMessage == "Pagamento contanti da 7,00 € rifiutato: restano 6,00 €.")
+
+        #expect(CheckoutFailure.invalidPaymentAmount(
+            method: .pos,
+            amount: .zero
+        ).displayMessage == "Pagamento pos da 0,00 € rifiutato.")
+    }
+
     @Test("Il buono pasto sulla RT non è né contante né elettronico")
     func hasItsOwnFiscalMethod() {
         #expect(fiscalMethod(.buonoPasto) == .buonoPasto)

@@ -4,7 +4,7 @@ import EMHardwareKit
 @testable import EMCheckout
 
 enum CheckoutFixtures {
-    static let orderId = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+    static let orderId = UUID(uuidString: "00000000-0000-0000-0000-000000000001") ?? UUID()
 
     static func orderLine(
         _ name: String = "Margherita",
@@ -55,5 +55,13 @@ enum CheckoutFixtures {
             staffId: nil,
             createdAt: Date(timeIntervalSince1970: 2)
         )
+    }
+
+    static func customer(
+        name: String = "Cliente Test",
+        points: Int = 0,
+        card: String? = "TESSERA-TEST"
+    ) -> CustomerPoints {
+        .preview(name, punti: points, card: card)
     }
 }

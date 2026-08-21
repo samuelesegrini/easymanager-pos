@@ -4,10 +4,10 @@ import EMCore
 import EMHardwareKit
 @testable import EMCheckout
 
-let checkoutIntegrationEnabled = ProcessInfo.processInfo.environment["EM_IT"] == "1"
+nonisolated let checkoutIntegrationEnabled = ProcessInfo.processInfo.environment["EM_IT"] == "1"
 
 /// Una RT finta: registra i documenti battuti e assegna numeri progressivi.
-final class FakeFiscalRegister: FiscalRegister, @unchecked Sendable {
+final class FakeFiscalDevice: FiscalDevice, @unchecked Sendable {
     private(set) var receipts: [FiscalReceipt] = []
     func receipt(_ r: FiscalReceipt) async throws -> FiscalOutcome {
         receipts.append(r); return FiscalOutcome(documentNumber: "DOC-\(receipts.count)")
@@ -42,7 +42,7 @@ struct CheckoutModelIntegrationTests {
         let orderId = try #require(lines.first).orderId
 
         let model = CheckoutModel(client: client, orderId: orderId, staffId: nil,
-                                  fiscal: FakeFiscalRegister(), terminal: nil)
+                                  fiscal: FakeFiscalDevice(), terminal: nil)
         await model.load()
         let attached = await model.attachCard("TESSERA-DEV-1")
         #expect(attached)
@@ -77,7 +77,7 @@ struct CheckoutModelIntegrationTests {
             lines: [NewOrderLine(menuItemId: item.id, quantity: 1)])
         let orderId = try #require(lines.first).orderId
 
-        let fake = FakeFiscalRegister()
+        let fake = FakeFiscalDevice()
         let model = CheckoutModel(client: client, orderId: orderId, staffId: nil,
                                   fiscal: fake, terminal: nil)
         await model.load()
@@ -131,7 +131,7 @@ struct CheckoutModelIntegrationTests {
         #expect(try await loyalty.openBalances().first { $0.id == cliente.id } == nil)
     }
 
-    @Test func settlingLeavesADocumentInTheFiscalRegister() async throws {
+    @Test func settlingLeavesADocumentInTheFiscalDevice() async throws {
         let client = try await loggedCassa()
         let table = try #require(try await TableRepository(client: client)
             .tableStatus().first { $0.name == "D1" })
@@ -143,7 +143,7 @@ struct CheckoutModelIntegrationTests {
         let orderId = try #require(lines.first).orderId
 
         let model = CheckoutModel(client: client, orderId: orderId, staffId: nil,
-                                  fiscal: FakeFiscalRegister(), terminal: nil)
+                                  fiscal: FakeFiscalDevice(), terminal: nil)
         await model.load()
         await model.takeCash(model.outstanding)
         try await model.settle()
@@ -172,7 +172,7 @@ struct CheckoutModelIntegrationTests {
             lines: [NewOrderLine(menuItemId: item.id, quantity: 2)])
         let orderId = try #require(lines.first).orderId
 
-        let fake = FakeFiscalRegister()
+        let fake = FakeFiscalDevice()
         let model = CheckoutModel(client: client, orderId: orderId, staffId: nil,
                                   fiscal: fake, terminal: nil)
         await model.load()

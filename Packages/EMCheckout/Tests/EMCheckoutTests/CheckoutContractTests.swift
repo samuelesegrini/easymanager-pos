@@ -70,4 +70,26 @@ struct CheckoutContractTests {
         #expect(settlementFiscalDocumentKind(isSuspended: false) == .scontrino)
         #expect(settlementFiscalDocumentKind(isSuspended: true) == .saldoSospeso)
     }
+
+    @Test("La sessione espone uno snapshot immutabile del conto")
+    func checkoutSessionSnapshotKeepsReadOnlyStateTogether() {
+        let bill = CheckoutFixtures.bill(
+            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, quantity: 1)],
+            covers: 1,
+            coverChargeCents: 250
+        )
+        let payments = [CheckoutFixtures.payment(cents: 500, method: .contanti)]
+        let session = CheckoutSession(
+            bill: bill,
+            payments: payments,
+            customer: nil,
+            outstanding: outstanding(total: bill.total, payments: payments),
+            isSuspended: true
+        )
+
+        #expect(session.bill == bill)
+        #expect(session.payments == payments)
+        #expect(session.outstanding == Money(cents: 550))
+        #expect(session.isSuspended)
+    }
 }

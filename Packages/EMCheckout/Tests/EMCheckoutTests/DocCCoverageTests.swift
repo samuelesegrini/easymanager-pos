@@ -9,39 +9,63 @@ struct DocCCoverageTests {
         .deletingLastPathComponent()
         .appending(path: "Sources/EMCheckout/EMCheckout.docc")
 
-    @Test("La pagina principale cura i simboli pubblici principali")
+    private var sourcesURL: URL {
+        doccURL.deletingLastPathComponent()
+    }
+
+    /// Ogni tipo e funzione `public` dev'essere curato nella pagina principale.
+    ///
+    /// L'elenco si legge dai sorgenti invece di essere scritto a mano: la lista
+    /// precedente ne copriva 43 su 81, e nessuno se ne accorgeva quando la
+    /// superficie cambiava. Cosi' il test non puo' andare fuori sincrono.
+    @Test("La pagina principale cura ogni simbolo pubblico")
     func landingPageCoversPublicCheckoutAPI() throws {
         let landing = try String(contentsOf: doccURL.appending(path: "EMCheckout.md"), encoding: .utf8)
-        let requiredSymbols = [
-            "CheckoutModel",
-            "CheckoutSession",
-            "CheckoutView",
-            "Bill",
-            "BillItem",
-            "ValidatedBill",
-            "BillValidationError",
-            "outstanding(total:payments:)",
-            "subtotal(of:in:)",
-            "splitEqually(_:ways:)",
-            "validatedSplitEqually(_:ways:)",
-            "splitByConsumption(_:parts:)",
-            "voucherAmount(value:count:outstanding:)",
-            "validatePaymentRecording(method:amount:outstanding:)",
-            "settlementFiscalDocumentKind(isSuspended:)",
-            "buildFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)",
-            "buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)",
-            "FiscalProfile",
-            "FiscalDepartmentMap",
-            "FiscalReceiptValidationError",
-            "fiscalDepartment(forVat:profile:)",
-            "fiscalMethod(_:)",
-            "CheckoutError",
-            "CheckoutFailure",
-            "CheckoutInputError",
+        let declaration = /^public (?:struct|enum|final class|actor|protocol|func) ([A-Za-z_][A-Za-z0-9_]*)/
+
+        var missing: [String] = []
+        for file in try FileManager.default.contentsOfDirectory(at: sourcesURL, includingPropertiesForKeys: nil)
+        where file.pathExtension == "swift" {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            // I file dietro trait sono curati come codice dall'altro test: nella
+            // build predefinita quei simboli non esistono e il link non risolve.
+            guard !source.hasPrefix("#if ") else { continue }
+            for line in source.split(separator: "\n") {
+                guard let match = line.prefixMatch(of: declaration) else { continue }
+                let symbol = String(match.1)
+                if !landing.contains("``\(symbol)") {
+                    missing.append(symbol)
+                }
+            }
+        }
+
+        #expect(missing.isEmpty, "Non curati nella pagina principale: \(missing.sorted().joined(separator: ", "))")
+    }
+
+    /// L'API dietro trait va citata, ma **non** come link simbolo.
+    ///
+    /// Nella build predefinita i trait sono spenti e quei simboli non esistono:
+    /// un ``link`` non si risolve e DocC emette un warning. Vanno scritti come
+    /// codice, nella sezione in prosa che spiega la superficie opzionale.
+    @Test("L'API dietro trait e' citata come codice, non come link simbolo")
+    func traitGatedSymbolsAreMentionedWithoutSymbolLinks() throws {
+        let landing = try String(contentsOf: doccURL.appending(path: "EMCheckout.md"), encoding: .utf8)
+        let traitGated = [
+            "FiscalReceiptDiagnostics",
+            "diagnostics(for:)",
+            "MockCheckoutFiscalDevice",
+            "MockCheckoutPaymentDevice",
+            "MockCheckoutScanDevice",
+            "CheckoutPreviewFixture",
+            "CheckoutPreviewView",
         ]
 
-        for symbol in requiredSymbols {
-            #expect(landing.contains("``\(symbol)``"), "Manca \(symbol) nella pagina principale DocC")
+        for symbol in traitGated {
+            #expect(landing.contains("`\(symbol)`"), "Manca \(symbol) nella superficie opzionale")
+            #expect(
+                !landing.contains("``\(symbol)``"),
+                "\(symbol) e' dietro un trait: come link simbolo DocC non lo risolve"
+            )
         }
     }
 

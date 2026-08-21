@@ -7,8 +7,8 @@ import EMHardwareKit
 @Suite("Trait MockHardware")
 struct MockHardwareTraitTests {
     @Test("Il registratore mock conserva i documenti emessi")
-    func mockFiscalRegisterStoresReceipts() async throws {
-        let register = MockFiscalRegister(documentPrefix: "TEST")
+    func mockCheckoutFiscalDeviceStoresReceipts() async throws {
+        let register = MockCheckoutFiscalDevice(documentPrefix: "TEST")
         let receipt = FiscalReceipt(
             lines: [
                 FiscalReceipt.Line(
