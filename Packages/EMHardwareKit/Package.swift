@@ -8,6 +8,18 @@ let strictSwiftSettings: [SwiftSetting] = [
     .treatAllWarnings(as: .error),
 ]
 
+// I test tengono tutto tranne `strictMemorySafety`.
+//
+// La macro `#Playground` espande codice che chiama `Playgrounds.__store`, e
+// quella chiamata usa costrutti unsafe non marcati: l'errore nasce dentro
+// l'espansione, quindi non è correggibile da chi scrive il playground. La
+// garanzia serve sul codice che viene spedito, e i test non lo sono.
+let testSwiftSettings: [SwiftSetting] = [
+    .swiftLanguageMode(.version("6.3")),
+    .enableUpcomingFeature("InternalImportsByDefault"),
+    .treatAllWarnings(as: .error),
+]
+
 let package = Package(
     name: "EMHardwareKit",
     defaultLocalization: "it",
@@ -38,7 +50,7 @@ let package = Package(
         .testTarget(
             name: "EMHardwareKitTests",
             dependencies: ["EMHardwareKit"],
-            swiftSettings: strictSwiftSettings
+            swiftSettings: testSwiftSettings
         ),
     ]
 )

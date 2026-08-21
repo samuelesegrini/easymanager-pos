@@ -12,8 +12,12 @@ import EMHardwareKit
         ],
         payments: [.init(method: .contanti, amount: Money(cents: 1720))])
 
-    receipt.total            // 17,20 €
-    receipt.total.formatted()
-    receipt.lines.map(\.total.cents)
+    // Il target eredita `.treatAllWarnings(as: .error)`: un'espressione buttata
+    // via non passa piu'. I valori si legano a un nome, che nel canvas si ispeziona
+    // uguale.
+    let totale = receipt.total                      // 17,20 €
+    let totaleFormattato = receipt.total.formatted()
+    let centesimiPerRiga = receipt.lines.map(\.total.cents)
+    _ = (totale, totaleFormattato, centesimiPerRiga)
 }
 #endif
