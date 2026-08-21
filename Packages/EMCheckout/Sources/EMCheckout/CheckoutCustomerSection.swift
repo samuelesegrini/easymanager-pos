@@ -2,29 +2,33 @@ internal import SwiftUI
 internal import EMCore
 
 struct CheckoutCustomerSection: View {
-    let model: CheckoutModel
+    let customer: CustomerPoints?
+    let capabilities: CheckoutCapabilities
+    let redeemablePoints: Int
+    let isSuspended: Bool
+    let actions: CheckoutActions
     @Binding var pointsToRedeem: Int
     let scannerAvailable: Bool
     @Binding var showCardEntry: Bool
-    @Binding var showSuspended: Bool
-    let scanCard: () async -> Void
 
     var body: some View {
-        Section("Cliente") {
-            if let cliente = model.customer {
+        Section(String(localized: "Cliente", bundle: .module)) {
+            if let cliente = customer {
                 CheckoutAttachedCustomerSection(
-                    model: model,
+                    capabilities: capabilities,
+                    redeemablePoints: redeemablePoints,
+                    isSuspended: isSuspended,
+                    actions: actions,
                     customer: cliente,
-                    pointsToRedeem: $pointsToRedeem,
-                    showSuspended: $showSuspended
+                    pointsToRedeem: $pointsToRedeem
                 )
             } else {
                 if scannerAvailable {
-                    AsyncButton("Tessera cliente", systemImage: "qrcode.viewfinder") {
-                        await scanCard()
+                    AsyncButton(String(localized: "Tessera cliente", bundle: .module), systemImage: "qrcode.viewfinder") {
+                        await actions.scanCard()
                     }
                 } else {
-                    Button("Tessera cliente", systemImage: "qrcode.viewfinder") {
+                    Button(String(localized: "Tessera cliente", bundle: .module), systemImage: "qrcode.viewfinder") {
                         showCardEntry = true
                     }
                 }
@@ -34,29 +38,31 @@ struct CheckoutCustomerSection: View {
 }
 
 private struct CheckoutAttachedCustomerSection: View {
-    let model: CheckoutModel
+    let capabilities: CheckoutCapabilities
+    let redeemablePoints: Int
+    let isSuspended: Bool
+    let actions: CheckoutActions
     let customer: CustomerPoints
     @Binding var pointsToRedeem: Int
-    @Binding var showSuspended: Bool
 
     var body: some View {
         CheckoutCustomerRow(customer: customer)
-        if model.redeemablePoints > 0 {
+        if capabilities.canRedeemPoints {
             CheckoutRedeemPointsControls(
-                model: model,
+                redeemablePoints: redeemablePoints,
+                redeem: actions.redeem,
                 pointsToRedeem: $pointsToRedeem
             )
         }
-        if model.outstanding > .zero && !model.isSuspended {
-            AsyncButton("Lascia in sospeso su \(customer.name)", systemImage: "clock.arrow.circlepath") {
-                try await model.suspend()
-                showSuspended = true
+        if capabilities.canSuspend && !isSuspended {
+            AsyncButton(String(localized: "Lascia in sospeso su \(customer.name)", bundle: .module), systemImage: "clock.arrow.circlepath") {
+                try await actions.suspend()
             }
         }
-        Button("Togli cliente", role: .destructive) {
-            model.attachCustomer(nil)
+        Button(String(localized: "Togli cliente", bundle: .module), role: .destructive) {
+            actions.attachCustomer(nil)
         }
-        .disabled(model.isSuspended)
+        .disabled(isSuspended)
     }
 }
 
@@ -67,7 +73,7 @@ private struct CheckoutCustomerRow: View {
         HStack {
             Text(customer.name)
             Spacer()
-            Text("\(customer.punti) punti")
+            Text("\(customer.punti) punti", bundle: .module)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }
@@ -75,15 +81,16 @@ private struct CheckoutCustomerRow: View {
 }
 
 private struct CheckoutRedeemPointsControls: View {
-    let model: CheckoutModel
+    let redeemablePoints: Int
+    let redeem: (Int) async -> Void
     @Binding var pointsToRedeem: Int
 
     var body: some View {
-        Stepper("Riscatta \(pointsToRedeem) punti",
+        Stepper(String(localized: "Riscatta \(pointsToRedeem) punti", bundle: .module),
                 value: $pointsToRedeem,
-                in: 0...model.redeemablePoints)
-        AsyncButton("Applica sconto") {
-            await model.redeem(points: pointsToRedeem)
+                in: 0...redeemablePoints)
+        AsyncButton(String(localized: "Applica sconto", bundle: .module)) {
+            await redeem(pointsToRedeem)
             pointsToRedeem = 0
         }
         .disabled(pointsToRedeem == 0)

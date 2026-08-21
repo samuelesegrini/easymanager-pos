@@ -1,6 +1,5 @@
 public import SwiftUI
-public import EMCore
-internal import EMDesignSystem
+internal import EMHardwareKit
 
 /// Display cliente read-only per totale, pagamenti e residuo.
 ///
@@ -19,15 +18,15 @@ public struct CheckoutCustomerDisplayView: View {
 
     public var body: some View {
         List {
-            Section("Conto") {
-                ForEach(courtesyBill.lines) { line in
+            Section(String(localized: "Conto", bundle: .module)) {
+                ForEach(courtesyBill.lines, id: \.id) { line in
                     CheckoutCustomerDisplayLineRow(line: line)
                 }
                 if courtesyBill.coverCharge > .zero {
                     CheckoutCustomerDisplayAmountRow(title: "Coperto", amount: courtesyBill.coverCharge)
                 }
             }
-            Section("Totale") {
+            Section(String(localized: "Totale", bundle: .module)) {
                 CheckoutCustomerDisplayAmountRow(title: "Totale", amount: courtesyBill.total)
                 if courtesyBill.paidTotal > .zero {
                     CheckoutCustomerDisplayAmountRow(title: "Pagato", amount: courtesyBill.paidTotal)
@@ -35,7 +34,7 @@ public struct CheckoutCustomerDisplayView: View {
                 CheckoutCustomerDisplayAmountRow(title: "Resta", amount: courtesyBill.outstanding)
             }
             if let customerName = courtesyBill.customerName {
-                Section("Cliente") {
+                Section(String(localized: "Cliente", bundle: .module)) {
                     Label(customerName, systemImage: "person.crop.circle")
                 }
             }
@@ -50,7 +49,7 @@ private struct CheckoutCustomerDisplayLineRow: View {
         HStack {
             VStack(alignment: .leading) {
                 Text(line.name)
-                Text("\(line.quantity)x")
+                Text("\(line.quantity)x", bundle: .module)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

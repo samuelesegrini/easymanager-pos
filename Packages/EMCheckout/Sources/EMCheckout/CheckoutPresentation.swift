@@ -1,17 +1,17 @@
 internal import SwiftUI
-internal import EMHardwareKit
+internal import EMCore
 
 extension PaymentMethodDB {
     var displayTitle: String {
         switch self {
         case .contanti:
-            "Contanti"
+            String(localized: "Contanti", bundle: .module)
         case .pos:
-            "Elettronico"
+            String(localized: "Elettronico", bundle: .module)
         case .altro:
-            "Altro"
+            String(localized: "Altro", bundle: .module)
         case .buonoPasto:
-            "Buoni pasto"
+            String(localized: "Buoni pasto", bundle: .module)
         }
     }
 

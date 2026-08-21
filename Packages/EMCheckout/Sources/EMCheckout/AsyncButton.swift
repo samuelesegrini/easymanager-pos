@@ -42,7 +42,7 @@ struct AsyncButton<Label: View>: View {
     private func run() {
         guard !isRunning else { return }
         isRunning = true
-        Task {
+        Swift::Task(name: "EMCheckout.AsyncButton") {
             defer { isRunning = false }
             do {
                 try await action()
@@ -55,29 +55,36 @@ struct AsyncButton<Label: View>: View {
     }
 }
 
+// I titoli si passano come `String` gia' risolta, non come `LocalizedStringKey`.
+//
+// In un pacchetto SwiftPM una `LocalizedStringKey` si risolve su `Bundle.main` —
+// cioe' sul catalogo dell'app ospite, non su quello del pacchetto — e il testo
+// esce sempre nella lingua sorgente. Accettando solo `String` la strada sbagliata
+// non e' esprimibile: chi chiama deve passare `String(localized:bundle:.module)`.
+
 extension AsyncButton where Label == Text {
     init(
-        _ titleKey: LocalizedStringKey,
+        _ title: String,
         role: ButtonRole? = nil,
         action: @escaping () async throws -> Void,
         onError: @escaping (any Error) -> Void = { _ in }
     ) {
         self.init(role: role, action: action, onError: onError) {
-            Text(titleKey)
+            Text(title)
         }
     }
 }
 
 extension AsyncButton where Label == SwiftUI.Label<Text, Image> {
     init(
-        _ titleKey: LocalizedStringKey,
+        _ title: String,
         systemImage: String,
         role: ButtonRole? = nil,
         action: @escaping () async throws -> Void,
         onError: @escaping (any Error) -> Void = { _ in }
     ) {
         self.init(role: role, action: action, onError: onError) {
-            SwiftUI.Label(titleKey, systemImage: systemImage)
+            SwiftUI.Label(title, systemImage: systemImage)
         }
     }
 }

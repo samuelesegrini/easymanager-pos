@@ -1,12 +1,11 @@
 internal import SwiftUI
-internal import EMDesignSystem
 internal import EMHardwareKit
 
 struct CheckoutBillSection: View {
     let bill: Bill
 
     var body: some View {
-        Section("Conto") {
+        Section(String(localized: "Conto", bundle: .module)) {
             ForEach(bill.lines) { item in
                 CheckoutBillItemRow(item: item)
             }
@@ -22,7 +21,7 @@ private struct CheckoutBillItemRow: View {
 
     var body: some View {
         HStack {
-            Text("\(item.quantity)× \(item.name)")
+            Text("\(item.quantity)× \(item.name)", bundle: .module)
             Spacer()
             EMMoneyText(cents: item.total.cents)
         }
@@ -47,7 +46,7 @@ struct CheckoutOutstandingSection: View {
     var body: some View {
         Section {
             HStack {
-                Text("Resta").font(.headline)
+                Text("Resta", bundle: .module).font(.headline)
                 Spacer()
                 EMMoneyText(cents: outstanding.cents, stile: .totale)
                     .font(.title2.bold())

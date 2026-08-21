@@ -1,5 +1,13 @@
 internal import SwiftUI
 
+enum EMMoney {
+    static func testo(cents: Int, locale: Locale = .current) -> String {
+        (Decimal(cents) / 100).formatted(
+            .currency(code: "EUR").locale(locale)
+        )
+    }
+}
+
 /// Lightweight checkout-local money rendering.
 ///
 /// EMCheckout keeps this internal so package consumers do not inherit an extra
@@ -22,9 +30,7 @@ struct EMMoneyText: View {
     }
 
     private var formattedAmount: String {
-        (Decimal(cents) / 100).formatted(
-            .currency(code: "EUR").locale(locale)
-        )
+        EMMoney.testo(cents: cents, locale: locale)
     }
 }
 

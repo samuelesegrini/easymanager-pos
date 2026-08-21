@@ -2,7 +2,6 @@
 internal import Foundation
 public import SwiftUI
 public import EMCore
-internal import EMDesignSystem
 public import EMHardwareKit
 
 /// Dati deterministici per mostrare la cassa in preview e nella documentazione.
@@ -57,6 +56,16 @@ public struct CheckoutPreviewFixture: Sendable, Equatable {
         note: "Esempio con pagamenti misti già registrati."
     )
 
+    /// Conto saldato, usato per mostrare l'azione finale senza leggere Supabase.
+    public static let settled = CheckoutPreviewFixture(
+        title: "Tavolo 12",
+        bill: openTable.bill,
+        payments: [
+            payment(cents: openTable.bill.total.cents, method: .contanti, id: stableUUID("000000000203")),
+        ],
+        note: "Esempio pronto per battere il documento fiscale."
+    )
+
     private static func orderLine(
         _ name: String,
         cents: Int,
@@ -98,6 +107,7 @@ public struct CheckoutPreviewFixture: Sendable, Equatable {
     }
 
     private static func stableUUID(_ suffix: String) -> UUID {
+        // Stable IDs keep DocC screenshots and canvas reloads visually comparable.
         UUID(uuidString: "00000000-0000-0000-0000-\(suffix)") ?? UUID()
     }
 }
@@ -125,7 +135,7 @@ public struct CheckoutPreviewView: View {
                 }
             }
         }
-        .navigationTitle("Cassa")
+        .navigationTitle(String(localized: "Cassa", bundle: .module))
     }
 }
 
@@ -146,9 +156,27 @@ private struct CheckoutPreviewPaymentsSection: View {
 }
 
 #if DEBUG
-#Preview("Cassa demo") {
+#Preview("Cassa - aperta") {
     NavigationStack {
-        CheckoutPreviewView()
+        CheckoutPreviewView(fixture: .openTable)
+    }
+}
+
+#Preview("Cassa - parziale") {
+    NavigationStack {
+        CheckoutPreviewView(fixture: .partiallyPaid)
+    }
+}
+
+#Preview("Cassa - saldata") {
+    NavigationStack {
+        CheckoutPreviewView(fixture: .settled)
+    }
+}
+
+#Preview("Errore fiscale") {
+    List {
+        CheckoutFailureSection(message: "Il documento fiscale non pareggia il totale del conto.")
     }
 }
 #endif
