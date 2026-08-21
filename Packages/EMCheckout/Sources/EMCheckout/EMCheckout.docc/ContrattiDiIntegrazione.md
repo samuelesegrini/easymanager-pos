@@ -32,6 +32,91 @@ utile arriva solo dopo `load()`.
 > Note: Questa separazione permette a test, preview e flussi custom di costruire
 > il modello senza aprire connessioni al momento dell'inizializzazione.
 
+## Dipendenze personalizzate
+
+Il costruttore basato su `SupabaseClient` resta la strada breve per l'app
+standard. Quando un progetto reale deve inserire cache offline, retry, logging,
+audit o un backend diverso, costruisci invece il modello con i protocolli
+``CheckoutOrderDataStore``, ``CheckoutPaymentDataStore`` e
+``CheckoutLoyaltyDataStore``:
+
+```swift, showLineNumbers
+let model = CheckoutModel(
+    orderId: order.id,
+    staffId: staff.id,
+    orders: cachedOrders,
+    checkout: auditedCheckout,
+    loyalty: loyaltyAdapter,
+    fiscal: fiscalRegister,
+    terminal: posTerminal,
+    configuration: CheckoutConfiguration(fiscalProfile: fiscalProfile)
+)
+```
+
+``CheckoutView/init(model:scanner:openCashDrawer:)`` permette di riusare l'interfaccia standard
+anche quando il modello arriva da dipendenze applicative esplicite.
+
+``CheckoutConfiguration`` raccoglie le scelte operative che variano fra sedi o
+progetti: ``CheckoutScenario``, profilo fiscale, ``CheckoutPaymentPolicy``,
+``CheckoutOrchestrationPolicy``, numero massimo di buoni pasto nella UI standard,
+richiesta di conferma prima di emettere documenti fiscali e dimensione del log
+eventi. Il default chiede conferma, perché scontrini e sospesi sono azioni ad
+alto impatto.
+
+``CheckoutPaymentPolicy`` controlla quali metodi sono disponibili e come trattare
+i casi operativi reali: contante sopra residuo con resto, buoni pasto sopra
+residuo senza resto e registrazione manuale del POS quando non c'è un terminale
+collegato. Usa ``quotePayment(method:tendered:outstanding:policy:)`` nelle UI
+custom per mostrare prima l'importo che verrà davvero registrato.
+Usa `checkoutTenderSuggestions(method:outstanding:policy:cashRoundings:)` per
+generare pulsanti rapidi di incasso coerenti con la stessa policy.
+
+``CheckoutScenario`` adatta le capability al tipo di esercizio. Un ristorante può
+lasciare sospesi intestati a cliente; un banco veloce o un negozio normalmente
+chiudono subito la vendita e ricevono un motivo tipizzato se la UI prova a
+proporre i sospesi.
+
+``CheckoutOrchestrationPolicy`` decide come ordinare raccomandazioni e recuperi
+sicuri: una cassa può preferire saldo immediato, sospeso quando possibile, o
+disabilitare l'auto-repair anche per azioni innocue come la ricarica.
+
+## Stato ed eventi del flow
+
+Un progetto reale spesso deve coordinare più superfici intorno alla cassa:
+toolbar, drawer laterali, diagnostica, analytics, procedure offline e avvisi di
+riconciliazione. Per evitare che ogni app ricostruisca lo stato leggendo proprietà
+sparse, ``CheckoutModel`` espone:
+
+- ``CheckoutModel/phase``: lo stato canonico del flow, espresso da
+  ``CheckoutPhase``.
+- ``CheckoutModel/eventLog``: gli ultimi eventi di dominio pubblicati, limitati da
+  ``CheckoutConfiguration/maximumEventLogCount``.
+- ``CheckoutModel/events``: una `Observations` del log eventi, per integrazioni
+  che vogliono reagire in modo transazionale.
+- ``CheckoutModel/capabilities``: le azioni abilitate in questo momento,
+  espresse da ``CheckoutCapabilities``.
+- ``CheckoutModel/capabilityChanges``: una `Observations` delle capability,
+  utile per shell e toolbar custom.
+- ``CheckoutModel/settlementReadiness`` e ``CheckoutModel/suspensionReadiness``:
+  checklist operative prima di battere documenti fiscali o lasciare sospesi.
+- `CheckoutModel.registerSummary`: totali per metodo, residuo e resto,
+  pronti per pannelli cassa, riconciliazione turno e report operatore.
+- `CheckoutModel.recommendedAction`: prossima azione primaria per flow guidati,
+  toolbar e shortcut operative.
+- `CheckoutModel.operationalSnapshot`: vista aggregata di capability, readiness,
+  cassa, recovery e raccomandazione per superfici complesse.
+- `CheckoutModel.repairSuggestions`: suggerimenti tipizzati per recuperare
+  failure, blocchi di readiness e stati fiscali parziali.
+- ``CheckoutModel/previewSettlementReceipt()`` e
+  ``CheckoutModel/previewSuspensionReceipt()``: preview del documento che verrà
+  costruito con le stesse regole dell'emissione reale.
+- ``CheckoutModel/recoveryActions``: azioni suggerite quando serve
+  riconciliazione fiscale.
+
+Usa ``CheckoutEvent/reconciliationRequired(_:)`` e
+``CheckoutPhase/needsReconciliation(_:)`` per aprire un percorso di recupero
+quando la RT ha emesso un documento ma il salvataggio locale non è completo.
+
 ## Contratti principali
 
 | Contratto | Dove vive | Perché conta |
@@ -39,10 +124,24 @@ utile arriva solo dopo `load()`.
 | Il totale include il coperto | ``Bill/total`` | Un conto senza coperto sembra saldato troppo presto e lascia l'ordine incoerente. |
 | Gli importi sono centesimi interi | `Money` | Evita arrotondamenti e residui invisibili. |
 | Un pagamento registrato non supera il residuo | ``validatePaymentRecording(method:amount:outstanding:)`` | Contanti e POS non devono creare resto contabile implicito. |
+| La policy decide i metodi ammessi | ``CheckoutPaymentPolicy`` | Sedi diverse possono disabilitare POS manuale, buoni pasto o metodi non supportati. |
+| Lo scenario decide il flow ammesso | ``CheckoutScenario`` | Ristorante, banco e retail non devono esporre le stesse azioni fiscali. |
+| L'orchestrazione è configurabile | ``CheckoutOrchestrationPolicy`` | Un progetto cambia priorità e auto-repair senza forkare il modello o la UI. |
+| L'importo registrabile è quotato prima | ``quotePayment(method:tendered:outstanding:policy:)`` | Contante con resto e buoni pasto sopra residuo non devono contaminare i totali. |
+| I suggerimenti di incasso derivano dalla policy | `CheckoutTenderSuggestion` | I pulsanti rapidi non devono proporre tagli o resti non ammessi dalla cassa. |
+| I totali cassa sono aggregati dal dominio | ``CheckoutRegisterSummary`` | Pannelli e report non devono ricostruire i totali leggendo i pagamenti a mano. |
+| Il prossimo passo è raccomandato dal dominio | `CheckoutActionRecommendation` | Flow guidati e shortcut non devono ordinare a mano capability, recovery e readiness. |
+| Lo stato operativo è aggregabile | `CheckoutOperationalSnapshot` | Dashboard, toolbar e customer display leggono uno snapshot coerente invece di molte proprietà sparse. |
+| Il recovery è spiegabile e sicuro | `CheckoutRepairSuggestion` | L'app distingue azioni auto-tentabili da azioni che richiedono operatore o conferma fiscale. |
 | I buoni pasto assorbono al massimo il residuo | ``voucherAmount(value:count:outstanding:)`` | L'eccedenza del buono non si restituisce e non va registrata come incasso. |
 | Lo scontrino pareggia il conto | ``buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)`` | La RT deve ricevere righe e pagamenti coerenti. |
 | Un sospeso è intestato a un cliente | ``CheckoutModel/suspend()`` | Un debito senza intestatario non è recuperabile. |
 | Il saldo di un sospeso non è una seconda vendita | ``settlementFiscalDocumentKind(isSuspended:)`` | Il registro fiscale deve distinguere `saldoSospeso` da `scontrino`. |
+| Il flow ha uno stato canonico | ``CheckoutModel/phase`` | UI, log e recovery non devono dedurre lo stato da proprietà sparse. |
+| Le azioni disponibili sono tipizzate | ``CheckoutModel/capabilities`` | La UI non deve duplicare le precondizioni del dominio. |
+| La readiness precede la RT | ``CheckoutReadiness`` | La UI può spiegare cosa manca prima di emettere documenti fiscali. |
+| La preview usa lo stesso builder fiscale | ``CheckoutFiscalPreview`` | Il cassiere vede prima lo stesso documento che poi viene inviato alla RT. |
+| La recovery è guidata dal dominio | ``CheckoutRecoveryAction`` | Un piccolo locale non deve interpretare manualmente stati fiscali parziali. |
 
 ## Sequenza di chiusura
 
@@ -54,6 +153,11 @@ Quando un conto è saldato, ``CheckoutModel/settle()`` segue una sequenza precis
 4. Timbra il numero fiscale sull'incasso.
 5. Registra il documento nel registro fiscale.
 6. Ricarica la sessione.
+
+La chiamata ritorna un ``FiscalEmissionResult``. Se il documento è uscito dalla
+RT ma un passaggio successivo non viene salvato correttamente, il modello conserva
+anche ``CheckoutModel/lastFiscalEmission``: usa ``FiscalEmissionResult/needsReconciliation``
+per aprire una diagnostica o una procedura manuale di riallineamento.
 
 La registrazione nel registro non è transazionale con la RT. Il numero fiscale
 viene ottenuto prima dalla stampante e salvato dopo: se l'app muore nel mezzo,
@@ -106,6 +210,28 @@ utente.
   come gate prima della RT.
 - Passa un ``FiscalProfile`` esplicito quando la configurazione della sede non
   coincide con ``FiscalProfile/italianRestaurant``.
+- Imposta ``CheckoutConfiguration/scenario`` in base al tipo di esercizio:
+  ``CheckoutScenario/restaurant`` per tavoli e sospesi, ``CheckoutScenario/quickService``
+  per banco veloce, ``CheckoutScenario/retail`` per negozi e piccoli commercianti.
+- Usa ``CheckoutModel/takeRemainingCash(tendered:)`` e
+  ``CheckoutModel/takeRemainingElectronic(manualReference:)`` per i pulsanti di
+  pagamento rapido, invece di ricalcolare il residuo in UI.
+- Usa `CheckoutModel.tenderSuggestions(for:)` o
+  `checkoutTenderSuggestions(method:outstanding:policy:cashRoundings:)` per
+  proporre importo esatto, tagli rapidi e resto.
+- Usa `CheckoutModel.registerSummary` o
+  ``checkoutRegisterSummary(for:lastChangeDue:)`` per riconciliare cassa e turno.
+- Usa `CheckoutModel.recommendedAction` o
+  `checkoutRecommendedAction(for:redeemablePoints:scenario:paymentPolicy:lastFiscalEmission:completionPreference:)`
+  per proporre il prossimo passo in interfacce guidate.
+- Usa `CheckoutModel.operationalSnapshot` o
+  `checkoutOperationalSnapshot(for:redeemablePoints:scenario:paymentPolicy:lastFiscalEmission:lastChangeDue:completionPreference:)`
+  quando più superfici devono leggere lo stesso stato operativo.
+- Usa `CheckoutModel.repairSuggestions` o le overload di
+  `checkoutRepairSuggestions(for:availableMethods:)` per mostrare come recuperare errori e
+  blocchi, senza automatizzare pagamenti o documenti fiscali ad alto impatto.
+- Usa `CheckoutModel.attemptSafeRepairs()` solo per recuperi dichiarati sicuri
+  dalla policy di orchestrazione.
 - Tratta i sospesi come flusso intestato a cliente, non come stato generico
   dell'ordine.
 
@@ -116,6 +242,32 @@ utente.
 - ``CheckoutModel``
 - ``CheckoutSession``
 - ``CheckoutFailure``
+- ``CheckoutConfiguration``
+- ``CheckoutScenario``
+- ``CheckoutPhase``
+- ``CheckoutOperation``
+- ``CheckoutEvent``
+- ``CheckoutCapabilities``
+- ``CheckoutCapabilityReason``
+- ``CheckoutPaymentPolicy``
+- ``CheckoutPaymentQuote``
+- ``CheckoutOrchestrationPolicy``
+- ``CheckoutReadiness``
+- ``CheckoutReadinessIssue``
+- ``CheckoutFiscalPreview``
+- ``CheckoutRecoveryAction``
+- ``CheckoutRegisterSummary``
+- ``CheckoutCompletionPreference``
+- ``quotePayment(method:tendered:outstanding:policy:)``
+- ``checkoutRegisterSummary(for:lastChangeDue:)``
+- ``CheckoutActionResult``
+- ``FiscalEmissionResult``
+
+### Dipendenze
+
+- ``CheckoutOrderDataStore``
+- ``CheckoutPaymentDataStore``
+- ``CheckoutLoyaltyDataStore``
 
 ### Validazione
 

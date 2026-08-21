@@ -28,7 +28,7 @@ sui reparti 1, 2 e 3, fallback al reparto 3, coperto al 10%. È un default
 ragionevole per sviluppo e molte installazioni italiane, ma una sede con RT
 configurata diversamente deve passare un profilo esplicito.
 
-```swift
+```swift, showLineNumbers, highlight=[1, 10]
 let profile = FiscalProfile(
     departmentMap: FiscalDepartmentMap(
         departmentsByVatRate: [10.00: 8, 22.00: 9],
@@ -78,7 +78,7 @@ Per codice applicativo, preferisci
 La funzione verifica che pagamenti più non riscosso pareggino ``Bill/total``
 prima di creare il documento:
 
-```swift
+```swift, showLineNumbers
 let receipt = try buildBalancedFiscalReceipt(
     bill: bill,
     payments: payments,

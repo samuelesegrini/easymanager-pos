@@ -22,7 +22,7 @@ The package is intentionally conservative around money and fiscal documents:
 Use ``CheckoutView`` for the standard screen, or drive ``CheckoutModel`` directly
 for custom flows.
 
-```swift
+```swift, showLineNumbers
 let model = CheckoutModel(
     client: client,
     orderId: order.id,

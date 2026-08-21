@@ -27,14 +27,14 @@ da UI, intent, import o rete.
 
 `Bill` resta costruibile dai dati importati dal server:
 
-```swift
+```swift, showLineNumbers
 let bill = Bill(lines: lines, covers: order.covers, coverChargeCents: order.coverChargeCents)
 ```
 
 Questo inizializzatore non corregge dati incoerenti. Dopo l'importazione, chiama
 ``Bill/validate()`` o usa ``Bill/validated()`` per ottenere un ``ValidatedBill``:
 
-```swift
+```swift, showLineNumbers
 let bill = Bill(lines: lines, covers: order.covers, coverChargeCents: order.coverChargeCents)
 let validated = try bill.validated()
 ```
@@ -52,7 +52,7 @@ negative, prezzi unitari negativi e aliquote negative con errori tipizzati:
 controllato. Se il numero di quote arriva dalla UI, da un import o da un intent,
 usa ``validatedSplitEqually(_:ways:)``:
 
-```swift
+```swift, showLineNumbers
 let quote = try validatedSplitEqually(model.outstanding, ways: requestedWays)
 ```
 
@@ -84,7 +84,7 @@ il documento, ma non verifica che pagamenti e non riscosso pareggino il totale.
 Per codice applicativo e integrazioni usa
 ``buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)``:
 
-```swift
+```swift, showLineNumbers
 let receipt = try buildBalancedFiscalReceipt(
     bill: bill,
     payments: payments,

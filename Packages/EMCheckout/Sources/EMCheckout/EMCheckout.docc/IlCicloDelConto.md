@@ -41,7 +41,7 @@ l'ordine non si chiuderebbe, lasciando il tavolo occupato.
 Da qui in poi ``CheckoutModel/bill`` è il conto, ``CheckoutModel/outstanding``
 è quanto resta da incassare, e ``CheckoutModel/payments`` cresce a ogni incasso.
 
-```swift
+```swift, showLineNumbers, highlight=[3]
 let model = CheckoutModel(client: client, orderId: id, staffId: staff,
                           fiscal: fiscal, terminal: terminal)
 await model.load()

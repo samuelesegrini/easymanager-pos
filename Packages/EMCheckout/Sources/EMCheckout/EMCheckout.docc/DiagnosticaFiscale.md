@@ -17,7 +17,7 @@ cassa.
 Abilita il trait nella configurazione SwiftPM o nello schema Xcode che consuma il
 pacchetto. Con il trait attivo puoi creare un riepilogo da un `FiscalReceipt`:
 
-```swift
+```swift, showLineNumbers, highlight=[2, 4]
 let receipt = try buildBalancedFiscalReceipt(bill: bill, payments: payments)
 let summary = diagnostics(for: receipt)
 
