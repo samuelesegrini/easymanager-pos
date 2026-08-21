@@ -1,5 +1,6 @@
 public import EMCore
 public import EMHardwareKit
+internal import EMDesignSystem
 
 /// Un errore tipizzato dell'esperienza di cassa.
 public enum CheckoutFailure: Error, Equatable, Sendable {
@@ -29,7 +30,7 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
     public var displayMessage: String {
         switch self {
         case .checkout(.notFullyPaid(let missing)):
-            String(localized: "Mancano ancora \(missing.formatted()) €.", bundle: .module)
+            String(localized: "Mancano ancora \(EMMoney.testo(cents: missing.cents)).", bundle: .module)
         case .checkout(.noCustomer):
             String(localized: "Aggancia prima un cliente.", bundle: .module)
         case .checkout(.nothingToSuspend):
@@ -53,9 +54,9 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
         case .validation(.invalidBill):
             String(localized: "Il conto contiene dati non validi.", bundle: .module)
         case .overpayment(let method, let amount, let outstanding):
-            String(localized: "Pagamento \(method.rawValue) da \(amount.formatted()) € rifiutato: restano \(outstanding.formatted()) €.", bundle: .module)
+            String(localized: "Pagamento \(method.rawValue) da \(EMMoney.testo(cents: amount.cents)) rifiutato: restano \(EMMoney.testo(cents: outstanding.cents)).", bundle: .module)
         case .invalidPaymentAmount(let method, let amount):
-            String(localized: "Pagamento \(method.rawValue) da \(amount.formatted()) € rifiutato.", bundle: .module)
+            String(localized: "Pagamento \(method.rawValue) da \(EMMoney.testo(cents: amount.cents)) rifiutato.", bundle: .module)
         case .paymentMethodDisabled(let method):
             String(localized: "Il metodo \(method.rawValue) non è abilitato su questa cassa.", bundle: .module)
         case .manualElectronicPaymentDisabled:

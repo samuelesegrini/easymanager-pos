@@ -1,6 +1,7 @@
 public import Foundation
 public import EMCore
 public import EMHardwareKit
+internal import EMDesignSystem
 
 /// Motivo per cui una capability non è disponibile nella sessione corrente.
 public enum CheckoutCapabilityReason: Sendable, Equatable {
@@ -45,7 +46,7 @@ public enum CheckoutCapabilityReason: Sendable, Equatable {
         case .emptyBill:
             String(localized: "Il conto non contiene righe.", bundle: .module)
         case .notFullyPaid(let amount):
-            String(localized: "Mancano ancora \(amount.formatted()) €.", bundle: .module)
+            String(localized: "Mancano ancora \(EMMoney.testo(cents: amount.cents)).", bundle: .module)
         case .noRedeemablePoints:
             String(localized: "Nessun punto riscattabile.", bundle: .module)
         case .alreadyFiscalized(let kind):
@@ -84,7 +85,7 @@ public enum CheckoutReadinessIssue: Sendable, Equatable {
         case .emptyBill:
             String(localized: "Il conto non contiene righe.", bundle: .module)
         case .notFullyPaid(let amount):
-            String(localized: "Mancano ancora \(amount.formatted()) €.", bundle: .module)
+            String(localized: "Mancano ancora \(EMMoney.testo(cents: amount.cents)).", bundle: .module)
         case .missingCustomerForSuspension:
             String(localized: "Aggancia un cliente prima di lasciare il conto in sospeso.", bundle: .module)
         case .suspendedBillsNotSupported(let scenario):

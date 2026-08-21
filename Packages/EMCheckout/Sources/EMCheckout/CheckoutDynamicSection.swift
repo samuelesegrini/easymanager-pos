@@ -1,5 +1,6 @@
 internal import Foundation
 internal import SwiftUI
+internal import EMDesignSystem
 internal import EMCore
 internal import EMHardwareKit
 
@@ -95,7 +96,7 @@ private struct CheckoutCollectPaymentRecommendation: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text("Incassa ancora \(amount.formatted()) €", bundle: .module)
+            Text("Incassa ancora \(EMMoney.testo(cents: amount.cents))", bundle: .module)
                 .bold()
             ForEach(methods, id: \.rawValue) { method in
                 CheckoutRecommendedPaymentButton(
@@ -118,11 +119,11 @@ private struct CheckoutRecommendedPaymentButton: View {
     var body: some View {
         switch method {
         case .contanti:
-            AsyncButton(String(localized: "Contanti \(amount.formatted()) €", bundle: .module), systemImage: method.systemImage) {
+            AsyncButton(String(localized: "Contanti \(EMMoney.testo(cents: amount.cents))", bundle: .module), systemImage: method.systemImage) {
                 await takeCash(amount)
             }
         case .pos:
-            AsyncButton(String(localized: "Elettronico \(amount.formatted()) €", bundle: .module), systemImage: method.systemImage) {
+            AsyncButton(String(localized: "Elettronico \(EMMoney.testo(cents: amount.cents))", bundle: .module), systemImage: method.systemImage) {
                 await takeElectronic(amount)
             }
         case .buonoPasto:
@@ -159,7 +160,7 @@ private struct CheckoutRecoveryActionList: View {
     var body: some View {
         ForEach(actions, id: \.title) { action in
             Label(action.title, systemImage: "wrench.and.screwdriver")
-                .foregroundStyle(.orange)
+                .foregroundStyle(EMPalette.accento(.attesa))
         }
     }
 }
@@ -170,7 +171,7 @@ private struct CheckoutBlockedReasonList: View {
     var body: some View {
         ForEach(reasons.prefix(3), id: \.displayMessage) { reason in
             Label(reason.displayMessage, systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
+                .foregroundStyle(EMPalette.accento(.attesa))
         }
     }
 }
@@ -215,7 +216,7 @@ struct CheckoutCashDrawerSection: View {
                 if let errorMessage {
                     Text(errorMessage)
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(EMPalette.accento(.attesa))
                 }
             }
         }

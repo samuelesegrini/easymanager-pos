@@ -1,4 +1,5 @@
 public import SwiftUI
+internal import EMDesignSystem
 public import EMCore
 public import EMHardwareKit
 
@@ -274,11 +275,11 @@ private enum CheckoutFiscalConfirmation: Identifiable {
     var message: String {
         switch self {
         case .settlement(.saldoSospeso, let total):
-            String(localized: "La RT emetterà un documento di saldo da \(total.formatted()) € collegato al sospeso originale.", bundle: .module)
+            String(localized: "La RT emetterà un documento di saldo da \(EMMoney.testo(cents: total.cents)) collegato al sospeso originale.", bundle: .module)
         case .settlement(_, let total):
-            String(localized: "La RT emetterà uno scontrino da \(total.formatted()) € e il conto verrà chiuso.", bundle: .module)
+            String(localized: "La RT emetterà uno scontrino da \(EMMoney.testo(cents: total.cents)) e il conto verrà chiuso.", bundle: .module)
         case .suspension(let customerName, let outstanding):
-            String(localized: "La RT emetterà uno scontrino con \(outstanding.formatted()) € non riscossi e il debito resterà intestato a \(customerName).", bundle: .module)
+            String(localized: "La RT emetterà uno scontrino con \(EMMoney.testo(cents: outstanding.cents)) non riscossi e il debito resterà intestato a \(customerName).", bundle: .module)
         }
     }
 

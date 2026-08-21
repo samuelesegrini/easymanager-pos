@@ -1,5 +1,6 @@
 internal import Foundation
 internal import SwiftUI
+internal import EMDesignSystem
 internal import EMCore
 internal import EMHardwareKit
 
@@ -119,7 +120,7 @@ private struct CheckoutManualPaymentSubmitButton: View {
             outstanding: outstanding,
             policy: paymentPolicy
         )
-        AsyncButton(String(localized: "Registra \(amount.formatted()) €", bundle: .module), systemImage: method.systemImage) {
+        AsyncButton(String(localized: "Registra \(EMMoney.testo(cents: amount.cents))", bundle: .module), systemImage: method.systemImage) {
             switch method {
             case .contanti:
                 await actions.takeCash(amount)
@@ -134,7 +135,7 @@ private struct CheckoutManualPaymentSubmitButton: View {
         }
         .disabled(quote == nil || quote?.amountToRecord ?? .zero <= .zero)
         if let quote, quote.changeDue > .zero {
-            Text("Resto: \(quote.changeDue.formatted()) €", bundle: .module)
+            Text("Resto: \(EMMoney.testo(cents: quote.changeDue.cents))", bundle: .module)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -177,7 +178,7 @@ private struct CheckoutTenderSuggestionGroup: View {
                     await submit(suggestion)
                 }
                 if suggestion.changeDue > .zero {
-                    Text("Resto: \(suggestion.changeDue.formatted()) €", bundle: .module)
+                    Text("Resto: \(EMMoney.testo(cents: suggestion.changeDue.cents))", bundle: .module)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -229,9 +230,9 @@ struct CheckoutVoidLastPaymentSection: View {
 private extension CheckoutTenderSuggestion {
     var title: String {
         if isExact {
-            return String(localized: "Incassa \(tendered.formatted()) €", bundle: .module)
+            return String(localized: "Incassa \(EMMoney.testo(cents: tendered.cents))", bundle: .module)
         }
-        return String(localized: "Ricevi \(tendered.formatted()) €", bundle: .module)
+        return String(localized: "Ricevi \(EMMoney.testo(cents: tendered.cents))", bundle: .module)
     }
 }
 

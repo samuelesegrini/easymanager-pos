@@ -39,11 +39,12 @@ let package = Package(
     dependencies: [
         .package(path: "../EMCore"),
         .package(path: "../EMHardwareKit"),
+        .package(path: "../EMDesignSystem"),
     ],
     targets: [
         .target(
             name: "EMCheckout",
-            dependencies: ["EMCore", "EMHardwareKit"],
+            dependencies: ["EMCore", "EMHardwareKit", "EMDesignSystem"],
             // Il catalogo .docc NON va escluso: escluderlo lo toglie dal target, e
             // DocC pubblica solo il dump dei simboli — niente articoli, niente
             // tutorial, niente pagina principale. E i link rotti smettono di
@@ -53,7 +54,7 @@ let package = Package(
         ),
         .testTarget(
             name: "EMCheckoutTests",
-            dependencies: ["EMCheckout"],
+            dependencies: ["EMCheckout", "EMDesignSystem"],
             swiftSettings: strictSwiftSettings
         ),
     ]

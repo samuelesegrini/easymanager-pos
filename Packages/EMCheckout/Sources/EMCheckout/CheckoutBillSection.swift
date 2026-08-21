@@ -1,4 +1,5 @@
 internal import SwiftUI
+internal import EMDesignSystem
 internal import EMHardwareKit
 
 struct CheckoutBillSection: View {

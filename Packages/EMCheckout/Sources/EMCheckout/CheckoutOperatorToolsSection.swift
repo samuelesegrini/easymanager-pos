@@ -1,4 +1,5 @@
 internal import SwiftUI
+internal import EMDesignSystem
 
 struct CheckoutOperatorToolsSection: View {
     let lockStatus: CheckoutSessionLockStatus
@@ -39,8 +40,15 @@ private struct CheckoutSessionLockRow: View {
     let status: CheckoutSessionLockStatus
 
     var body: some View {
-        Label(status.displayMessage, systemImage: status.systemImage)
-            .foregroundStyle(status.allowsLocalActions ? Color.secondary : .orange)
+        // Due rami di tipo diverso (`Color` e `EMColorToken`) non stanno in un
+        // ternario: il ramo si sceglie sul modificatore, non sul valore.
+        if status.allowsLocalActions {
+            Label(status.displayMessage, systemImage: status.systemImage)
+                .foregroundStyle(.secondary)
+        } else {
+            Label(status.displayMessage, systemImage: status.systemImage)
+                .foregroundStyle(EMPalette.accento(.attesa))
+        }
     }
 }
 
@@ -114,7 +122,7 @@ extension CheckoutOfflineCommand {
     var displayMessage: String {
         switch self {
         case .recordPayment(_, let method, let amount, _):
-            String(localized: "Pagamento \(method.rawValue) \(amount.formatted()) €", bundle: .module)
+            String(localized: "Pagamento \(method.rawValue) \(EMMoney.testo(cents: amount.cents))", bundle: .module)
         case .voidPayment(_, let paymentId):
             String(localized: "Annullo pagamento \(paymentId.uuidString)", bundle: .module)
         case .attachCustomer(_, let customerId):

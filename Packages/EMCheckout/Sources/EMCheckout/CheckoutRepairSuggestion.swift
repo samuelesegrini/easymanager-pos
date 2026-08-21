@@ -1,5 +1,6 @@
 public import EMCore
 public import EMHardwareKit
+internal import EMDesignSystem
 
 /// Suggerimento operativo per recuperare un problema di checkout.
 ///
@@ -102,9 +103,9 @@ enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
         case .attachCustomer:
             String(localized: "Aggancia un cliente per continuare.", bundle: .module)
         case .collectOutstanding(let amount):
-            String(localized: "Incassa ancora \(amount.formatted()) €.", bundle: .module)
+            String(localized: "Incassa ancora \(EMMoney.testo(cents: amount.cents)).", bundle: .module)
         case .reduceTenderedAmount(let method, let maximum):
-            String(localized: "Riduci il pagamento \(method.rawValue) a \(maximum.formatted()) €.", bundle: .module)
+            String(localized: "Riduci il pagamento \(method.rawValue) a \(EMMoney.testo(cents: maximum.cents)).", bundle: .module)
         case .useAvailablePaymentMethods(let methods):
             String(localized: "Usa un metodo disponibile: \(methods.map(\.rawValue).joined(separator: ", ")).", bundle: .module)
         case .updatePaymentPolicy(let method):

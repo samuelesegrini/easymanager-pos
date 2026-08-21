@@ -1,4 +1,5 @@
 internal import SwiftUI
+internal import EMDesignSystem
 internal import EMHardwareKit
 
 extension CheckoutPhase {
@@ -11,7 +12,7 @@ extension CheckoutPhase {
         case .ready:
             String(localized: "Pronto per incassare", bundle: .module)
         case .partiallyPaid(let outstanding):
-            String(localized: "Pagamento parziale: restano \(outstanding.formatted()) €", bundle: .module)
+            String(localized: "Pagamento parziale: restano \(EMMoney.testo(cents: outstanding.cents))", bundle: .module)
         case .fullyPaidNotFiscalized:
             String(localized: "Conto coperto, scontrino da battere", bundle: .module)
         case .fiscalEmissionPending(let kind):
@@ -48,16 +49,16 @@ extension CheckoutPhase {
         }
     }
 
-    var tint: Color {
+    var tint: AnyShapeStyle {
         switch self {
         case .failed, .needsReconciliation:
-            .orange
+            AnyShapeStyle(EMPalette.accento(.attesa))
         case .settled, .suspended:
-            .green
+            AnyShapeStyle(EMPalette.accento(.quiete))
         case .loading, .fiscalEmissionPending:
-            .secondary
+            AnyShapeStyle(.secondary)
         case .idle, .ready, .partiallyPaid, .fullyPaidNotFiscalized:
-            .primary
+            AnyShapeStyle(.primary)
         }
     }
 }
@@ -68,17 +69,17 @@ extension CheckoutEvent {
         case .operationStarted(let operation):
             String(localized: "Operazione avviata: \(operation.displayTitle)", bundle: .module)
         case .loadSucceeded(let session):
-            String(localized: "Conto caricato: \(session.bill.lines.count) righe, \(session.outstanding.formatted()) € restanti", bundle: .module)
+            String(localized: "Conto caricato: \(session.bill.lines.count) righe, \(EMMoney.testo(cents: session.outstanding.cents)) restanti", bundle: .module)
         case .customerAttached(let customer):
             customer.map { "Cliente agganciato: \($0.name)" } ?? "Cliente rimosso"
         case .cardNotFound:
             String(localized: "Tessera non trovata", bundle: .module)
         case .paymentRecorded(let method, let amount, _):
-            String(localized: "Pagamento \(method.rawValue): \(amount.formatted()) €", bundle: .module)
+            String(localized: "Pagamento \(method.rawValue): \(EMMoney.testo(cents: amount.cents))", bundle: .module)
         case .paymentVoided(let payment, _):
-            String(localized: "Pagamento annullato: \(Money(cents: payment.amountCents).formatted()) €", bundle: .module)
+            String(localized: "Pagamento annullato: \(EMMoney.testo(cents: payment.amountCents))", bundle: .module)
         case .changeDue(let amount):
-            String(localized: "Resto dovuto: \(amount.formatted()) €", bundle: .module)
+            String(localized: "Resto dovuto: \(EMMoney.testo(cents: amount.cents))", bundle: .module)
         case .fiscalEmissionStarted(let kind):
             String(localized: "Emissione fiscale avviata: \(kind.rawValue)", bundle: .module)
         case .fiscalEmissionSucceeded(let emission):
@@ -133,15 +134,15 @@ extension CheckoutEvent {
         }
     }
 
-    var tint: Color {
+    var tint: AnyShapeStyle {
         switch self {
         case .operationFailed, .reconciliationRequired:
-            .orange
+            AnyShapeStyle(EMPalette.accento(.attesa))
         case .paymentRecorded, .fiscalEmissionSucceeded, .customerAttached:
-            .green
+            AnyShapeStyle(EMPalette.accento(.quiete))
         case .paymentVoided, .operationStarted, .loadSucceeded, .changeDue, .fiscalEmissionStarted, .cardNotFound,
              .phaseChanged, .operatorNoteAdded, .sessionLockChanged, .offlineCommandQueued:
-            .secondary
+            AnyShapeStyle(.secondary)
         }
     }
 }

@@ -1,4 +1,5 @@
 internal import SwiftUI
+internal import EMDesignSystem
 
 struct CheckoutReadinessSection: View {
     let scenario: CheckoutScenario
@@ -25,7 +26,7 @@ private struct CheckoutReadinessGroup: View {
         DisclosureGroup {
             if issues.isEmpty {
                 Label(String(localized: "Pronto", bundle: .module), systemImage: "checkmark.circle")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(EMPalette.accento(.quiete))
             } else {
                 ForEach(issues, id: \.displayMessage) { issue in
                     Label(issue.displayMessage, systemImage: "exclamationmark.circle")
@@ -34,7 +35,7 @@ private struct CheckoutReadinessGroup: View {
             }
         } label: {
             Label(title, systemImage: issues.isEmpty ? "checkmark.circle" : "exclamationmark.circle")
-                .foregroundStyle(issues.isEmpty ? .green : .orange)
+                .foregroundStyle(EMPalette.accento(issues.isEmpty ? .quiete : .attesa))
         }
     }
 }
