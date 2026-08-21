@@ -1,5 +1,12 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.3
 import PackageDescription
+
+let strictSwiftSettings: [SwiftSetting] = [
+    .swiftLanguageMode(.version("6.3")),
+    .strictMemorySafety(),
+    .enableUpcomingFeature("InternalImportsByDefault"),
+    .treatAllWarnings(as: .error),
+]
 
 let package = Package(
     name: "EMEpsonEPOS",
@@ -7,7 +14,15 @@ let package = Package(
     products: [.library(name: "EMEpsonEPOS", targets: ["EMEpsonEPOS"])],
     dependencies: [.package(path: "../EMHardwareKit")],
     targets: [
-        .target(name: "EMEpsonEPOS", dependencies: ["EMHardwareKit"]),
-        .testTarget(name: "EMEpsonEPOSTests", dependencies: ["EMEpsonEPOS"]),
+        .target(
+            name: "EMEpsonEPOS",
+            dependencies: ["EMHardwareKit"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "EMEpsonEPOSTests",
+            dependencies: ["EMEpsonEPOS"],
+            swiftSettings: strictSwiftSettings
+        ),
     ]
 )

@@ -31,6 +31,36 @@ struct BillTests {
         #expect(subtotal(of: [a.id], in: bill) == Money(cents: 2000))
         #expect(subtotal(of: [a.id, b.id], in: bill) == Money(cents: 2550))
     }
+
+    @Test func validateRejectsNegativeCoverData() {
+        let bill = Bill(lines: [line("A", cents: 1000, qty: 1)], covers: -1, coverChargeCents: -250)
+        #expect(throws: CheckoutInputError.invalidBill([
+            .negativeCovers(-1),
+            .negativeCoverChargeCents(-250),
+        ])) {
+            try bill.validate()
+        }
+    }
+
+    @Test func validateRejectsImportedInvalidLines() {
+        let freeLine = line("A", cents: 0, qty: 0)
+        let refundLine = line("B", cents: -100, qty: 1, vat: -1)
+        let bill = Bill(lines: [freeLine, refundLine], covers: 0, coverChargeCents: 0)
+
+        #expect(throws: CheckoutInputError.invalidBill([
+            .invalidLineQuantity(id: freeLine.id, quantity: 0),
+            .negativeLineUnitPrice(id: refundLine.id, cents: -100),
+            .negativeLineVatRate(id: refundLine.id, vatRate: -1),
+        ])) {
+            try bill.validate()
+        }
+    }
+
+    @Test func validatedBillWrapsValidBill() throws {
+        let bill = Bill(lines: [line("A", cents: 1000, qty: 1)], covers: 1, coverChargeCents: 250)
+        let validated = try bill.validated()
+        #expect(validated.bill == bill)
+    }
 }
 
 struct SplitTests {
@@ -42,6 +72,12 @@ struct SplitTests {
     @Test func splitByOneIsTheWholeAmount() {
         #expect(splitEqually(Money(cents: 777), ways: 1) == [Money(cents: 777)])
     }
+
+    @Test func validatedSplitRejectsInvalidWaysWithoutTrapping() {
+        #expect(throws: CheckoutInputError.invalidSplitWays(0)) {
+            _ = try validatedSplitEqually(Money(cents: 777), ways: 0)
+        }
+    }
 }
 
 struct FiscalTests {
@@ -52,6 +88,20 @@ struct FiscalTests {
         #expect(fiscalMethod(.pos) == .elettronico)
         #expect(fiscalMethod(.altro) == .nonRiscosso)
     }
+
+    @Test func customFiscalProfileMapsVatAndCoverChargeDepartments() {
+        let profile = FiscalProfile(
+            departmentMap: FiscalDepartmentMap(departmentsByVatRate: [10.00: 8, 22.00: 9], defaultDepartment: 7),
+            coverChargeVatRate: 22.00
+        )
+        let bill = Bill(lines: [line("Margherita", cents: 800, qty: 1, vat: 10.00)],
+                        covers: 1, coverChargeCents: 250)
+        let receipt = buildFiscalReceipt(bill: bill, payments: [pay(1050, .pos)], fiscalProfile: profile)
+
+        #expect(fiscalDepartment(forVat: 5.00, profile: profile) == 7)
+        #expect(receipt.lines.map(\.department) == [8, 9])
+    }
+
     @Test func buildsReceiptFromBillAndPayments() {
         let bill = Bill(lines: [line("Margherita", cents: 800, qty: 2, vat: 10.00)],
                         covers: 0, coverChargeCents: 0)
@@ -59,5 +109,23 @@ struct FiscalTests {
         #expect(receipt.total == Money(cents: 1600))
         #expect(receipt.lines.first?.department == 2)
         #expect(receipt.payments == [FiscalReceipt.Payment(method: .elettronico, amount: Money(cents: 1600))])
+    }
+
+    @Test func balancedReceiptRejectsPaymentMismatch() {
+        let bill = Bill(lines: [line("Margherita", cents: 800, qty: 2, vat: 10.00)],
+                        covers: 0, coverChargeCents: 0)
+        #expect(throws: FiscalReceiptValidationError.unbalancedReceipt(
+            expected: Money(cents: 1600),
+            actual: Money(cents: 1500)
+        )) {
+            _ = try buildBalancedFiscalReceipt(bill: bill, payments: [pay(1500, .pos)])
+        }
+    }
+
+    @Test func balancedReceiptAllowsSuspendedUnpaidAmount() throws {
+        let bill = Bill(lines: [line("Margherita", cents: 800, qty: 2, vat: 10.00)],
+                        covers: 0, coverChargeCents: 0)
+        let receipt = try buildBalancedFiscalReceipt(bill: bill, payments: [], unpaid: Money(cents: 1600))
+        #expect(receipt.payments == [FiscalReceipt.Payment(method: .nonRiscosso, amount: Money(cents: 1600))])
     }
 }

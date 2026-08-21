@@ -1,53 +1,53 @@
 import Foundation
 
-/// Una comanda o un preconto da mandare a una stampante termica non fiscale.
+/// Documento non fiscale da mandare a un dispositivo di stampa.
 ///
-/// Descrive *cosa* stampare, non come: l'impaginazione nel dialetto della marca
-/// è affare del driver ``ReceiptPrinter``. Nel pacchetto `OrderTaking` le comande
-/// di reparto si costruiscono con `OrderPrintBuilder`.
-public struct PrintJob: Sendable, Equatable {
-    /// L'intestazione, stampata in grande (per esempio `"TAVOLO 12"`).
+/// Descrive cosa stampare, non come. Il driver ``PrintDevice`` traduce il documento
+/// nel protocollo della marca concreta, preservando il modello applicativo da XML,
+/// ESC/POS, layout proprietari e dettagli di connessione.
+public struct PrintDocument: Sendable, Equatable {
+    /// Intestazione principale, stampata con priorita' visiva dal driver.
     public var title: String
-    /// Una riga secondaria sotto il titolo (per esempio cameriere e orario).
+    /// Riga secondaria opzionale sotto il titolo.
     public var subtitle: String?
-    /// Il corpo del documento, riga per riga.
+    /// Corpo del documento, riga per riga.
     public var lines: [Line]
-    /// Se tagliare la carta al termine della stampa.
+    /// Indica se il driver deve tagliare la carta al termine della stampa.
     public var cutAtEnd: Bool
 
-    /// Crea un documento di stampa.
+    /// Crea un documento non fiscale stampabile.
+    ///
     /// - Parameters:
-    ///   - title: L'intestazione in grande.
-    ///   - subtitle: Una riga secondaria opzionale sotto il titolo.
-    ///   - lines: Il corpo del documento.
-    ///   - cutAtEnd: Se tagliare la carta alla fine; `true` di default.
-    public init(title: String, subtitle: String? = nil,
-                lines: [Line], cutAtEnd: Bool = true) {
+    ///   - title: Titolo operativo, per esempio reparto o numero tavolo.
+    ///   - subtitle: Informazione secondaria opzionale.
+    ///   - lines: Righe del corpo nel loro ordine di stampa.
+    ///   - cutAtEnd: `true` per chiedere il taglio carta al driver.
+    public init(title: String, subtitle: String? = nil, lines: [Line], cutAtEnd: Bool = true) {
         self.title = title
         self.subtitle = subtitle
         self.lines = lines
         self.cutAtEnd = cutAtEnd
     }
 
-    /// Una riga del corpo di un ``PrintJob``.
+    /// Una riga del corpo di un ``PrintDocument``.
     public struct Line: Sendable, Equatable {
-        /// Il testo della riga.
+        /// Testo da stampare sulla riga.
         public var text: String
-        /// Quantità stampata a sinistra del testo, se presente.
+        /// Quantita' opzionale stampata a sinistra del testo.
         public var quantity: Int?
-        /// Il risalto tipografico con cui stampare la riga.
+        /// Risalto tipografico richiesto al driver.
         public var emphasis: Emphasis
-        /// Rientro: usato per varianti e note sotto il piatto.
+        /// `true` quando la riga rappresenta una variante, nota o sotto-voce.
         public var indented: Bool
 
-        /// Crea una riga di stampa.
+        /// Crea una riga stampabile.
+        ///
         /// - Parameters:
-        ///   - text: Il testo della riga.
-        ///   - quantity: Quantità stampata a sinistra del testo, se presente.
-        ///   - emphasis: Il risalto tipografico; ``Emphasis/normal`` di default.
-        ///   - indented: Se rientrare la riga; `false` di default.
-        public init(text: String, quantity: Int? = nil,
-                    emphasis: Emphasis = .normal, indented: Bool = false) {
+        ///   - text: Testo della riga.
+        ///   - quantity: Quantita' opzionale associata alla riga.
+        ///   - emphasis: Risalto tipografico richiesto.
+        ///   - indented: `true` per chiedere un rientro visivo.
+        public init(text: String, quantity: Int? = nil, emphasis: Emphasis = .normal, indented: Bool = false) {
             self.text = text
             self.quantity = quantity
             self.emphasis = emphasis
@@ -55,13 +55,16 @@ public struct PrintJob: Sendable, Equatable {
         }
     }
 
-    /// Il risalto tipografico di una ``Line``.
+    /// Risalto tipografico di una ``Line``.
+    ///
+    /// I driver possono mappare questi valori alle capacita' reali del dispositivo.
+    /// Se un formato non esiste, devono degradare in modo leggibile invece di fallire.
     public enum Emphasis: Sendable, Equatable {
-        /// Corpo normale.
+        /// Testo con dimensione e peso standard.
         case normal
-        /// Grande, per titoli e portate.
+        /// Testo evidenziato per piatti principali o separatori operativi.
         case big
-        /// Piccolo, per righe secondarie.
+        /// Testo secondario per note, varianti o metadati.
         case small
     }
 }

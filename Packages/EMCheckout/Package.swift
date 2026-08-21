@@ -1,11 +1,18 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.3
 import PackageDescription
 
 let strictSwiftSettings: [SwiftSetting] = [
     .swiftLanguageMode(.version("6.3")),
-    .defaultIsolation(MainActor.self),
     .strictMemorySafety(),
     .enableExperimentalFeature("DebugDescriptionMacro"),
+    // Il modulo importa SwiftUI a livelli diversi (public nei file con `View`
+    // pubbliche, internal negli altri). Senza un default esplicito, l'import
+    // implicito che Xcode genera nel "preview thunk" resta ambiguo e la canvas
+    // fallisce con "missing preview" per tutto il modulo. Con questa feature
+    // l'import implicito vale `internal` in modo deterministico: le preview
+    // compilano di nuovo. Tutti gli import del target sono già espliciti, quindi
+    // la feature non declassa nulla.
+    .enableUpcomingFeature("InternalImportsByDefault"),
     .treatAllWarnings(as: .error),
 ]
 
@@ -32,12 +39,16 @@ let package = Package(
     dependencies: [
         .package(path: "../EMCore"),
         .package(path: "../EMHardwareKit"),
-        .package(path: "../EMDesignSystem"),
     ],
     targets: [
         .target(
             name: "EMCheckout",
-            dependencies: ["EMCore", "EMHardwareKit", "EMDesignSystem"],
+            dependencies: ["EMCore", "EMHardwareKit"],
+            // Il catalogo .docc NON va escluso: escluderlo lo toglie dal target, e
+            // DocC pubblica solo il dump dei simboli — niente articoli, niente
+            // tutorial, niente pagina principale. E i link rotti smettono di
+            // segnalarsi, perche' nessuno li risolve piu'.
+            resources: [.process("Localizable.xcstrings")],
             swiftSettings: strictSwiftSettings
         ),
         .testTarget(

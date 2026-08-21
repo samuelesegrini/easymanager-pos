@@ -2,10 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# I trait SwiftPM sono disabilitati per default, e il codice dietro `#if Trait`
+# semplicemente non viene compilato: senza `--enable-all-traits` le suite che lo
+# verificano non falliscono, spariscono. E' successo con EMCheckout, dove
+# `CheckoutSupportTraitTests` non e' mai stato eseguito da nessuno.
 echo "== Package tests =="
 for pkg in Packages/*/; do
   echo "-- $pkg"
-  (cd "$pkg" && swift test)
+  (cd "$pkg" && swift test --enable-all-traits)
 done
 
 echo "== App build =="
@@ -67,9 +71,9 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_edge_functions.sh
   ./scripts/check_postazioni_edge.sh
   echo "== Integration tests =="
-  (cd Packages/EMCore && EM_IT=1 swift test)
-  (cd Packages/EMKitchenDisplay && EM_IT=1 swift test)
-  (cd Packages/EMCheckout && EM_IT=1 swift test)
-  (cd Packages/EMInventoryManager && EM_IT=1 swift test)
+  (cd Packages/EMCore && EM_IT=1 swift test --enable-all-traits)
+  (cd Packages/EMKitchenDisplay && EM_IT=1 swift test --enable-all-traits)
+  (cd Packages/EMCheckout && EM_IT=1 swift test --enable-all-traits)
+  (cd Packages/EMInventoryManager && EM_IT=1 swift test --enable-all-traits)
 fi
 echo "VERIFY OK"

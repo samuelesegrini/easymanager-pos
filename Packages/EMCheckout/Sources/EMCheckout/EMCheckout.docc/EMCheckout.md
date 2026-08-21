@@ -10,6 +10,10 @@ sala più il coperto - lo mostra al cassiere, incassa in tutti i modi che un
 locale accetta, e al saldo batte **un solo** documento fiscale sul registratore
 telematico, timbrandone il numero sull'incasso.
 
+> Important: Il pacchetto considera il documento fiscale come effetto finale del
+> saldo. Registra pure pagamenti parziali e misti, ma invia alla RT un documento
+> bilanciato solo quando il conto e il residuo sono coerenti.
+
 Attorno a questo filo vivono tre idee che attraversano tutto il pacchetto:
 
 - **Il denaro è intero.** Ogni importo è un `Money` in centesimi (da
@@ -23,9 +27,18 @@ Attorno a questo filo vivono tre idee che attraversano tutto il pacchetto:
   nascono il *non riscosso* dei conti in sospeso e il *documento di saldo* che
   richiama lo scontrino del giorno del pasto.
 
+## Architettura
+
 Il cuore è ``CheckoutModel``, un `@Observable` `@MainActor` che tiene il conto,
 i pagamenti e il cliente, e sa incassare, saldare e sospendere. L'interfaccia è
 ``CheckoutView``.
+
+| Livello | Tipo | Responsabilità |
+| --- | --- | --- |
+| UI | ``CheckoutView`` | Compone le sezioni di cassa e avvia il caricamento in `.task`. |
+| Stato | ``CheckoutModel`` | Coordina ordine, pagamenti, loyalty, RT e POS. |
+| Dominio | ``Bill`` e `Money` | Mantiene importi interi e totali ripetibili. |
+| Fiscale | ``buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)`` | Produce solo documenti coerenti con conto, pagamenti e non riscosso. |
 
 ```swift
 let model = CheckoutModel(
@@ -40,6 +53,25 @@ await model.load()
 await model.takeCash(model.outstanding)
 try await model.settle()
 ```
+
+> Note: Il costruttore di ``CheckoutModel`` non legge dal database. Il primo stato
+> utile arriva dopo ``CheckoutModel/load()``; questo rende il modello costruibile
+> anche da preview, test e flussi personalizzati.
+
+## Anteprime e supporto locale
+
+Il trait SwiftPM `PreviewSupport` abilita fixture deterministiche e una schermata
+dimostrativa che non contatta Supabase, POS o RT reali. Usalo per aprire la
+canvas su `CheckoutPreviewSupport.swift` e verificare gli stati principali della
+cassa.
+
+> Tip: `PreviewSupport` abilita automaticamente `MockHardware`. Le preview possono
+> quindi costruire un modello con RT e POS mock senza aggiungere dipendenze
+> all'app host.
+
+> Warning: Le fixture sono esempi di UI e documentazione. Non usarle come fonte
+> per seed di produzione o test di persistenza: gli identificativi e le date sono
+> intenzionalmente stabili per rendere ripetibili screenshot e DocC.
 
 ## Da dove iniziare
 

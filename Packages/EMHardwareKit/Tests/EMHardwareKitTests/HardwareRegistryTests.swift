@@ -1,47 +1,88 @@
 import Testing
 @testable import EMHardwareKit
 
-/// Stampante finta: registra i job invece di stamparli.
-actor SpyPrinter: ReceiptPrinter {
-    var printed: [PrintJob] = []
-    let healthy: Bool
-    init(healthy: Bool = true) { self.healthy = healthy }
-    func print(_ job: PrintJob) async throws { printed.append(job) }
-    func checkHealth() async throws {
-        if !healthy { throw HardwareError.paperOut }
+actor SpyPrintDevice: PrintDevice {
+    private var documents: [PrintDocument] = []
+    private let configuredStatus: HardwareStatus
+
+    let id: HardwareDeviceID
+
+    init(id: HardwareDeviceID = HardwareDeviceID("spy-print"), status: HardwareStatus = .ready) {
+        self.id = id
+        self.configuredStatus = status
+    }
+
+    func print(_ document: PrintDocument) async throws {
+        try await checkHealth()
+        documents.append(document)
+    }
+
+    func printedTitles() -> [String] {
+        documents.map(\.title)
+    }
+
+    func status() async -> HardwareStatus {
+        configuredStatus
     }
 }
 
-func job(_ title: String) -> PrintJob {
-    PrintJob(title: title, lines: [.init(text: "riga")])
+func document(_ title: String) -> PrintDocument {
+    PrintDocument(title: title, lines: [.init(text: "riga")])
 }
 
-@Test func routesJobsToThePrinterOfTheDepartment() async throws {
-    let cucina = SpyPrinter(), bar = SpyPrinter()
-    let registry = HardwareRegistry()
-    await registry.registerPrinter(cucina, department: "cucina")
-    await registry.registerPrinter(bar, department: "bar")
+@Test func hubRoutesDocumentsToThePrintDeviceOfTheDepartment() async throws {
+    let cucina = SpyPrintDevice(id: HardwareDeviceID("cucina"))
+    let bar = SpyPrintDevice(id: HardwareDeviceID("bar"))
+    let hub = HardwareHub()
+    await hub.registerPrintDevice(cucina, department: "cucina")
+    await hub.registerPrintDevice(bar, department: "bar")
 
-    let target = try await registry.receiptPrinter(department: "bar")
-    try await target.print(job("ordine bar"))
+    let target = try await hub.printDevice(department: "bar")
+    try await target.print(document("ordine bar"))
 
-    #expect(await bar.printed.map(\.title) == ["ordine bar"])
-    #expect(await cucina.printed.isEmpty)
+    #expect(await bar.printedTitles() == ["ordine bar"])
+    #expect(await cucina.printedTitles().isEmpty)
 }
 
-@Test func missingDepartmentIsAnErrorNotASilentDrop() async {
-    let registry = HardwareRegistry()
-    await #expect(throws: HardwareError.self) {
-        _ = try await registry.receiptPrinter(department: "pasticceria")
+@Test func missingDepartmentIsATypedHardwareIssue() async {
+    let hub = HardwareHub()
+    await #expect(throws: HardwareIssue.self) {
+        _ = try await hub.printDevice(department: "pasticceria")
     }
 }
 
-@Test func healthReportsEveryDeviceIncludingTheBrokenOnes() async throws {
-    let registry = HardwareRegistry()
-    await registry.registerPrinter(SpyPrinter(healthy: true), department: "cucina")
-    await registry.registerPrinter(SpyPrinter(healthy: false), department: "bar")
+@Test func healthReportsEveryPrintDeviceIncludingBrokenOnes() async {
+    let hub = HardwareHub()
+    await hub.registerPrintDevice(SpyPrintDevice(status: .ready), department: "cucina")
+    await hub.registerPrintDevice(
+        SpyPrintDevice(status: .unavailable(.paperOut)),
+        department: "bar"
+    )
 
-    let health = await registry.allHealth()
+    let health = await hub.allHealth()
     #expect(health["cucina"] == .ok)
     #expect(health["bar"] != .ok)
+}
+
+@Test func diagnosticSnapshotContainsRegisteredDevices() async {
+    let hub = HardwareHub()
+    await hub.registerPrintDevice(SpyPrintDevice(id: HardwareDeviceID("kitchen")), department: "cucina")
+    await hub.registerPaymentDevice(MockPaymentDevice(id: HardwareDeviceID("pos")))
+
+    let snapshot = await hub.diagnosticSnapshot()
+
+    #expect(snapshot.entries.map(\.id).contains(HardwareDeviceID("kitchen")))
+    #expect(snapshot.entries.map(\.id).contains(HardwareDeviceID("pos")))
+    #expect(!snapshot.hasFailures)
+}
+
+@Test func legacyRegistryBridgeRoutesToHardwareHub() async throws {
+    let registry = HardwareRegistry()
+    let printer = SpyPrintDevice()
+    await registry.registerPrinter(printer, department: "cucina")
+
+    let target = try await registry.receiptPrinter(department: "cucina")
+    try await target.print(document("legacy route"))
+
+    #expect(await printer.printedTitles() == ["legacy route"])
 }

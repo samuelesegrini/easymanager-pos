@@ -1,7 +1,62 @@
-import Foundation
-import Observation
-import EMCore
-import EMHardwareKit
+public import Foundation
+public import Observation
+public import EMCore
+public import EMHardwareKit
+
+/// Uno snapshot immutabile dello stato corrente della cassa.
+public struct CheckoutSession: Sendable, Equatable {
+    public let bill: Bill
+    public let payments: [Payment]
+    public let customer: CustomerPoints?
+    public let outstanding: Money
+    public let isSuspended: Bool
+
+    nonisolated public init(
+        bill: Bill,
+        payments: [Payment],
+        customer: CustomerPoints?,
+        outstanding: Money,
+        isSuspended: Bool
+    ) {
+        self.bill = bill
+        self.payments = payments
+        self.customer = customer
+        self.outstanding = outstanding
+        self.isSuspended = isSuspended
+    }
+}
+
+/// Un errore tipizzato dell'esperienza di cassa.
+public enum CheckoutFailure: Error, Equatable, Sendable {
+    case checkout(CheckoutError)
+    case fiscal(FiscalReceiptValidationError)
+    case repository(String)
+    case loyalty(String)
+    case hardware(String)
+    case validation(CheckoutInputError)
+    case overpayment(method: PaymentMethodDB, amount: Money, outstanding: Money)
+
+    nonisolated public var displayMessage: String {
+        switch self {
+        case .checkout(.notFullyPaid(let missing)):
+            "Mancano ancora \(missing.cents) centesimi."
+        case .checkout(.noCustomer):
+            "Aggancia prima un cliente."
+        case .checkout(.nothingToSuspend):
+            "Non c'è niente da lasciare in sospeso."
+        case .fiscal(.unbalancedReceipt):
+            "Il documento fiscale non pareggia il totale del conto."
+        case .repository(let message), .loyalty(let message), .hardware(let message):
+            message
+        case .validation(.invalidSplitWays):
+            "Il numero di quote deve essere positivo."
+        case .validation(.invalidBill):
+            "Il conto contiene dati non validi."
+        case .overpayment(let method, let amount, let outstanding):
+            "Pagamento \(method.rawValue) da \(amount.cents) centesimi rifiutato: restano \(outstanding.cents) centesimi."
+        }
+    }
+}
 
 /// Il modello del conto alla cassa: carica righe e pagamenti, incassa (contanti o
 /// elettronico, con o senza terminale), e al saldo batte UN documento fiscale,
@@ -15,7 +70,10 @@ import EMHardwareKit
 public final class CheckoutModel {
     public private(set) var bill = Bill(lines: [], covers: 0, coverChargeCents: 0)
     public private(set) var payments: [Payment] = []
-    public private(set) var lastError: String?
+    public private(set) var lastFailure: CheckoutFailure?
+
+    /// Testo pronto per la UI, derivato dallo stato tipizzato.
+    public var lastError: String? { lastFailure?.displayMessage }
 
     /// Il cliente loyalty agganciato al conto: i pagamenti lo portano con sé, così
     /// i punti maturano sul database senza che la cassa debba ricordarsene.
@@ -62,6 +120,17 @@ public final class CheckoutModel {
     /// Quanto resta da incassare.
     public var outstanding: Money { EMCheckout.outstanding(total: bill.total, payments: payments) }
 
+    /// Stato immutabile della sessione corrente, utile per test, preview e diagnosi.
+    public var session: CheckoutSession {
+        CheckoutSession(
+            bill: bill,
+            payments: payments,
+            customer: customer,
+            outstanding: outstanding,
+            isSuspended: isSuspended
+        )
+    }
+
     /// Carica ordine, righe, pagamenti e regole punti.
     ///
     /// L'ordine si legge **insieme** alle righe perché è lui a portare coperti e
@@ -77,6 +146,7 @@ public final class CheckoutModel {
             let letto = try await ordine
             bill = Bill(lines: try await righe,
                         covers: letto.covers, coverChargeCents: letto.coverChargeCents)
+            try bill.validate()
             payments = try await checkout.payments(orderId: orderId)
             loyaltySettings = (try? await loyalty.settings()) ?? .standard
             isSuspended = letto.settledCustomerId != nil && letto.status == .chiuso
@@ -87,7 +157,12 @@ public final class CheckoutModel {
             if let intestatario = letto.settledCustomerId, customer == nil {
                 customer = try? await loyalty.byId(intestatario)
             }
-        } catch { lastError = String(describing: error) }
+            lastFailure = nil
+        } catch let error as CheckoutInputError {
+            lastFailure = .validation(error)
+        } catch {
+            lastFailure = .repository(String(describing: error))
+        }
     }
 
     /// Aggancia (o stacca, con `nil`) il cliente loyalty al conto.
@@ -101,9 +176,10 @@ public final class CheckoutModel {
         do {
             guard let found = try await loyalty.byCard(code) else { return false }
             customer = found
+            lastFailure = nil
             return true
         } catch {
-            lastError = String(describing: error)
+            lastFailure = .loyalty(String(describing: error))
             return false
         }
     }
@@ -130,7 +206,10 @@ public final class CheckoutModel {
             await record(method: .altro, amount: Money(cents: cents), posReference: nil)
             // Ricarica il saldo: dopo il riscatto il cliente ha meno punti.
             self.customer = try await loyalty.byId(customer.id)
-        } catch { lastError = String(describing: error) }
+            lastFailure = nil
+        } catch {
+            lastFailure = .loyalty(String(describing: error))
+        }
     }
 
     /// Incassa una quota in buoni pasto.
@@ -158,11 +237,21 @@ public final class CheckoutModel {
     /// - Returns: L'esito del terminale, o `.approved` (manuale).
     @discardableResult
     public func takeElectronic(_ amount: Money, manualReference: String? = nil) async -> PaymentOutcome {
+        guard canRecordPayment(method: .pos, amount: amount) else {
+            return .declined(reason: lastFailure?.displayMessage ?? "importo non valido")
+        }
+
         let outcome: PaymentOutcome
         if let terminal {
-            do { outcome = try await terminal.pay(amount) }
-            catch let e as HardwareError { lastError = e.displayMessage; return .declined(reason: e.displayMessage) }
-            catch { lastError = String(describing: error); return .declined(reason: "terminale non raggiungibile") }
+            do {
+                outcome = try await terminal.pay(amount)
+            } catch let error as HardwareError {
+                lastFailure = .hardware(error.displayMessage)
+                return .declined(reason: error.displayMessage)
+            } catch {
+                lastFailure = .hardware("terminale non raggiungibile")
+                return .declined(reason: "terminale non raggiungibile")
+            }
         } else {
             outcome = .approved(reference: manualReference ?? "manuale")
         }
@@ -184,34 +273,40 @@ public final class CheckoutModel {
     /// La registrazione è `try?` di proposito: un registro che non risponde non
     /// deve far fallire un incasso già battuto sulla RT e già saldato.
     public func settle() async throws {
-        guard outstanding <= .zero else { throw CheckoutError.notFullyPaid(missing: outstanding) }
+        do {
+            try bill.validate()
+            guard outstanding <= .zero else { throw CheckoutError.notFullyPaid(missing: outstanding) }
 
-        // Il saldo di un conto sospeso NON è un documento come gli altri: è il
-        // secondo atto della stessa operazione, e deve richiamare il primo.
-        //
-        // Per una cessione di beni basterebbe il documento del giorno della
-        // consegna. Per una prestazione di servizi no, e la somministrazione di
-        // alimenti e bevande lo è (art. 3 c. 2 n. 4 DPR 633/72): il momento
-        // impositivo IVA è il pagamento, quindi alla riscossione va emesso un
-        // nuovo documento commerciale che richiama gli estremi del precedente
-        // (circolare AdE 3/E del 21/02/2020).
-        let richiamato = isSuspended ? try? await documentoOriginale() : nil
-        let receipt = buildFiscalReceipt(bill: bill, payments: payments,
-                                         reference: richiamato.map {
-                                             FiscalReceipt.Reference(
-                                                documentNumber: $0.docNumber ?? "",
-                                                date: $0.docDate)
-                                         })
-        let out = try await fiscal.receipt(receipt)     // errori fiscali risalgono al chiamante
-        try await checkout.stampFiscalDocument(orderId: orderId, document: out.documentNumber)
-        _ = try? await checkout.recordFiscalDocument(
-            kind: isSuspended ? .saldoSospeso : .scontrino,
-            orderId: orderId, parentDocumentId: richiamato?.id,
-            docNumber: out.documentNumber, totalCents: bill.total.cents,
-            transmissionStatus: TransmissionStatus(rawValue: out.transmission.rawValue) ?? .sconosciuto,
-            transmissionDetail: out.transmissionDetail, rawResponse: out.rawResponse,
-            staffId: staffId)
-        await load()
+            // Il saldo di un conto sospeso NON è un documento come gli altri: è il
+            // secondo atto della stessa operazione, e deve richiamare il primo.
+            //
+            // Per una cessione di beni basterebbe il documento del giorno della
+            // consegna. Per una prestazione di servizi no, e la somministrazione di
+            // alimenti e bevande lo è (art. 3 c. 2 n. 4 DPR 633/72): il momento
+            // impositivo IVA è il pagamento, quindi alla riscossione va emesso un
+            // nuovo documento commerciale che richiama gli estremi del precedente
+            // (circolare AdE 3/E del 21/02/2020).
+            let richiamato = isSuspended ? try? await documentoOriginale() : nil
+            let receipt = try buildBalancedFiscalReceipt(bill: bill, payments: payments,
+                                                         reference: richiamato.map {
+                                                             FiscalReceipt.Reference(
+                                                                documentNumber: $0.docNumber ?? "",
+                                                                date: $0.docDate)
+                                                         })
+            let out = try await fiscal.receipt(receipt)     // errori fiscali risalgono al chiamante
+            try await checkout.stampFiscalDocument(orderId: orderId, document: out.documentNumber)
+            _ = try? await checkout.recordFiscalDocument(
+                kind: isSuspended ? .saldoSospeso : .scontrino,
+                orderId: orderId, parentDocumentId: richiamato?.id,
+                docNumber: out.documentNumber, totalCents: bill.total.cents,
+                transmissionStatus: TransmissionStatus(rawValue: out.transmission.rawValue) ?? .sconosciuto,
+                transmissionDetail: out.transmissionDetail, rawResponse: out.rawResponse,
+                staffId: staffId)
+            await load()
+        } catch {
+            lastFailure = mapFailure(error, fallback: .repository)
+            throw error
+        }
     }
 
     /// Il documento con cui l'operazione era stata registrata, da richiamare nel
@@ -236,34 +331,64 @@ public final class CheckoutModel {
     ///   ``CheckoutError/nothingToSuspend`` se il conto è già saldato, o
     ///   l'errore della RT.
     public func suspend() async throws {
-        guard let customer else { throw CheckoutError.noCustomer }
-        guard outstanding > .zero else { throw CheckoutError.nothingToSuspend }
-        let receipt = buildFiscalReceipt(bill: bill, payments: payments, unpaid: outstanding)
-        let out = try await fiscal.receipt(receipt)
-        try await checkout.stampFiscalDocument(orderId: orderId, document: out.documentNumber)
-        _ = try? await checkout.recordFiscalDocument(
-            kind: .scontrino, orderId: orderId, parentDocumentId: nil,
-            docNumber: out.documentNumber, totalCents: bill.total.cents,
-            transmissionStatus: TransmissionStatus(rawValue: out.transmission.rawValue) ?? .sconosciuto,
-            transmissionDetail: out.transmissionDetail, rawResponse: out.rawResponse,
-            staffId: staffId)
-        try await checkout.suspendOrder(orderId: orderId, customerId: customer.id)
-        await load()
+        do {
+            try bill.validate()
+            guard let customer else { throw CheckoutError.noCustomer }
+            guard outstanding > .zero else { throw CheckoutError.nothingToSuspend }
+            let receipt = try buildBalancedFiscalReceipt(bill: bill, payments: payments, unpaid: outstanding)
+            let out = try await fiscal.receipt(receipt)
+            try await checkout.stampFiscalDocument(orderId: orderId, document: out.documentNumber)
+            _ = try? await checkout.recordFiscalDocument(
+                kind: .scontrino, orderId: orderId, parentDocumentId: nil,
+                docNumber: out.documentNumber, totalCents: bill.total.cents,
+                transmissionStatus: TransmissionStatus(rawValue: out.transmission.rawValue) ?? .sconosciuto,
+                transmissionDetail: out.transmissionDetail, rawResponse: out.rawResponse,
+                staffId: staffId)
+            try await checkout.suspendOrder(orderId: orderId, customerId: customer.id)
+            await load()
+        } catch {
+            lastFailure = mapFailure(error, fallback: .repository)
+            throw error
+        }
     }
 
     private func record(method: PaymentMethodDB, amount: Money, posReference: String?) async {
-        guard amount.cents > 0 else { return }
+        guard canRecordPayment(method: method, amount: amount) else { return }
         do {
             _ = try await checkout.recordPayment(
                 orderId: orderId, method: method, amountCents: amount.cents,
                 posReference: posReference, fiscalDocument: nil,
                 staffId: staffId, customerId: customer?.id)
             payments = try await checkout.payments(orderId: orderId)
-        } catch { lastError = String(describing: error) }
+            lastFailure = nil
+        } catch {
+            lastFailure = .repository(String(describing: error))
+        }
+    }
+
+    private func canRecordPayment(method: PaymentMethodDB, amount: Money) -> Bool {
+        guard amount.cents > 0 else { return false }
+        guard amount <= outstanding else {
+            lastFailure = .overpayment(method: method, amount: amount, outstanding: outstanding)
+            return false
+        }
+        return true
+    }
+
+    private func mapFailure(
+        _ error: any Error,
+        fallback: (String) -> CheckoutFailure
+    ) -> CheckoutFailure {
+        if let failure = error as? CheckoutFailure { return failure }
+        if let checkout = error as? CheckoutError { return .checkout(checkout) }
+        if let fiscal = error as? FiscalReceiptValidationError { return .fiscal(fiscal) }
+        if let input = error as? CheckoutInputError { return .validation(input) }
+        if let hardware = error as? HardwareError { return .hardware(hardware.displayMessage) }
+        return fallback(String(describing: error))
     }
 }
 
-public enum CheckoutError: Error, Equatable {
+public enum CheckoutError: Error, Equatable, Sendable {
     /// Si è chiesto di battere lo scontrino con del dovuto ancora scoperto.
     case notFullyPaid(missing: Money)
     /// Si è chiesto di sospendere senza aver agganciato un cliente: il debito

@@ -10,6 +10,10 @@ integrazioni con nuove RT e build interne di controllo. Il trait abilita un
 riepilogo diagnostico dei documenti fiscali senza allargare l'API ordinaria della
 cassa.
 
+> Important: La diagnostica osserva documenti già costruiti. Non sostituisce
+> ``buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)``,
+> che resta il gate prima di inviare qualcosa alla RT.
+
 Abilita il trait nella configurazione SwiftPM o nello schema Xcode che consuma il
 pacchetto. Con il trait attivo puoi creare un riepilogo da un `FiscalReceipt`:
 
@@ -38,6 +42,9 @@ Queste informazioni sono volutamente derivate dal documento già costruito. Non
 sostituiscono ``buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)``:
 quella funzione resta il gate da usare prima di inviare il documento alla RT.
 
+> Note: `hasReference` è particolarmente utile nei test dei sospesi. Un documento
+> di saldo dovrebbe richiamare il documento originale battuto come non riscosso.
+
 ## Quando usarla
 
 Usa la diagnostica quando devi:
@@ -50,6 +57,20 @@ Usa la diagnostica quando devi:
 Evita di mostrare questi dettagli al cassiere: in produzione l'interfaccia deve
 parlare in termini operativi, usando ``CheckoutFailure/displayMessage`` e il
 registro Documenti per la riconciliazione.
+
+> Warning: Non esporre riepiloghi diagnostici come UI ordinaria di cassa. Sono
+> strumenti da sviluppo, QA e assistenza tecnica, non messaggi operativi per chi
+> sta incassando.
+
+## Procedura consigliata
+
+1. Costruisci il documento con il profilo fiscale della sede.
+2. Passalo a `diagnostics(for:)` in una build con `FiscalDiagnostics` attivo.
+3. Confronta totali, conteggi e presenza del riferimento con il caso atteso.
+4. Se il documento non pareggia, correggi dati o mapping prima di integrare la RT.
+
+> Tip: Per test rapidi combina `FiscalDiagnostics` con `MockHardware`. Puoi
+> emettere documenti deterministici e ispezionarli senza una stampante reale.
 
 ## Trait collegati
 

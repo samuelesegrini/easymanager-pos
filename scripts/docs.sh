@@ -22,7 +22,7 @@ xcodegen generate >/dev/null
 DERIVED="DerivedData/docc"
 OUT="DerivedData/docc-archives"
 DEST="generic/platform=iOS"
-PACKAGES=(EMCore EMHardwareKit EMEpsonEPOS EMDesignSystem EMFloorPlanManager EMOrderTaking)
+PACKAGES=(EMCore EMHardwareKit EMCheckout EMEpsonEPOS EMDesignSystem EMFloorPlanManager EMOrderTaking)
 
 rm -rf "$OUT"; mkdir -p "$OUT"
 

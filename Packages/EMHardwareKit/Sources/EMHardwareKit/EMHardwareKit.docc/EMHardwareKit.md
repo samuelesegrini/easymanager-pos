@@ -1,64 +1,80 @@
 # ``EMHardwareKit``
 
-Le astrazioni hardware del gestionale: stampanti, registratori fiscali e terminali di pagamento, indipendenti dalla marca.
+La fondazione hardware di EasyManager: stampa, fiscalita, pagamenti, scanner e diagnostica, indipendenti dalla marca.
 
-## Overview
+## Panoramica
 
-`EMHardwareKit` definisce *cosa* sa fare un dispositivo, non *come* lo fa. Il
-resto dell'app parla soltanto di questi protocolli e di questi tipi valore; le
-implementazioni concrete di una marca — per esempio Epson nel pacchetto
-`EMEpsonEPOS` — vivono altrove. Aggiungere un nuovo modello di stampante non tocca
-né la sala né la cassa: basta una nuova conformità a ``ReceiptPrinter``.
+`EMHardwareKit` definisce il vocabolario hardware condiviso dall'app e dai driver concreti. Il package non conosce Supabase, SwiftUI o una marca specifica: espone protocolli `Sendable`, tipi valore e un actor di routing, mentre implementazioni come Epson vivono in `EMEpsonEPOS`.
 
-Tre principi attraversano il package:
+I principi del package sono:
 
-- **Il denaro è intero.** Ogni importo è un ``Money`` in centesimi: niente
-  virgola mobile, somme sempre esatte.
-- **Nessun fallimento muto.** Ogni driver traduce i suoi errori in un
-  ``HardwareError``, che porta con sé un messaggio pronto per la sala
-  (``HardwareError/displayMessage``).
-- **Un unico punto di smistamento.** ``HardwareRegistry`` tiene i driver attivi
-  e risponde alla domanda «chi stampa questo reparto?».
+- **Capability prima della marca.** La UI chiede un dispositivo capace di stampare, incassare o leggere codici; non decide il driver.
+- **Concorrenza esplicita.** ``HardwareHub`` e' un actor; i driver sono `Sendable` e le operazioni hardware sono async.
+- **Fallimenti tipizzati.** ``HardwareIssue`` porta messaggi operativi e dati diagnostici senza esporre codici grezzi alla sala.
+- **Denaro intero.** ``Money`` mantiene gli importi in centesimi e non usa floating point.
 
 ```swift
-let registry = HardwareRegistry()
-await registry.registerPrinter(printer, department: "cucina")
+let hub = HardwareHub()
+await hub.registerPrintDevice(printer, department: "cucina")
+await hub.registerFiscalDevice(fiscalDevice)
 
-let job = PrintJob(title: "TAVOLO 12", lines: [
+let document = PrintDocument(title: "TAVOLO 12", lines: [
     .init(text: "Carbonara", quantity: 2)
 ])
-try await registry.receiptPrinter(department: "cucina").print(job)
+try await hub.printDevice(department: "cucina").print(document)
 ```
+
+> Important: Il package hardware non usa un default `@MainActor`. Solo adapter UI, come la fotocamera dell'app, devono isolarsi sul main actor.
 
 ## Topics
 
-### Valori monetari
+### Architettura
 
-- ``Money``
+- <doc:ContrattiDiIntegrazione>
+- <doc:ConcorrenzaEIsolamento>
+- <doc:DiagnosticaHardware>
 
-### Documenti di stampa
+### Device e routing
 
-- ``PrintJob``
+- ``HardwareHub``
+- ``HardwareDevice``
+- ``PrintDevice``
+- ``FiscalDevice``
+- ``PaymentDevice``
+- ``ScanDevice``
+- ``HardwareDeviceID``
+- ``HardwareEndpoint``
+- ``HardwareRole``
+- ``HardwareCapability``
 
-### Documenti fiscali
+### Stato e diagnostica
 
-- ``FiscalReceipt``
-- ``FiscalOutcome``
-- ``PaymentMethod``
-
-### Driver dei dispositivi
-
-- ``ReceiptPrinter``
-- ``FiscalRegister``
-- ``PaymentTerminal``
-- ``BarcodeSource``
-
-### Registro e stato
-
-- ``HardwareRegistry``
+- ``HardwareStatus``
+- ``HardwareIssue``
+- ``HardwareDiagnosticSnapshot``
+- ``HardwareDiagnosticEntry``
 - ``DeviceHealth``
 
-### Errori ed esiti
+### Documenti e pagamenti
 
-- ``HardwareError``
+- ``PrintDocument``
+- ``FiscalReceipt``
+- ``FiscalRefund``
+- ``HardwareFiscalDocument``
+- ``FiscalPayment``
+- ``FiscalOutcome``
+- ``FiscalTransmission``
 - ``PaymentOutcome``
+- ``PaymentMethod``
+- ``Money``
+
+### Supporto test e preview
+
+- ``MockPrintDevice``
+- ``MockFiscalDevice``
+- ``MockPaymentDevice``
+- ``MockScanDevice``
+
+### English
+
+- <doc:EMHardwareKitEnglish>

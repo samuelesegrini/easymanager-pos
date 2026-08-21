@@ -10,6 +10,10 @@ fatto di righe d'ordine e coperto; la RT vuole righe fiscali, reparti e metodi d
 pagamento. `EMCheckout` tiene questa traduzione in ``FiscalProfile`` e nelle
 funzioni di mapping fiscale.
 
+> Important: La configurazione dei reparti è parte dell'installazione della sede.
+> Il profilo predefinito è utile per sviluppo e ambienti standard, ma non deve
+> sostituire una verifica sulla RT reale.
+
 ## Profilo fiscale
 
 ``FiscalProfile`` contiene due decisioni di configurazione:
@@ -40,6 +44,10 @@ let receipt = try buildBalancedFiscalReceipt(
 )
 ```
 
+> Note: Le aliquote sono espresse in percentuale (`10.00`, `22.00`) perché questo
+> è il formato persistito sulle righe menu. Non convertire a frazioni (`0.10`) nel
+> mapping fiscale.
+
 ## Righe del documento
 
 ``buildFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)`` costruisce
@@ -59,6 +67,9 @@ le righe così:
 La riga di coperto è intenzionale: il coperto non è una riga d'ordine, ma è
 parte del dovuto. Se mancasse dal documento, la RT batterebbe un totale più basso
 dei pagamenti.
+
+> Warning: Non rimuovere la riga di coperto per "allinearla" alle righe ordine.
+> Il totale fiscale deve pareggiare il conto che il server considera dovuto.
 
 ## Documento bilanciato
 
@@ -80,6 +91,10 @@ Se non pareggia, lancia
 variante permissiva solo in test mirati o quando devi ispezionare un documento
 intermedio volutamente incompleto.
 
+> Tip: Con il trait `FiscalDiagnostics` puoi generare un riepilogo del documento
+> per confrontare righe, pagamenti, non riscosso e riferimento prima di integrare
+> una nuova RT.
+
 ## Metodi di pagamento
 
 | Metodo persistito | Metodo RT | Nota |
@@ -88,6 +103,10 @@ intermedio volutamente incompleto.
 | `.pos` | `.elettronico` | POS integrato o registrazione manuale. |
 | `.buonoPasto` | `.buonoPasto` | Importo assorbito dal conto, senza resto. |
 | `.altro` | `.nonRiscosso` | Usato per sconti loyalty e importi non incassati. |
+
+> Warning: `.altro` viene mappato a `.nonRiscosso`. Usalo solo quando il documento
+> deve rappresentare un importo non incassato o uno sconto contabilizzato come
+> tale, non come metodo generico per pagamenti sconosciuti.
 
 ## Topics
 
