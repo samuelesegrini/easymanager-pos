@@ -77,7 +77,7 @@ final class SalaFlowModel {
             devices: DeviceRepository,
             orders: OrderRepository,
             queue: PendingWriteQueue,
-            buildRegistry: @escaping @Sendable ([DeviceRow]) async -> HardwareRegistry
+            buildRegistry: @escaping @Sendable ([DeviceRow]) async -> HardwareHub
         ) -> Self {
             Self(
                 loadMenu: {

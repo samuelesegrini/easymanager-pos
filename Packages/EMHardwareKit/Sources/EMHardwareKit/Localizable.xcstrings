@@ -5,7 +5,10 @@
       "comment" : "Guasto stampante: rotolo esaurito.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Out of paper" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out of paper"
+          }
         }
       }
     },
@@ -13,7 +16,10 @@
       "comment" : "Guasto stampante: coperchio aperto.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Cover open" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover open"
+          }
         }
       }
     },
@@ -21,7 +27,10 @@
       "comment" : "Il dispositivo non risponde; %@ è l'indirizzo.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Device unreachable (%@)" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device unreachable (%@)"
+          }
         }
       }
     },
@@ -29,15 +38,37 @@
       "comment" : "Il dispositivo sta già eseguendo un'altra operazione.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Device busy" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device busy"
+          }
         }
       }
+    },
+    "Funzione hardware non supportata: %@" : {
+
     },
     "Indirizzo dispositivo non valido (%@): correggilo in Dispositivi" : {
       "comment" : "Errore di anagrafica, non un guasto: manda a correggere la riga in Dispositivi.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Invalid device address (%@): fix it in Devices" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid device address (%@): fix it in Devices"
+          }
+        }
+      }
+    },
+    "Nessun dispositivo configurato per %@" : {
+
+    },
+    "Nessun dispositivo configurato per %@ (%@)" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nessun dispositivo configurato per %1$@ (%2$@)"
+          }
         }
       }
     },
@@ -45,7 +76,10 @@
       "comment" : "Il dispositivo ha rifiutato il documento; primo %@ è il codice, secondo il messaggio.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Rejected by the device [%1$@]: %2$@" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejected by the device [%1$@]: %2$@"
+          }
         }
       }
     },
@@ -53,7 +87,10 @@
       "comment" : "La risposta del dispositivo non è nel formato atteso.",
       "localizations" : {
         "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "Unreadable response: %@" }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unreadable response: %@"
+          }
         }
       }
     }

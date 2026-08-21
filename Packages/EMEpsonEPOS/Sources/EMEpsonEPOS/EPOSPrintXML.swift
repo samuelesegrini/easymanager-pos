@@ -1,15 +1,15 @@
 import Foundation
-import EMHardwareKit
+public import EMHardwareKit
 
-/// Il traduttore da `PrintJob` al dialetto ePOS-Print di Epson (serie TM).
+/// Il traduttore da `PrintDocument` al dialetto ePOS-Print di Epson (serie TM).
 ///
 /// Costruito a stringa: il documento è piccolo e piatto, e una libreria XML qui
-/// sarebbe una dipendenza in più per zero vantaggio. Usato da ``EpsonReceiptPrinter``.
+/// sarebbe una dipendenza in più per zero vantaggio. Usato da ``EpsonPrintDevice``.
 public enum EPOSPrintXML {
     /// Rende un documento di stampa nell'XML ePOS-Print completo di envelope SOAP.
     /// - Parameter job: Il documento da stampare.
     /// - Returns: Il corpo XML pronto per il POST alla stampante.
-    public static func body(for job: PrintJob) -> String {
+    public static func body(for job: PrintDocument) -> String {
         var content = text(job.title, emphasis: .big)
         if let subtitle = job.subtitle {
             content += text(subtitle, emphasis: .small)
@@ -35,7 +35,7 @@ public enum EPOSPrintXML {
         """
     }
 
-    private static func text(_ value: String, emphasis: PrintJob.Emphasis) -> String {
+    private static func text(_ value: String, emphasis: PrintDocument.Emphasis) -> String {
         let escaped = escape(value)
         switch emphasis {
         case .big:    return "<text width=\"2\" height=\"2\">\(escaped)&#10;</text>"

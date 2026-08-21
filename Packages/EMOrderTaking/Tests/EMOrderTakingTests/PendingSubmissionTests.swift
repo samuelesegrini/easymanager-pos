@@ -140,14 +140,14 @@ func failedTicketsCanBeReprintedWithoutResubmitting() async throws {
     let service = recordingService(
         failFirst: false, recorder: recorder,
         attempts: SubmissionAttemptCounter(),
-        printFailure: HardwareError.paperOut
+        printFailure: HardwareIssue.paperOut
     )
 
     let outcome = try await service.send(draft: draft, tableId: UUID(), tableName: "5",
                                          covers: 2, waiterId: nil, waiterName: "Mario",
                                          time: "12:00")
     let failure = try #require(outcome.printFailures.first)
-    #expect(failure.message == HardwareError.paperOut.displayMessage)
+    #expect(failure.message == HardwareIssue.paperOut.displayMessage)
     #expect(failure.job.title == "TAVOLO 5", "la comanda va conservata per ristamparla")
 
     // Carta sostituita: la stampante ora funziona.

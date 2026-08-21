@@ -76,13 +76,13 @@ func document(_ title: String) -> PrintDocument {
     #expect(!snapshot.hasFailures)
 }
 
-@Test func legacyRegistryBridgeRoutesToHardwareHub() async throws {
-    let registry = HardwareRegistry()
+@Test func hubRoutesThroughModernAPIOnly() async throws {
+    let hub = HardwareHub()
     let printer = SpyPrintDevice()
-    await registry.registerPrinter(printer, department: "cucina")
+    await hub.registerPrintDevice(printer, department: "cucina")
 
-    let target = try await registry.receiptPrinter(department: "cucina")
-    try await target.print(document("legacy route"))
+    let target = try await hub.printDevice(department: "cucina")
+    try await target.print(document("modern route"))
 
-    #expect(await printer.printedTitles() == ["legacy route"])
+    #expect(await printer.printedTitles() == ["modern route"])
 }

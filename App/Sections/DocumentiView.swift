@@ -130,7 +130,7 @@ struct DocumentiView: View {
             return
         }
         let registry = await HardwareComposer.buildRegistry(from: rows)
-        guard let rt = try? await registry.fiscalRegister() else {
+        guard let rt = try? await registry.fiscal() else {
             avviso = String(localized: "Nessun registratore fiscale configurato in Hardware.")
             return
         }
@@ -144,7 +144,7 @@ struct DocumentiView: View {
                 ? String(localized: "La RT non ha riportato un esito interpretabile: \(quanti) documenti restano da verificare.")
                 : String(localized: "\(quanti) documenti verificati.")
             await carica()
-        } catch let e as HardwareError {
+        } catch let e as HardwareIssue {
             avviso = e.displayMessage
         } catch {
             avviso = String(describing: error)

@@ -25,9 +25,9 @@ public final class LoyaltyModel {
     public private(set) var cardNotFound = false
 
     private let repo: LoyaltyRepository
-    private let scanner: (any BarcodeSource)?
+    private let scanner: (any ScanDevice)?
 
-    public init(client: SupabaseClient, scanner: (any BarcodeSource)? = nil) {
+    public init(client: SupabaseClient, scanner: (any ScanDevice)? = nil) {
         self.repo = LoyaltyRepository(client: client)
         self.scanner = scanner
     }

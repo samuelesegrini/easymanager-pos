@@ -69,29 +69,29 @@ public struct OrderSubmissionDependencies: Sendable {
     public let submit: @Sendable (
         UUID, UUID, Int, UUID?, [NewOrderLine]
     ) async throws -> [OrderLine]
-    public let print: @Sendable (String, PrintJob) async throws -> Void
+    public let print: @Sendable (String, PrintDocument) async throws -> Void
 
     /// Crea le dipendenze da due chiusure (utile nei test).
     /// - Parameters:
     ///   - submit: Come salvare la comanda e ottenere le righe autorevoli.
-    ///   - print: Come stampare un `PrintJob` (di `EMHardwareKit`) su un reparto.
+    ///   - print: Come stampare un `PrintDocument` (di `EMHardwareKit`) su un reparto.
     public init(
         submit: @escaping @Sendable (
             UUID, UUID, Int, UUID?, [NewOrderLine]
         ) async throws -> [OrderLine],
-        print: @escaping @Sendable (String, PrintJob) async throws -> Void
+        print: @escaping @Sendable (String, PrintDocument) async throws -> Void
     ) {
         self.submit = submit
         self.print = print
     }
 
     /// Le dipendenze reali: salva via `OrderRepository` (di `EMCore`) e stampa
-    /// via `HardwareRegistry` (di `EMHardwareKit`).
+    /// via `HardwareHub` (di `EMHardwareKit`).
     /// - Parameters:
     ///   - orders: Il repository degli ordini.
     ///   - registry: Il registro delle stampanti di reparto.
     public static func live(orders: OrderRepository,
-                            registry: HardwareRegistry) -> Self {
+                            registry: HardwareHub) -> Self {
         Self(
             submit: { submissionId, tableId, covers, waiterId, lines in
                 try await orders.submitOrder(
@@ -103,7 +103,7 @@ public struct OrderSubmissionDependencies: Sendable {
                 )
             },
             print: { department, job in
-                let printer = try await registry.receiptPrinter(department: department)
+                let printer = try await registry.printDevice(department: department)
                 try await printer.print(job)
             }
         )
@@ -121,7 +121,7 @@ public struct OrderPrintFailure: Sendable, Equatable {
     public let message: String
     /// La comanda che non è uscita. Tenuta qui per poterla ristampare: la
     /// riga è salvata a database ma senza carta la cucina non la vede.
-    public let job: PrintJob
+    public let job: PrintDocument
 }
 
 /// L'esito di un invio comanda: l'ordine creato e le eventuali stampe fallite.
@@ -223,7 +223,7 @@ public struct OrderSubmissionService: Sendable {
         await print(failures.map { ($0.department, $0.job) })
     }
 
-    private func print(_ jobs: [(String, PrintJob)]) async -> [OrderPrintFailure] {
+    private func print(_ jobs: [(String, PrintDocument)]) async -> [OrderPrintFailure] {
         // Copre sia la stampa dell'invio sia la ristampa: la carta è I/O hardware,
         // spesso il pezzo più lento della comanda.
         let printing = signposter.beginInterval("print jobs", id: signposter.makeSignpostID())
@@ -236,7 +236,7 @@ public struct OrderSubmissionService: Sendable {
         for (department, job) in jobs {
             do {
                 try await dependencies.print(department, job)
-            } catch let error as HardwareError {
+            } catch let error as HardwareIssue {
                 logger.error("stampa fallita reparto=\(department, privacy: .public): \(error.displayMessage, privacy: .public)")
                 failures.append(.init(department: department,
                                       message: error.displayMessage, job: job))

@@ -13,9 +13,9 @@ public struct MagazzinoView: View {
     @State private var showNuovo = false
     @State private var manualCode = ""
     @State private var showManual = false
-    private let scanner: (any BarcodeSource)?
+    private let scanner: (any ScanDevice)?
 
-    public init(client: SupabaseClient, staffId: UUID?, scanner: (any BarcodeSource)? = nil) {
+    public init(client: SupabaseClient, staffId: UUID?, scanner: (any ScanDevice)? = nil) {
         _model = State(initialValue: InventoryModel(client: client, staffId: staffId))
         self.scanner = scanner
     }

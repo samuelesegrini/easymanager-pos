@@ -173,13 +173,13 @@ struct RoleShellView: View {
         case .personale: PersonaleView(client: model.client)
         case .magazzino:
             MagazzinoView(client: model.client, staffId: staff.id,
-                          scanner: CameraBarcodeSource.isAvailable ? CameraBarcodeSource() : nil)
+                          scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
         case .incasso: IncassoView(client: model.client)
         case .conti: ContiView(client: model.client, staff: staff)
         case .agenda: AgendaView(client: model.client, staffId: staff.id)
         case .clienti:
             ClientiView(client: model.client,
-                        scanner: CameraBarcodeSource.isAvailable ? CameraBarcodeSource() : nil)
+                        scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
                 // Un tap su un cliente con debito porta ai suoi conti sospesi, e
                 // da lì al checkout. Il legame fra EMLoyalty ed EMCheckout lo fa
                 // qui l'app, che è l'unico compositore (spec §4).

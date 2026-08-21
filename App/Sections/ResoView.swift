@@ -102,7 +102,7 @@ struct ResoView: View {
         guard !daRendere.isEmpty else { return }
 
         guard let rows = try? await DeviceRepository(client: client).devices(),
-              let rt = try? await HardwareComposer.buildRegistry(from: rows).fiscalRegister()
+              let rt = try? await HardwareComposer.buildRegistry(from: rows).fiscal()
         else {
             avviso = String(localized: "Nessun registratore fiscale configurato in Hardware.")
             return
@@ -121,7 +121,7 @@ struct ResoView: View {
                 transmissionDetail: esito.transmissionDetail, rawResponse: esito.rawResponse,
                 staffId: staffId)
             fatto = true
-        } catch let e as HardwareError {
+        } catch let e as HardwareIssue {
             avviso = e.displayMessage
         } catch {
             avviso = String(describing: error)

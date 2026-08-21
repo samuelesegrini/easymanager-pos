@@ -4,7 +4,7 @@ import Foundation
 import UIKit
 import VisionKit
 
-/// La fotocamera come ``BarcodeSource``: VisionKit legge i codici e li consegna
+/// La fotocamera come ``ScanDevice``: VisionKit legge i codici e li consegna
 /// come flusso, così il pacchetto `InventoryManager` non sa nulla di UIKit.
 ///
 /// Vive nell'app perché VisionKit è solo iOS; il magazzino vede solo il protocollo.
@@ -13,7 +13,7 @@ import VisionKit
 /// scansione (simulatore, hardware vecchio) il flusso finisce subito e la vista
 /// ricade sull'inserimento manuale del codice.
 @MainActor
-final class CameraBarcodeSource: NSObject, BarcodeSource {
+final class CameraScanDevice: NSObject, ScanDevice {
     /// `true` se questo dispositivo può scansionare davvero.
     static var isAvailable: Bool {
         DataScannerViewController.isSupported && DataScannerViewController.isAvailable
@@ -72,7 +72,7 @@ final class CameraBarcodeSource: NSObject, BarcodeSource {
     }
 }
 
-extension CameraBarcodeSource: DataScannerViewControllerDelegate {
+extension CameraScanDevice: DataScannerViewControllerDelegate {
     nonisolated func dataScanner(_ dataScanner: DataScannerViewController,
                                  didAdd addedItems: [RecognizedItem],
                                  allItems: [RecognizedItem]) {

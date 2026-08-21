@@ -38,3 +38,27 @@
 @freestanding(expression)
 public macro rpcParams(_ argomenti: Any?...) -> RPCParams =
     #externalMacro(module: "EMMacrosPlugin", type: "RPCParamsMacro")
+
+/// Numero di quote per uno split alla romana.
+///
+/// Accetta solo interi letterali positivi, così valori impossibili come `0` o
+/// `-1` diventano errori di compilazione quando sono scritti nel codice.
+@freestanding(expression)
+public macro splitWays(_ ways: Int) -> Int =
+    #externalMacro(module: "EMMacrosPlugin", type: "SplitWaysMacro")
+
+/// Aliquota IVA percentuale.
+///
+/// Le aliquote italiane comuni per ristorazione (`4`, `10`, `22`) passano senza
+/// rumore; valori diversi compilano con un warning perché possono essere corretti
+/// solo se il profilo fiscale della sede li prevede.
+@freestanding(expression)
+public macro vatRate(_ rate: Double) -> Double =
+    #externalMacro(module: "EMMacrosPlugin", type: "VatRateMacro")
+
+/// Tariffa di coperto in centesimi.
+///
+/// Accetta solo interi letterali non negativi.
+@freestanding(expression)
+public macro coverCharge(cents: Int) -> Int =
+    #externalMacro(module: "EMMacrosPlugin", type: "CoverChargeMacro")

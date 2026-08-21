@@ -5,8 +5,8 @@ import Supabase
 ///
 /// Sta in ``EMCore`` e non in `EMHardwareKit`: quel package non deve sapere che
 /// esiste un database. Da queste righe la composizione dell'app costruisce i
-/// driver concreti (per esempio `EpsonReceiptPrinter`, nel pacchetto `EMEpsonEPOS`)
-/// e li registra nell'`HardwareRegistry` di `EMHardwareKit`.
+/// driver concreti (per esempio `EpsonPrintDevice`, nel pacchetto `EMEpsonEPOS`)
+/// e li registra nell'`HardwareHub` di `EMHardwareKit`.
 public struct DeviceRow: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
     /// Il nome mostrato nel pannello dispositivi.

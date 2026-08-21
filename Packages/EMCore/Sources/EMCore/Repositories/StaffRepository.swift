@@ -33,7 +33,11 @@ public struct StaffRepository: Sendable {
     @discardableResult
     public func createStaff(name: String, pin: String,
                             permissions: [String] = []) async throws -> UUID {
-        try await client.rpc("create_staff", params: #rpcParams(name, pin, permissions))
+        try await client.rpc("create_staff", params: RPCParams.postgres([
+            "name": name,
+            "pin": pin,
+            "permissions": permissions,
+        ]))
             .execute().value
     }
 
@@ -41,7 +45,10 @@ public struct StaffRepository: Sendable {
     /// - Throws: `42501` da una postazione non admin, `23514` per un PIN corto,
     ///   `23503` se la persona non esiste.
     public func setPin(staffId: UUID, pin: String) async throws {
-        _ = try await client.rpc("set_pin", params: #rpcParams(staffId, pin)).execute()
+        _ = try await client.rpc("set_pin", params: RPCParams.postgres([
+            "staff_id": staffId,
+            "pin": pin,
+        ])).execute()
     }
 
     /// Aggiorna nome, permessi e stato di una persona.
@@ -100,14 +107,11 @@ public struct StationRepository: Sendable {
     /// - Throws: Un errore di rete o dell'RPC.
     public func setMyFeedback(soundEnabled: Bool, hapticsEnabled: Bool,
                               volume: Int) async throws {
-        struct Params: Encodable {
-            let p_sound_enabled: Bool
-            let p_haptics_enabled: Bool
-            let p_sound_volume: Int
-        }
         _ = try await client.rpc("set_my_station_feedback",
-            params: Params(p_sound_enabled: soundEnabled,
-                           p_haptics_enabled: hapticsEnabled,
-                           p_sound_volume: volume)).execute()
+            params: RPCParams.postgres([
+                "sound_enabled": soundEnabled,
+                "haptics_enabled": hapticsEnabled,
+                "sound_volume": volume,
+            ])).execute()
     }
 }

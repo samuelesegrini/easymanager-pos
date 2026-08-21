@@ -96,7 +96,7 @@ func sampleReceipt() -> FiscalReceipt {
     let server = try FakeEpsonServer(responding: response)
     defer { server.stop() }
 
-    let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
+    let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
     let outcome = try await rt.receipt(sampleReceipt())
 
     #expect(outcome.documentNumber == "0042")
@@ -109,30 +109,30 @@ func sampleReceipt() -> FiscalReceipt {
     let server = try FakeEpsonServer(responding: #"<response success="true" code="" status="0"/>"#)
     defer { server.stop() }
 
-    let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
-    await #expect(throws: HardwareError.self) { _ = try await rt.receipt(sampleReceipt()) }
+    let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
+    await #expect(throws: HardwareIssue.self) { _ = try await rt.receipt(sampleReceipt()) }
 }
 
 @Test func refusesToPretendAReceiptSucceededWhenTheDeviceSaysNo() async throws {
     let server = try FakeEpsonServer(responding: #"<response success="false" code="EPTR_REC_EMPTY" status="12"/>"#)
     defer { server.stop() }
 
-    let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
-    await #expect(throws: HardwareError.paperOut) { _ = try await rt.receipt(sampleReceipt()) }
+    let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
+    await #expect(throws: HardwareIssue.paperOut) { _ = try await rt.receipt(sampleReceipt()) }
 }
 
 @Test func dailyCloseSendsAZReport() async throws {
     let server = try FakeEpsonServer(responding: #"<response success="true" code="" status="0"/>"#)
     defer { server.stop() }
 
-    let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
+    let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
     try await rt.dailyClose()
     #expect(server.lastBody.contains("printZReport"))
 }
 
 @Test func malformedFiscalHostIsAnErrorInsteadOfACrash() async {
-    let rt = EpsonFiscalRegister(host: "bad host")
-    await #expect(throws: HardwareError.misconfigured(host: "bad host")) {
+    let rt = EpsonFiscalDevice(host: "bad host")
+    await #expect(throws: HardwareIssue.misconfigured(endpoint: "bad host")) {
         _ = try await rt.receipt(sampleReceipt())
     }
 }

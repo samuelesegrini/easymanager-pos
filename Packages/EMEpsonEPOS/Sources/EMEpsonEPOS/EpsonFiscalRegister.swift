@@ -1,13 +1,13 @@
-import Foundation
-import EMHardwareKit
+public import Foundation
+public import EMHardwareKit
 
 /// Un registratore telematico Epson (FP-81 II RT e simili), via Fiscal ePOS-Print.
 ///
-/// Implementazione concreta di `FiscalRegister` (in `EMHardwareKit`). Serializza
+/// Implementazione concreta di `FiscalDevice` (in `EMHardwareKit`). Serializza
 /// il `FiscalReceipt` in XML con ``FiscalXML``, lo invia
 /// all'endpoint `fpmate.cgi` del dispositivo e ne legge il numero di documento;
 /// se manca, solleva un errore invece di dare per buono uno scontrino fantasma.
-public struct EpsonFiscalRegister: FiscalRegister {
+public struct EpsonFiscalDevice: FiscalDevice {
     let host: String
     let timeout: TimeInterval
 
@@ -27,7 +27,7 @@ public struct EpsonFiscalRegister: FiscalRegister {
     /// Batte uno scontrino fiscale sul registratore telematico.
     /// - Parameter receipt: Le righe e i pagamenti del documento commerciale.
     /// - Returns: L'esito con il numero di documento (e il numero Z, se presente).
-    /// - Throws: Un `HardwareError` (di `EMHardwareKit`): `malformedResponse` se
+    /// - Throws: Un `HardwareIssue` (di `EMHardwareKit`): `malformedResponse` se
     ///   la RT non riporta il numero di documento, un altro caso se rifiuta o
     ///   non risponde.
     public func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
@@ -35,19 +35,19 @@ public struct EpsonFiscalRegister: FiscalRegister {
         // Senza numero di documento l'incasso non e' tracciabile: meglio un
         // errore in cassa che uno scontrino fantasma dato per buono.
         guard let number = element("fiscalReceiptNumber", in: body) else {
-            throw HardwareError.malformedResponse("manca fiscalReceiptNumber")
+            throw HardwareIssue.malformedResponse("manca fiscalReceiptNumber")
         }
         return FiscalOutcome(documentNumber: number, zNumber: element("zRepNumber", in: body))
     }
 
     /// Esegue la chiusura giornaliera stampando il rapporto Z.
-    /// - Throws: Un `HardwareError` se la chiusura non va a buon fine.
+    /// - Throws: Un `HardwareIssue` se la chiusura non va a buon fine.
     public func dailyClose() async throws {
         _ = try await send(FiscalXML.zReport())
     }
 
     /// Verifica che la RT risponda, senza emettere alcun documento.
-    /// - Throws: Un `HardwareError` se il dispositivo non risponde.
+    /// - Throws: Un `HardwareIssue` se il dispositivo non risponde.
     public func checkHealth() async throws {
         _ = try await send("""
         <?xml version="1.0" encoding="utf-8"?>
@@ -58,13 +58,13 @@ public struct EpsonFiscalRegister: FiscalRegister {
     /// Emette un documento di reso sul registratore telematico.
     /// - Parameter refund: Le righe rese e il riferimento all'originale.
     /// - Returns: L'esito con il numero del documento di reso.
-    /// - Throws: Un `HardwareError`: `malformedResponse` se la RT non riporta il
+    /// - Throws: Un `HardwareIssue`: `malformedResponse` se la RT non riporta il
     ///   numero — un reso senza numero non è tracciabile, esattamente come uno
     ///   scontrino — un altro caso se rifiuta o non risponde.
     public func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome {
         let body = try await send(FiscalXML.refund(refund))
         guard let number = element("fiscalReceiptNumber", in: body) else {
-            throw HardwareError.malformedResponse("manca fiscalReceiptNumber")
+            throw HardwareIssue.malformedResponse("manca fiscalReceiptNumber")
         }
         let (esito, dettaglio) = Self.transmission(from: body)
         return FiscalOutcome(documentNumber: number, zNumber: element("zRepNumber", in: body),
@@ -75,7 +75,7 @@ public struct EpsonFiscalRegister: FiscalRegister {
     /// Chiede alla RT l'esito dell'ultima trasmissione telematica.
     /// - Returns: Un `FiscalOutcome` con l'esito; il numero di documento è vuoto
     ///   perché qui non si sta emettendo niente.
-    /// - Throws: Un `HardwareError` se la RT non risponde o rifiuta la domanda.
+    /// - Throws: Un `HardwareIssue` se la RT non risponde o rifiuta la domanda.
     public func transmissionReport() async throws -> FiscalOutcome {
         let body = try await send(FiscalXML.transmissionQuery())
         let (esito, dettaglio) = Self.transmission(from: body)
@@ -106,7 +106,7 @@ public struct EpsonFiscalRegister: FiscalRegister {
 
     @discardableResult
     private func send(_ xml: String) async throws -> String {
-        guard let endpoint else { throw HardwareError.misconfigured(host: host) }
+        guard let endpoint else { throw HardwareIssue.misconfigured(endpoint: host) }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
@@ -117,10 +117,10 @@ public struct EpsonFiscalRegister: FiscalRegister {
         do {
             (data, _) = try await URLSession.shared.data(for: request)
         } catch {
-            throw HardwareError.notReachable(host: host)
+            throw HardwareIssue.notReachable(endpoint: host)
         }
         guard let body = String(data: data, encoding: .utf8) else {
-            throw HardwareError.malformedResponse("risposta non testuale")
+            throw HardwareIssue.malformedResponse("risposta non testuale")
         }
         try EPOSResponse.check(body)
         return body

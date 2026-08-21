@@ -1,6 +1,5 @@
 import Foundation
 import Supabase
-import EMMacros
 
 /// L'accesso all'agenda prenotazioni.
 ///
@@ -52,15 +51,27 @@ public struct ReservationRepository: Sendable {
         let endsAt = Self.iso.format(endsAt)
         return try await client.rpc(
             "save_reservation",
-            params: #rpcParams(id, customerName, phone, startsAt, endsAt,
-                               covers, tableId, note, customerId)
+            params: RPCParams.postgres([
+                "id": id,
+                "customer_name": customerName,
+                "phone": phone,
+                "starts_at": startsAt,
+                "ends_at": endsAt,
+                "covers": covers,
+                "table_id": tableId,
+                "note": note,
+                "customer_id": customerId,
+            ])
         ).execute().value
     }
 
     /// Cambia lo stato (confermata, no show…).
     /// - Throws: Un errore di rete o dell'RPC.
     public func setStatus(_ id: UUID, _ status: ReservationStatus) async throws {
-        _ = try await client.rpc("set_reservation_status", params: #rpcParams(id, status)).execute()
+        _ = try await client.rpc("set_reservation_status", params: RPCParams.postgres([
+            "id": id,
+            "status": status,
+        ])).execute()
     }
 
     /// Fa accomodare: segna `arrivata` e apre il conto sul tavolo prenotato.
@@ -68,6 +79,9 @@ public struct ReservationRepository: Sendable {
     /// - Throws: Un errore dell'RPC se manca il tavolo o il ruolo non è abilitato.
     @discardableResult
     public func seat(_ id: UUID, waiterId: UUID?) async throws -> UUID {
-        try await client.rpc("seat_reservation", params: #rpcParams(id, waiterId)).execute().value
+        try await client.rpc("seat_reservation", params: RPCParams.postgres([
+            "id": id,
+            "waiter_id": waiterId,
+        ])).execute().value
     }
 }

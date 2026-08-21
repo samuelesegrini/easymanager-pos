@@ -15,8 +15,7 @@ Le regole per collegare app, driver e dispositivi senza accoppiare la UI a una m
 ```swift
 let hub = HardwareHub()
 await hub.registerPrintDevice(kitchenPrinter, department: "cucina")
-let printer = try await hub.printDevice(department: "cucina")
-try await printer.print(document)
+try await hub.print(document, department: "cucina")
 ```
 
 ## Errori

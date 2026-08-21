@@ -19,14 +19,14 @@ private enum SalaFlowStubError: LocalizedError {
 
 private actor SalaFlowRecorder {
     private(set) var events: [String] = []
-    private(set) var jobs: [PrintJob] = []
+    private(set) var jobs: [PrintDocument] = []
 
-    func append(_ event: String, job: PrintJob? = nil) {
+    func append(_ event: String, job: PrintDocument? = nil) {
         events.append(event)
         if let job { jobs.append(job) }
     }
 
-    func snapshot() -> (events: [String], jobs: [PrintJob]) {
+    func snapshot() -> (events: [String], jobs: [PrintDocument]) {
         (events, jobs)
     }
 }

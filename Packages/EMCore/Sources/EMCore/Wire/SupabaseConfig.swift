@@ -74,7 +74,9 @@ public enum SupabaseConfig {
         // più thread finiscono dentro SecurityServer e affamano il pool cooperativo).
         // Stesso discorso per il processo delle preview di Xcode, altrettanto
         // sandboxed: una preview che tocca la rete leggerebbe la sessione.
-        let sandboxed = env["EM_IT"] == "1" || env["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+        let sandboxed = env["EM_IT"] == "1"
+            || env["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+            || env["XCODE_RUNNING_FOR_PLAYGROUNDS"] == "1"
         // emitLocalSessionAsInitialSession: adottiamo subito il comportamento che
         // diventerà il default nella prossima major di supabase-swift — la sessione
         // salvata viene emessa così com'è, senza tentare prima un refresh. Oggi non

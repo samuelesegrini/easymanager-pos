@@ -18,7 +18,7 @@ struct EpsonTransmissionTests {
         """)
         defer { server.stop() }
 
-        let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
+        let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
         let esito = try await rt.transmissionReport()
         #expect(esito.transmission == .ok)
         #expect(esito.rawResponse?.contains("lastTransmissionOutcome") == true)
@@ -33,7 +33,7 @@ struct EpsonTransmissionTests {
         """)
         defer { server.stop() }
 
-        let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
+        let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
         let esito = try await rt.transmissionReport()
         #expect(esito.transmission == .errore)
         #expect(esito.transmissionDetail?.contains("2") == true)
@@ -48,7 +48,7 @@ struct EpsonTransmissionTests {
         let server = try FakeEpsonServer(responding: #"<response success="true" code="" status="0"/>"#)
         defer { server.stop() }
 
-        let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
+        let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
         #expect(try await rt.transmissionReport().transmission == .sconosciuto)
     }
 
@@ -60,7 +60,7 @@ struct EpsonTransmissionTests {
         """)
         defer { server.stop() }
 
-        let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
+        let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
         let esito = try await rt.transmissionReport()
         #expect(esito.transmission == .sconosciuto)
         #expect(esito.transmissionDetail == "BOH")
@@ -71,13 +71,13 @@ struct EpsonTransmissionTests {
         let server = try FakeEpsonServer(responding: #"<response success="false" code="EPTR_COVER_OPEN" status="4"/>"#)
         defer { server.stop() }
 
-        let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
-        await #expect(throws: HardwareError.coverOpen) { _ = try await rt.transmissionReport() }
+        let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
+        await #expect(throws: HardwareIssue.coverOpen) { _ = try await rt.transmissionReport() }
     }
 
     @Test("Un driver che non sa rispondere non inventa: sconosciuto")
     func defaultImplementationIsHonest() async throws {
-        struct MutoRT: FiscalRegister {
+        struct MutoRT: FiscalDevice {
             func receipt(_ r: FiscalReceipt) async throws -> FiscalOutcome {
                 FiscalOutcome(documentNumber: "1")
             }
@@ -97,7 +97,7 @@ struct EpsonTransmissionTests {
         """)
         defer { server.stop() }
 
-        let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
+        let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
         let esito = try await rt.receipt(sampleReceipt())
         #expect(esito.documentNumber == "0042")
         #expect(esito.transmission == .sconosciuto)

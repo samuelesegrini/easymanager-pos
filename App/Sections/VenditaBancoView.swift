@@ -22,8 +22,8 @@ struct VenditaBancoView: View {
     let client: SupabaseClient
     let staff: Staff
     let slot: TableStatus
-    let fiscal: (any FiscalRegister)?
-    let terminal: (any PaymentTerminal)?
+    let fiscal: (any FiscalDevice)?
+    let terminal: (any PaymentDevice)?
 
     @State private var flow: SalaFlowModel
     @State private var draft = OrderDraft()
@@ -34,7 +34,7 @@ struct VenditaBancoView: View {
     private let queue: PendingWriteQueue
 
     init(client: SupabaseClient, staff: Staff, slot: TableStatus,
-         fiscal: (any FiscalRegister)?, terminal: (any PaymentTerminal)?) {
+         fiscal: (any FiscalDevice)?, terminal: (any PaymentDevice)?) {
         self.client = client
         self.staff = staff
         self.slot = slot

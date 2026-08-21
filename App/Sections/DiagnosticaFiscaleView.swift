@@ -65,7 +65,7 @@ struct DiagnosticaFiscaleView: View {
                         LabeledContent("Dettaglio") { Text(dettaglio) }
                     }
                     if esito.transmission == .sconosciuto {
-                        EMNotice(EMNoticeState(.avviso, String(localized: "«Sconosciuto» qui vuol dire che la RT non ha risposto con gli elementi che ci aspettiamo. Leggi il grezzo qui sotto e correggi FiscalXML.transmissionQuery() e EpsonFiscalRegister.transmission(from:).")))
+                        EMNotice(EMNoticeState(.avviso, String(localized: "«Sconosciuto» qui vuol dire che la RT non ha risposto con gli elementi che ci aspettiamo. Leggi il grezzo qui sotto e correggi FiscalXML.transmissionQuery() e EpsonFiscalDevice.transmission(from:).")))
                     }
                     if let grezzo = esito.rawResponse {
                         XMLBlock(titolo: "Risposta grezza", xml: grezzo)
@@ -114,12 +114,12 @@ struct DiagnosticaFiscaleView: View {
         inCorso = true; defer { inCorso = false }
         errore = nil
         let registry = await HardwareComposer.buildRegistry(from: rows)
-        guard let rt = try? await registry.fiscalRegister() else {
+        guard let rt = try? await registry.fiscal() else {
             errore = String(localized: "Nessun registratore fiscale configurato in Hardware.")
             return
         }
         do { esito = try await rt.transmissionReport() }
-        catch let e as HardwareError { errore = e.displayMessage }
+        catch let e as HardwareIssue { errore = e.displayMessage }
         catch { errore = String(describing: error) }
     }
 }

@@ -28,6 +28,9 @@ struct HardwareDocCCoverageTests {
             "ScanDevice",
             "HardwareIssue",
             "HardwareDiagnosticSnapshot",
+            "HardwareReadiness",
+            "HardwareReadinessEntry",
+            "HardwareReadinessRequirement",
             "PrintDocument",
             "HardwareFiscalDocument",
             "Money",
@@ -84,6 +87,9 @@ struct HardwareDocCCoverageTests {
             "HardwareDeviceProtocols.swift": "public protocol HardwareDevice",
             "HardwareDiagnostics.swift": "public struct HardwareDiagnosticSnapshot",
             "HardwareHub.swift": "public actor HardwareHub",
+            "HardwareHubOperations.swift": "public extension HardwareHub",
+            "HardwareReadiness.swift": "public struct HardwareReadiness",
+            "HardwareHubReadiness.swift": "public extension HardwareHub",
         ]
 
         for (file, expectedSymbol) in expectedFiles {

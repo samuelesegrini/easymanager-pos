@@ -3,7 +3,7 @@ import Foundation
 /// Un guasto o un rifiuto proveniente da un'integrazione esterna, con un messaggio
 /// pronto per l'operatore.
 ///
-/// Stessa filosofia di `EMHardwareKit.HardwareError`: un'integrazione non fallisce
+/// Stessa filosofia di `EMHardwareKit.HardwareIssue`: un'integrazione non fallisce
 /// mai in silenzio, perché ciò che arriva da fuori è esattamente ciò che non
 /// controlli. Chi riceve un errore deve poter dire all'operatore cosa è successo.
 public enum IntegrationError: Error, Sendable, Equatable {

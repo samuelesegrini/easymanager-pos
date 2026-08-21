@@ -5,7 +5,7 @@ import EMHardwareKit
 /// Il costruttore delle comande di reparto a partire dalle righe di un ordine.
 ///
 /// Raggruppa le `OrderLine` (di `EMCore`) per reparto e, dentro ciascuno, per portata,
-/// producendo un `PrintJob` per reparto pronto per la sua
+/// producendo un `PrintDocument` per reparto pronto per la sua
 /// stampante. Varianti e note vanno rientrate sotto il piatto.
 public enum OrderPrintBuilder {
     /// Costruisce una comanda di stampa per ogni reparto coinvolto nell'ordine.
@@ -14,11 +14,11 @@ public enum OrderPrintBuilder {
     ///   - waiter: Il nome del cameriere, nel sottotitolo.
     ///   - time: L'orario, nel sottotitolo.
     ///   - lines: Le righe autorevoli dell'ordine da stampare.
-    /// - Returns: Un dizionario reparto → `PrintJob`.
+    /// - Returns: Un dizionario reparto → `PrintDocument`.
     public static func jobs(tableName: String, waiter: String, time: String,
-                            lines: [OrderLine]) -> [String: PrintJob] {
+                            lines: [OrderLine]) -> [String: PrintDocument] {
         Dictionary(grouping: lines, by: \.department).mapValues { departmentLines in
-            var printed: [PrintJob.Line] = []
+            var printed: [PrintDocument.Line] = []
             let byCourse = Dictionary(grouping: departmentLines, by: \.course)
             for course in byCourse.keys.sorted() {
                 printed.append(.init(text: courseTitle(course), emphasis: .big))
@@ -34,7 +34,7 @@ public enum OrderPrintBuilder {
                     }
                 }
             }
-            return PrintJob(title: "TAVOLO \(tableName)",
+            return PrintDocument(title: "TAVOLO \(tableName)",
                             subtitle: "\(waiter) · \(time)", lines: printed)
         }
     }

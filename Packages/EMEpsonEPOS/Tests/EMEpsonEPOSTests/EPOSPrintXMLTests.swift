@@ -3,14 +3,14 @@ import EMHardwareKit
 @testable import EMEpsonEPOS
 
 @Test func wrapsContentInTheEposSoapEnvelope() {
-    let xml = EPOSPrintXML.body(for: PrintJob(title: "TAVOLO 12", lines: []))
+    let xml = EPOSPrintXML.body(for: PrintDocument(title: "TAVOLO 12", lines: []))
     #expect(xml.contains("<s:Envelope"))
     #expect(xml.contains("xmlns=\"http://www.epson-pos.com/schemas/2011/03/epos-print\""))
     #expect(xml.contains("</s:Envelope>"))
 }
 
 @Test func printsTitleQuantitiesAndIndentedNotes() {
-    let job = PrintJob(
+    let job = PrintDocument(
         title: "TAVOLO 12",
         subtitle: "Mario - 20:14",
         lines: [
@@ -26,7 +26,7 @@ import EMHardwareKit
 
 @Test func escapesCharactersThatWouldBreakTheXML() {
     // Un piatto chiamato "Pane & burro <casa>" non deve rompere la comanda.
-    let job = PrintJob(title: "T1", lines: [.init(text: "Pane & burro <casa>")])
+    let job = PrintDocument(title: "T1", lines: [.init(text: "Pane & burro <casa>")])
     let xml = EPOSPrintXML.body(for: job)
     #expect(xml.contains("Pane &amp; burro &lt;casa&gt;"))
     #expect(!xml.contains("burro <casa>"))
@@ -38,8 +38,8 @@ import EMHardwareKit
 }
 
 @Test func cutsOnlyWhenAsked() {
-    let cutting = EPOSPrintXML.body(for: PrintJob(title: "T", lines: [], cutAtEnd: true))
-    let notCutting = EPOSPrintXML.body(for: PrintJob(title: "T", lines: [], cutAtEnd: false))
+    let cutting = EPOSPrintXML.body(for: PrintDocument(title: "T", lines: [], cutAtEnd: true))
+    let notCutting = EPOSPrintXML.body(for: PrintDocument(title: "T", lines: [], cutAtEnd: false))
     #expect(cutting.contains("<cut"))
     #expect(!notCutting.contains("<cut"))
 }

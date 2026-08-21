@@ -11,6 +11,7 @@ I principi del package sono:
 - **Capability prima della marca.** La UI chiede un dispositivo capace di stampare, incassare o leggere codici; non decide il driver.
 - **Concorrenza esplicita.** ``HardwareHub`` e' un actor; i driver sono `Sendable` e le operazioni hardware sono async.
 - **Fallimenti tipizzati.** ``HardwareIssue`` porta messaggi operativi e dati diagnostici senza esporre codici grezzi alla sala.
+- **Readiness operativa.** ``HardwareReadiness`` verifica i requisiti di un flusso prima di avviare stampa, fiscale, POS o scanner.
 - **Denaro intero.** ``Money`` mantiene gli importi in centesimi e non usa floating point.
 
 ```swift
@@ -21,7 +22,7 @@ await hub.registerFiscalDevice(fiscalDevice)
 let document = PrintDocument(title: "TAVOLO 12", lines: [
     .init(text: "Carbonara", quantity: 2)
 ])
-try await hub.printDevice(department: "cucina").print(document)
+try await hub.print(document, department: "cucina")
 ```
 
 > Important: Il package hardware non usa un default `@MainActor`. Solo adapter UI, come la fotocamera dell'app, devono isolarsi sul main actor.
@@ -33,6 +34,9 @@ try await hub.printDevice(department: "cucina").print(document)
 - <doc:ContrattiDiIntegrazione>
 - <doc:ConcorrenzaEIsolamento>
 - <doc:DiagnosticaHardware>
+- <doc:FiscalitaEDispositivi>
+- <doc:MoneyEFormati>
+- <doc:DriverEpson>
 
 ### Device e routing
 
@@ -53,6 +57,9 @@ try await hub.printDevice(department: "cucina").print(document)
 - ``HardwareIssue``
 - ``HardwareDiagnosticSnapshot``
 - ``HardwareDiagnosticEntry``
+- ``HardwareReadiness``
+- ``HardwareReadinessEntry``
+- ``HardwareReadinessRequirement``
 - ``DeviceHealth``
 
 ### Documenti e pagamenti
@@ -78,3 +85,4 @@ try await hub.printDevice(department: "cucina").print(document)
 ### English
 
 - <doc:EMHardwareKitEnglish>
+- <doc:HardwareAPIMapEnglish>

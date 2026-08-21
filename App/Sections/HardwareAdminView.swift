@@ -114,13 +114,13 @@ struct HardwareAdminView: View {
         busy = true; defer { busy = false }
         do {
             let registry = await HardwareComposer.buildRegistry(from: rows)
-            let printer = try await registry.receiptPrinter(department: department)
-            try await printer.print(PrintJob(
+            let printer = try await registry.printDevice(department: department)
+            try await printer.print(PrintDocument(
                 title: "PROVA DI STAMPA",
                 subtitle: name,
                 lines: [.init(text: "Se leggi questo, la stampante e' collegata.")]))
             message = "Stampa inviata a \(name)."
-        } catch let error as HardwareError {
+        } catch let error as HardwareIssue {
             message = error.displayMessage
         } catch {
             message = error.localizedDescription

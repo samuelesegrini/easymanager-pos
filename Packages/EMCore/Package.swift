@@ -8,13 +8,15 @@ let package = Package(
     products: [.library(name: "EMCore", targets: ["EMCore"])],
     dependencies: [
         .package(url: "https://github.com/supabase/supabase-swift.git", from: "2.0.0"),
-        .package(path: "../EMMacros"),
     ],
     targets: [
-        .target(name: "EMCore", dependencies: [
-            .product(name: "Supabase", package: "supabase-swift"),
-            .product(name: "EMMacros", package: "EMMacros"),
-        ]),
+        .target(
+            name: "EMCore",
+            dependencies: [
+                .product(name: "Supabase", package: "supabase-swift"),
+            ],
+            resources: [.process("Localizable.xcstrings")]
+        ),
         .testTarget(name: "EMCoreTests", dependencies: ["EMCore"]),
     ]
 )

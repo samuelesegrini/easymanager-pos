@@ -16,7 +16,7 @@ public struct ClientiView: View {
     @State private var showManual = false
     @State private var creating = false
 
-    public init(client: SupabaseClient, scanner: (any BarcodeSource)? = nil) {
+    public init(client: SupabaseClient, scanner: (any ScanDevice)? = nil) {
         self.client = client
         _model = State(initialValue: LoyaltyModel(client: client, scanner: scanner))
     }

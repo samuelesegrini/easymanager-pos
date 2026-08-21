@@ -1,6 +1,11 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 import CompilerPluginSupport
+
+let strictSwiftSettings: [SwiftSetting] = [
+    .swiftLanguageMode(.version("6.2")),
+    .treatAllWarnings(as: .error),
+]
 
 // Le macro del progetto. Vive in un pacchetto suo perché un plugin di
 // compilazione ha una struttura diversa da una libreria: il codice che gira
@@ -19,15 +24,21 @@ let package = Package(
             dependencies: [
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
                 .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
-            ]
+            ],
+            swiftSettings: strictSwiftSettings
         ),
-        .target(name: "EMMacros", dependencies: ["EMMacrosPlugin"]),
+        .target(
+            name: "EMMacros",
+            dependencies: ["EMMacrosPlugin"],
+            swiftSettings: strictSwiftSettings
+        ),
         .testTarget(
             name: "EMMacrosTests",
             dependencies: [
                 "EMMacrosPlugin",
                 .product(name: "SwiftSyntaxMacrosTestSupport", package: "swift-syntax"),
-            ]
+            ],
+            swiftSettings: strictSwiftSettings
         ),
     ]
 )

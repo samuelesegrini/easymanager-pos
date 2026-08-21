@@ -1,10 +1,10 @@
 import Foundation
-import EMHardwareKit
+public import EMHardwareKit
 
 /// Il traduttore verso il dialetto Fiscal ePOS-Print delle RT Epson (serie FP).
 ///
 /// Struttura di uno scontrino: apertura, una riga per prodotto, i pagamenti,
-/// chiusura. Usato da ``EpsonFiscalRegister``.
+/// chiusura. Usato da ``EpsonFiscalDevice``.
 public enum FiscalXML {
     /// Codici pagamento della RT: tipo e indice del descrittore.
     ///
@@ -114,7 +114,7 @@ public enum FiscalXML {
     ///   ``transmissionQuery(operatorID:)``, **va confermato sulla RT del
     ///   locale** con una battitura di prova. Se la RT lo rifiuta il documento
     ///   non esce e nessuno registra niente: il rifiuto risale come
-    ///   `HardwareError`, che è il comportamento giusto.
+    ///   `HardwareIssue`, che è il comportamento giusto.
     /// - Parameters:
     ///   - refund: Le righe rese e il riferimento all'originale.
     ///   - operatorID: L'identificativo operatore; `"1"` di default.
@@ -157,7 +157,7 @@ public enum FiscalXML {
     /// - Important: comando e nomi degli elementi vengono dal manuale Fiscal
     ///   ePOS-Print, **non da una prova su una FP-81 II**. Se il dispositivo del
     ///   locale risponde altro, si corregge qui e in
-    ///   ``EpsonFiscalRegister/transmission(from:)`` — sono i due soli punti, ed
+    ///   ``EpsonFiscalDevice/transmission(from:)`` — sono i due soli punti, ed
     ///   entrambi sono coperti da test con risposte finte. Fino ad allora
     ///   l'esito resta `sconosciuto`, che è la risposta onesta.
     /// - Parameter operatorID: L'identificativo operatore; `"1"` di default.

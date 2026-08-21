@@ -9,6 +9,10 @@ public struct SplitWaysMacro: ExpressionMacro {
         of node: some FreestandingMacroExpansionSyntax,
         in context: some MacroExpansionContext
     ) throws -> ExprSyntax {
+        guard node.arguments.count == 1 else {
+            context.diagnose(Diagnostic(node: Syntax(node), message: DomainDiagnostic.splitWaysRequiresOneArgument))
+            return "1"
+        }
         guard let ways = integerLiteral(from: node.arguments.first?.expression) else {
             context.diagnose(Diagnostic(node: Syntax(node), message: DomainDiagnostic.splitWaysRequiresLiteral))
             return "1"
@@ -28,6 +32,10 @@ public struct VatRateMacro: ExpressionMacro {
         of node: some FreestandingMacroExpansionSyntax,
         in context: some MacroExpansionContext
     ) throws -> ExprSyntax {
+        guard node.arguments.count == 1 else {
+            context.diagnose(Diagnostic(node: Syntax(node), message: DomainDiagnostic.vatRateRequiresOneArgument))
+            return "22.0"
+        }
         guard let rate = doubleLiteral(from: node.arguments.first?.expression) else {
             context.diagnose(Diagnostic(node: Syntax(node), message: DomainDiagnostic.vatRateRequiresLiteral))
             return "22.0"
@@ -48,6 +56,10 @@ public struct CoverChargeMacro: ExpressionMacro {
         of node: some FreestandingMacroExpansionSyntax,
         in context: some MacroExpansionContext
     ) throws -> ExprSyntax {
+        guard node.arguments.count == 1 else {
+            context.diagnose(Diagnostic(node: Syntax(node), message: DomainDiagnostic.coverChargeRequiresOneArgument))
+            return "0"
+        }
         guard node.arguments.first?.label?.text == "cents" else {
             context.diagnose(Diagnostic(node: Syntax(node), message: DomainDiagnostic.coverChargeRequiresCentsLabel))
             return "0"
@@ -75,27 +87,36 @@ private func doubleLiteral(from expression: ExprSyntax?) -> Double? {
 }
 
 private enum DomainDiagnostic: String, DiagnosticMessage {
+    case splitWaysRequiresOneArgument
     case splitWaysRequiresLiteral
     case splitWaysMustBePositive
+    case vatRateRequiresOneArgument
     case vatRateRequiresLiteral
     case vatRateMustNotBeNegative
     case vatRateUnknown
+    case coverChargeRequiresOneArgument
     case coverChargeRequiresCentsLabel
     case coverChargeRequiresLiteral
     case coverChargeMustNotBeNegative
 
     var message: String {
         switch self {
+        case .splitWaysRequiresOneArgument:
+            "#splitWays richiede un solo argomento."
         case .splitWaysRequiresLiteral:
             "#splitWays richiede un intero letterale."
         case .splitWaysMustBePositive:
             "#splitWays accetta solo valori positivi."
+        case .vatRateRequiresOneArgument:
+            "#vatRate richiede un solo argomento."
         case .vatRateRequiresLiteral:
             "#vatRate richiede un numero letterale."
         case .vatRateMustNotBeNegative:
             "#vatRate non accetta aliquote negative."
         case .vatRateUnknown:
             "Aliquota IVA non presente nel profilo ristorazione italiano predefinito; verifica la configurazione fiscale della sede."
+        case .coverChargeRequiresOneArgument:
+            "#coverCharge richiede un solo argomento."
         case .coverChargeRequiresCentsLabel:
             "#coverCharge richiede l'etichetta `cents:`."
         case .coverChargeRequiresLiteral:

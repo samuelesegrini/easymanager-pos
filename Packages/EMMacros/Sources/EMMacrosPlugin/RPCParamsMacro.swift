@@ -103,5 +103,10 @@ public struct RPCParamsMacro: ExpressionMacro {
 
 @main
 struct EMMacrosPlugin: CompilerPlugin {
-    let providingMacros: [any Macro.Type] = [RPCParamsMacro.self]
+    let providingMacros: [any Macro.Type] = [
+        RPCParamsMacro.self,
+        SplitWaysMacro.self,
+        VatRateMacro.self,
+        CoverChargeMacro.self,
+    ]
 }

@@ -1,83 +1,56 @@
 {
-  "sourceLanguage": "it",
-  "strings": {
-    "  %@": {},
-    "%lld": {},
-    "%lld righe": {
-      "comment": "Quante righe ha la bozza di comanda.",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld line"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld lines"
-                }
-              }
-            }
-          }
-        },
-        "it": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld riga"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld righe"
-                }
-              }
-            }
+  "sourceLanguage" : "it",
+  "strings" : {
+    "  %@" : {
+
+    },
+    "%lld" : {
+
+    },
+    "%lld × %@" : {
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld × %2$@"
           }
         }
       }
     },
-    "%lld varianti": {
-      "comment": "Quante varianti offre un piatto a listino.",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld option"
+    "%lld righe" : {
+      "comment" : "Quante righe ha la bozza di comanda.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld line"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld options"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld lines"
                 }
               }
             }
           }
         },
-        "it": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld variante"
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld riga"
                 }
               },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld varianti"
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld righe"
                 }
               }
             }
@@ -85,422 +58,456 @@
         }
       }
     },
-    "%lld × %@": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$lld × %2$@"
-          }
-        }
-      }
-    },
-    "1ª": {
-      "comment": "Prima portata; abbreviazione ordinale.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1st"
-          }
-        }
-      }
-    },
-    "2ª": {
-      "comment": "Seconda portata; abbreviazione ordinale.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2nd"
-          }
-        }
-      }
-    },
-    "Aggiungi": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add"
-          }
-        }
-      }
-    },
-    "Aggiungi uno": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aggiungi uno"
-          }
-        }
-      }
-    },
-    "Annulla": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel"
-          }
-        }
-      }
-    },
-    "Apri comanda": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open order"
-          }
-        }
-      }
-    },
-    "Comanda": {
-      "comment": "La comanda in corso: le righe scelte per il tavolo.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Order"
-          }
-        }
-      }
-    },
-    "Dessert": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dessert"
-          }
-        }
-      }
-    },
-    "Es. ben cotta": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "e.g. well done"
-          }
-        }
-      }
-    },
-    "Il prezzo in euro, per unità. Vuoto torna a listino.": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il prezzo in euro, per unità. Vuoto torna a listino."
+    "%lld varianti" : {
+      "comment" : "Quante varianti offre un piatto a listino.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld option"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld options"
+                }
+              }
+            }
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The price in euro, per unit. Empty returns to the list price."
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld variante"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld varianti"
+                }
+              }
+            }
           }
         }
       }
     },
-    "Invia comanda": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send order"
+    "1ª" : {
+      "comment" : "Prima portata; abbreviazione ordinale.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1st"
           }
         }
       }
     },
-    "Invio comanda in corso": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sending order"
+    "2ª" : {
+      "comment" : "Seconda portata; abbreviazione ordinale.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2nd"
           }
         }
       }
     },
-    "Listino": {
-      "comment": "Il picker che sceglie il listino prezzi in cima alla presa comanda.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Price list"
+    "Aggiungi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        }
+      }
+    },
+    "Aggiungi uno" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi uno"
+          }
+        }
+      }
+    },
+    "Annulla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "Apri comanda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open order"
+          }
+        }
+      }
+    },
+    "Comanda" : {
+      "comment" : "La comanda in corso: le righe scelte per il tavolo.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order"
+          }
+        }
+      }
+    },
+    "Dessert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessert"
+          }
+        }
+      }
+    },
+    "Es. ben cotta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. well done"
+          }
+        }
+      }
+    },
+    "Il prezzo in euro, per unità. Vuoto torna a listino." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The price in euro, per unit. Empty returns to the list price."
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Listino"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il prezzo in euro, per unità. Vuoto torna a listino."
           }
         }
       }
     },
-    "Nome del piatto": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nome del piatto"
+    "Invia comanda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send order"
+          }
+        }
+      }
+    },
+    "Invio comanda in corso" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending order"
+          }
+        }
+      }
+    },
+    "Listino" : {
+      "comment" : "Il picker che sceglie il listino prezzi in cima alla presa comanda.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price list"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dish name"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listino"
           }
         }
       }
     },
-    "Nota": {
-      "comment": "Nota libera per la cucina.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Note"
-          }
-        }
-      }
-    },
-    "Portata": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Course"
-          }
-        }
-      }
-    },
-    "Prezzi di menù": {
-      "comment": "La voce del picker che riporta ai prezzi base del menù.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menu prices"
+    "Nome del piatto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dish name"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prezzi di menù"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome del piatto"
           }
         }
       }
     },
-    "Prezzo concordato": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prezzo concordato"
+    "Nota" : {
+      "comment" : "Nota libera per la cucina.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        }
+      }
+    },
+    "piatto rimosso" : {
+
+    },
+    "Portata" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Course"
+          }
+        }
+      }
+    },
+    "portata %lld" : {
+      "comment" : "La portata di una riga (1ª, 2ª, dessert…).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "course %lld"
+          }
+        }
+      }
+    },
+    "Prezzi di menù" : {
+      "comment" : "La voce del picker che riporta ai prezzi base del menù.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu prices"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agreed price"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prezzi di menù"
           }
         }
       }
     },
-    "Prezzo concordato, non di listino": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prezzo concordato, non di listino"
+    "Prezzo concordato" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agreed price"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agreed price, not the list price"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prezzo concordato"
           }
         }
       }
     },
-    "Prezzo…": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prezzo…"
+    "Prezzo concordato, non di listino" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agreed price, not the list price"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Price…"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prezzo concordato, non di listino"
           }
         }
       }
     },
-    "Quantità": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quantity"
-          }
-        }
-      }
-    },
-    "Quantità…": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quantità…"
+    "Prezzo…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price…"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quantity…"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prezzo…"
           }
         }
       }
     },
-    "Reinvia comanda": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resend order"
+    "Quantità" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quantity"
           }
         }
       }
     },
-    "Rinomina…": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rinomina…"
+    "Quantità…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quantity…"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rename…"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quantità…"
           }
         }
       }
     },
-    "Salva": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salva"
+    "Reinvia comanda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resend order"
+          }
+        }
+      }
+    },
+    "Rinomina…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename…"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rinomina…"
           }
         }
       }
     },
-    "Tavolo %@": {
-      "comment": "Titolo della presa comanda: il tavolo servito.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Table %@"
-          }
-        }
-      }
-    },
-    "Togli": {
-      "comment": "Rimuove una riga dalla comanda.",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove"
-          }
-        }
-      }
-    },
-    "Togli uno": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Togli uno"
-          }
-        }
-      }
-    },
-    "Torna a listino": {
-      "extractionState": "manual",
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Torna a listino"
+    "Salva" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back to list price"
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva"
           }
         }
       }
     },
-    "Totale": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Total"
+    "Tavolo %@" : {
+      "comment" : "Titolo della presa comanda: il tavolo servito.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Table %@"
           }
         }
       }
     },
-    "Varianti": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Options"
+    "Togli" : {
+      "comment" : "Rimuove una riga dalla comanda.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
           }
         }
       }
     },
-    "portata %lld": {
-      "comment": "La portata di una riga (1ª, 2ª, dessert…).",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "course %lld"
+    "Togli uno" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Togli uno"
+          }
+        }
+      }
+    },
+    "Torna a listino" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to list price"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Torna a listino"
+          }
+        }
+      }
+    },
+    "Totale" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
+          }
+        }
+      }
+    },
+    "Varianti" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options"
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }

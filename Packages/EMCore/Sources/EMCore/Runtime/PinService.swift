@@ -1,6 +1,5 @@
 import Foundation
 import Supabase
-import EMMacros
 
 /// La verifica del PIN di un membro del personale, lato server.
 ///
@@ -21,6 +20,9 @@ public struct PinService: Sendable {
     /// - Returns: `true` se il PIN è corretto.
     /// - Throws: Un errore di rete o dell'RPC se la verifica non può essere eseguita.
     public func verify(staffId: UUID, pin: String) async throws -> Bool {
-        try await client.rpc("verify_pin", params: #rpcParams(staffId, pin)).execute().value
+        try await client.rpc("verify_pin", params: RPCParams.postgres([
+            "staff_id": staffId,
+            "pin": pin,
+        ])).execute().value
     }
 }

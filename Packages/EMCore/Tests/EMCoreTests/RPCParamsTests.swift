@@ -42,3 +42,20 @@ import Testing
     #expect(testo.contains("\"p_booleano\":true"))
     #expect(testo.contains("\"menu_item_id\"") || testo.contains("\"menuItemId\""))
 }
+
+@Test func postgresRPCParamsAggiungeIlPrefissoDeiParametriSoloQuandoServe() throws {
+    let params = RPCParams.postgres([
+        "order_id": UUID(uuidString: "3fef3958-8d71-4712-ba2b-432c399a4966"),
+        "p_staff_id": nil,
+        "amount_cents": 1250,
+    ])
+
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    let testo = String(decoding: try encoder.encode(params), as: UTF8.self)
+
+    #expect(testo.contains("\"p_order_id\":\"3fef3958-8d71-4712-ba2b-432c399a4966\""))
+    #expect(testo.contains("\"p_staff_id\":null"))
+    #expect(testo.contains("\"p_amount_cents\":1250"))
+    #expect(!testo.contains("\"order_id\""))
+}

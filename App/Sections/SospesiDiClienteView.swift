@@ -19,8 +19,8 @@ struct SospesiDiClienteView: View {
     let staff: Staff
 
     @State private var ordini: [Order] = []
-    @State private var fiscal: (any FiscalRegister)?
-    @State private var terminal: (any PaymentTerminal)?
+    @State private var fiscal: (any FiscalDevice)?
+    @State private var terminal: (any PaymentDevice)?
     @State private var caricamento = false
 
     var body: some View {
@@ -68,8 +68,8 @@ struct SospesiDiClienteView: View {
             .suspendedOrders(customerId: customerId)) ?? []
         if let rows = try? await DeviceRepository(client: client).devices() {
             let registry = await HardwareComposer.buildRegistry(from: rows)
-            fiscal = try? await registry.fiscalRegister()
-            terminal = try? await registry.paymentTerminal()
+            fiscal = try? await registry.fiscal()
+            terminal = try? await registry.payment()
         }
     }
 }

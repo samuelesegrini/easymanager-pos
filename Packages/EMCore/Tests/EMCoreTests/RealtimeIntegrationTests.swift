@@ -19,8 +19,6 @@ struct RealtimeIntegrationTests {
         let observer = RealtimeObserver(client: client)
         let stream = try await observer.changes(table: "menu_items")
 
-        struct P: Encodable { let p_item_id: UUID; let p_flag: Bool }
-
         // Il ripristino non può stare solo in fondo. Questo test alterna
         // l'esaurito di un piatto del seed fino a cinque volte: se fallisce o
         // viene interrotto a metà lo lascia esaurito, e a pagarlo è l'harness
@@ -29,7 +27,10 @@ struct RealtimeIntegrationTests {
         defer {
             let ripristino = Task.detached {
                 _ = try? await client.rpc("set_sold_out",
-                    params: P(p_item_id: caffe.id, p_flag: caffe.soldOut)).execute()
+                    params: RPCParams.postgres([
+                        "item_id": caffe.id,
+                        "flag": caffe.soldOut,
+                    ])).execute()
             }
             _ = ripristino
         }
@@ -62,7 +63,10 @@ struct RealtimeIntegrationTests {
                 var flag = !caffe.soldOut
                 for _ in 1...15 {
                     _ = try? await client.rpc("set_sold_out",
-                        params: P(p_item_id: caffe.id, p_flag: flag)).execute()
+                        params: RPCParams.postgres([
+                            "item_id": caffe.id,
+                            "flag": flag,
+                        ])).execute()
                     flag.toggle()
                     try? await Task.sleep(for: .seconds(2))
                 }
@@ -75,7 +79,10 @@ struct RealtimeIntegrationTests {
         #expect(received,
                 "Nessun update ricevuto in 30s: il flusso Realtime non parte.")
         _ = try await client.rpc("set_sold_out",
-            params: P(p_item_id: caffe.id, p_flag: caffe.soldOut)).execute()
+            params: RPCParams.postgres([
+                "item_id": caffe.id,
+                "flag": caffe.soldOut,
+            ])).execute()
         await observer.stop()
     }
 

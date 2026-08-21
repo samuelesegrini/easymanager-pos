@@ -1,5 +1,3 @@
-public import Foundation
-
 private struct RegisteredDevice: Sendable {
     var key: String?
     var device: any HardwareDevice

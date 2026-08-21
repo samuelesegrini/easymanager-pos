@@ -1,6 +1,5 @@
 import Foundation
 import Supabase
-import EMMacros
 
 /// L'accesso agli ordini su Supabase: apertura, invio righe, chiusura.
 ///
@@ -24,7 +23,11 @@ public struct OrderRepository: Sendable {
     /// - Returns: L'identificativo del nuovo ``Order``.
     /// - Throws: Un errore di rete o dell'RPC se l'apertura fallisce.
     public func openOrder(tableId: UUID, covers: Int, waiterId: UUID?) async throws -> UUID {
-        try await client.rpc("open_order", params: #rpcParams(tableId, covers, waiterId)).execute().value
+        try await client.rpc("open_order", params: RPCParams.postgres([
+            "table_id": tableId,
+            "covers": covers,
+            "waiter_id": waiterId,
+        ])).execute().value
     }
 
     /// Invia le righe di una comanda al server, in modo idempotente.
@@ -48,7 +51,13 @@ public struct OrderRepository: Sendable {
         waiterId: UUID?,
         lines: [NewOrderLine]
     ) async throws -> [OrderLine] {
-        try await client.rpc("submit_order", params: #rpcParams(submissionId, tableId, covers, waiterId, lines)).execute().value
+        try await client.rpc("submit_order", params: RPCParams.postgres([
+            "submission_id": submissionId,
+            "table_id": tableId,
+            "covers": covers,
+            "waiter_id": waiterId,
+            "lines": lines,
+        ])).execute().value
     }
 
     /// Un ordine per intero: canale, coperti e **coperto congelato**.
@@ -136,7 +145,9 @@ public struct OrderRepository: Sendable {
     /// - Throws: Un errore di rete o dell'RPC se la query fallisce.
     public func todayRevenueCents(timeZone: String = "Europe/Rome") async throws -> Int {
         let tz = timeZone
-        return try await client.rpc("revenue_today", params: #rpcParams(tz))
+        return try await client.rpc("revenue_today", params: RPCParams.postgres([
+            "tz": tz,
+        ]))
             .execute().value
     }
 
@@ -151,7 +162,9 @@ public struct OrderRepository: Sendable {
     /// - Throws: Un errore di rete o dell'RPC (`42501` da un ruolo non
     ///   autorizzato, `23514` se il conto non è aperto o ha già incassi).
     public func cancelOrder(_ orderId: UUID) async throws {
-        _ = try await client.rpc("cancel_order", params: #rpcParams(orderId))
+        _ = try await client.rpc("cancel_order", params: RPCParams.postgres([
+            "order_id": orderId,
+        ]))
             .execute()
     }
 
@@ -168,6 +181,10 @@ public struct OrderRepository: Sendable {
     /// - Throws: Un errore di rete o dell'RPC (`42501` senza permesso, `23514`
     ///   se l'ordine non è aperto).
     public func setPriceList(orderId: UUID, priceListId: UUID?, staffId: UUID?) async throws {
-        _ = try await client.rpc("set_order_price_list", params: #rpcParams(orderId, priceListId, staffId)).execute()
+        _ = try await client.rpc("set_order_price_list", params: RPCParams.postgres([
+            "order_id": orderId,
+            "price_list_id": priceListId,
+            "staff_id": staffId,
+        ])).execute()
     }
 }

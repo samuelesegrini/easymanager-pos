@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Un importo monetario in centesimi interi.
 ///
@@ -42,10 +42,8 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
     /// che è al centesimo e a metà si allontana da zero.
     /// - Parameter euro: L'importo in euro.
     public init(euro: Decimal) {
-        var scalato = euro * 100
-        var arrotondato = Decimal()
-        NSDecimalRound(&arrotondato, &scalato, 0, .plain)
-        self.init(cents: NSDecimalNumber(decimal: arrotondato).intValue)
+        let rounded = Self.roundedCentsDecimal(fromEuro: euro)
+        self.init(cents: NSDecimalNumber(decimal: rounded).intValue)
     }
 
     /// L'importo in euro, per riempire un campo che lavora in `Decimal`.
@@ -105,15 +103,13 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
         var euro = numero.decimalValue
         guard euro >= 0 else { return nil }
 
-        var scalato = euro * 100
-        var arrotondato = Decimal()
-        NSDecimalRound(&arrotondato, &scalato, 0, .plain)
+        let rounded = Self.roundedCentsDecimal(fromEuro: euro)
         // `intValue` su un Decimal fuori scala restituisce spazzatura invece di
         // troncare: il confronto va fatto prima, da Decimal a Decimal.
-        guard arrotondato <= Decimal(Self.maxTypedCents) else { return nil }
+        guard rounded <= Decimal(Self.maxTypedCents) else { return nil }
 
-        euro = arrotondato
-        self.init(cents: NSDecimalNumber(decimal: arrotondato).intValue)
+        euro = rounded
+        self.init(cents: NSDecimalNumber(decimal: rounded).intValue)
     }
 
     /// L'importo formattato per la sala e la stampa, con la virgola decimale.
@@ -125,10 +121,23 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
 
     /// L'importo nel formato richiesto dai protocolli Epson, con il punto decimale.
     ///
-    /// Usato dagli attributi XML di ``FiscalReceipt`` e ``PrintJob`` inviati ai
+    /// Usato dagli attributi XML di ``FiscalReceipt`` e ``PrintDocument`` inviati ai
     /// dispositivi, dove il separatore è sempre il punto (`"12.50"`).
     public var xmlValue: String {
         rendered(decimalSeparator: ".")
+    }
+
+    private static func roundedCentsDecimal(fromEuro euro: Decimal) -> Decimal {
+        let scaled = NSDecimalNumber(decimal: euro * 100)
+        let behavior = NSDecimalNumberHandler(
+            roundingMode: .plain,
+            scale: 0,
+            raiseOnExactness: false,
+            raiseOnOverflow: false,
+            raiseOnUnderflow: false,
+            raiseOnDivideByZero: false
+        )
+        return scaled.rounding(accordingToBehavior: behavior).decimalValue
     }
 
     private func rendered(decimalSeparator: Character) -> String {
@@ -146,17 +155,3 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
     /// Ordina due importi confrontandone i centesimi.
     public static func < (a: Money, b: Money) -> Bool { a.cents < b.cents }
 }
-
-#if DEBUG
-import Playgrounds
-
-// #Playground (Xcode 26): prova aritmetica e formattazione nel canvas, senza
-// avviare l'app. Le espressioni finali mostrano il loro valore a lato.
-#Playground {
-    let prezzo = Money(cents: 1250)
-    let totale = prezzo + prezzo - Money(cents: 300)
-    print("prezzo:", prezzo.formatted())                  // 12,50
-    print("totale:", totale.formatted(), totale.xmlValue) // 22,00  22.00
-    print("negativo:", Money(cents: -99).formatted())     // -0,99  (segno + padding)
-}
-#endif

@@ -1,9 +1,9 @@
-import Foundation
+public import Foundation
 
 /// Un documento commerciale da battere su un registratore telematico.
 ///
 /// Descrive *cosa* incassare — le righe di vendita e i pagamenti — in forma
-/// indipendente dalla marca; è il driver ``FiscalRegister`` a tradurlo nel
+/// indipendente dalla marca; è il driver ``FiscalDevice`` a tradurlo nel
 /// protocollo del dispositivo. Gli importi sono sempre ``Money``, mai numeri a
 /// virgola mobile.
 public struct FiscalReceipt: Sendable, Equatable {
@@ -142,7 +142,7 @@ public enum FiscalTransmission: String, Sendable, Equatable, CaseIterable {
 
 /// L'esito di uno scontrino andato a buon fine.
 ///
-/// Restituito da ``FiscalRegister/receipt(_:)``: senza il ``documentNumber`` un
+/// Restituito da ``FiscalDevice/receipt(_:)``: senza il ``documentNumber`` un
 /// incasso non è tracciabile, perciò il driver preferisce sollevare un errore
 /// piuttosto che restituire un esito senza numero.
 public struct FiscalOutcome: Sendable, Equatable {
@@ -176,7 +176,7 @@ public struct FiscalOutcome: Sendable, Equatable {
     }
 }
 
-/// L'esito di un pagamento richiesto a un ``PaymentTerminal``.
+/// L'esito di un pagamento richiesto a un ``PaymentDevice``.
 public enum PaymentOutcome: Sendable, Equatable {
     /// Pagamento approvato; la stringa associata è il riferimento della transazione.
     case approved(reference: String)

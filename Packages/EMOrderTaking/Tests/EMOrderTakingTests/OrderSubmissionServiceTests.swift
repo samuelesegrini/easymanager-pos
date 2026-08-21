@@ -453,19 +453,19 @@ func databaseFailurePreservesEditsAndRetriesTheSameSubmissionIdentity() async th
 }
 
 @MainActor @Test func reprintReturnsOnlyTheDepartmentsThatFailAgain() async {
-    let job = PrintJob(title: "TAVOLO 5", lines: [.init(text: "Diavola", quantity: 1)])
+    let job = PrintDocument(title: "TAVOLO 5", lines: [.init(text: "Diavola", quantity: 1)])
     let failures = ["pizzeria", "bar"].map {
         OrderPrintFailure(department: $0, message: "carta finita", job: job)
     }
     let service = OrderSubmissionService(dependencies: .init(
         submit: { _, _, _, _, _ in [] },
         print: { department, _ in
-            if department == "bar" { throw HardwareError.paperOut }  // il bar è ancora senza carta
+            if department == "bar" { throw HardwareIssue.paperOut }  // il bar è ancora senza carta
         }
     ))
 
     let stillFailing = await service.reprint(failures)
 
     #expect(stillFailing.map(\.department) == ["bar"])
-    #expect(stillFailing.first?.message == HardwareError.paperOut.displayMessage)
+    #expect(stillFailing.first?.message == HardwareIssue.paperOut.displayMessage)
 }

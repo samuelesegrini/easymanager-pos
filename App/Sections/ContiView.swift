@@ -14,8 +14,8 @@ struct ContiView: View {
     let staff: Staff
 
     @State private var tables: [TableStatus] = []
-    @State private var fiscal: (any FiscalRegister)?
-    @State private var terminal: (any PaymentTerminal)?
+    @State private var fiscal: (any FiscalDevice)?
+    @State private var terminal: (any PaymentDevice)?
     @State private var loading = false
     @State private var daSvuotare: TableStatus?
     @State private var errore: String?
@@ -123,8 +123,8 @@ struct ContiView: View {
         if let s = try? await TableRepository(client: client).tableStatus() { tables = s }
         if let rows = try? await DeviceRepository(client: client).devices() {
             let registry = await HardwareComposer.buildRegistry(from: rows)
-            fiscal = try? await registry.fiscalRegister()
-            terminal = try? await registry.paymentTerminal()
+            fiscal = try? await registry.fiscal()
+            terminal = try? await registry.payment()
         }
     }
 

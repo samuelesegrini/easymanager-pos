@@ -50,7 +50,7 @@ struct EpsonRefundTests {
         """)
         defer { server.stop() }
 
-        let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
+        let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
         #expect(try await rt.refund(reso()).documentNumber == "0100")
     }
 
@@ -59,8 +59,8 @@ struct EpsonRefundTests {
         let server = try FakeEpsonServer(responding: #"<response success="false" code="EPTR_REC_EMPTY" status="12"/>"#)
         defer { server.stop() }
 
-        let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
-        await #expect(throws: HardwareError.paperOut) { _ = try await rt.refund(reso()) }
+        let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
+        await #expect(throws: HardwareIssue.paperOut) { _ = try await rt.refund(reso()) }
     }
 
     @Test("Un reso senza numero di documento è un errore, non un finto successo")
@@ -68,8 +68,8 @@ struct EpsonRefundTests {
         let server = try FakeEpsonServer(responding: #"<response success="true" code="" status="0"/>"#)
         defer { server.stop() }
 
-        let rt = EpsonFiscalRegister(host: "127.0.0.1:\(server.port)")
-        await #expect(throws: HardwareError.self) { _ = try await rt.refund(reso()) }
+        let rt = EpsonFiscalDevice(host: "127.0.0.1:\(server.port)")
+        await #expect(throws: HardwareIssue.self) { _ = try await rt.refund(reso()) }
     }
 
     @Test("Il saldo di un non riscosso richiama il documento originale")
@@ -99,13 +99,13 @@ struct EpsonRefundTests {
 
     @Test("Un driver che non sa fare resi lo dice invece di fingere")
     func defaultRefusesHonestly() async throws {
-        struct MutoRT: FiscalRegister {
+        struct MutoRT: FiscalDevice {
             func receipt(_ r: FiscalReceipt) async throws -> FiscalOutcome {
                 FiscalOutcome(documentNumber: "1")
             }
             func dailyClose() async throws {}
             func checkHealth() async throws {}
         }
-        await #expect(throws: HardwareError.self) { _ = try await MutoRT().refund(reso()) }
+        await #expect(throws: HardwareIssue.self) { _ = try await MutoRT().refund(reso()) }
     }
 }

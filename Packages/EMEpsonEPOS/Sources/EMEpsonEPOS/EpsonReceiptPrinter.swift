@@ -1,13 +1,13 @@
-import Foundation
-import EMHardwareKit
+public import Foundation
+public import EMHardwareKit
 
 /// Una stampante termica Epson serie TM, pilotata via ePOS-Print su HTTP.
 ///
-/// Implementazione concreta di `ReceiptPrinter` (in `EMHardwareKit`) per le
-/// comande e i preconti. Rende ogni `PrintJob` nel dialetto ePOS-Print con
+/// Implementazione concreta di `PrintDevice` (in `EMHardwareKit`) per le
+/// comande e i preconti. Rende ogni `PrintDocument` nel dialetto ePOS-Print con
 /// ``EPOSPrintXML`` e lo invia in POST all'endpoint della stampante; le risposte
-/// passano da ``EPOSResponse`` che le traduce in `HardwareError`.
-public struct EpsonReceiptPrinter: ReceiptPrinter {
+/// passano da ``EPOSResponse`` che le traduce in `HardwareIssue`.
+public struct EpsonPrintDevice: PrintDevice {
     let host: String
     let timeout: TimeInterval
 
@@ -26,9 +26,9 @@ public struct EpsonReceiptPrinter: ReceiptPrinter {
 
     /// Stampa una comanda o un preconto sulla stampante Epson.
     /// - Parameter job: Il documento da stampare.
-    /// - Throws: Un `HardwareError` se la stampante non risponde
+    /// - Throws: Un `HardwareIssue` se la stampante non risponde
     ///   o rifiuta il documento (carta finita, coperchio aperto…).
-    public func print(_ job: PrintJob) async throws {
+    public func print(_ job: PrintDocument) async throws {
         try await send(EPOSPrintXML.body(for: job))
     }
 
@@ -36,13 +36,13 @@ public struct EpsonReceiptPrinter: ReceiptPrinter {
     ///
     /// Invia un documento vuoto e senza taglio: la stampante conferma di essere
     /// raggiungibile senza far avanzare il rotolo.
-    /// - Throws: Un `HardwareError` se il dispositivo non risponde.
+    /// - Throws: Un `HardwareIssue` se il dispositivo non risponde.
     public func checkHealth() async throws {
-        try await send(EPOSPrintXML.body(for: PrintJob(title: "", lines: [], cutAtEnd: false)))
+        try await send(EPOSPrintXML.body(for: PrintDocument(title: "", lines: [], cutAtEnd: false)))
     }
 
     private func send(_ xml: String) async throws {
-        guard let endpoint else { throw HardwareError.misconfigured(host: host) }
+        guard let endpoint else { throw HardwareIssue.misconfigured(endpoint: host) }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
@@ -54,10 +54,10 @@ public struct EpsonReceiptPrinter: ReceiptPrinter {
         do {
             (data, _) = try await URLSession.shared.data(for: request)
         } catch {
-            throw HardwareError.notReachable(host: host)
+            throw HardwareIssue.notReachable(endpoint: host)
         }
         guard let body = String(data: data, encoding: .utf8) else {
-            throw HardwareError.malformedResponse("risposta non testuale")
+            throw HardwareIssue.malformedResponse("risposta non testuale")
         }
         try EPOSResponse.check(body)
     }
