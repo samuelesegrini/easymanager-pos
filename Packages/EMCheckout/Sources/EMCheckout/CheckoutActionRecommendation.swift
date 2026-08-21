@@ -12,25 +12,13 @@ public enum CheckoutCompletionPreference: Sendable, Equatable {
     /// Suggerisce la sospensione quando lo scenario e il cliente la permettono.
     case suspendWhenPossible
 
-    nonisolated public static func == (
-        lhs: CheckoutCompletionPreference,
-        rhs: CheckoutCompletionPreference
-    ) -> Bool {
-        switch (lhs, rhs) {
-        case (.settleImmediately, .settleImmediately),
-             (.suspendWhenPossible, .suspendWhenPossible):
-            true
-        default:
-            false
-        }
-    }
 }
 
 /// Prossima azione operativa consigliata per una sessione di checkout.
 ///
 /// Il valore è pensato per flow guidati, toolbar, shortcut e integrazioni POS che
 /// vogliono sapere quale azione proporre senza duplicare readiness e capability.
-public enum CheckoutActionRecommendation: Sendable, Equatable {
+enum CheckoutActionRecommendation: Sendable, Equatable {
     /// Non ci sono dati caricati o il conto è già in uno stato terminale.
     case noAction
 
@@ -55,26 +43,6 @@ public enum CheckoutActionRecommendation: Sendable, Equatable {
     /// Nessuna azione è eseguibile; i motivi sono esposti per UI e diagnostica.
     case blocked([CheckoutCapabilityReason])
 
-    nonisolated public static func == (
-        lhs: CheckoutActionRecommendation,
-        rhs: CheckoutActionRecommendation
-    ) -> Bool {
-        switch (lhs, rhs) {
-        case (.noAction, .noAction), (.settle, .settle), (.suspend, .suspend),
-             (.attachCustomerForSuspension, .attachCustomerForSuspension):
-            true
-        case (.collectPayment(let lhsAmount, let lhsMethods), .collectPayment(let rhsAmount, let rhsMethods)):
-            lhsAmount == rhsAmount && lhsMethods == rhsMethods
-        case (.redeemPoints(let lhsPoints), .redeemPoints(let rhsPoints)):
-            lhsPoints == rhsPoints
-        case (.reconcile(let lhsActions), .reconcile(let rhsActions)):
-            lhsActions == rhsActions
-        case (.blocked(let lhsReasons), .blocked(let rhsReasons)):
-            lhsReasons == rhsReasons
-        default:
-            false
-        }
-    }
 }
 
 /// Calcola la prossima azione consigliata da uno snapshot immutabile di checkout.
@@ -87,7 +55,7 @@ public enum CheckoutActionRecommendation: Sendable, Equatable {
 ///   - lastFiscalEmission: Ultima emissione fiscale, se richiede recovery.
 ///   - completionPreference: Preferenza del flow quando sono possibili più chiusure.
 /// - Returns: Una raccomandazione primaria pronta per UI, shortcut e flow custom.
-nonisolated public func checkoutRecommendedAction(
+func checkoutRecommendedAction(
     for session: CheckoutSession,
     redeemablePoints: Int,
     scenario: CheckoutScenario = .restaurant,
@@ -95,17 +63,36 @@ nonisolated public func checkoutRecommendedAction(
     lastFiscalEmission: FiscalEmissionResult? = nil,
     completionPreference: CheckoutCompletionPreference = .settleImmediately
 ) -> CheckoutActionRecommendation {
+    checkoutRecommendedAction(
+        for: session,
+        capabilities: checkoutCapabilities(
+            for: session,
+            redeemablePoints: redeemablePoints,
+            scenario: scenario,
+            paymentPolicy: paymentPolicy,
+            lastFiscalEmission: lastFiscalEmission
+        ),
+        scenario: scenario,
+        lastFiscalEmission: lastFiscalEmission,
+        completionPreference: completionPreference
+    )
+}
+
+/// Come sopra, ma riusando capability già calcolate.
+///
+/// Chi ha in mano uno snapshot ha già pagato quel calcolo: rifarlo qui dentro
+/// significa ricostruire sessione, residuo ed elenco dei motivi di blocco per
+/// nulla.
+func checkoutRecommendedAction(
+    for session: CheckoutSession,
+    capabilities: CheckoutCapabilities,
+    scenario: CheckoutScenario,
+    lastFiscalEmission: FiscalEmissionResult?,
+    completionPreference: CheckoutCompletionPreference
+) -> CheckoutActionRecommendation {
     if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
         return .reconcile(checkoutRecoveryActions(for: lastFiscalEmission))
     }
-
-    let capabilities = checkoutCapabilities(
-        for: session,
-        redeemablePoints: redeemablePoints,
-        scenario: scenario,
-        paymentPolicy: paymentPolicy,
-        lastFiscalEmission: lastFiscalEmission
-    )
 
     if capabilities.canSettle {
         return .settle
@@ -125,7 +112,7 @@ nonisolated public func checkoutRecommendedAction(
         return .redeemPoints(maxPoints: capabilities.redeemablePoints)
     }
 
-    let methods = checkoutPreferredPaymentMethods(from: capabilities)
+    let methods = capabilities.availablePaymentMethods
     if !methods.isEmpty {
         return .collectPayment(amount: capabilities.outstanding, methods: methods)
     }
@@ -139,20 +126,4 @@ nonisolated public func checkoutRecommendedAction(
     }
 
     return .blocked(capabilities.disabledReasons)
-}
-
-nonisolated private func checkoutPreferredPaymentMethods(
-    from capabilities: CheckoutCapabilities
-) -> [PaymentMethodDB] {
-    var methods: [PaymentMethodDB] = []
-    if capabilities.canTakeCash {
-        methods.append(.contanti)
-    }
-    if capabilities.canTakeElectronic {
-        methods.append(.pos)
-    }
-    if capabilities.canTakeVoucher {
-        methods.append(.buonoPasto)
-    }
-    return methods
 }

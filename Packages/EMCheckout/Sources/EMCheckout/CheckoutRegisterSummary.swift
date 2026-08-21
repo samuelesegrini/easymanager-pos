@@ -1,40 +1,41 @@
 public import EMCore
 public import EMHardwareKit
 
-/// Register-facing totals for the current checkout session.
+/// Totali di cassa per la sessione di checkout corrente.
 ///
-/// This summary is intentionally independent from the UI. Apps can use it to render
-/// a cash-desk panel, reconcile a shift, print operator reports, or drive hardware
-/// integrations without duplicating payment aggregation logic.
+/// Il riepilogo è intenzionalmente indipendente dalla UI. Le app possono usarlo
+/// per mostrare un pannello cassa, riconciliare un turno, stampare report
+/// operatore o pilotare integrazioni hardware senza duplicare la logica di
+/// aggregazione dei pagamenti.
 public struct CheckoutRegisterSummary: Sendable, Equatable {
-    /// Total value of the bill being checked out.
+    /// Totale del conto in fase di incasso.
     public let billTotal: Money
 
-    /// Total amount already collected across all payment methods.
+    /// Totale già incassato su tutti i metodi di pagamento.
     public let paidTotal: Money
 
-    /// Remaining amount still due after collected payments.
+    /// Importo residuo dopo i pagamenti registrati.
     public let outstanding: Money
 
-    /// Collected totals grouped by payment method.
+    /// Totali incassati raggruppati per metodo di pagamento.
     public let totalsByMethod: [PaymentMethodDB: Money]
 
-    /// Change due from the last accepted cash overpayment.
+    /// Resto dovuto dall'ultimo sovrapagamento in contanti accettato.
     public let lastChangeDue: Money
 
-    /// Total collected in cash.
-    nonisolated public var cashTotal: Money { total(for: .cash) }
+    /// Totale incassato in contanti.
+    public var cashTotal: Money { total(for: .contanti) }
 
-    /// Total collected electronically.
-    nonisolated public var electronicTotal: Money { total(for: .card) }
+    /// Totale incassato elettronicamente.
+    public var electronicTotal: Money { total(for: .pos) }
 
-    /// Total collected through vouchers.
-    nonisolated public var voucherTotal: Money { total(for: .voucher) }
+    /// Totale incassato tramite buoni pasto.
+    public var voucherTotal: Money { total(for: .buonoPasto) }
 
-    /// Total collected through methods outside the standard cash/card/voucher set.
-    nonisolated public var otherTotal: Money { total(for: .other) }
+    /// Totale incassato con metodi fuori dal set contanti/carta/buoni.
+    public var otherTotal: Money { total(for: .altro) }
 
-    /// Creates a register summary from pre-aggregated values.
+    /// Crea un riepilogo cassa da valori già aggregati.
     public init(
         billTotal: Money,
         paidTotal: Money,
@@ -49,29 +50,30 @@ public struct CheckoutRegisterSummary: Sendable, Equatable {
         self.lastChangeDue = lastChangeDue
     }
 
-    /// Returns the collected total for a specific payment method.
-    nonisolated public func total(for method: PaymentMethodDB) -> Money {
+    /// Restituisce il totale incassato per un metodo di pagamento specifico.
+    public func total(for method: PaymentMethodDB) -> Money {
         totalsByMethod[method] ?? .zero
     }
 }
 
-/// Builds register-facing totals for a checkout session.
+/// Costruisce i totali di cassa per una sessione di checkout.
 ///
 /// - Parameters:
-///   - session: Current checkout session to summarize.
-///   - lastChangeDue: Change due from the most recent cash payment, if any.
-/// - Returns: A method-grouped summary suitable for UI panels and reconciliation flows.
+///   - session: Sessione di checkout corrente da riepilogare.
+///   - lastChangeDue: Resto dovuto dall'ultimo pagamento in contanti, se presente.
+/// - Returns: Un riepilogo raggruppato per metodo, adatto a pannelli UI e riconciliazione.
 public func checkoutRegisterSummary(
     for session: CheckoutSession,
     lastChangeDue: Money = .zero
 ) -> CheckoutRegisterSummary {
     let totals = session.payments.reduce(into: [PaymentMethodDB: Money]()) { partialResult, payment in
-        partialResult[payment.method, default: .zero] += payment.amount
+        partialResult[payment.method, default: .zero] =
+            addMoney(partialResult[payment.method, default: .zero], Money(cents: payment.amountCents))
     }
 
     return CheckoutRegisterSummary(
-        billTotal: session.total,
-        paidTotal: session.paid,
+        billTotal: session.bill.total,
+        paidTotal: session.payments.reduce(.zero) { addMoney($0, Money(cents: $1.amountCents)) },
         outstanding: session.outstanding,
         totalsByMethod: totals,
         lastChangeDue: lastChangeDue

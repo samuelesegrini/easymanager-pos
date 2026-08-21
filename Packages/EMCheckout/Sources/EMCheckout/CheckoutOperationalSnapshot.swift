@@ -1,5 +1,4 @@
-public import EMCore
-public import EMHardwareKit
+internal import EMHardwareKit
 
 /// Snapshot operativo completo di una sessione di checkout.
 ///
@@ -7,7 +6,7 @@ public import EMHardwareKit
 /// readiness, totali cassa, raccomandazione primaria e recovery fiscale. Serve a
 /// evitare che shell, toolbar, dashboard o customer display ricostruiscano lo
 /// stesso stato leggendo molte proprietà separate.
-public struct CheckoutOperationalSnapshot: Sendable, Equatable {
+struct CheckoutOperationalSnapshot: Sendable, Equatable {
     /// Sessione di checkout valutata.
     public let session: CheckoutSession
     /// Contesto operativo applicato alla sessione.
@@ -25,7 +24,7 @@ public struct CheckoutOperationalSnapshot: Sendable, Equatable {
     /// Azioni di recupero fiscale suggerite.
     public let recoveryActions: [CheckoutRecoveryAction]
 
-    nonisolated public init(
+    public init(
         session: CheckoutSession,
         scenario: CheckoutScenario,
         capabilities: CheckoutCapabilities,
@@ -44,20 +43,6 @@ public struct CheckoutOperationalSnapshot: Sendable, Equatable {
         self.recommendedAction = recommendedAction
         self.recoveryActions = recoveryActions
     }
-
-    nonisolated public static func == (
-        lhs: CheckoutOperationalSnapshot,
-        rhs: CheckoutOperationalSnapshot
-    ) -> Bool {
-        lhs.session == rhs.session &&
-        lhs.scenario == rhs.scenario &&
-        lhs.capabilities == rhs.capabilities &&
-        lhs.settlementReadiness == rhs.settlementReadiness &&
-        lhs.suspensionReadiness == rhs.suspensionReadiness &&
-        lhs.registerSummary == rhs.registerSummary &&
-        lhs.recommendedAction == rhs.recommendedAction &&
-        lhs.recoveryActions == rhs.recoveryActions
-    }
 }
 
 /// Costruisce uno snapshot operativo completo da una sessione immutabile.
@@ -71,7 +56,7 @@ public struct CheckoutOperationalSnapshot: Sendable, Equatable {
 ///   - lastChangeDue: Resto calcolato dall'ultimo pagamento in contanti.
 ///   - completionPreference: Preferenza del flow per la chiusura del conto.
 /// - Returns: Stato operativo aggregato per UI, integrazioni e diagnostica.
-nonisolated public func checkoutOperationalSnapshot(
+func checkoutOperationalSnapshot(
     for session: CheckoutSession,
     redeemablePoints: Int,
     scenario: CheckoutScenario = .restaurant,
@@ -108,9 +93,8 @@ nonisolated public func checkoutOperationalSnapshot(
         ),
         recommendedAction: checkoutRecommendedAction(
             for: session,
-            redeemablePoints: redeemablePoints,
+            capabilities: capabilities,
             scenario: scenario,
-            paymentPolicy: paymentPolicy,
             lastFiscalEmission: lastFiscalEmission,
             completionPreference: completionPreference
         ),

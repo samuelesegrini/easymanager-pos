@@ -6,7 +6,7 @@ public import EMHardwareKit
 /// I suggerimenti distinguono fra importo esatto e importi sopra residuo che
 /// generano resto. Le UI possono usarli per costruire pulsanti rapidi senza
 /// conoscere banconote, arrotondamenti o policy dei pagamenti.
-public struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
+struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
     /// Metodo di pagamento a cui si applica il suggerimento.
     public let method: PaymentMethodDB
     /// Importo che il cliente consegna o che la UI invia al terminale.
@@ -19,11 +19,11 @@ public struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
     public let isExact: Bool
 
     /// Identificativo stabile per `ForEach` e liste SwiftUI.
-    nonisolated public var id: String {
+    public var id: String {
         "\(method.rawValue)-\(tendered.cents)-\(amountToRecord.cents)-\(changeDue.cents)"
     }
 
-    nonisolated public init(
+    public init(
         method: PaymentMethodDB,
         tendered: Money,
         amountToRecord: Money,
@@ -37,16 +37,6 @@ public struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
         self.isExact = isExact
     }
 
-    nonisolated public static func == (
-        lhs: CheckoutTenderSuggestion,
-        rhs: CheckoutTenderSuggestion
-    ) -> Bool {
-        lhs.method == rhs.method &&
-        lhs.tendered == rhs.tendered &&
-        lhs.amountToRecord == rhs.amountToRecord &&
-        lhs.changeDue == rhs.changeDue &&
-        lhs.isExact == rhs.isExact
-    }
 }
 
 /// Costruisce suggerimenti di incasso rapidi secondo policy e residuo.
@@ -57,7 +47,7 @@ public struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
 ///   - policy: Policy dei pagamenti della cassa.
 ///   - cashRoundings: Tagli o arrotondamenti da proporre per contante.
 /// - Returns: Suggerimenti ordinati per importo consegnato, senza duplicati.
-nonisolated public func checkoutTenderSuggestions(
+func checkoutTenderSuggestions(
     method: PaymentMethodDB,
     outstanding: Money,
     policy: CheckoutPaymentPolicy = .standard,
@@ -82,9 +72,9 @@ nonisolated public func checkoutTenderSuggestions(
 }
 
 /// Tagli standard usati per proporre importi contanti rapidi.
-public enum CheckoutTenderSuggestionDefaults {
+enum CheckoutTenderSuggestionDefaults {
     /// Tagli in centesimi: 5, 10, 20, 50 e 100 euro.
-    nonisolated public static let cashRoundings: [Money] = [
+    public static let cashRoundings: [Money] = [
         Money(cents: 500),
         Money(cents: 1_000),
         Money(cents: 2_000),
@@ -93,7 +83,7 @@ public enum CheckoutTenderSuggestionDefaults {
     ]
 }
 
-nonisolated private func checkoutExactTenderSuggestion(
+private func checkoutExactTenderSuggestion(
     method: PaymentMethodDB,
     outstanding: Money,
     policy: CheckoutPaymentPolicy
@@ -116,7 +106,7 @@ nonisolated private func checkoutExactTenderSuggestion(
     ]
 }
 
-nonisolated private func checkoutCashTenderSuggestions(
+private func checkoutCashTenderSuggestions(
     outstanding: Money,
     policy: CheckoutPaymentPolicy,
     cashRoundings: [Money]
