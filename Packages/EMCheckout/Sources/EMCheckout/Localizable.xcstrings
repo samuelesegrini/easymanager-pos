@@ -1,7 +1,89 @@
 {
   "sourceLanguage": "it",
   "strings": {
-    "%lld punti": {},
+    "%@ fallita: %@": {},
+    "%lld buoni": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld voucher"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld vouchers"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld buono"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld buoni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld punti": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld point"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld points"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld punto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld punti"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lldx": {},
+    "%lldx %@": {},
     "%lld× %@": {
       "localizations": {
         "en": {
@@ -12,17 +94,14 @@
         }
       }
     },
-    "Alla romana": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Split evenly"
-          }
-        }
-      }
-    },
+    "Abilita o configura il metodo %@ su questa cassa.": {},
+    "Abilita uno store che supporti l'annullo dei pagamenti o correggi dal gestionale.": {},
+    "Aggancia cliente": {},
+    "Aggancia prima un cliente.": {},
+    "Aggancia un cliente per continuare.": {},
+    "Aggancia un cliente prima di lasciare il conto in sospeso.": {},
+    "Aggiungi almeno una riga vendibile al conto.": {},
+    "Aggiungi nota": {},
     "Alla romana in %lld": {
       "localizations": {
         "en": {
@@ -33,6 +112,7 @@
         }
       }
     },
+    "Altro": {},
     "Annulla": {
       "localizations": {
         "en": {
@@ -43,6 +123,10 @@
         }
       }
     },
+    "Annulla ultimo pagamento": {},
+    "Annullo pagamento %@": {},
+    "Anteprima scontrino": {},
+    "Anteprima sospeso": {},
     "Applica sconto": {
       "localizations": {
         "en": {
@@ -53,6 +137,15 @@
         }
       }
     },
+    "Apri cassetto": {},
+    "Apri diagnostica fiscale": {},
+    "Attendi la conclusione dell'emissione fiscale in corso.": {},
+    "Attendi la fine dell'operazione di cassa in corso.": {},
+    "Battere documento di saldo?": {},
+    "Battere scontrino?": {},
+    "Batti documento": {},
+    "Batti il documento di saldo": {},
+    "Batti scontrino": {},
     "Batti scontrino e chiudi": {
       "localizations": {
         "en": {
@@ -63,23 +156,19 @@
         }
       }
     },
+    "Blocca nuove emissioni": {},
     "Buoni pasto": {
-      "comment": "Controllo dei buoni pasto in cassa.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Meal vouchers"
           }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buoni pasto"
-          }
         }
       }
     },
+    "C'è già un'operazione di cassa in corso: attendi che finisca.": {},
+    "Caricamento conto": {},
     "Cassa": {
       "localizations": {
         "en": {
@@ -90,6 +179,7 @@
         }
       }
     },
+    "Cassetto": {},
     "Cerca": {
       "localizations": {
         "en": {
@@ -100,6 +190,11 @@
         }
       }
     },
+    "Cerca da Documenti lo scontrino originale del sospeso prima di saldarlo.": {},
+    "Checklist": {},
+    "Chiudi": {},
+    "Chiudi la vendita con un pagamento immediato.": {},
+    "Chiuso con documento %@": {},
     "Cliente": {
       "localizations": {
         "en": {
@@ -110,6 +205,8 @@
         }
       }
     },
+    "Coda offline: %@": {},
+    "Coda offline: %lld": {},
     "Codice": {
       "localizations": {
         "en": {
@@ -130,6 +227,8 @@
         }
       }
     },
+    "Collega il POS o abilita la registrazione manuale autorizzata.": {},
+    "Configura buoni pasto sotto": {},
     "Contanti": {
       "localizations": {
         "en": {
@@ -140,16 +239,9 @@
         }
       }
     },
-    "Contanti — tutto (€ %@)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cash — all (€ %@)"
-          }
-        }
-      }
-    },
+    "Contanti %@ €": {},
+    "Contanti righe": {},
+    "Contanti — tutto (%@)": {},
     "Conto": {
       "localizations": {
         "en": {
@@ -160,6 +252,9 @@
         }
       }
     },
+    "Conto bloccato da %@ (%@).": {},
+    "Conto bloccato da %@.": {},
+    "Conto caricato: %lld righe, %@ € restanti": {},
     "Conto chiuso": {
       "localizations": {
         "en": {
@@ -170,23 +265,22 @@
         }
       }
     },
+    "Conto coperto, scontrino da battere": {},
+    "Conto in sospeso": {},
+    "Controlla hardware: %@.": {},
+    "Controlla persistenza o rete: %@.": {},
     "Coperto": {
-      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Cover charge"
           }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Coperto"
-          }
         }
       }
     },
+    "Correggi i dati del conto prima di proseguire.": {},
+    "Cronologia recente": {},
     "Digita il codice stampato sulla tessera.": {
       "localizations": {
         "en": {
@@ -197,6 +291,11 @@
         }
       }
     },
+    "Documento %@ da riconciliare": {},
+    "Documento %@ da riconciliare.": {},
+    "Documento fiscale": {},
+    "Documento fiscale emesso: %@": {},
+    "Dopo lo scontrino serve un flusso di reso o rettifica fiscale.": {},
     "Elettronico": {
       "localizations": {
         "en": {
@@ -207,16 +306,33 @@
         }
       }
     },
-    "Elettronico — tutto (€ %@)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Card — all (€ %@)"
-          }
-        }
-      }
-    },
+    "Elettronico %@ €": {},
+    "Elettronico righe": {},
+    "Elettronico — tutto (%@)": {},
+    "Emissione %@ in corso": {},
+    "Emissione fiscale avviata: %@": {},
+    "Emissione fiscale già in corso.": {},
+    "I sospesi non sono abilitati per %@.": {},
+    "I sospesi non sono disponibili per %@.": {},
+    "Il POS manuale non è abilitato su questa cassa.": {},
+    "Il conto contiene dati non validi.": {},
+    "Il conto e gia coperto: procedi al saldo fiscale.": {},
+    "Il conto ha già il documento %@.": {},
+    "Il conto ha già il documento %@: non si batte due volte.": {},
+    "Il conto ha già il documento %@: per rettificare serve un reso.": {},
+    "Il conto non contiene righe.": {},
+    "Il conto non è modificabile da questa postazione.": {},
+    "Il conto è già sospeso.": {},
+    "Il documento %@ e' gia' stato emesso: per rettificare serve un reso.": {},
+    "Il documento fiscale non pareggia il totale del conto.": {},
+    "Il metodo %@ non è abilitato su questa cassa.": {},
+    "Il numero di quote deve essere positivo.": {},
+    "Il pagamento è già legato a un documento fiscale.": {},
+    "Il valore in più non si restituisce.": {},
+    "Importi rapidi": {},
+    "Importo": {},
+    "Importo manuale": {},
+    "In attesa": {},
     "Incassa": {
       "localizations": {
         "en": {
@@ -227,6 +343,36 @@
         }
       }
     },
+    "Incassa %@": {},
+    "Incassa %@ €": {},
+    "Incassa ancora %@ €": {},
+    "Incassa ancora %@ €.": {},
+    "Incassi": {},
+    "Inserisci un importo positivo per %@.": {},
+    "L'annullo è disponibile solo prima dell'emissione fiscale e se lo store lo supporta.": {},
+    "La RT emetterà un documento di saldo da %@ € collegato al sospeso originale.": {},
+    "La RT emetterà uno scontrino con %@ € non riscossi e il debito resterà intestato a %@.": {},
+    "La RT emetterà uno scontrino da %@ € e il conto verrà chiuso.": {},
+    "Lascia in sospeso": {},
+    "Lascia in sospeso su %@": {},
+    "Lasciare il conto in sospeso?": {},
+    "Lo scontrino è stato battuto come non riscosso. Il tavolo è libero e il conto resta in capo al cliente.": {},
+    "Lock sessione: %@": {},
+    "Manca lo scontrino originale da richiamare nel documento di saldo.": {},
+    "Mancano ancora %@ €.": {},
+    "Metodo": {},
+    "Metodo %@ disabilitato su questa cassa.": {},
+    "Nessun punto riscattabile.": {},
+    "Nessuna azione richiesta.": {},
+    "Non c'e residuo da sospendere.": {},
+    "Non c'è niente da lasciare in sospeso.": {},
+    "Non c'è residuo da sospendere.": {},
+    "Non ci sono pagamenti da annullare.": {},
+    "Non resta nulla da incassare.": {},
+    "Nota operatore": {},
+    "Nota operatore aggiunta": {},
+    "Nota: %@": {},
+    "Note": {},
     "OK": {
       "localizations": {
         "en": {
@@ -237,16 +383,29 @@
         }
       }
     },
-    "Quota € %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share € %@"
-          }
-        }
-      }
-    },
+    "Operatore": {},
+    "Operazione avviata: %@": {},
+    "POS manuale disabilitato su questa cassa.": {},
+    "Pagamenti": {},
+    "Pagamento %@ %@ €": {},
+    "Pagamento %@ da %@ € rifiutato.": {},
+    "Pagamento %@ da %@ € rifiutato: restano %@ €.": {},
+    "Pagamento %@: %@ €": {},
+    "Pagamento annullato: %@ €": {},
+    "Pagamento elettronico approvato (rif. %@) ma non registrato: %@": {},
+    "Pagamento parziale: restano %@ €": {},
+    "Per righe": {},
+    "Pronto": {},
+    "Pronto per incassare": {},
+    "Prossima azione": {},
+    "Questa cassa non supporta l'annullo dei pagamenti.": {},
+    "Questo scenario non supporta conti sospesi: chiudi la vendita subito.": {},
+    "Quota": {},
+    "Recupero": {},
+    "Registra %@ €": {},
+    "Registra un pagamento prima di chiedere l'annullo.": {},
+    "Registro eventi": {},
+    "Reparto %lld": {},
     "Resta": {
       "localizations": {
         "en": {
@@ -257,7 +416,62 @@
         }
       }
     },
-    "Riscatta %lld punti": {},
+    "Resto dovuto: %@ €": {},
+    "Resto: %@ €": {},
+    "Ricarica conto": {},
+    "Ricarica il conto e riallinea lo stato della cassa.": {},
+    "Ricevi %@ €": {},
+    "Richiama documento originale": {},
+    "Richiama lo scontrino battuto come non riscosso: è il secondo documento che la legge chiede al momento dell'incasso.": {},
+    "Riconcilia il documento %@ prima di continuare.": {},
+    "Riconcilia il pagamento POS approvato prima di continuare.": {},
+    "Riconciliazione richiesta: %@": {},
+    "Riduci il pagamento %@ a %@ €.": {},
+    "Riferimento POS": {},
+    "Righe": {},
+    "Riprova registrazione documento": {},
+    "Riprova timbro ordine": {},
+    "Riscatta %lld punti": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Redeem %lld point"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Redeem %lld points"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Riscatta %lld punto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Riscatta %lld punti"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Scegli un numero di quote positivo.": {},
     "Scontrino battuto, tavolo liberato.": {
       "localizations": {
         "en": {
@@ -268,6 +482,11 @@
         }
       }
     },
+    "Segna sincronizzata": {},
+    "Selezione": {},
+    "Serve un cliente agganciato.": {},
+    "Sospeso con documento %@": {},
+    "Stato: %@": {},
     "Tessera cliente": {
       "localizations": {
         "en": {
@@ -278,6 +497,7 @@
         }
       }
     },
+    "Tessera non trovata": {},
     "Togli cliente": {
       "localizations": {
         "en": {
@@ -288,33 +508,38 @@
         }
       }
     },
+    "Totale": {},
+    "Totali": {},
+    "Usa la postazione che ha il blocco del conto o attendi lo sblocco.": {},
+    "Usa sconti o altri metodi configurati": {},
+    "Usa un metodo disponibile: %@.": {},
     "Valore del buono": {
-      "comment": "Controllo dei buoni pasto in cassa.",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Voucher value"
           }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Valore del buono"
-          }
         }
       }
     },
-    "€ %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "€ %@"
-          }
-        }
-      }
-    }
+    "Vedi scontrino": {},
+    "Vedi sospeso": {},
+    "annullo pagamento": {},
+    "banco veloce": {},
+    "caricamento": {},
+    "cliente": {},
+    "coda offline": {},
+    "lock sessione": {},
+    "negozio": {},
+    "nota operatore": {},
+    "pagamento %@": {},
+    "pagamento elettronico": {},
+    "punti": {},
+    "ristorante": {},
+    "saldo": {},
+    "sospeso": {},
+    "tessera": {}
   },
   "version": "1.0"
 }
