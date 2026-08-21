@@ -35,6 +35,12 @@ public protocol CheckoutPaymentDataStore: Sendable {
     func fiscalDocuments(orderId: UUID) async throws -> [FiscalDocument]
 }
 
+/// Optional checkout persistence for installations that can void local payments
+/// before fiscal emission.
+public protocol CheckoutPaymentReversalDataStore: CheckoutPaymentDataStore {
+    func voidPayment(id: UUID, orderId: UUID, staffId: UUID?) async throws
+}
+
 /// Provides the loyalty operations used by checkout.
 public protocol CheckoutLoyaltyDataStore: Sendable {
     func byCard(_ code: String) async throws -> CustomerPoints?

@@ -15,7 +15,7 @@ public struct FiscalReceiptDiagnostics: Sendable, Equatable, CustomDebugStringCo
     public let paymentCount: Int
     public let hasReference: Bool
 
-    nonisolated public init(receipt: FiscalReceipt) {
+    public init(receipt: FiscalReceipt) {
         let total = receipt.total
         let paid = receipt.payments.reduce(Money.zero) { $0 + $1.amount }
         self.receiptTotal = total
@@ -26,15 +26,15 @@ public struct FiscalReceiptDiagnostics: Sendable, Equatable, CustomDebugStringCo
         self.hasReference = receipt.reference != nil
     }
 
-    nonisolated public var isBalanced: Bool { difference == .zero }
+    public var isBalanced: Bool { difference == .zero }
 
-    nonisolated public var debugDescription: String {
+    public var debugDescription: String {
         "FiscalReceiptDiagnostics(lines: \(lineCount), payments: \(paymentCount), reference: \(hasReference))"
     }
 }
 
 /// Restituisce un riepilogo diagnostico del documento fiscale.
-nonisolated public func diagnostics(for receipt: FiscalReceipt) -> FiscalReceiptDiagnostics {
+public func diagnostics(for receipt: FiscalReceipt) -> FiscalReceiptDiagnostics {
     FiscalReceiptDiagnostics(receipt: receipt)
 }
 #endif

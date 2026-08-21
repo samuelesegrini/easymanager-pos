@@ -6,7 +6,7 @@ public import EMHardwareKit
 /// Registra ogni documento ricevuto e assegna numeri progressivi stabili. Non
 /// simula errori di rete o di carta: per quei casi i test devono usare un doppio
 /// specializzato.
-public actor MockFiscalRegister: FiscalRegister {
+public actor MockCheckoutFiscalDevice: FiscalDevice {
     private var receipts: [FiscalReceipt] = []
     private var nextDocumentNumber: Int
     private let documentPrefix: String
@@ -33,7 +33,7 @@ public actor MockFiscalRegister: FiscalRegister {
 }
 
 /// POS deterministico per test e preview.
-public struct MockPaymentTerminal: PaymentTerminal {
+public struct MockCheckoutPaymentDevice: PaymentDevice {
     private let outcome: PaymentOutcome
 
     public init(outcome: PaymentOutcome = .approved(reference: "POS-PREVIEW")) {
@@ -46,7 +46,7 @@ public struct MockPaymentTerminal: PaymentTerminal {
 }
 
 /// Sorgente barcode deterministica che emette una sequenza finita di codici.
-public struct MockBarcodeSource: BarcodeSource {
+public struct MockCheckoutScanDevice: ScanDevice {
     public let codes: AsyncStream<String>
 
     public init(codes: [String]) {

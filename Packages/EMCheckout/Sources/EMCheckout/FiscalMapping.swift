@@ -13,7 +13,7 @@ public struct FiscalDepartmentMap: Sendable, Equatable {
     }
 
     /// Restituisce il reparto configurato per l'aliquota o il reparto di fallback.
-    nonisolated public func department(forVat vat: Double) -> Int {
+    public func department(forVat vat: Double) -> Int {
         departmentsByVatRate[vat, default: defaultDepartment]
     }
 }
@@ -41,7 +41,7 @@ public struct FiscalProfile: Sendable, Equatable {
 
 /// L'aliquota IVA **in percentuale** (come in `menu_items.vat_rate`, es. `10.00`,
 /// `22.00`) mappata sul reparto fiscale della RT.
-nonisolated public func fiscalDepartment(
+public func fiscalDepartment(
     forVat vat: Double,
     profile: FiscalProfile = .italianRestaurant
 ) -> Int {
@@ -49,7 +49,7 @@ nonisolated public func fiscalDepartment(
 }
 
 /// Il metodo persistito (dato) tradotto nel metodo fiscale della RT.
-nonisolated public func fiscalMethod(_ method: PaymentMethodDB) -> PaymentMethod {
+public func fiscalMethod(_ method: PaymentMethodDB) -> PaymentMethod {
     switch method {
     case .contanti:   .contanti
     case .pos:        .elettronico
@@ -67,14 +67,14 @@ public enum FiscalReceiptValidationError: Error, Equatable, Sendable {
 
 /// Costruisce un documento commerciale e verifica che pagamenti e non riscosso
 /// pareggino il totale del conto prima che arrivi alla RT.
-nonisolated public func buildBalancedFiscalReceipt(
+public func buildBalancedFiscalReceipt(
     bill: Bill,
     payments: [Payment],
     unpaid: Money = .zero,
     reference: FiscalReceipt.Reference? = nil,
     fiscalProfile: FiscalProfile = .italianRestaurant
-) throws -> FiscalReceipt {
-    let actual = payments.reduce(unpaid) { $0 + Money(cents: $1.amountCents) }
+) throws(FiscalReceiptValidationError) -> FiscalReceipt {
+    let actual = payments.reduce(unpaid) { addMoney($0, Money(cents: $1.amountCents)) }
     guard actual == bill.total else {
         throw FiscalReceiptValidationError.unbalancedReceipt(expected: bill.total, actual: actual)
     }
@@ -104,7 +104,7 @@ nonisolated public func buildBalancedFiscalReceipt(
 ///   il **saldo** di un corrispettivo prima non riscosso.
 /// - Parameter fiscalProfile: La configurazione dei reparti fiscali e dell'IVA
 ///   del coperto per la sede o postazione corrente.
-nonisolated public func buildFiscalReceipt(
+public func buildFiscalReceipt(
     bill: Bill,
     payments: [Payment],
     unpaid: Money = .zero,
@@ -112,6 +112,7 @@ nonisolated public func buildFiscalReceipt(
     fiscalProfile: FiscalProfile = .italianRestaurant
 ) -> FiscalReceipt {
     var lines = bill.lines.map {
+        // Menu rows carry VAT rates; the RT needs the configured fiscal department.
         FiscalReceipt.Line(
             description: $0.name,
             quantity: $0.quantity,
@@ -132,6 +133,7 @@ nonisolated public func buildFiscalReceipt(
                               amount: Money(cents: $0.amountCents))
     }
     if unpaid > .zero {
+        // Suspended bills are fiscal sales with an explicit unpaid amount.
         righePagamento.append(FiscalReceipt.Payment(method: .nonRiscosso, amount: unpaid))
     }
     return FiscalReceipt(lines: lines, payments: righePagamento, reference: reference)

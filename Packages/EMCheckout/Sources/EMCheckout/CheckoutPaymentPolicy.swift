@@ -16,7 +16,7 @@ public struct CheckoutPaymentPolicy: Sendable, Equatable {
     /// Indica se un pagamento POS può essere registrato manualmente senza terminale collegato.
     public let allowsManualElectronicReference: Bool
 
-    nonisolated public init(
+    public init(
         enabledMethods: Set<PaymentMethodDB> = Set(PaymentMethodDB.allCases),
         acceptsCashOverpaymentWithChange: Bool = false,
         acceptsVoucherOverpaymentWithoutChange: Bool = true,
@@ -29,12 +29,12 @@ public struct CheckoutPaymentPolicy: Sendable, Equatable {
     }
 
     /// Indica se il metodo specificato è abilitato.
-    nonisolated public func enables(_ method: PaymentMethodDB) -> Bool {
+    public func enables(_ method: PaymentMethodDB) -> Bool {
         enabledMethods.contains(method)
     }
 
     /// Policy compatibile con il comportamento storico di `EMCheckout`.
-    nonisolated public static let standard = CheckoutPaymentPolicy()
+    public static let standard = CheckoutPaymentPolicy()
 }
 
 /// Quotazione di un pagamento prima della registrazione.
@@ -52,7 +52,7 @@ public struct CheckoutPaymentQuote: Sendable, Equatable {
     /// Resto da consegnare al cliente.
     public let changeDue: Money
 
-    nonisolated public init(
+    public init(
         method: PaymentMethodDB,
         tendered: Money,
         amountToRecord: Money,
@@ -69,12 +69,12 @@ public struct CheckoutPaymentQuote: Sendable, Equatable {
 ///
 /// La funzione è pura e riusabile da UI custom, test e adapter esterni prima di
 /// chiamare ``CheckoutModel``.
-nonisolated public func quotePayment(
+public func quotePayment(
     method: PaymentMethodDB,
     tendered: Money,
     outstanding: Money,
     policy: CheckoutPaymentPolicy = .standard
-) throws -> CheckoutPaymentQuote {
+) throws(CheckoutFailure) -> CheckoutPaymentQuote {
     guard policy.enables(method) else {
         throw CheckoutFailure.paymentMethodDisabled(method)
     }
@@ -101,5 +101,19 @@ nonisolated public func quotePayment(
         return CheckoutPaymentQuote(method: method, tendered: tendered, amountToRecord: outstanding)
     default:
         throw CheckoutFailure.overpayment(method: method, amount: tendered, outstanding: outstanding)
+    }
+}
+
+/// Verifica che un pagamento registrabile sia positivo e non superi il residuo.
+public func validatePaymentRecording(
+    method: PaymentMethodDB,
+    amount: Money,
+    outstanding: Money
+) throws(CheckoutFailure) {
+    guard amount.cents > 0 else {
+        throw CheckoutFailure.invalidPaymentAmount(method: method, amount: amount)
+    }
+    guard amount <= outstanding else {
+        throw CheckoutFailure.overpayment(method: method, amount: amount, outstanding: outstanding)
     }
 }

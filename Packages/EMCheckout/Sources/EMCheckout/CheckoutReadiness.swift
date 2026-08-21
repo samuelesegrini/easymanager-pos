@@ -1,3 +1,4 @@
+public import Foundation
 public import EMCore
 public import EMHardwareKit
 
@@ -13,38 +14,47 @@ public enum CheckoutCapabilityReason: Sendable, Equatable {
     case missingCustomer
     /// Il conto è già sospeso.
     case alreadySuspended
+    /// Il contesto operativo non supporta i conti sospesi.
+    case suspendedBillsNotSupported(CheckoutScenario)
     /// Il conto non contiene righe vendibili.
     case emptyBill
     /// Il conto non è ancora completamente pagato.
     case notFullyPaid(Money)
     /// Non ci sono punti loyalty riscattabili.
     case noRedeemablePoints
+    /// L'ordine ha già ricevuto questo documento fiscale.
+    case alreadyFiscalized(FiscalDocumentKind)
     /// Esiste un documento emesso dalla RT che richiede riconciliazione locale.
     case needsReconciliation(FiscalEmissionResult)
 
     /// Messaggio breve adatto a tooltip, note di disabilitazione o diagnostica.
-    nonisolated public var displayMessage: String {
+    public var displayMessage: String {
         switch self {
         case .noOutstandingAmount:
-            "Non resta nulla da incassare."
+            String(localized: "Non resta nulla da incassare.", bundle: .module)
         case .paymentMethodDisabled(let method):
-            "Metodo \(method.rawValue) disabilitato su questa cassa."
+            String(localized: "Metodo \(method.rawValue) disabilitato su questa cassa.", bundle: .module)
         case .manualElectronicPaymentDisabled:
-            "POS manuale disabilitato su questa cassa."
+            String(localized: "POS manuale disabilitato su questa cassa.", bundle: .module)
         case .missingCustomer:
-            "Serve un cliente agganciato."
+            String(localized: "Serve un cliente agganciato.", bundle: .module)
         case .alreadySuspended:
-            "Il conto è già sospeso."
+            String(localized: "Il conto è già sospeso.", bundle: .module)
+        case .suspendedBillsNotSupported(let scenario):
+            String(localized: "I sospesi non sono abilitati per \(scenario.displayName).", bundle: .module)
         case .emptyBill:
-            "Il conto non contiene righe."
+            String(localized: "Il conto non contiene righe.", bundle: .module)
         case .notFullyPaid(let amount):
-            "Mancano ancora \(amount.formatted()) €."
+            String(localized: "Mancano ancora \(amount.formatted()) €.", bundle: .module)
         case .noRedeemablePoints:
-            "Nessun punto riscattabile."
+            String(localized: "Nessun punto riscattabile.", bundle: .module)
+        case .alreadyFiscalized(let kind):
+            String(localized: "Il conto ha già il documento \(kind.rawValue).", bundle: .module)
         case .needsReconciliation(let emission):
-            "Documento \(emission.documentNumber) da riconciliare."
+            String(localized: "Documento \(emission.documentNumber) da riconciliare.", bundle: .module)
         }
     }
+
 }
 
 /// Problema che impedisce una chiusura fiscale immediata.
@@ -57,28 +67,37 @@ public enum CheckoutReadinessIssue: Sendable, Equatable {
     case notFullyPaid(Money)
     /// La sospensione richiede un cliente agganciato.
     case missingCustomerForSuspension
+    /// Il contesto operativo non supporta i sospesi.
+    case suspendedBillsNotSupported(CheckoutScenario)
     /// Non c'è nulla da sospendere.
     case nothingToSuspend
+    /// L'ordine ha già ricevuto il documento fiscale che chiuderebbe l'incasso.
+    case alreadyFiscalized(FiscalDocumentKind)
     /// Un documento emesso richiede riconciliazione prima di proseguire.
     case pendingFiscalReconciliation(FiscalEmissionResult)
 
     /// Messaggio operativo adatto a UI e log.
-    nonisolated public var displayMessage: String {
+    public var displayMessage: String {
         switch self {
         case .invalidBill:
-            "Il conto contiene dati non validi."
+            String(localized: "Il conto contiene dati non validi.", bundle: .module)
         case .emptyBill:
-            "Il conto non contiene righe."
+            String(localized: "Il conto non contiene righe.", bundle: .module)
         case .notFullyPaid(let amount):
-            "Mancano ancora \(amount.formatted()) €."
+            String(localized: "Mancano ancora \(amount.formatted()) €.", bundle: .module)
         case .missingCustomerForSuspension:
-            "Aggancia un cliente prima di lasciare il conto in sospeso."
+            String(localized: "Aggancia un cliente prima di lasciare il conto in sospeso.", bundle: .module)
+        case .suspendedBillsNotSupported(let scenario):
+            String(localized: "I sospesi non sono disponibili per \(scenario.displayName).", bundle: .module)
         case .nothingToSuspend:
-            "Non c'è residuo da sospendere."
+            String(localized: "Non c'è residuo da sospendere.", bundle: .module)
+        case .alreadyFiscalized(let kind):
+            String(localized: "Il conto ha già il documento \(kind.rawValue): non si batte due volte.", bundle: .module)
         case .pendingFiscalReconciliation(let emission):
-            "Riconcilia il documento \(emission.documentNumber) prima di continuare."
+            String(localized: "Riconcilia il documento \(emission.documentNumber) prima di continuare.", bundle: .module)
         }
     }
+
 }
 
 /// Esito della checklist pre-operazione.
@@ -86,18 +105,18 @@ public struct CheckoutReadiness: Sendable, Equatable {
     /// Problemi rilevati nella sessione corrente.
     public let issues: [CheckoutReadinessIssue]
 
-    nonisolated public init(issues: [CheckoutReadinessIssue]) {
+    public init(issues: [CheckoutReadinessIssue]) {
         self.issues = issues
     }
 
     /// `true` quando non sono presenti problemi bloccanti.
-    nonisolated public var isReady: Bool {
+    public var isReady: Bool {
         issues.isEmpty
     }
 }
 
 /// Preview di un documento fiscale prima dell'emissione sulla RT.
-public struct CheckoutFiscalPreview: Sendable, Equatable {
+public struct CheckoutFiscalPreview: Sendable {
     /// Tipo di documento che verrebbe emesso.
     public let kind: FiscalDocumentKind
     /// Documento commerciale costruito con le stesse regole dell'emissione reale.
@@ -109,7 +128,7 @@ public struct CheckoutFiscalPreview: Sendable, Equatable {
     /// Documento originale richiamato, se la preview riguarda un saldo sospeso.
     public let parentDocumentId: UUID?
 
-    nonisolated public init(
+    public init(
         kind: FiscalDocumentKind,
         receipt: FiscalReceipt,
         total: Money,
@@ -136,22 +155,23 @@ public enum CheckoutRecoveryAction: Sendable, Equatable {
     case blockFiscalEmissionUntilReconciled(FiscalEmissionResult)
 
     /// Messaggio breve per UI operative.
-    nonisolated public var title: String {
+    public var title: String {
         switch self {
         case .retryFiscalDocumentRegistration:
-            "Riprova registrazione documento"
+            String(localized: "Riprova registrazione documento", bundle: .module)
         case .retryOrderFiscalStamp:
-            "Riprova timbro ordine"
+            String(localized: "Riprova timbro ordine", bundle: .module)
         case .openFiscalDiagnostics:
-            "Apri diagnostica fiscale"
+            String(localized: "Apri diagnostica fiscale", bundle: .module)
         case .blockFiscalEmissionUntilReconciled:
-            "Blocca nuove emissioni"
+            String(localized: "Blocca nuove emissioni", bundle: .module)
         }
     }
+
 }
 
 /// Valuta se una sessione può essere saldata con documento fiscale finale.
-nonisolated public func checkoutReadinessForSettlement(
+func checkoutReadinessForSettlement(
     session: CheckoutSession,
     lastFiscalEmission: FiscalEmissionResult? = nil
 ) -> CheckoutReadiness {
@@ -162,12 +182,16 @@ nonisolated public func checkoutReadinessForSettlement(
     if session.outstanding > .zero {
         issues.append(.notFullyPaid(session.outstanding))
     }
+    if session.isSettlementFiscalized {
+        issues.append(.alreadyFiscalized(session.settlementFiscalKind))
+    }
     return CheckoutReadiness(issues: issues)
 }
 
 /// Valuta se una sessione può essere lasciata in sospeso.
-nonisolated public func checkoutReadinessForSuspension(
+func checkoutReadinessForSuspension(
     session: CheckoutSession,
+    scenario: CheckoutScenario = .restaurant,
     lastFiscalEmission: FiscalEmissionResult? = nil
 ) -> CheckoutReadiness {
     var issues = checkoutBaseReadinessIssues(
@@ -177,6 +201,12 @@ nonisolated public func checkoutReadinessForSuspension(
     if session.customer == nil {
         issues.append(.missingCustomerForSuspension)
     }
+    if !scenario.supportsSuspendedBills {
+        issues.append(.suspendedBillsNotSupported(scenario))
+    }
+    if session.isSaleFiscalized {
+        issues.append(.alreadyFiscalized(.scontrino))
+    }
     if session.outstanding <= .zero {
         issues.append(.nothingToSuspend)
     }
@@ -184,11 +214,11 @@ nonisolated public func checkoutReadinessForSuspension(
 }
 
 /// Costruisce la preview del documento che verrebbe emesso al saldo.
-nonisolated public func previewSettlementFiscalReceipt(
+func previewSettlementFiscalReceipt(
     session: CheckoutSession,
     originalDocument: FiscalDocument? = nil,
     fiscalProfile: FiscalProfile = .italianRestaurant
-) throws -> CheckoutFiscalPreview {
+) throws(FiscalReceiptValidationError) -> CheckoutFiscalPreview {
     let reference = originalDocument.map {
         FiscalReceipt.Reference(documentNumber: $0.docNumber ?? "", date: $0.docDate)
     }
@@ -207,10 +237,10 @@ nonisolated public func previewSettlementFiscalReceipt(
 }
 
 /// Costruisce la preview del documento che verrebbe emesso lasciando un sospeso.
-nonisolated public func previewSuspensionFiscalReceipt(
+func previewSuspensionFiscalReceipt(
     session: CheckoutSession,
     fiscalProfile: FiscalProfile = .italianRestaurant
-) throws -> CheckoutFiscalPreview {
+) throws(FiscalReceiptValidationError) -> CheckoutFiscalPreview {
     let receipt = try buildBalancedFiscalReceipt(
         bill: session.bill,
         payments: session.payments,
@@ -226,7 +256,7 @@ nonisolated public func previewSuspensionFiscalReceipt(
 }
 
 /// Suggerisce le azioni di recupero disponibili per l'ultima emissione fiscale.
-nonisolated public func checkoutRecoveryActions(
+func checkoutRecoveryActions(
     for emission: FiscalEmissionResult?
 ) -> [CheckoutRecoveryAction] {
     guard let emission, emission.needsReconciliation else { return [] }
@@ -243,7 +273,7 @@ nonisolated public func checkoutRecoveryActions(
     return actions
 }
 
-nonisolated private func checkoutBaseReadinessIssues(
+private func checkoutBaseReadinessIssues(
     session: CheckoutSession,
     lastFiscalEmission: FiscalEmissionResult?
 ) -> [CheckoutReadinessIssue] {

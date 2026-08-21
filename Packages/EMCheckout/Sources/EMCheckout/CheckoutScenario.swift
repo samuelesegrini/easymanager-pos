@@ -1,20 +1,37 @@
-/// Operational context for a checkout flow.
+/// Contesto operativo per un flusso di checkout.
 ///
-/// Use a scenario to shape package behavior around the real workflow being served.
-/// Restaurants can leave bills suspended for a later balance, while quick-service and
-/// retail checkouts usually need immediate settlement.
+/// Usa uno scenario per modellare il comportamento del package intorno al flusso
+/// reale servito. I ristoranti possono lasciare conti in sospeso per un saldo
+/// successivo, mentre quick service e retail richiedono normalmente una chiusura
+/// immediata.
 public enum CheckoutScenario: Sendable, Equatable, CaseIterable {
-    /// Table-service flow with customer tabs, covers, suspended bills, and later balancing.
+    /// Flusso da ristorante con conto cliente, coperti, sospesi e saldo successivo.
     case restaurant
 
-    /// Counter-service flow optimized for immediate payment and high throughput.
+    /// Flusso da banco ottimizzato per pagamento immediato e alta rotazione.
     case quickService
 
-    /// Shop or merchant flow where each sale is normally closed immediately.
+    /// Flusso da negozio o commerciante, in cui ogni vendita si chiude subito.
     case retail
 
-    /// Whether the scenario can park an unpaid bill for later settlement.
-    nonisolated public var supportsSuspendedBills: Bool {
+    /// Il nome dello scenario come lo legge un operatore.
+    ///
+    /// Serve perché lo scenario finisce dentro frasi mostrate in cassa. Senza,
+    /// l'interpolazione stampa il nome del `case` — «non disponibili per
+    /// restaurant» — che è una parola inglese in mezzo a una frase italiana.
+    public var displayName: String {
+        switch self {
+        case .restaurant:
+            String(localized: "ristorante", bundle: .module)
+        case .quickService:
+            String(localized: "banco veloce", bundle: .module)
+        case .retail:
+            String(localized: "negozio", bundle: .module)
+        }
+    }
+
+    /// Indica se lo scenario può parcheggiare un conto non pagato per un saldo futuro.
+    public var supportsSuspendedBills: Bool {
         switch self {
         case .restaurant:
             true
@@ -23,8 +40,8 @@ public enum CheckoutScenario: Sendable, Equatable, CaseIterable {
         }
     }
 
-    /// Whether the scenario naturally supports table cover charges.
-    nonisolated public var supportsCoverCharge: Bool {
+    /// Indica se lo scenario supporta naturalmente il coperto.
+    public var supportsCoverCharge: Bool {
         switch self {
         case .restaurant:
             true
@@ -32,4 +49,5 @@ public enum CheckoutScenario: Sendable, Equatable, CaseIterable {
             false
         }
     }
+
 }

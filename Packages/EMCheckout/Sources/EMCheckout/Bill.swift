@@ -17,9 +17,9 @@ public struct BillItem: Identifiable, Sendable, Equatable, CustomDebugStringConv
     /// reparto fiscale con ``FiscalProfile``.
     public let vatRate: Double
     /// Il totale della voce: prezzo unitario per quantità.
-    nonisolated public var total: Money { Money(cents: unitPrice.cents * quantity) }
+    public var total: Money { multiplyMoney(unitPrice, by: quantity) }
 
-    nonisolated public var debugDescription: String { "\(quantity)x \(name)" }
+    public var debugDescription: String { "\(quantity)x \(name)" }
 }
 
 /// Un problema strutturale del conto importato o costruito per la cassa.
@@ -37,16 +37,15 @@ public enum BillValidationError: Error, Equatable, Sendable {
 }
 
 /// Un conto che ha superato la validazione strutturale.
-@DebugDescription
 public struct ValidatedBill: Sendable, Equatable, CustomDebugStringConvertible {
     public let bill: Bill
 
-    public init(_ bill: Bill) throws {
+    public init(_ bill: Bill) throws(CheckoutInputError) {
         try bill.validate()
         self.bill = bill
     }
 
-    nonisolated public var debugDescription: String { bill.debugDescription }
+    public var debugDescription: String { bill.debugDescription }
 }
 
 /// Il conto di un ordine: le sue righe, il coperto e il totale.
@@ -72,7 +71,7 @@ public struct Bill: Sendable, Equatable, CustomDebugStringConvertible {
     ///   - covers: I coperti dell'ordine.
     ///   - coverChargeCents: La tariffa congelata sull'ordine, in centesimi; `0`
     ///     per asporto, delivery e sale senza coperto.
-    nonisolated public init(lines: [OrderLine], covers: Int, coverChargeCents: Int) {
+    public init(lines: [OrderLine], covers: Int, coverChargeCents: Int) {
         self.lines = lines.map {
             BillItem(id: $0.id, name: $0.itemName, quantity: $0.quantity,
                      unitPrice: Money(cents: $0.unitPriceCents), vatRate: $0.vatRate)
@@ -82,19 +81,19 @@ public struct Bill: Sendable, Equatable, CustomDebugStringConvertible {
     }
 
     @available(*, unavailable, message: "Passa sempre covers e coverChargeCents: ometterli produce un conto senza coperto.")
-    nonisolated public init(lines: [OrderLine]) {
+    public init(lines: [OrderLine]) {
         self.init(lines: lines, covers: 0, coverChargeCents: 0)
     }
 
     /// Il coperto del conto: coperti per tariffa. `.zero` quando non si applica,
     /// e allora non deve comparire da nessuna parte — né sul conto né in cassa.
-    nonisolated public var coverCharge: Money { Money(cents: covers * coverChargeCents) }
+    public var coverCharge: Money { multiplyMoney(Money(cents: coverChargeCents), by: covers) }
 
     /// Quanto è dovuto: le righe più il coperto.
-    nonisolated public var total: Money { lines.reduce(coverCharge) { $0 + $1.total } }
+    public var total: Money { lines.reduce(coverCharge) { addMoney($0, $1.total) } }
 
     /// Tutti gli errori strutturali presenti nel conto.
-    nonisolated public var validationErrors: [BillValidationError] {
+    public var validationErrors: [BillValidationError] {
         var errors: [BillValidationError] = []
         if covers < 0 {
             errors.append(.negativeCovers(covers))
@@ -118,31 +117,31 @@ public struct Bill: Sendable, Equatable, CustomDebugStringConvertible {
 
     /// Verifica il conto e restituisce errori tipizzati invece di accettare dati
     /// importati incoerenti nel flusso fiscale.
-    nonisolated public func validate() throws {
+    public func validate() throws(CheckoutInputError) {
         let errors = validationErrors
         guard errors.isEmpty else { throw CheckoutInputError.invalidBill(errors) }
     }
 
     /// Verifica il conto e lo incapsula in un valore marcato come validato.
-    nonisolated public func validated() throws -> ValidatedBill {
+    public func validated() throws(CheckoutInputError) -> ValidatedBill {
         try ValidatedBill(self)
     }
 
-    nonisolated public var debugDescription: String {
+    public var debugDescription: String {
         "Bill(covers: \(covers), coverChargeCents: \(coverChargeCents))"
     }
 }
 
 /// Quanto resta da incassare: totale meno i pagamenti già registrati.
-nonisolated public func outstanding(total: Money, payments: [Payment]) -> Money {
-    total - payments.reduce(Money.zero) { $0 + Money(cents: $1.amountCents) }
+public func outstanding(total: Money, payments: [Payment]) -> Money {
+    subtractMoney(total, payments.reduce(Money.zero) { addMoney($0, Money(cents: $1.amountCents)) })
 }
 
 /// Il subtotale delle righe selezionate (split "per consumazione"), **senza**
 /// coperto: il coperto non appartiene a nessuna riga. Per lo split completo,
 /// coperto incluso, si usa ``splitByConsumption(_:parts:)``.
-nonisolated public func subtotal(of lineIDs: Set<UUID>, in bill: Bill) -> Money {
-    bill.lines.filter { lineIDs.contains($0.id) }.reduce(Money.zero) { $0 + $1.total }
+public func subtotal(of lineIDs: Set<UUID>, in bill: Bill) -> Money {
+    bill.lines.filter { lineIDs.contains($0.id) }.reduce(Money.zero) { addMoney($0, $1.total) }
 }
 
 /// Quanto vale, sul conto, un pugno di buoni pasto.
@@ -157,9 +156,9 @@ nonisolated public func subtotal(of lineIDs: Set<UUID>, in bill: Bill) -> Money 
 ///   - count: Quanti buoni consegna il cliente.
 ///   - outstanding: Quanto resta da incassare.
 /// - Returns: L'importo da registrare come pagamento.
-nonisolated public func voucherAmount(value: Money, count: Int, outstanding: Money) -> Money {
+public func voucherAmount(value: Money, count: Int, outstanding: Money) -> Money {
     guard count > 0, value > .zero, outstanding > .zero else { return .zero }
-    return Money(cents: min(value.cents * count, outstanding.cents))
+    return min(multiplyMoney(value, by: count), outstanding)
 }
 
 /// Lo split "per consumazione": ognuno paga le righe che ha spuntato, più la sua
@@ -178,7 +177,7 @@ nonisolated public func voucherAmount(value: Money, count: Int, outstanding: Mon
 ///     del conto, la somma delle quote resta — di proposito — sotto il totale:
 ///     è un conto diviso a metà strada, non un conto saldato.
 /// - Returns: Una quota per parte, nello stesso ordine.
-nonisolated public func splitByConsumption(_ bill: Bill, parts: [Set<UUID>]) -> [Money] {
+public func splitByConsumption(_ bill: Bill, parts: [Set<UUID>]) -> [Money] {
     guard !parts.isEmpty else { return [] }
     let coverQuotas = splitEqually(bill.coverCharge, ways: parts.count)
     return zip(parts, coverQuotas).map { subtotal(of: $0, in: bill) + $1 }

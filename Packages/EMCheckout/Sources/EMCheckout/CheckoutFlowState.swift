@@ -1,64 +1,119 @@
-public import Observation
 public import EMCore
+public import EMHardwareKit
 
-/// The canonical phase of a checkout flow.
+/// La fase canonica di un flusso di checkout.
 ///
-/// Host apps can use this state to drive shells, toolbars, telemetry, recovery
-/// banners, and navigation without reimplementing checkout rules.
+/// Le app host possono usare questo stato per pilotare shell, toolbar,
+/// telemetria, banner di recupero e navigazione senza reimplementare le regole
+/// di cassa.
 public enum CheckoutPhase: Sendable, Equatable {
+    /// Il modello è stato creato, ma i dati dell'ordine non sono ancora caricati.
     case idle
+    /// Ordine, righe, pagamenti e regole loyalty sono in caricamento.
     case loading
+    /// Il conto è caricato e non è ancora stato registrato alcun pagamento.
     case ready
+    /// Esiste almeno un pagamento, ma resta ancora un importo da incassare.
     case partiallyPaid(outstanding: Money)
+    /// Il conto è coperto dai pagamenti, ma il documento fiscale non è ancora emesso.
     case fullyPaidNotFiscalized
+    /// Un documento fiscale è in costruzione, invio alla RT o persistenza locale.
     case fiscalEmissionPending(FiscalDocumentKind)
+    /// Il conto è saldato e il documento fiscale è coerente anche localmente.
     case settled(FiscalEmissionResult)
+    /// Il conto è sospeso su un cliente e il documento fiscale è coerente anche localmente.
     case suspended(FiscalEmissionResult)
+    /// La RT ha emesso un documento, ma un passaggio di persistenza locale va verificato.
     case needsReconciliation(FiscalEmissionResult)
+    /// L'ultima operazione è fallita prima di raggiungere uno stato fiscale recuperabile.
     case failed(CheckoutFailure)
 }
 
-/// A user or system operation performed during checkout.
+/// Un'operazione utente o di sistema eseguita durante il checkout.
 public enum CheckoutOperation: Sendable, Equatable {
+    /// Carica la sessione di checkout dai repository.
     case load
+    /// Aggancia o stacca un cliente noto.
     case attachCustomer
+    /// Risolve il codice di una tessera loyalty e aggancia il cliente corrispondente.
     case attachCard
+    /// Riscatta punti loyalty come pagamento di checkout.
     case redeemPoints
+    /// Registra un pagamento locale con il metodo selezionato.
     case recordPayment(PaymentMethodDB)
+    /// Richiede o conferma manualmente un pagamento elettronico.
     case electronicPayment
+    /// Annulla l'ultimo pagamento non fiscalizzato.
+    case voidLastPayment
+    /// Aggiunge una nota operativa locale alla sessione.
+    case addOperatorNote
+    /// Aggiorna lo stato di lock operativo della sessione.
+    case updateSessionLock
+    /// Registra un comando offline da sincronizzare fuori dal flusso fiscale.
+    case enqueueOfflineCommand
+    /// Emette il documento fiscale finale e chiude il conto.
     case settle
+    /// Emette un documento fiscale con non riscosso e chiude il conto come sospeso.
     case suspend
 }
 
-/// A compact audit event emitted by ``CheckoutModel``.
+/// Un evento di audit compatto emesso da ``CheckoutModel``.
 ///
-/// The event log is intentionally domain-level: it exposes useful integration
-/// signals without leaking repository, POS, or RT implementation details.
+/// Il log eventi resta volutamente a livello di dominio: espone segnali utili
+/// per l'integrazione senza filtrare dettagli implementativi di repository, POS
+/// o RT.
 public enum CheckoutEvent: Sendable, Equatable {
+    /// Un'operazione è entrata nella sua sezione eseguibile.
     case operationStarted(CheckoutOperation)
+    /// Il modello ha caricato una sessione completa.
     case loadSucceeded(CheckoutSession)
+    /// Un cliente è stato agganciato, staccato o ripristinato da un ordine sospeso.
     case customerAttached(CustomerPoints?)
-    case cardNotFound(String)
+    /// Un codice tessera letto o digitato non corrisponde ad alcun cliente.
+    case cardNotFound
+    /// Un pagamento è stato accettato dal modello e persistito dallo store di cassa.
     case paymentRecorded(method: PaymentMethodDB, amount: Money, session: CheckoutSession)
+    /// Un pagamento non fiscalizzato è stato annullato dallo store di cassa.
+    case paymentVoided(Payment, session: CheckoutSession)
+    /// Un pagamento in contanti ha generato resto da consegnare.
+    case changeDue(Money)
+    /// L'emissione fiscale è iniziata per il tipo di documento richiesto.
     case fiscalEmissionStarted(FiscalDocumentKind)
+    /// L'emissione fiscale si è conclusa con un esito della RT.
     case fiscalEmissionSucceeded(FiscalEmissionResult)
+    /// L'emissione fiscale ha raggiunto la RT, ma lo stato locale richiede riconciliazione.
     case reconciliationRequired(FiscalEmissionResult)
+    /// Un'operazione è fallita con un errore tipizzato di checkout.
     case operationFailed(operation: CheckoutOperation, failure: CheckoutFailure)
+    /// Il modello è entrato in una nuova fase canonica.
     case phaseChanged(CheckoutPhase)
+    /// Una nota operatore è stata aggiunta alla sessione.
+    case operatorNoteAdded(CheckoutOperatorNote)
+    /// Il lock operativo della sessione è cambiato.
+    case sessionLockChanged(CheckoutSessionLockStatus)
+    /// Un comando è stato aggiunto alla coda offline locale.
+    case offlineCommandQueued(CheckoutOfflineCommand)
 }
 
-nonisolated public func checkoutPhase(
+/// Deriva la fase canonica di checkout da uno snapshot immutabile della sessione.
+///
+/// Usa questo helper quando l'app host ha una ``CheckoutSession`` ma non
+/// un'istanza viva di ``CheckoutModel``, per esempio in test, diagnostica o
+/// strumenti di recupero offline.
+func checkoutPhase(
     for session: CheckoutSession,
     lastFiscalEmission: FiscalEmissionResult? = nil
 ) -> CheckoutPhase {
     if let lastFiscalEmission {
-        return lastFiscalEmission.needsReconciliation
-            ? .needsReconciliation(lastFiscalEmission)
-            : .settled(lastFiscalEmission)
-    }
-
-    if session.isSuspended {
-        return .ready
+        if lastFiscalEmission.needsReconciliation {
+            return .needsReconciliation(lastFiscalEmission)
+        }
+        // Uno `scontrino` su un conto sospeso non è una chiusura: è il documento
+        // con il non riscosso. La chiusura arriva dopo, col documento di saldo.
+        if lastFiscalEmission.kind == .scontrino && session.isSuspended {
+            return .suspended(lastFiscalEmission)
+        }
+        return .settled(lastFiscalEmission)
     }
 
     if session.outstanding <= .zero {

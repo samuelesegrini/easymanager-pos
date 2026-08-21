@@ -1,74 +1,167 @@
+public import EMCore
 public import EMHardwareKit
 
-/// The actions currently available in a checkout session.
+/// Le azioni disponibili nella sessione di checkout corrente.
 ///
-/// Use this value to enable, disable, or route UI actions without duplicating
-/// checkout rules in the host app. The model recomputes it from the current
-/// session and loyalty state.
+/// Usa questo valore per abilitare, disabilitare o instradare azioni di UI senza
+/// duplicare le regole di checkout nell'app host. Il modello lo ricalcola dalla
+/// sessione corrente e dallo stato loyalty.
 public struct CheckoutCapabilities: Sendable, Equatable {
-    /// Whether the cashier can attach, detach, or replace a customer.
+    /// Indica se il cassiere può agganciare, staccare o sostituire un cliente.
     public let canAttachCustomer: Bool
-    /// Whether the cashier can record another payment.
+    /// Indica se il cassiere può registrare un altro pagamento.
     public let canRecordPayment: Bool
-    /// Whether loyalty points can currently be redeemed.
+    /// Indica se il cassiere può registrare contanti.
+    public let canTakeCash: Bool
+    /// Indica se il cassiere può registrare un pagamento elettronico.
+    public let canTakeElectronic: Bool
+    /// Indica se il cassiere può registrare buoni pasto.
+    public let canTakeVoucher: Bool
+    /// Indica se il cassiere può registrare manualmente un pagamento POS.
+    public let canEnterManualElectronicReference: Bool
+    /// Indica se i punti loyalty possono essere riscattati in questo momento.
     public let canRedeemPoints: Bool
-    /// Whether the bill can be settled with a final fiscal document.
+    /// Indica se il conto può essere saldato con un documento fiscale finale.
     public let canSettle: Bool
-    /// Whether the bill can be suspended against the attached customer.
+    /// Indica se il conto può essere sospeso sul cliente agganciato.
     public let canSuspend: Bool
-    /// Whether the next high-impact action can emit a fiscal document.
+    /// Indica se la prossima azione ad alto impatto può emettere un documento fiscale.
     public let canEmitFiscalDocument: Bool
-    /// Whether suspension is blocked only because no customer is attached.
+    /// Indica se la sospensione è bloccata solo perché non c'è un cliente agganciato.
     public let requiresCustomerForSuspension: Bool
-    /// Current unpaid amount.
+    /// Motivi di disabilitazione rilevati per le azioni non disponibili.
+    public let disabledReasons: [CheckoutCapabilityReason]
+    /// Importo non ancora incassato.
     public let outstanding: Money
-    /// Current maximum redeemable loyalty points.
+    /// Numero massimo corrente di punti loyalty riscattabili.
     public let redeemablePoints: Int
 
-    nonisolated public init(
+    public init(
         canAttachCustomer: Bool,
         canRecordPayment: Bool,
+        canTakeCash: Bool,
+        canTakeElectronic: Bool,
+        canTakeVoucher: Bool,
+        canEnterManualElectronicReference: Bool,
         canRedeemPoints: Bool,
         canSettle: Bool,
         canSuspend: Bool,
         canEmitFiscalDocument: Bool,
         requiresCustomerForSuspension: Bool,
+        disabledReasons: [CheckoutCapabilityReason] = [],
         outstanding: Money,
         redeemablePoints: Int
     ) {
         self.canAttachCustomer = canAttachCustomer
         self.canRecordPayment = canRecordPayment
+        self.canTakeCash = canTakeCash
+        self.canTakeElectronic = canTakeElectronic
+        self.canTakeVoucher = canTakeVoucher
+        self.canEnterManualElectronicReference = canEnterManualElectronicReference
         self.canRedeemPoints = canRedeemPoints
         self.canSettle = canSettle
         self.canSuspend = canSuspend
         self.canEmitFiscalDocument = canEmitFiscalDocument
         self.requiresCustomerForSuspension = requiresCustomerForSuspension
+        self.disabledReasons = disabledReasons
         self.outstanding = outstanding
         self.redeemablePoints = redeemablePoints
     }
+
+    /// Metodi di pagamento attualmente registrabili, nell'ordine proposto dalla cassa.
+    public var availablePaymentMethods: [PaymentMethodDB] {
+        var methods: [PaymentMethodDB] = []
+        if canTakeCash {
+            methods.append(.contanti)
+        }
+        if canTakeElectronic {
+            methods.append(.pos)
+        }
+        if canTakeVoucher {
+            methods.append(.buonoPasto)
+        }
+        return methods
+    }
 }
 
-/// Derives checkout capabilities from an immutable session snapshot.
+/// Deriva le capability di checkout da uno snapshot immutabile della sessione.
 ///
-/// Use this helper in custom flows, previews, and tests that do not own a live
-/// ``CheckoutModel`` instance.
-nonisolated public func checkoutCapabilities(
+/// Usa questo helper in flow custom, preview e test che non possiedono
+/// un'istanza viva di ``CheckoutModel``.
+func checkoutCapabilities(
     for session: CheckoutSession,
-    redeemablePoints: Int
+    redeemablePoints: Int,
+    scenario: CheckoutScenario = .restaurant,
+    paymentPolicy: CheckoutPaymentPolicy = .standard,
+    lastFiscalEmission: FiscalEmissionResult? = nil
 ) -> CheckoutCapabilities {
     let hasOutstanding = session.outstanding > .zero
     let hasCustomer = session.customer != nil
-    let canSuspend = hasOutstanding && hasCustomer
+    let requiresReconciliation = lastFiscalEmission?.needsReconciliation == true
+    let canTakeCash = hasOutstanding && !requiresReconciliation && paymentPolicy.enables(.contanti)
+    let canTakeElectronic = hasOutstanding && !requiresReconciliation && paymentPolicy.enables(.pos)
+    let canTakeVoucher = hasOutstanding && !requiresReconciliation && paymentPolicy.enables(.buonoPasto)
+    let canSuspend = hasOutstanding && hasCustomer && !requiresReconciliation
+        && scenario.supportsSuspendedBills && !session.isSaleFiscalized
+    // Un conto già chiuso da un documento fiscale non si ribatte: la RT
+    // emetterebbe un secondo documento e l'incasso risulterebbe due volte.
     let canSettle = !hasOutstanding && !session.bill.lines.isEmpty
+        && !requiresReconciliation && !session.isSettlementFiscalized
+    var disabledReasons: [CheckoutCapabilityReason] = []
+
+    if !hasOutstanding {
+        disabledReasons.append(.noOutstandingAmount)
+    }
+    if session.isSettlementFiscalized {
+        disabledReasons.append(.alreadyFiscalized(session.settlementFiscalKind))
+    }
+    if hasOutstanding && !paymentPolicy.enables(.contanti) {
+        disabledReasons.append(.paymentMethodDisabled(.contanti))
+    }
+    if hasOutstanding && !paymentPolicy.enables(.pos) {
+        disabledReasons.append(.paymentMethodDisabled(.pos))
+    }
+    if hasOutstanding && paymentPolicy.enables(.pos) && !paymentPolicy.allowsManualElectronicReference {
+        disabledReasons.append(.manualElectronicPaymentDisabled)
+    }
+    if hasOutstanding && !paymentPolicy.enables(.buonoPasto) {
+        disabledReasons.append(.paymentMethodDisabled(.buonoPasto))
+    }
+    if hasOutstanding && !hasCustomer {
+        disabledReasons.append(.missingCustomer)
+    }
+    if session.isSuspended {
+        disabledReasons.append(.alreadySuspended)
+    }
+    if hasOutstanding && !scenario.supportsSuspendedBills {
+        disabledReasons.append(.suspendedBillsNotSupported(scenario))
+    }
+    if session.bill.lines.isEmpty {
+        disabledReasons.append(.emptyBill)
+    }
+    if hasOutstanding {
+        disabledReasons.append(.notFullyPaid(session.outstanding))
+    }
+    if !(hasOutstanding && hasCustomer && redeemablePoints > 0 && paymentPolicy.enables(.altro)) {
+        disabledReasons.append(.noRedeemablePoints)
+    }
+    if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
+        disabledReasons.append(.needsReconciliation(lastFiscalEmission))
+    }
 
     return CheckoutCapabilities(
-        canAttachCustomer: true,
-        canRecordPayment: hasOutstanding,
-        canRedeemPoints: hasOutstanding && hasCustomer && redeemablePoints > 0,
+        canAttachCustomer: !requiresReconciliation,
+        canRecordPayment: canTakeCash || canTakeElectronic || canTakeVoucher,
+        canTakeCash: canTakeCash,
+        canTakeElectronic: canTakeElectronic,
+        canTakeVoucher: canTakeVoucher,
+        canEnterManualElectronicReference: canTakeElectronic && paymentPolicy.allowsManualElectronicReference,
+        canRedeemPoints: hasOutstanding && hasCustomer && redeemablePoints > 0 && !requiresReconciliation && paymentPolicy.enables(.altro),
         canSettle: canSettle,
         canSuspend: canSuspend,
         canEmitFiscalDocument: canSettle || canSuspend,
-        requiresCustomerForSuspension: hasOutstanding && !hasCustomer,
+        requiresCustomerForSuspension: hasOutstanding && !hasCustomer && !requiresReconciliation,
+        disabledReasons: disabledReasons,
         outstanding: session.outstanding,
         redeemablePoints: redeemablePoints
     )

@@ -15,19 +15,19 @@ public enum CheckoutInputError: Error, Equatable, Sendable {
 ///
 /// Usa ``validatedSplitEqually(_:ways:)`` quando `ways` arriva da input esterno e
 /// vuoi gestire l'errore invece di fermare il programma.
-nonisolated public func splitEqually(_ amount: Money, ways n: Int) -> [Money] {
+public func splitEqually(_ amount: Money, ways n: Int) -> [Money] {
     precondition(n > 0, "il numero di quote deve essere positivo")
     return splitEquallyUnchecked(amount, ways: n)
 }
 
 /// Divide un importo in quote esatte, restituendo un errore tipizzato se il numero
 /// di quote non è valido.
-nonisolated public func validatedSplitEqually(_ amount: Money, ways n: Int) throws -> [Money] {
+public func validatedSplitEqually(_ amount: Money, ways n: Int) throws(CheckoutInputError) -> [Money] {
     guard n > 0 else { throw CheckoutInputError.invalidSplitWays(n) }
     return splitEquallyUnchecked(amount, ways: n)
 }
 
-nonisolated private func splitEquallyUnchecked(_ amount: Money, ways n: Int) -> [Money] {
+private func splitEquallyUnchecked(_ amount: Money, ways n: Int) -> [Money] {
     let base = amount.cents / n
     let remainder = amount.cents % n
     return (0..<n).map { Money(cents: base + ($0 < remainder ? 1 : 0)) }

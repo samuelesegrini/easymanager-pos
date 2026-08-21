@@ -10,7 +10,7 @@ public struct CheckoutOrchestrationPolicy: Sendable, Equatable {
     /// Indica se il modello può tentare recuperi sicuri quando l'app lo richiede.
     public let automaticallyAttemptsSafeRepairs: Bool
 
-    nonisolated public init(
+    public init(
         completionPreference: CheckoutCompletionPreference = .settleImmediately,
         automaticallyAttemptsSafeRepairs: Bool = true
     ) {
@@ -19,7 +19,7 @@ public struct CheckoutOrchestrationPolicy: Sendable, Equatable {
     }
 
     /// Policy predefinita per lo scenario operativo.
-    nonisolated public static func standard(for scenario: CheckoutScenario) -> CheckoutOrchestrationPolicy {
+    public static func standard(for scenario: CheckoutScenario) -> CheckoutOrchestrationPolicy {
         switch scenario {
         case .restaurant, .quickService, .retail:
             CheckoutOrchestrationPolicy(
@@ -30,16 +30,9 @@ public struct CheckoutOrchestrationPolicy: Sendable, Equatable {
     }
 
     /// Policy per ristoranti che preferiscono proporre il sospeso quando possibile.
-    nonisolated public static let suspensionPreferred = CheckoutOrchestrationPolicy(
+    public static let suspensionPreferred = CheckoutOrchestrationPolicy(
         completionPreference: .suspendWhenPossible,
         automaticallyAttemptsSafeRepairs: true
     )
 
-    nonisolated public static func == (
-        lhs: CheckoutOrchestrationPolicy,
-        rhs: CheckoutOrchestrationPolicy
-    ) -> Bool {
-        lhs.completionPreference == rhs.completionPreference &&
-        lhs.automaticallyAttemptsSafeRepairs == rhs.automaticallyAttemptsSafeRepairs
-    }
 }
