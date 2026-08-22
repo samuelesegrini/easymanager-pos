@@ -47,7 +47,7 @@ struct DocumentiView: View {
 
     /// Il simbolo di un esito. Tre simboli diversi di proposito: «non lo so» non
     /// deve somigliare a «è andata bene».
-    let register: CheckoutLedger
+    let fiscalLedger: CheckoutLedger
     let devices: Devices
     let orders: Orders
     let staff: Staff
@@ -95,7 +95,7 @@ struct DocumentiView: View {
         }
         .navigationTitle("Documenti")
         .navigationDestination(for: FiscalDocument.self) { doc in
-            ResoView(register: register, devices: devices, orders: orders,
+            ResoView(fiscalLedger: fiscalLedger, devices: devices, orders: orders,
                      documento: doc, staffId: staff.id)
         }
         .toolbar {
@@ -118,7 +118,7 @@ struct DocumentiView: View {
     private func carica() async {
         loading = true; defer { loading = false }
         let (da, a) = Self.intervallo(periodo, from: Date())
-        documenti = (try? await register
+        documenti = (try? await fiscalLedger
             .fiscalDocuments(from: da, to: a)) ?? []
     }
 
@@ -142,7 +142,7 @@ struct DocumentiView: View {
         do {
             let esito = try await rt.transmissionReport()
             let stato = TransmissionStatus(rawValue: esito.transmission.rawValue) ?? .sconosciuto
-            let quanti = try await register.setTransmissionStatus(
+            let quanti = try await fiscalLedger.setTransmissionStatus(
                 date: Date(), status: stato, detail: esito.transmissionDetail,
                 raw: esito.rawResponse)
             avviso = stato == .sconosciuto

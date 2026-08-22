@@ -26,7 +26,6 @@ struct DispositivoEditorView: View {
     /// I generi che lo schema accetta (`devices.kind`, migrazione `00002`).
     private static let generi = ["receipt_printer", "fiscal_register", "payment_terminal"]
 
-    private var repo: Devices { devices }
     private var nuovo: Bool { dispositivo == nil }
 
     /// Solo le stampanti di comanda hanno un reparto: è quello che indirizza la
@@ -121,7 +120,7 @@ struct DispositivoEditorView: View {
     private func salva() async {
         inCorso = true; defer { inCorso = false }
         do {
-            try await repo.save(DeviceConfiguration(
+            try await devices.save(DeviceConfiguration(
                 id: dispositivo?.id ?? UUID(),
                 name: nome.trimmingCharacters(in: .whitespaces),
                 kind: genere,

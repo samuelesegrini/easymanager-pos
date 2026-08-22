@@ -81,30 +81,27 @@ public protocol OrderSessionData: Sendable {
 }
 
 /// EMCore adapter for the feature-owned catalog seam.
+///
+/// The catalog arrives as one coherent read. Fanning out to six calls here
+/// would put the "what does a complete catalog contain" question in the
+/// adapter, where a second persistence would have to answer it again.
 public struct EMCoreOrderCatalogData: OrderCatalogData {
     private let menu: MenuCatalog
-    private let devices: Devices
 
-    public init(menu: MenuCatalog, devices: Devices) {
+    public init(menu: MenuCatalog) {
         self.menu = menu
-        self.devices = devices
     }
 
     public func snapshot() async throws(OrderTakingDataFailure) -> OrderCatalogSnapshot {
         do {
-            async let categories = menu.categories()
-            async let items = menu.items()
-            async let devices = devices.devices()
-            async let priceLists = menu.priceLists()
-            async let comboGroups = menu.comboGroups()
-            async let comboOptions = menu.comboOptions()
-            return try await OrderCatalogSnapshot(
-                categories: categories,
-                items: items,
-                devices: devices,
-                priceLists: priceLists,
-                comboGroups: comboGroups,
-                comboOptions: comboOptions
+            let catalog = try await menu.orderingCatalog()
+            return OrderCatalogSnapshot(
+                categories: catalog.categories,
+                items: catalog.items,
+                devices: catalog.devices,
+                priceLists: catalog.priceLists,
+                comboGroups: catalog.comboGroups,
+                comboOptions: catalog.comboOptions
             )
         } catch {
             throw Self.translate(error)

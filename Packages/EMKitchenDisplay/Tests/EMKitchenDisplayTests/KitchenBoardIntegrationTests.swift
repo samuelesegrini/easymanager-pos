@@ -39,7 +39,10 @@ struct KitchenBoardIntegrationTests {
             lines: [NewOrderLine(menuItemId: item.id, quantity: 1)])
         let line = try #require(submitted.first)
 
-        let board = KitchenBoard(data: client.kitchen, department: line.department)
+        let board = KitchenBoard(
+            data: EMCoreKitchenData(kitchen: client.kitchen),
+            department: line.department
+        )
         await board.start()
         #expect(board.lines.contains { $0.id == line.id })
         #expect(board.tickets.contains { $0.id == line.orderId })

@@ -40,6 +40,7 @@ Per struttura, concorrenza e direzione delle dipendenze, vedi
 ### Composizione
 
 - ``EMCoreClient``
+- ``EMCoreClient/unavailable``
 - ``EMCoreConfiguration``
 - ``SessionPersistence``
 - ``StationCredentials``

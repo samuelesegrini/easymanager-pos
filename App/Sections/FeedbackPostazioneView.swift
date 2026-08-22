@@ -67,7 +67,7 @@ struct FeedbackPostazioneView: View {
 
     private func salva() async {
         do {
-            try await model.stationRepository.updateFeedback(
+            try await model.session.updateFeedback(
                 soundEnabled: suono, hapticsEnabled: aptica, volume: Int(volume))
             avviso = EMNoticeState(.conferma, String(localized: "Impostazioni salvate"))
             await model.reloadStation()

@@ -102,8 +102,8 @@ struct HardwareAdminView: View {
     /// Se la lettura fallisce si tiene la lista attuale: azzerarla a ogni errore
     /// di rete toglierebbe dallo schermo i dispositivi già noti.
     private func ricarica() async {
-        if let devices = try? await devices.allDevices() {
-            rows = devices
+        if let configurations = try? await devices.allDevices() {
+            rows = configurations
         }
     }
 

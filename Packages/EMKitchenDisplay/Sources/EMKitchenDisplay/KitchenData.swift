@@ -46,9 +46,20 @@ public protocol KitchenData: Sendable {
     func advance(lineID: UUID, to status: OrderLineStatus) async throws(KitchenDataFailure)
 }
 
-extension Kitchen: KitchenData {
+/// EMCore adapter for the feature-owned kitchen seam.
+///
+/// Written out rather than conformed retroactively: the adapter names the one
+/// EMCore module it needs, and a second persistence implements the same
+/// protocol without EMCore in the picture at all.
+public struct EMCoreKitchenData: KitchenData {
+    private let kitchen: Kitchen
+
+    public init(kitchen: Kitchen) {
+        self.kitchen = kitchen
+    }
+
     public func updates(department: String) -> AsyncStream<KitchenUpdate> {
-        lineUpdates(department: department).mapResourceUpdates(
+        kitchen.lineUpdates(department: department).mapResourceUpdates(
             value: KitchenSnapshot.init(lines:),
             failure: KitchenDataFailure.init
         )
@@ -59,7 +70,7 @@ extension Kitchen: KitchenData {
         to status: OrderLineStatus
     ) async throws(KitchenDataFailure) {
         do {
-            try await advance(lineID, to: status)
+            try await kitchen.advance(lineID, to: status)
         } catch {
             throw KitchenDataFailure(error)
         }

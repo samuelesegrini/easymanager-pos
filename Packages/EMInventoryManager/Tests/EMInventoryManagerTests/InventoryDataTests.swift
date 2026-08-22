@@ -28,3 +28,34 @@ private struct AlternateInventoryData: InventoryData {
     #expect(model.shopping == overview.shopping)
     #expect(model.costs == overview.costs)
 }
+
+/// L'adapter su EMCore è il punto in cui il vocabolario cambia proprietario:
+/// se lasciasse passare un ``EMCoreError``, il magazzino dovrebbe conoscere il
+/// vocabolario di un pacchetto che non è il suo.
+@Suite("EMCoreInventoryData: traduzione dei fallimenti")
+struct EMCoreInventoryDataFailureTests {
+    private let data = EMCoreInventoryData(inventory: EMCoreClient.unavailable.inventory)
+
+    @Test("Un backend irraggiungibile diventa .unavailable, non un errore EMCore")
+    func unreachableBackendBecomesFeatureVocabulary() async {
+        do {
+            _ = try await data.overview()
+            Issue.record("la lettura doveva fallire")
+        } catch {
+            #expect(error == .unavailable("unavailable"))
+            #expect(error.mutationDisposition == .notSent)
+        }
+    }
+
+    @Test("Una scrittura non partita non chiede riconciliazione")
+    func notSentMutationIsNotUncertain() async {
+        do {
+            _ = try await data.createProduct(
+                barcode: nil, name: "Farina", unit: "kg", minStock: 0
+            )
+            Issue.record("la scrittura doveva fallire")
+        } catch {
+            #expect(error.mutationDisposition == .notSent)
+        }
+    }
+}

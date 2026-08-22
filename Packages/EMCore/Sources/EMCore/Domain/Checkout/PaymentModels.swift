@@ -1,7 +1,12 @@
 public import Foundation
 
-/// Il metodo di un ``Payment`` come persistito (schema §5). Distinto dal
-/// `PaymentMethod` fiscale di EMHardwareKit: qui è il dato, là è come lo batte la RT.
+/// Come il cliente ha pagato, sull'ordine.
+///
+/// Il suffisso c'è perché `EMFiscalIT` possiede già un `PaymentMethod`, e sono
+/// due cose diverse: qui è il gesto operativo — il cassiere ha preso contanti,
+/// carta o buoni — là è la categoria che la legge impone al documento
+/// commerciale. La cassa importa entrambi i pacchetti, quindi i due nomi si
+/// incontrano e uno dei due deve distinguersi.
 public enum PaymentMethodDB: String, Codable, Sendable, CaseIterable {
     case contanti, pos, altro
     /// Buono pasto (ticket restaurant). Non è contante — non dà resto — e non è

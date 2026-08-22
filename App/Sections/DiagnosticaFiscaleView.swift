@@ -104,8 +104,8 @@ struct DiagnosticaFiscaleView: View {
         }
         .navigationTitle("Diagnostica RT")
         .task {
-            if let devices = try? await devices.devices() {
-                rows = devices
+            if let configurations = try? await devices.devices() {
+                rows = configurations
             }
         }
     }

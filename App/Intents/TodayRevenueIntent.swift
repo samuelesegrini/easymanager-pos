@@ -28,7 +28,7 @@ struct TodayRevenueIntent: AppIntent {
     )
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let cents = try await AppData.live().orders.todayRevenueCents()
+        let cents = try await IntentData.orders().todayRevenueCents()
         return .result(dialog: IntentDialog(stringLiteral: revenueSummary(cents: cents)))
     }
 }

@@ -25,7 +25,6 @@ struct RicettaView: View {
     @State private var aggiungendo = false
     @State private var caricamento = false
 
-    private var repo: Inventory { recipes }
 
     var body: some View {
         List {
@@ -74,10 +73,10 @@ struct RicettaView: View {
     private func carica() async {
         caricamento = true; defer { caricamento = false }
         do {
-            righe = try await repo.recipe(menuItemId: item.id)
-            prodotti = try await repo.stock()
-            costi = try await repo.costs()
-            costoPiatto = try await repo.dishCosts().first { $0.menuItemId == item.id }
+            righe = try await recipes.recipe(menuItemId: item.id)
+            prodotti = try await recipes.stock()
+            costi = try await recipes.costs()
+            costoPiatto = try await recipes.dishCosts().first { $0.menuItemId == item.id }
             avviso = nil
         } catch {
             avviso = EMNoticeState(.errore, error.localizedDescription)
@@ -86,7 +85,7 @@ struct RicettaView: View {
 
     private func salva(productId: UUID, quantity: Double) async {
         do {
-            try await repo.saveRecipeItem(menuItemId: item.id, productId: productId,
+            try await recipes.saveRecipeItem(menuItemId: item.id, productId: productId,
                                           quantity: quantity)
             await carica()
         } catch {
@@ -96,7 +95,7 @@ struct RicettaView: View {
 
     private func elimina(_ indici: IndexSet) async {
         do {
-            for indice in indici { try await repo.deleteRecipeItem(id: righe[indice].id) }
+            for indice in indici { try await recipes.deleteRecipeItem(id: righe[indice].id) }
             await carica()
         } catch {
             avviso = EMNoticeState(.errore, error.localizedDescription)

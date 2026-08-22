@@ -112,9 +112,6 @@ final class AppModel {
         }
     }
 
-    /// L'accesso alle postazioni, per chi deve scriverne le impostazioni.
-    var stationRepository: any AppSession { session }
-
     /// Rilegge la postazione dal server e la rimette nella fase corrente.
     ///
     /// Serve dopo aver cambiato le impostazioni di avviso: la `Station` viaggia

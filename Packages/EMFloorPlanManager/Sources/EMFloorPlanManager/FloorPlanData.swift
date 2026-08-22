@@ -38,9 +38,20 @@ public protocol FloorPlanData: Sendable {
     func updates() -> AsyncStream<FloorPlanUpdate>
 }
 
-extension Tables: FloorPlanData {
+/// EMCore adapter for the feature-owned floor-plan seam.
+///
+/// Written out rather than conformed retroactively: the adapter names the one
+/// EMCore module it needs, and a second persistence implements the same
+/// protocol without EMCore in the picture at all.
+public struct EMCoreFloorPlanData: FloorPlanData {
+    private let tables: Tables
+
+    public init(tables: Tables) {
+        self.tables = tables
+    }
+
     public func updates() -> AsyncStream<FloorPlanUpdate> {
-        floorUpdates().mapResourceUpdates(
+        tables.floorUpdates().mapResourceUpdates(
             value: { $0 },
             failure: FloorPlanDataFailure.init
         )

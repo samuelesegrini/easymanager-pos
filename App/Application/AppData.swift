@@ -72,14 +72,23 @@ struct OrderTakingComposition: Sendable {
 /// del pacchetto — che usa davvero. Una vista che tiene l'intero client non si
 /// può disegnare in una preview né guidare da un test.
 struct AppData: Sendable {
-    // Moduli di dominio usati dalle schermate di amministrazione dell'app.
+    // Moduli di dominio EMCore, per le schermate che l'app possiede da sé:
+    // menù, sale, hardware, personale, incasso, documenti fiscali, integrazioni
+    // e la ricetta di un piatto. Non hanno un pacchetto proprio, quindi non
+    // hanno nemmeno un'interfaccia propria da possedere.
     let menu: MenuCatalog
     let tables: Tables
     let devices: Devices
     let workforce: Workforce
     let orders: Orders
-    let register: CheckoutLedger
+    let fiscalLedger: CheckoutLedger
     let integrations: Integrations
+    /// Il magazzino visto dalla scheda del piatto: prodotti, costi, ricetta.
+    ///
+    /// Convive con ``inventory`` senza duplicarlo: la ricetta è una schermata
+    /// dell'app, dentro la scheda del piatto; il magazzino è di
+    /// `EMInventoryManager`, che possiede la propria interfaccia. Stesso modulo
+    /// EMCore sotto, due proprietari sopra.
     let recipes: Inventory
 
     // Interfacce possedute dai pacchetti, già adattate su EMCore.
@@ -99,7 +108,7 @@ struct AppData: Sendable {
         devices = client.devices
         workforce = client.workforce
         orders = client.orders
-        register = client.checkout
+        fiscalLedger = client.checkout
         integrations = client.integrations
         recipes = client.inventory
         checkout = CheckoutComposition(
@@ -108,11 +117,11 @@ struct AppData: Sendable {
             loyalty: EMCoreCheckoutLoyaltyData(loyalty: client.loyalty)
         )
         orderTaking = OrderTakingComposition(
-            catalog: EMCoreOrderCatalogData(menu: client.menu, devices: client.devices),
+            catalog: EMCoreOrderCatalogData(menu: client.menu),
             session: EMCoreOrderSessionData(orders: client.orders, menu: client.menu)
         )
-        floorPlan = client.tables
-        kitchen = client.kitchen
+        floorPlan = EMCoreFloorPlanData(tables: client.tables)
+        kitchen = EMCoreKitchenData(kitchen: client.kitchen)
         inventory = EMCoreInventoryData(inventory: client.inventory)
         loyalty = EMCoreLoyaltyData(loyalty: client.loyalty)
         reservations = EMCoreReservationsData(reservations: client.reservations)
@@ -126,6 +135,23 @@ struct AppData: Sendable {
         configuration: EMCoreConfiguration = EMCoreHostConfiguration.resolve()
     ) throws(EMCoreError) -> AppData {
         AppData(client: try EMCoreClient.live(configuration: configuration))
+    }
+}
+
+/// La composizione di un App Intent.
+///
+/// Un intent gira fuori dall'app, in un processo che può non averla mai aperta:
+/// costruisce il proprio client dalla stessa configurazione dell'host e ne
+/// prende il **solo** modulo che gli serve. Niente client di processo condiviso,
+/// e niente adapter di feature costruiti per una domanda a cui rispondono in
+/// una riga.
+enum IntentData {
+    static func menu() throws(EMCoreError) -> MenuCatalog { try client().menu }
+    static func orders() throws(EMCoreError) -> Orders { try client().orders }
+    static func tables() throws(EMCoreError) -> Tables { try client().tables }
+
+    private static func client() throws(EMCoreError) -> EMCoreClient {
+        try EMCoreClient.live(configuration: EMCoreHostConfiguration.resolve())
     }
 }
 
@@ -145,18 +171,6 @@ extension OrderDelivery {
 }
 
 #if DEBUG
-extension EMCoreConfiguration {
-    /// Configurazione deliberatamente irraggiungibile.
-    ///
-    /// Le preview delle schermate di amministrazione mostrano così lo stato di
-    /// errore vero invece di dati inventati che in produzione non esistono.
-    static let preview = EMCoreConfiguration(
-        endpoint: URL(string: "https://preview.easymanager.invalid")!,
-        publicKey: "preview",
-        sessionPersistence: .memory
-    )
-}
-
 /// Sessione di postazione per preview e test: risponde senza rete.
 struct PreviewStationSession: AppSession {
     var station: Station = .previewCassa
@@ -168,13 +182,12 @@ struct PreviewStationSession: AppSession {
 }
 
 extension AppData {
-    static var preview: AppData {
-        do {
-            return try .live(configuration: .preview)
-        } catch {
-            preconditionFailure("La configurazione di preview deve essere valida: \(error)")
-        }
-    }
+    /// Dipendenze deterministiche: nessuna configurazione, nessuna connessione.
+    ///
+    /// Le schermate mostrano lo stato «dati non disponibili», che è quello vero
+    /// quando il backend non c'è — non dati inventati che in produzione non
+    /// esistono.
+    static var preview: AppData { AppData(client: .unavailable) }
 }
 
 /// Coda in memoria: le preview e i test non toccano il disco dell'utente.

@@ -36,7 +36,7 @@ struct MenuItemEntity: AppEntity, Identifiable {
 /// sessione Supabase dell'app.
 struct MenuItemQuery: EntityQuery, EntityStringQuery {
     private func all() async throws -> [MenuItemEntity] {
-        try await AppData.live().menu
+        try await IntentData.menu()
             .items()
             .map { MenuItemEntity(id: $0.id, name: $0.name) }
     }
@@ -75,7 +75,7 @@ struct MarkSoldOutIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        try await AppData.live().menu
+        try await IntentData.menu()
             .setSoldOut(itemId: item.id, soldOut)
         return .result(dialog: IntentDialog(stringLiteral: soldOutConfirmation(item: item.name, soldOut: soldOut)))
     }

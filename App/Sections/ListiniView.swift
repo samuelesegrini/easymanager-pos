@@ -108,7 +108,6 @@ struct ListiniView: View {
     private func carica() async {
         caricamento = true
         defer { caricamento = false }
-        let menu = menu
         listini = (try? await menu.priceLists()) ?? []
         piatti = (try? await menu.items()) ?? []
     }
@@ -205,14 +204,13 @@ struct PrezziListinoView: View {
     /// non salva niente e lo dice — `Money(euroText:)` conosce i separatori
     /// della lingua e rifiuta il resto, perché un prezzo non si indovina.
     private func conferma(_ piatto: MenuItem) async {
-        let repo = menu
         let testo = (digitato[piatto.id] ?? "").trimmingCharacters(in: .whitespaces)
         do {
             if testo.isEmpty {
-                try await repo.removeListPrice(listId: listino.id, itemId: piatto.id)
+                try await menu.removeListPrice(listId: listino.id, itemId: piatto.id)
                 prezzi[piatto.id] = nil
             } else if let importo = Money(euroText: testo) {
-                try await repo.setListPrice(listId: listino.id, itemId: piatto.id,
+                try await menu.setListPrice(listId: listino.id, itemId: piatto.id,
                                             cents: importo.cents)
                 prezzi[piatto.id] = importo.cents
             } else {

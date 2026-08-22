@@ -30,3 +30,32 @@ private struct AlternateLoyaltyData: LoyaltyData {
     #expect(model.settings == overview.settings)
     #expect(model.openBalances == overview.openBalances)
 }
+
+/// L'adapter su EMCore è il punto in cui il vocabolario cambia proprietario.
+@Suite("EMCoreLoyaltyData: traduzione dei fallimenti")
+struct EMCoreLoyaltyDataFailureTests {
+    private let data = EMCoreLoyaltyData(loyalty: EMCoreClient.unavailable.loyalty)
+
+    @Test("Un backend irraggiungibile diventa .unavailable, non un errore EMCore")
+    func unreachableBackendBecomesFeatureVocabulary() async {
+        do {
+            _ = try await data.overview()
+            Issue.record("la lettura doveva fallire")
+        } catch {
+            #expect(error == .unavailable("unavailable"))
+            #expect(error.mutationDisposition == .notSent)
+        }
+    }
+
+    /// Riscattare punti muove valore: se l'esito fosse riportato come un
+    /// fallimento qualunque, un riscatto andato a buon fine si ripeterebbe.
+    @Test("Un riscatto non partito è esplicitamente non inviato")
+    func redeemReportsItsDisposition() async {
+        do {
+            _ = try await data.redeem(customerID: UUID(), points: 100)
+            Issue.record("il riscatto doveva fallire")
+        } catch {
+            #expect(error.mutationDisposition == .notSent)
+        }
+    }
+}

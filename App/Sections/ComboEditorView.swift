@@ -123,7 +123,6 @@ struct ComboEditorView: View {
     private func carica() async {
         caricamento = true
         defer { caricamento = false }
-        let menu = menu
         gruppi = ((try? await menu.comboGroups()) ?? [])
             .filter { $0.menuItemId == item.id }
         let idGruppi = Set(gruppi.map(\.id))

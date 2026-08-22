@@ -13,7 +13,7 @@ import EMCheckout
 /// trasmesso, e il reso è un secondo documento che lo rettifica. È il motivo per
 /// cui in tutta l'app non esiste un bottone «annulla scontrino».
 struct ResoView: View {
-    let register: CheckoutLedger
+    let fiscalLedger: CheckoutLedger
     let devices: Devices
     let orders: Orders
     let documento: FiscalDocument
@@ -131,7 +131,7 @@ struct ResoView: View {
             // restituisce *fuori* dalla corsia seriale, e un reso battuto mentre
             // la cassa emette uno scontrino si intreccerebbe sulla stessa RT.
             let esito = try await hub.refund(reso)
-            _ = try await register.recordFiscalDocument(
+            _ = try await fiscalLedger.recordFiscalDocument(
                 kind: .reso, orderId: documento.orderId, parentDocumentId: documento.id,
                 docNumber: esito.documentNumber, totalCents: reso.total.cents,
                 transmissionStatus: TransmissionStatus(rawValue: esito.transmission.rawValue) ?? .sconosciuto,

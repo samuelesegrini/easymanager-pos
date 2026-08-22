@@ -4,14 +4,21 @@ public import EMCore
 public enum ReservationsDataFailure: Error, Sendable, Equatable {
     case cancelled
     case mutationMayHaveCommitted(String?)
-    case unavailable(String)
+    case unavailable(String?)
+    case unauthenticated
+    case notFound(String)
     case rejected(String)
+    case invalidResponse(String)
+    case backend(String?)
 
     public var mutationDisposition: MutationDisposition {
         if case .mutationMayHaveCommitted = self { return .mayHaveCommitted }
         return .notSent
     }
 
+    /// Ogni caso di ``EMCoreError`` ha una risposta esplicita: un `default` che
+    /// stringifica l'errore rimetterebbe il vocabolario di EMCore dentro questo
+    /// pacchetto, che è esattamente ciò che la seam esiste per impedire.
     init(_ error: EMCoreError) {
         switch error {
         case .cancelled(.mayHaveCommitted):
@@ -20,14 +27,24 @@ public enum ReservationsDataFailure: Error, Sendable, Equatable {
             self = .mutationMayHaveCommitted(failure.diagnosticCode)
         case .cancelled:
             self = .cancelled
+        case .connectivity(let failure):
+            self = .unavailable(failure.diagnosticCode)
+        case .configuration:
+            self = .unavailable("configuration")
+        case .unauthenticated:
+            self = .unauthenticated
+        case .forbidden:
+            self = .rejected("forbidden")
         case .validation(let failure):
             self = .rejected(failure.diagnosticCode)
         case .conflict(let failure):
             self = .rejected(failure.diagnosticCode)
-        case .forbidden:
-            self = .rejected("forbidden")
-        default:
-            self = .unavailable(String(describing: error))
+        case .notFound(let reference):
+            self = .notFound(reference.kind)
+        case .invalidResponse(let failure):
+            self = .invalidResponse(failure.diagnosticCode)
+        case .backend(let failure):
+            self = .backend(failure.diagnosticCode)
         }
     }
 }

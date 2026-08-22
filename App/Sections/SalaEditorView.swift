@@ -18,7 +18,6 @@ struct SalaEditorView: View {
     @State private var salaInModifica: Room?
     @State private var nuovaSala = false
 
-    private var repo: Tables { tables }
 
     var body: some View {
         List {
@@ -82,8 +81,8 @@ struct SalaEditorView: View {
     private func carica() async {
         caricamento = true; defer { caricamento = false }
         do {
-            sale = try await repo.rooms()
-            tavoli = try await repo.tableStatus()
+            sale = try await tables.rooms()
+            tavoli = try await tables.tableStatus()
             avviso = nil
         } catch {
             avviso = EMNoticeState(.errore, error.localizedDescription)

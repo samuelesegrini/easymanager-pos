@@ -160,9 +160,8 @@ struct MenuListView: View {
 
     private func load() async {
         loading = true; defer { loading = false }
-        let repo = menu
-        async let loadedCategories = repo.categories()
-        async let loadedItems = repo.items()
+        async let loadedCategories = menu.categories()
+        async let loadedItems = menu.items()
         categories = (try? await loadedCategories) ?? categories
         items = (try? await loadedItems) ?? items
     }

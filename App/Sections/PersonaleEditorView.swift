@@ -32,7 +32,6 @@ struct PersonaleEditorView: View {
         "titolare", "cassiere", "cameriere", "cuoco", "prezzo_libero",
     ]
 
-    private var repo: Workforce { workforce }
     private var nuova: Bool { persona == nil }
 
     init(workforce: Workforce, persona: Staff?) {
@@ -127,13 +126,13 @@ struct PersonaleEditorView: View {
         inCorso = true; defer { inCorso = false }
         do {
             if let persona {
-                try await repo.updateStaff(id: persona.id,
+                try await workforce.updateStaff(id: persona.id,
                                            name: nome.trimmingCharacters(in: .whitespaces),
                                            permissions: Array(permessi).sorted(),
                                            active: attivo)
-                if !pin.isEmpty { try await repo.setPin(staffId: persona.id, pin: pin) }
+                if !pin.isEmpty { try await workforce.setPin(staffId: persona.id, pin: pin) }
             } else {
-                try await repo.createStaff(name: nome.trimmingCharacters(in: .whitespaces),
+                try await workforce.createStaff(name: nome.trimmingCharacters(in: .whitespaces),
                                            pin: pin,
                                            permissions: Array(permessi).sorted())
             }

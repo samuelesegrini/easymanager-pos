@@ -4,13 +4,15 @@ import Testing
 
 private struct ScriptedOrders: OrdersBackend {
     let billResult: Result<OrderBill, EMCoreError>
+    var mutationFailure: EMCoreError?
 
     func bill(orderID: UUID) async throws(EMCoreError) -> OrderBill {
         try billResult.get()
     }
 
     func openOrder(tableId: UUID, covers: Int, waiterId: UUID?) async throws(EMCoreError) -> UUID {
-        try unavailable()
+        if let mutationFailure { throw mutationFailure }
+        return try unavailable()
     }
 
     func submitOrder(
@@ -90,4 +92,44 @@ private struct ScriptedOrders: OrdersBackend {
     let orders = Orders(backend: ScriptedOrders(billResult: .success(expected)))
 
     #expect(try await orders.bill(orderID: order.id) == expected)
+}
+
+
+/// Un errore del backend non cambia forma attraversando la facade: se cambiasse,
+/// la feature dovrebbe indovinare cosa è successo dalla stringa.
+@Test func backendFailuresStayTypedThroughTheFacade() async {
+    let scripted = ScriptedOrders(billResult: .failure(
+        .notFound(ResourceReference(kind: "order", id: "42"))
+    ))
+    let orders = Orders(backend: scripted)
+
+    do {
+        _ = try await orders.bill(orderID: UUID())
+        Issue.record("la lettura doveva fallire")
+    } catch {
+        #expect(error == .notFound(ResourceReference(kind: "order", id: "42")))
+    }
+}
+
+/// L'incertezza è l'unica informazione che la cassa non può ricostruire da sola:
+/// se la facade la appiattisse, un ordine forse aperto verrebbe riaperto.
+@Test func uncertainMutationOutcomeSurvivesTheFacade() async {
+    let scripted = ScriptedOrders(
+        billResult: .failure(.unauthenticated),
+        mutationFailure: .connectivity(ConnectivityFailure(
+            disposition: .mayHaveCommitted,
+            diagnosticCode: "timeout"
+        ))
+    )
+    let orders = Orders(backend: scripted)
+
+    do {
+        _ = try await orders.openOrder(tableId: UUID(), covers: 2, waiterId: nil)
+        Issue.record("la mutazione doveva fallire")
+    } catch .connectivity(let failure) {
+        #expect(failure.disposition == .mayHaveCommitted)
+        #expect(failure.diagnosticCode == "timeout")
+    } catch {
+        Issue.record("errore inatteso: \(error)")
+    }
 }

@@ -19,7 +19,6 @@ struct CategorieView: View {
     @State private var inModifica: MenuCategory?
     @State private var nuova = false
 
-    private var repo: MenuCatalog { menu }
 
     var body: some View {
         List {
@@ -75,8 +74,8 @@ struct CategorieView: View {
     private func carica() async {
         caricamento = true; defer { caricamento = false }
         do {
-            categorie = try await repo.categories()
-            piatti = try await repo.items()
+            categorie = try await menu.categories()
+            piatti = try await menu.items()
             avviso = nil
         } catch {
             avviso = EMNoticeState(.errore, error.localizedDescription)
