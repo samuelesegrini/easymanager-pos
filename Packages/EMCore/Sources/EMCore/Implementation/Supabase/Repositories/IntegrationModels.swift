@@ -26,14 +26,14 @@ public struct WebhookEvent: Codable, Sendable, Identifiable, Equatable {
 }
 
 /// La lettura del diario delle integrazioni (solo admin, per policy).
-public struct Integrations: Sendable {
+struct SupabaseIntegrations: IntegrationsBackend {
     let client: SupabaseClient
 
     init(client: SupabaseClient) { self.client = client }
 
     /// Gli ultimi eventi ricevuti, dal più recente.
     /// - Parameter limit: Quanti eventi leggere.
-    public func recentEvents(limit: Int = 50) async throws(EMCoreError) -> [WebhookEvent] {
+    func recentEvents(limit: Int) async throws(EMCoreError) -> [WebhookEvent] {
         try await SupabaseFailureTranslation.read(client: client, operation: "integrations.recentEvents") {
             try await client.from("webhook_events")
                 .select("id,source,external_id,kind,received_at,processed_at,error")
@@ -41,6 +41,12 @@ public struct Integrations: Sendable {
                 .limit(limit)
                 .execute().value
         }
+    }
+}
+
+extension Integrations {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseIntegrations(client: client))
     }
 }
 

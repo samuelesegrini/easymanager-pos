@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 import Supabase
 
 /// L'accesso ai clienti loyalty: ricerca per tessera, saldo, riscatto.
@@ -7,14 +7,36 @@ import Supabase
 /// database): qui non c'è un metodo per accreditarli, e non deve esserci — se
 /// l'accredito dipendesse da una chiamata dell'app, un incasso da un'altra strada
 /// non darebbe punti.
-public struct Loyalty: Sendable {
+struct SupabaseLoyalty: LoyaltyBackend {
     let client: SupabaseClient
 
     /// Crea il repository sul client Supabase condiviso.
     init(client: SupabaseClient) { self.client = client }
 
     /// Tutti i clienti col saldo, in ordine di nome.
-    public func customers() async throws(EMCoreError) -> [CustomerPoints] {
+    func overview() async throws(EMCoreError) -> LoyaltyOverview {
+        async let customersResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [CustomerPoints] in
+            try await customers()
+        }
+        async let settingsResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> LoyaltySettings in
+            try await settings()
+        }
+        async let balancesResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [CustomerOpenBalance] in
+            try await openBalances()
+        }
+
+        let capturedBalances = await balancesResult
+        return try await LoyaltyOverview(
+            customers: customersResult.get(),
+            settings: settingsResult.get(),
+            openBalances: (try? capturedBalances.get()) ?? []
+        )
+    }
+
+    func customers() async throws(EMCoreError) -> [CustomerPoints] {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.customers") {
             try await client.from("customer_points").select().order("name").execute().value
         }
@@ -23,7 +45,7 @@ public struct Loyalty: Sendable {
     /// Il cliente con questo codice tessera, se esiste.
     /// - Parameter code: Il codice letto dalla fotocamera o digitato.
     /// - Returns: Il ``CustomerPoints``, o `nil` se la tessera non è censita.
-    public func byCard(_ code: String) async throws(EMCoreError) -> CustomerPoints? {
+    func byCard(_ code: String) async throws(EMCoreError) -> CustomerPoints? {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.byCard") {
             let rows: [CustomerPoints] = try await client.from("customer_points").select()
                 .eq("card_code", value: code).limit(1).execute().value
@@ -32,7 +54,7 @@ public struct Loyalty: Sendable {
     }
 
     /// Il cliente per identificativo, per ricaricare il saldo dopo un movimento.
-    public func byId(_ id: UUID) async throws(EMCoreError) -> CustomerPoints? {
+    func byId(_ id: UUID) async throws(EMCoreError) -> CustomerPoints? {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.byId") {
             let rows: [CustomerPoints] = try await client.from("customer_points").select()
                 .eq("customer_id", value: id).limit(1).execute().value
@@ -51,7 +73,7 @@ public struct Loyalty: Sendable {
     ///   - centsPerPoint: Quanti centesimi di spesa valgono un punto.
     ///   - pointValueCents: Quanto vale un punto in sconto.
     /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
-    public func saveSettings(centsPerPoint: Int, pointValueCents: Int) async throws(EMCoreError) {
+    func saveSettings(centsPerPoint: Int, pointValueCents: Int) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "loyalty.saveSettings",
             disposition: .mayHaveCommitted
@@ -65,7 +87,7 @@ public struct Loyalty: Sendable {
         }
     }
 
-    public func settings() async throws(EMCoreError) -> LoyaltySettings {
+    func settings() async throws(EMCoreError) -> LoyaltySettings {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.settings") {
             let rows: [LoyaltySettings] = try await client.from("loyalty_settings")
                 .select("cents_per_point,point_value_cents").limit(1).execute().value
@@ -77,7 +99,7 @@ public struct Loyalty: Sendable {
     /// - Returns: L'identificativo del nuovo cliente.
     /// - Throws: Un errore di rete, o il conflitto se la tessera è già assegnata.
     @discardableResult
-    public func createCustomer(name: String, contact: String?, cardCode: String?) async throws(EMCoreError) -> UUID {
+    func createCustomer(name: String, contact: String?, cardCode: String?) async throws(EMCoreError) -> UUID {
         try await SupabaseFailureTranslation.call(
             operation: "loyalty.createCustomer",
             disposition: .mayHaveCommitted
@@ -98,7 +120,7 @@ public struct Loyalty: Sendable {
     ///
     /// Se i punti non bastano il database rifiuta: non si sconta a vuoto.
     /// - Throws: L'errore dell'RPC (saldo insufficiente, ruolo non abilitato).
-    public func redeem(customerId: UUID, points: Int) async throws(EMCoreError) -> Int {
+    func redeem(customerId: UUID, points: Int) async throws(EMCoreError) -> Int {
         try await SupabaseFailureTranslation.call(
             operation: "loyalty.redeem",
             disposition: .mayHaveCommitted
@@ -129,7 +151,7 @@ public struct Loyalty: Sendable {
     /// - Returns: Lo sconto registrato, in centesimi.
     /// - Throws: L'errore dell'RPC (saldo insufficiente, ordine non aperto,
     ///   ruolo non abilitato).
-    public func redeemAsPayment(
+    func redeemAsPayment(
         customerId: UUID,
         orderId: UUID,
         points: Int,
@@ -153,7 +175,7 @@ public struct Loyalty: Sendable {
     /// Chi non deve niente non c'è: la vista `customer_open_balance` lo esclude,
     /// quindi un elenco vuoto vuol dire davvero «nessuno deve niente».
     /// - Throws: Un errore di rete o di decodifica.
-    public func openBalances() async throws(EMCoreError) -> [CustomerOpenBalance] {
+    func openBalances() async throws(EMCoreError) -> [CustomerOpenBalance] {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.openBalances") {
             try await client.from("customer_open_balance").select()
                 .order("balance_cents", ascending: false).execute().value
@@ -163,12 +185,18 @@ public struct Loyalty: Sendable {
     /// I conti che un cliente ha lasciato in sospeso, dal più vecchio.
     /// - Parameter customerId: Il cliente di cui leggere i sospesi.
     /// - Throws: Un errore di rete o di decodifica.
-    public func suspendedOrders(customerId: UUID) async throws(EMCoreError) -> [Order] {
+    func suspendedOrders(customerId: UUID) async throws(EMCoreError) -> [Order] {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.suspendedOrders") {
             try await client.from("orders").select()
                 .eq("settled_customer_id", value: customerId)
                 .eq("status", value: "chiuso")
                 .order("closed_at").execute().value
         }
+    }
+}
+
+extension Loyalty {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseLoyalty(client: client))
     }
 }

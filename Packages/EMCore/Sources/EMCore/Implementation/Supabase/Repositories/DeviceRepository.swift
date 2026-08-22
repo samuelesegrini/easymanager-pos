@@ -36,7 +36,7 @@ public struct DeviceRow: Codable, Sendable, Identifiable, Equatable {
 }
 
 /// Operazioni sui dispositivi configurati per il locale.
-public struct Devices: Sendable {
+struct SupabaseDevices: DevicesBackend {
     let client: SupabaseClient
     /// Crea il repository sul client Supabase condiviso.
     init(client: SupabaseClient) { self.client = client }
@@ -44,7 +44,7 @@ public struct Devices: Sendable {
     /// I dispositivi attivi, ordinati per nome.
     /// - Returns: Le ``DeviceRow`` con ``DeviceRow/active`` a `true`.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func devices() async throws(EMCoreError) -> [DeviceRow] {
+    func devices() async throws(EMCoreError) -> [DeviceRow] {
         try await SupabaseFailureTranslation.read(client: client, operation: "devices.active") {
             try await client.from("devices").select()
                 .eq("active", value: true)
@@ -58,7 +58,7 @@ public struct Devices: Sendable {
     /// questa serve a chi amministra e deve poter rimettere in servizio una
     /// stampante messa da parte.
     /// - Throws: Un errore di rete o di decodifica.
-    public func allDevices() async throws(EMCoreError) -> [DeviceRow] {
+    func allDevices() async throws(EMCoreError) -> [DeviceRow] {
         try await SupabaseFailureTranslation.read(client: client, operation: "devices.all") {
             try await client.from("devices").select().order("name").execute().value
         }
@@ -72,7 +72,7 @@ public struct Devices: Sendable {
     ///   violazione dell'indice unico se si accende un **secondo** registratore
     ///   fiscale — due RT insieme spaccherebbero i corrispettivi su due
     ///   dispositivi.
-    public func save(_ device: DeviceRow) async throws(EMCoreError) {
+    func save(_ device: DeviceRow) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "devices.save",
             disposition: .mayHaveCommitted
@@ -86,13 +86,19 @@ public struct Devices: Sendable {
     /// Per uno già in servizio conviene `active = false`: resta a database e la
     /// diagnostica passata continua ad avere senso.
     /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
-    public func delete(id: UUID) async throws(EMCoreError) {
+    func delete(id: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "devices.delete",
             disposition: .mayHaveCommitted
         ) {
             _ = try await client.from("devices").delete().eq("id", value: id).execute()
         }
+    }
+}
+
+extension Devices {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseDevices(client: client))
     }
 }
 

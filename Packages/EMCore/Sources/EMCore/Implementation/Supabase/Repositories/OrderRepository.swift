@@ -1,5 +1,5 @@
-public import Foundation
-import Supabase
+internal import Foundation
+internal import Supabase
 
 /// Operazioni sugli ordini: apertura, invio righe e chiusura.
 ///
@@ -7,7 +7,7 @@ import Supabase
 /// `submit_order`) così la logica di consistenza vive nel database. L'invio è
 /// idempotente per `submissionId`: rispedire la stessa submission non crea una
 /// seconda comanda — è la difesa contro le risposte perse su rete instabile.
-public struct Orders: Sendable {
+struct SupabaseOrders: OrdersBackend {
     let client: SupabaseClient
 
     /// Crea il repository sul client Supabase condiviso.
@@ -22,7 +22,7 @@ public struct Orders: Sendable {
     ///   - waiterId: Il membro del personale che apre il conto, se noto.
     /// - Returns: L'identificativo del nuovo ``Order``.
     /// - Throws: Un errore di rete o dell'RPC se l'apertura fallisce.
-    public func openOrder(
+    func openOrder(
         tableId: UUID,
         covers: Int,
         waiterId: UUID?
@@ -53,7 +53,7 @@ public struct Orders: Sendable {
     ///   - lines: Le righe da salvare (``NewOrderLine``).
     /// - Returns: Le ``OrderLine`` autorevoli create dal server.
     /// - Throws: Un errore di rete o dell'RPC se l'invio fallisce.
-    public func submitOrder(
+    func submitOrder(
         submissionId: UUID,
         tableId: UUID,
         covers: Int,
@@ -87,7 +87,7 @@ public struct Orders: Sendable {
     /// - Returns: L'``Order`` come sta sul database.
     /// - Throws: Un errore di rete o di decodifica, o l'errore `PGRST116` se
     ///   l'ordine non esiste.
-    public func order(id: UUID) async throws(EMCoreError) -> Order {
+    func order(id: UUID) async throws(EMCoreError) -> Order {
         try await SupabaseFailureTranslation.read(client: client, operation: "orders.order") {
             try await client.from("orders").select()
                 .eq("id", value: id).single().execute().value
@@ -98,7 +98,7 @@ public struct Orders: Sendable {
     /// - Parameter orderId: L'ordine di cui leggere le righe.
     /// - Returns: Le ``OrderLine`` dell'ordine.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func lines(orderId: UUID) async throws(EMCoreError) -> [OrderLine] {
+    func lines(orderId: UUID) async throws(EMCoreError) -> [OrderLine] {
         try await SupabaseFailureTranslation.read(client: client, operation: "orders.lines") {
             let state = signposter.beginInterval("load order lines", id: signposter.makeSignpostID())
             defer { signposter.endInterval("load order lines", state) }
@@ -108,12 +108,27 @@ public struct Orders: Sendable {
         }
     }
 
+    func bill(orderID: UUID) async throws(EMCoreError) -> OrderBill {
+        async let orderResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> Order in
+            try await order(id: orderID)
+        }
+        async let linesResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [OrderLine] in
+            try await lines(orderId: orderID)
+        }
+        return try await OrderBill(
+            order: orderResult.get(),
+            lines: linesResult.get()
+        )
+    }
+
     /// Le righe vive di un reparto, per il Kitchen Display: ordini aperti, righe
     /// non ancora servite, dalla più vecchia (la prima da evadere) in giù.
     /// - Parameter department: Il reparto della postazione (es. `"cucina"`, `"pizzeria"`).
     /// - Returns: Le ``KitchenLine`` del reparto, ordinate per creazione.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func activeKitchenLines(
+    func activeKitchenLines(
         department: String
     ) async throws(EMCoreError) -> [KitchenLine] {
         try await SupabaseFailureTranslation.read(client: client, operation: "orders.activeKitchenLines") {
@@ -130,7 +145,7 @@ public struct Orders: Sendable {
     ///   - id: La riga da avanzare.
     ///   - status: Il nuovo stato.
     /// - Throws: Un errore di rete se l'aggiornamento fallisce.
-    public func advanceLine(
+    func advanceLine(
         _ id: UUID,
         to status: OrderLineStatus
     ) async throws(EMCoreError) {
@@ -148,7 +163,7 @@ public struct Orders: Sendable {
     /// Chiude un ordine, marcandolo `chiuso` con l'istante corrente.
     /// - Parameter orderId: L'ordine da chiudere.
     /// - Throws: Un errore di rete se l'aggiornamento fallisce.
-    public func closeOrder(_ orderId: UUID) async throws(EMCoreError) {
+    func closeOrder(_ orderId: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "orders.closeOrder",
             disposition: .mayHaveCommitted
@@ -178,7 +193,7 @@ public struct Orders: Sendable {
     /// - Parameter timeZone: Il fuso con cui delimitare la giornata (default `Europe/Rome`).
     /// - Returns: L'incasso in centesimi interi; `0` se non c'è ancora nulla di chiuso.
     /// - Throws: Un errore di rete o dell'RPC se la query fallisce.
-    public func todayRevenueCents(
+    func todayRevenueCents(
         timeZone: String = "Europe/Rome"
     ) async throws(EMCoreError) -> Int {
         try await SupabaseFailureTranslation.read(client: client, operation: "orders.todayRevenueCents") {
@@ -199,7 +214,7 @@ public struct Orders: Sendable {
     /// - Parameter orderId: L'ordine da annullare.
     /// - Throws: Un errore di rete o dell'RPC (`42501` da un ruolo non
     ///   autorizzato, `23514` se il conto non è aperto o ha già incassi).
-    public func cancelOrder(_ orderId: UUID) async throws(EMCoreError) {
+    func cancelOrder(_ orderId: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "orders.cancelOrder",
             disposition: .mayHaveCommitted
@@ -223,7 +238,7 @@ public struct Orders: Sendable {
     ///   - staffId: Chi lo sta decidendo.
     /// - Throws: Un errore di rete o dell'RPC (`42501` senza permesso, `23514`
     ///   se l'ordine non è aperto).
-    public func setPriceList(
+    func setPriceList(
         orderId: UUID,
         priceListId: UUID?,
         staffId: UUID?
@@ -238,5 +253,11 @@ public struct Orders: Sendable {
                 "staff_id": staffId,
             ])).execute()
         }
+    }
+}
+
+extension Orders {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseOrders(client: client))
     }
 }

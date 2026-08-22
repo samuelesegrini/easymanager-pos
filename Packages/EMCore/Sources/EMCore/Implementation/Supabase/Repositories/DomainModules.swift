@@ -1,8 +1,8 @@
-public import Foundation
+internal import Foundation
 internal import Supabase
 
 /// Kitchen-display operations composed from the shared live client.
-public struct Kitchen: Sendable {
+struct SupabaseKitchen: KitchenBackend {
     let client: SupabaseClient
     let orders: Orders
 
@@ -12,7 +12,7 @@ public struct Kitchen: Sendable {
     }
 
     /// Authoritative department snapshots followed by typed freshness updates.
-    public func lineUpdates(
+    func lineUpdates(
         department: String
     ) -> AsyncStream<ResourceUpdate<[KitchenLine], EMCoreError>> {
         SupabaseSnapshotObservation.updates(
@@ -24,7 +24,7 @@ public struct Kitchen: Sendable {
         }
     }
 
-    public func activeLines(
+    func activeLines(
         department: String
     ) async throws(EMCoreError) -> [KitchenLine] {
         try await SupabaseFailureTranslation.read(client: client, operation: "kitchen.activeLines") {
@@ -32,7 +32,7 @@ public struct Kitchen: Sendable {
         }
     }
 
-    public func advance(
+    func advance(
         _ lineID: UUID,
         to status: OrderLineStatus
     ) async throws(EMCoreError) {
@@ -45,32 +45,22 @@ public struct Kitchen: Sendable {
     }
 }
 
-public struct StationCredentials: Sendable, Equatable {
-    public let email: String
-    public let password: String
-
-    public init(email: String, password: String) {
-        self.email = email
-        self.password = password
-    }
-}
-
 /// Authentication, station lookup, and PIN verification for one host session.
-public struct StationSession: Sendable {
+struct SupabaseStationSession: StationSessionBackend {
     let client: SupabaseClient
 
     init(client: SupabaseClient) {
         self.client = client
     }
 
-    public func restore() async throws(EMCoreError) -> Station {
+    func restore() async throws(EMCoreError) -> Station {
         try await SupabaseFailureTranslation.read(client: client, operation: "station.restore") {
             _ = try await client.auth.session
             return try await StationSettings(client: client).myStation()
         }
     }
 
-    public func configure(
+    func configure(
         _ credentials: StationCredentials
     ) async throws(EMCoreError) -> Station {
         try await SupabaseFailureTranslation.call(
@@ -85,7 +75,7 @@ public struct StationSession: Sendable {
         }
     }
 
-    public func verifyPIN(
+    func verifyPIN(
         staffID: UUID,
         pin: String
     ) async throws(EMCoreError) -> Bool {
@@ -94,7 +84,7 @@ public struct StationSession: Sendable {
         }
     }
 
-    public func updateFeedback(
+    func updateFeedback(
         soundEnabled: Bool,
         hapticsEnabled: Bool,
         volume: Int
@@ -109,5 +99,17 @@ public struct StationSession: Sendable {
                 volume: volume
             )
         }
+    }
+}
+
+extension Kitchen {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseKitchen(client: client))
+    }
+}
+
+extension StationSession {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseStationSession(client: client))
     }
 }

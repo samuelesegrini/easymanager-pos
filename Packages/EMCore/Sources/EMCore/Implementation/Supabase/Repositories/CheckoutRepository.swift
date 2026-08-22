@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 import Supabase
 
 /// L'accesso agli incassi: legge i pagamenti di un ordine e ne registra di nuovi.
@@ -6,7 +6,7 @@ import Supabase
 /// La registrazione passa dall'RPC `record_payment`, che chiude l'ordine (libera
 /// il tavolo) quando la somma dei pagamenti raggiunge il totale: la verità del
 /// "è pagato?" vive nel database, non nel client.
-public struct CheckoutLedger: Sendable {
+struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
     let client: SupabaseClient
     init(client: SupabaseClient) { self.client = client }
 
@@ -14,7 +14,7 @@ public struct CheckoutLedger: Sendable {
     /// - Parameter orderId: L'ordine di cui leggere gli incassi.
     /// - Returns: I ``Payment`` dell'ordine, ordinati per creazione.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func payments(orderId: UUID) async throws(EMCoreError) -> [Payment] {
+    func payments(orderId: UUID) async throws(EMCoreError) -> [Payment] {
         try await SupabaseFailureTranslation.read(client: client, operation: "checkout.payments") {
             try await client.from("payments").select()
                 .eq("order_id", value: orderId)
@@ -26,7 +26,7 @@ public struct CheckoutLedger: Sendable {
     /// la somma dei pagamenti copre il totale.
     /// - Throws: Un errore di rete o dell'RPC (ordine non aperto, ruolo non autorizzato).
     @discardableResult
-    public func recordPayment(orderId: UUID, method: PaymentMethodDB, amountCents: Int,
+    func recordPayment(orderId: UUID, method: PaymentMethodDB, amountCents: Int,
                               posReference: String?, fiscalDocument: String?,
                               staffId: UUID?, customerId: UUID?) async throws(EMCoreError) -> UUID {
         try await SupabaseFailureTranslation.call(
@@ -48,7 +48,7 @@ public struct CheckoutLedger: Sendable {
     /// Timbra il numero di documento fiscale sull'ultimo pagamento dell'ordine,
     /// dopo che la RT lo ha assegnato.
     /// - Throws: Un errore di rete o dell'RPC.
-    public func stampFiscalDocument(orderId: UUID, document: String) async throws(EMCoreError) {
+    func stampFiscalDocument(orderId: UUID, document: String) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "checkout.stampFiscalDocument",
             disposition: .mayHaveCommitted
@@ -72,7 +72,7 @@ public struct CheckoutLedger: Sendable {
     /// - Throws: Un errore di rete o dell'RPC (`42501` da una postazione che non
     ///   incassa, `23503` se il cliente non esiste, `23514` se il conto è già
     ///   saldato o non è aperto).
-    public func suspendOrder(orderId: UUID, customerId: UUID) async throws(EMCoreError) {
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "checkout.suspendOrder",
             disposition: .mayHaveCommitted
@@ -101,7 +101,7 @@ public struct CheckoutLedger: Sendable {
     /// - Throws: Un errore di rete o dell'RPC (`42501` senza ruolo di cassa,
     ///   `23514` se il conto non è aperto, se lo sconto supera il totale o se
     ///   scenderebbe sotto quanto già incassato).
-    public func applyDiscount(
+    func applyDiscount(
         orderId: UUID,
         discountCents: Int,
         staffId: UUID?,
@@ -138,7 +138,7 @@ public struct CheckoutLedger: Sendable {
     ///     cameriere e la regola è «al cameriere».
     /// - Throws: Un errore di rete o dell'RPC (`42501` senza ruolo di cassa,
     ///   `23514` per importo non valido o nessun destinatario).
-    public func recordTip(orderId: UUID, amountCents: Int, staffId: UUID?) async throws(EMCoreError) {
+    func recordTip(orderId: UUID, amountCents: Int, staffId: UUID?) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "checkout.recordTip",
             disposition: .mayHaveCommitted
@@ -160,7 +160,7 @@ public struct CheckoutLedger: Sendable {
     /// - Throws: Un errore di rete o dell'RPC (`42501` da una postazione che non
     ///   è cassa o admin, `23514` per un reso senza documento originale).
     @discardableResult
-    public func recordFiscalDocument(
+    func recordFiscalDocument(
         kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?,
         docNumber: String?, totalCents: Int, transmissionStatus: TransmissionStatus,
         transmissionDetail: String?, rawResponse: String?, staffId: UUID?
@@ -189,7 +189,7 @@ public struct CheckoutLedger: Sendable {
     /// documento con cui l'operazione era stata registrata.
     /// - Parameter orderId: L'ordine di cui cercare i documenti.
     /// - Throws: Un errore di rete o di decodifica.
-    public func fiscalDocuments(orderId: UUID) async throws(EMCoreError) -> [FiscalDocument] {
+    func fiscalDocuments(orderId: UUID) async throws(EMCoreError) -> [FiscalDocument] {
         try await SupabaseFailureTranslation.read(client: client, operation: "checkout.fiscalDocuments") {
             try await client.from("fiscal_documents").select()
                 .eq("order_id", value: orderId)
@@ -202,7 +202,7 @@ public struct CheckoutLedger: Sendable {
     ///   - from: La prima giornata da includere.
     ///   - to: L'ultima giornata da includere.
     /// - Throws: Un errore di rete o di decodifica.
-    public func fiscalDocuments(from: Date, to: Date) async throws(EMCoreError) -> [FiscalDocument] {
+    func fiscalDocuments(from: Date, to: Date) async throws(EMCoreError) -> [FiscalDocument] {
         try await SupabaseFailureTranslation.read(client: client, operation: "checkout.fiscalDocumentsRange") {
             try await client.from("fiscal_documents").select()
                 .gte("doc_date", value: FiscalDocument.day(from))
@@ -219,7 +219,7 @@ public struct CheckoutLedger: Sendable {
     /// - Returns: Quanti documenti sono stati timbrati.
     /// - Throws: Un errore di rete o dell'RPC.
     @discardableResult
-    public func setTransmissionStatus(date: Date, status: TransmissionStatus,
+    func setTransmissionStatus(date: Date, status: TransmissionStatus,
                                       detail: String?, raw: String?) async throws(EMCoreError) -> Int {
         try await SupabaseFailureTranslation.call(
             operation: "checkout.setTransmissionStatus",
@@ -235,5 +235,11 @@ public struct CheckoutLedger: Sendable {
                                         ]))
                 .execute().value
         }
+    }
+}
+
+extension CheckoutLedger {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseCheckoutLedger(client: client))
     }
 }

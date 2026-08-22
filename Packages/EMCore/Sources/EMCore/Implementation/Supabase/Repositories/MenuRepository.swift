@@ -58,7 +58,7 @@ public struct MenuItemDraft: Codable, Sendable {
 }
 
 /// Operazioni sul menù: categorie, piatti e disponibilità.
-public struct MenuCatalog: Sendable {
+struct SupabaseMenuCatalog: MenuCatalogBackend {
     let client: SupabaseClient
     /// Crea il repository sul client Supabase condiviso.
     init(client: SupabaseClient) { self.client = client }
@@ -66,7 +66,43 @@ public struct MenuCatalog: Sendable {
     /// Le categorie del menù, ordinate per visualizzazione.
     /// - Returns: Le ``MenuCategory`` ordinate per ``MenuCategory/sort``.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func categories() async throws(EMCoreError) -> [MenuCategory] {
+    func orderingCatalog() async throws(EMCoreError) -> OrderingCatalog {
+        async let categoriesResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [MenuCategory] in
+            try await categories()
+        }
+        async let itemsResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [MenuItem] in
+            try await items()
+        }
+        async let priceListsResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [PriceList] in
+            try await priceLists()
+        }
+        async let groupsResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [ComboGroup] in
+            try await comboGroups()
+        }
+        async let optionsResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [ComboOption] in
+            try await comboOptions()
+        }
+        async let devicesResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [DeviceRow] in
+            try await SupabaseDevices(client: client).devices()
+        }
+
+        return try await OrderingCatalog(
+            categories: categoriesResult.get(),
+            items: itemsResult.get(),
+            priceLists: priceListsResult.get(),
+            comboGroups: groupsResult.get(),
+            comboOptions: optionsResult.get(),
+            devices: devicesResult.get()
+        )
+    }
+
+    func categories() async throws(EMCoreError) -> [MenuCategory] {
         try await SupabaseFailureTranslation.read(client: client, operation: "menu.categories") {
             let state = signposter.beginInterval(
                 "load menu categories",
@@ -81,7 +117,7 @@ public struct MenuCatalog: Sendable {
     /// I piatti del menù, ordinati per visualizzazione.
     /// - Returns: I ``MenuItem`` ordinati per ``MenuItem/sort``.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func items() async throws(EMCoreError) -> [MenuItem] {
+    func items() async throws(EMCoreError) -> [MenuItem] {
         try await SupabaseFailureTranslation.read(client: client, operation: "menu.items") {
             let state = signposter.beginInterval(
                 "load menu items",
@@ -98,7 +134,7 @@ public struct MenuCatalog: Sendable {
     ///   - itemId: Il ``MenuItem`` da aggiornare.
     ///   - flag: `true` per esaurito, `false` per disponibile.
     /// - Throws: Un errore di rete se l'aggiornamento fallisce.
-    public func setSoldOut(itemId: UUID, _ flag: Bool) async throws(EMCoreError) {
+    func setSoldOut(itemId: UUID, _ flag: Bool) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "menu.setSoldOut",
             disposition: .mayHaveCommitted
@@ -115,7 +151,7 @@ public struct MenuCatalog: Sendable {
     /// - Parameter draft: La bozza da salvare; `draft.id` nullo crea un piatto nuovo.
     /// - Returns: Il piatto come l'ha salvato il server.
     /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
-    public func save(_ draft: MenuItemDraft) async throws(EMCoreError) -> MenuItem {
+    func save(_ draft: MenuItemDraft) async throws(EMCoreError) -> MenuItem {
         try await SupabaseFailureTranslation.call(
             operation: "menu.saveItem",
             disposition: .mayHaveCommitted
@@ -135,7 +171,7 @@ public struct MenuCatalog: Sendable {
     /// - Parameter itemId: Il ``MenuItem`` da rimuovere.
     /// - Throws: Un errore di rete, o un errore di integrità referenziale se
     ///   il piatto è citato da righe d'ordine esistenti.
-    public func delete(itemId: UUID) async throws(EMCoreError) {
+    func delete(itemId: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "menu.deleteItem",
             disposition: .mayHaveCommitted
@@ -150,7 +186,7 @@ public struct MenuCatalog: Sendable {
     /// - Parameter category: La categoria da salvare.
     /// - Returns: La categoria come l'ha salvata il server.
     /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
-    public func saveCategory(_ category: MenuCategory) async throws(EMCoreError) -> MenuCategory {
+    func saveCategory(_ category: MenuCategory) async throws(EMCoreError) -> MenuCategory {
         try await SupabaseFailureTranslation.call(
             operation: "menu.saveCategory",
             disposition: .mayHaveCommitted
@@ -167,7 +203,7 @@ public struct MenuCatalog: Sendable {
     /// sotto i piatti li lascerebbe orfani. Prima vanno spostati.
     /// - Throws: Un errore di rete, `42501` da una postazione non admin, o un
     ///   errore di integrità referenziale se la categoria ha ancora piatti.
-    public func deleteCategory(id: UUID) async throws(EMCoreError) {
+    func deleteCategory(id: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "menu.deleteCategory",
             disposition: .mayHaveCommitted
@@ -181,7 +217,7 @@ public struct MenuCatalog: Sendable {
     ///   - roomId: La ``Room`` da aggiornare.
     ///   - cents: Il nuovo coperto, in centesimi.
     /// - Throws: Un errore di rete se l'aggiornamento fallisce.
-    public func setCoverCharge(roomId: UUID, cents: Int) async throws(EMCoreError) {
+    func setCoverCharge(roomId: UUID, cents: Int) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "menu.setCoverCharge",
             disposition: .mayHaveCommitted
@@ -195,7 +231,7 @@ public struct MenuCatalog: Sendable {
     /// I listini configurati, in ordine di nome.
     /// - Returns: I ``PriceList`` del locale.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func priceLists() async throws(EMCoreError) -> [PriceList] {
+    func priceLists() async throws(EMCoreError) -> [PriceList] {
         try await SupabaseFailureTranslation.read(client: client, operation: "menu.priceLists") {
             try await client.from("price_lists").select().order("name").execute().value
         }
@@ -209,7 +245,7 @@ public struct MenuCatalog: Sendable {
     ///   - roomId: La ``Room`` da aggiornare.
     ///   - isCounter: `true` per farne un banco.
     /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
-    public func setCounterRoom(roomId: UUID, isCounter: Bool) async throws(EMCoreError) {
+    func setCounterRoom(roomId: UUID, isCounter: Bool) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "menu.setCounterRoom",
             disposition: .mayHaveCommitted
@@ -224,14 +260,14 @@ public struct MenuCatalog: Sendable {
     ///
     /// Sono una manciata di righe: si leggono in blocco e si filtrano per piatto
     /// a schermo, invece di una query a ogni tap sul menù.
-    public func comboGroups() async throws(EMCoreError) -> [ComboGroup] {
+    func comboGroups() async throws(EMCoreError) -> [ComboGroup] {
         try await SupabaseFailureTranslation.read(client: client, operation: "menu.comboGroups") {
             try await client.from("combo_groups").select().order("sort").execute().value
         }
     }
 
     /// Le opzioni di tutti i gruppi.
-    public func comboOptions() async throws(EMCoreError) -> [ComboOption] {
+    func comboOptions() async throws(EMCoreError) -> [ComboOption] {
         try await SupabaseFailureTranslation.read(client: client, operation: "menu.comboOptions") {
             try await client.from("combo_options").select().execute().value
         }
@@ -241,7 +277,7 @@ public struct MenuCatalog: Sendable {
     /// `upsert` copre creazione e modifica, come per le categorie di menù.
     /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
     @discardableResult
-    public func saveComboGroup(_ group: ComboGroup) async throws(EMCoreError) -> ComboGroup {
+    func saveComboGroup(_ group: ComboGroup) async throws(EMCoreError) -> ComboGroup {
         try await SupabaseFailureTranslation.call(
             operation: "menu.saveComboGroup",
             disposition: .mayHaveCommitted
@@ -252,7 +288,7 @@ public struct MenuCatalog: Sendable {
     }
 
     /// Elimina un gruppo e le sue opzioni (cascata sul database).
-    public func deleteComboGroup(id: UUID) async throws(EMCoreError) {
+    func deleteComboGroup(id: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "menu.deleteComboGroup",
             disposition: .mayHaveCommitted
@@ -263,7 +299,7 @@ public struct MenuCatalog: Sendable {
 
     /// Crea o aggiorna un'opzione dentro un gruppo.
     @discardableResult
-    public func saveComboOption(_ option: ComboOption) async throws(EMCoreError) -> ComboOption {
+    func saveComboOption(_ option: ComboOption) async throws(EMCoreError) -> ComboOption {
         try await SupabaseFailureTranslation.call(
             operation: "menu.saveComboOption",
             disposition: .mayHaveCommitted
@@ -274,7 +310,7 @@ public struct MenuCatalog: Sendable {
     }
 
     /// Toglie un'opzione da un gruppo.
-    public func deleteComboOption(id: UUID) async throws(EMCoreError) {
+    func deleteComboOption(id: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "menu.deleteComboOption",
             disposition: .mayHaveCommitted
@@ -293,7 +329,7 @@ public struct MenuCatalog: Sendable {
     /// - Parameter channel: Il canale (`sala`, `asporto`, `delivery`).
     /// - Returns: Il listino che si applicherebbe ora, o `nil` per i prezzi di menù.
     /// - Throws: Un errore di rete o dell'RPC.
-    public func resolvePriceList(channel: OrderChannel) async throws(EMCoreError) -> UUID? {
+    func resolvePriceList(channel: OrderChannel) async throws(EMCoreError) -> UUID? {
         try await SupabaseFailureTranslation.read(client: client, operation: "menu.resolvePriceList") {
             try await client.rpc("resolve_price_list",
                                  params: RPCParams.postgres([
@@ -306,7 +342,7 @@ public struct MenuCatalog: Sendable {
     /// I prezzi di un listino.
     /// - Parameter listId: Il ``PriceList`` di cui leggere gli override.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func priceListItems(listId: UUID) async throws(EMCoreError) -> [PriceListItem] {
+    func priceListItems(listId: UUID) async throws(EMCoreError) -> [PriceListItem] {
         try await SupabaseFailureTranslation.read(client: client, operation: "menu.priceListItems") {
             try await client.from("price_list_items").select()
                 .eq("price_list_id", value: listId).execute().value
@@ -320,7 +356,7 @@ public struct MenuCatalog: Sendable {
     /// `Dictionary(uniqueKeysWithValues:)`.
     /// - Parameter listId: Il listino da leggere.
     /// - Returns: I prezzi in centesimi, per identificativo di piatto.
-    public func priceOverrides(listId: UUID) async throws(EMCoreError) -> [UUID: Int] {
+    func priceOverrides(listId: UUID) async throws(EMCoreError) -> [UUID: Int] {
         Dictionary(try await priceListItems(listId: listId).map { ($0.menuItemId, $0.priceCents) },
                    uniquingKeysWith: { _, ultimo in ultimo })
     }
@@ -329,7 +365,7 @@ public struct MenuCatalog: Sendable {
     /// categorie di menù: un `upsert` copre entrambi i casi.
     /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
     @discardableResult
-    public func savePriceList(_ list: PriceList) async throws(EMCoreError) -> PriceList {
+    func savePriceList(_ list: PriceList) async throws(EMCoreError) -> PriceList {
         try await SupabaseFailureTranslation.call(
             operation: "menu.savePriceList",
             disposition: .mayHaveCommitted
@@ -345,7 +381,7 @@ public struct MenuCatalog: Sendable {
     /// riscrive, e un ordine che punta a un listino sparito non saprebbe più
     /// dire con quali prezzi è nato.
     /// - Throws: Un errore di rete, o un errore di integrità referenziale.
-    public func deletePriceList(id: UUID) async throws(EMCoreError) {
+    func deletePriceList(id: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "menu.deletePriceList",
             disposition: .mayHaveCommitted
@@ -356,7 +392,7 @@ public struct MenuCatalog: Sendable {
 
     /// Imposta il prezzo di un piatto dentro un listino.
     /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
-    public func setListPrice(listId: UUID, itemId: UUID, cents: Int) async throws(EMCoreError) {
+    func setListPrice(listId: UUID, itemId: UUID, cents: Int) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "menu.setListPrice",
             disposition: .mayHaveCommitted
@@ -373,7 +409,7 @@ public struct MenuCatalog: Sendable {
 
     /// Toglie l'override: il piatto torna al prezzo di menù su quel listino.
     /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
-    public func removeListPrice(listId: UUID, itemId: UUID) async throws(EMCoreError) {
+    func removeListPrice(listId: UUID, itemId: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "menu.removeListPrice",
             disposition: .mayHaveCommitted
@@ -382,5 +418,11 @@ public struct MenuCatalog: Sendable {
                 .eq("price_list_id", value: listId)
                 .eq("menu_item_id", value: itemId).execute()
         }
+    }
+}
+
+extension MenuCatalog {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseMenuCatalog(client: client))
     }
 }

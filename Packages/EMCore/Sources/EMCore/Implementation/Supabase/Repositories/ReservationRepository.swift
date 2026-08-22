@@ -1,5 +1,5 @@
-public import Foundation
-import Supabase
+internal import Foundation
+internal import Supabase
 
 /// L'accesso all'agenda prenotazioni.
 ///
@@ -7,7 +7,7 @@ import Supabase
 /// e va incontrato lì, non aggirato con un insert diretto. Quando due postazioni
 /// prenotano lo stesso tavolo nella stessa fascia, la seconda riceve un errore —
 /// è la difesa, non un caso limite da nascondere.
-public struct Reservations: Sendable {
+struct SupabaseReservations: ReservationsBackend {
     let client: SupabaseClient
 
     /// Crea il repository sul client Supabase condiviso.
@@ -29,7 +29,7 @@ public struct Reservations: Sendable {
     /// - Parameter date: Un istante qualunque dentro il giorno voluto.
     /// - Returns: Le ``Reservation`` che iniziano in quel giorno.
     /// - Throws: Un errore di rete o di decodifica.
-    public func day(_ date: Date) async throws(EMCoreError) -> [Reservation] {
+    func day(_ date: Date) async throws(EMCoreError) -> [Reservation] {
         try await SupabaseFailureTranslation.read(client: client, operation: "reservations.day") {
             let calendar = Calendar.current
             let from = calendar.startOfDay(for: date)
@@ -41,12 +41,27 @@ public struct Reservations: Sendable {
         }
     }
 
+    func agenda(day: Date) async throws(EMCoreError) -> ReservationAgenda {
+        async let reservationsResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [Reservation] in
+            try await self.day(day)
+        }
+        async let tablesResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [TableStatus] in
+            try await SupabaseTables(client: client).tableStatus()
+        }
+        return try await ReservationAgenda(
+            reservations: reservationsResult.get(),
+            tables: tablesResult.get()
+        )
+    }
+
     /// Crea (`id` nil) o aggiorna una prenotazione.
     /// - Returns: L'identificativo della prenotazione salvata.
     /// - Throws: L'errore dell'RPC; in particolare la violazione del vincolo se il
     ///   tavolo è già prenotato in una finestra che si accavalla.
     @discardableResult
-    public func save(id: UUID?, customerName: String, phone: String?,
+    func save(id: UUID?, customerName: String, phone: String?,
                      startsAt: Date, endsAt: Date, covers: Int, tableId: UUID?,
                      note: String?, customerId: UUID?) async throws(EMCoreError) -> UUID {
         try await SupabaseFailureTranslation.call(
@@ -74,7 +89,7 @@ public struct Reservations: Sendable {
 
     /// Cambia lo stato (confermata, no show…).
     /// - Throws: Un errore di rete o dell'RPC.
-    public func setStatus(_ id: UUID, _ status: ReservationStatus) async throws(EMCoreError) {
+    func setStatus(_ id: UUID, _ status: ReservationStatus) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "reservations.setStatus",
             disposition: .mayHaveCommitted
@@ -90,7 +105,7 @@ public struct Reservations: Sendable {
     /// - Returns: L'ordine aperto.
     /// - Throws: Un errore dell'RPC se manca il tavolo o il ruolo non è abilitato.
     @discardableResult
-    public func seat(_ id: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID {
+    func seat(_ id: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID {
         try await SupabaseFailureTranslation.call(
             operation: "reservations.seat",
             disposition: .mayHaveCommitted
@@ -100,5 +115,11 @@ public struct Reservations: Sendable {
                 "waiter_id": waiterId,
             ])).execute().value
         }
+    }
+}
+
+extension Reservations {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseReservations(client: client))
     }
 }

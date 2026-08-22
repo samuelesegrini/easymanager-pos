@@ -1,4 +1,4 @@
-public import Foundation
+import Foundation
 import Supabase
 
 /// L'accesso al magazzino: giacenze, ricerca per barcode, movimenti, scadenze, lista spesa.
@@ -6,7 +6,7 @@ import Supabase
 /// Le scritture su `stock_movements` passano da `record_movement` (solo admin); lo
 /// scarico automatico per ricetta lo fa un trigger sul database quando si invia una
 /// comanda, quindi qui non c'è un metodo per quello: succede da sé, su ogni canale.
-public struct Inventory: Sendable {
+struct SupabaseInventory: InventoryBackend {
     let client: SupabaseClient
 
     /// Crea il repository sul client Supabase condiviso.
@@ -15,7 +15,33 @@ public struct Inventory: Sendable {
     /// Le giacenze di tutti i prodotti, per nome.
     /// - Returns: I ``ProductStock`` con la giacenza calcolata dai movimenti.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func stock() async throws(EMCoreError) -> [ProductStock] {
+    func overview() async throws(EMCoreError) -> InventoryOverview {
+        async let stockResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [ProductStock] in
+            try await stock()
+        }
+        async let expiringResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [ExpiringLot] in
+            try await expiring()
+        }
+        async let shoppingResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [ShoppingItem] in
+            try await shoppingList()
+        }
+        async let costsResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [ProductCost] in
+            try await costs()
+        }
+
+        return try await InventoryOverview(
+            stock: stockResult.get(),
+            expiring: expiringResult.get(),
+            shopping: shoppingResult.get(),
+            costs: costsResult.get()
+        )
+    }
+
+    func stock() async throws(EMCoreError) -> [ProductStock] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.stock") {
             try await client.from("product_stock").select().order("name").execute().value
         }
@@ -25,7 +51,7 @@ public struct Inventory: Sendable {
     /// - Parameter barcode: Il codice letto dallo scanner.
     /// - Returns: Il ``ProductStock`` corrispondente, o `nil` se il barcode è sconosciuto.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func productBy(barcode: String) async throws(EMCoreError) -> ProductStock? {
+    func productBy(barcode: String) async throws(EMCoreError) -> ProductStock? {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.productByBarcode") {
             let rows: [ProductStock] = try await client.from("product_stock").select()
                 .eq("barcode", value: barcode).limit(1).execute().value
@@ -37,7 +63,7 @@ public struct Inventory: Sendable {
     /// - Returns: L'identificativo del prodotto creato.
     /// - Throws: Un errore di rete o di permesso se l'inserimento fallisce.
     @discardableResult
-    public func createProduct(barcode: String?, name: String, unit: String,
+    func createProduct(barcode: String?, name: String, unit: String,
                               minStock: Double) async throws(EMCoreError) -> UUID {
         try await SupabaseFailureTranslation.call(
             operation: "inventory.createProduct",
@@ -60,7 +86,7 @@ public struct Inventory: Sendable {
     /// - Returns: L'identificativo del movimento creato.
     /// - Throws: Un errore di rete o dell'RPC (ruolo non autorizzato, quantità nulla).
     @discardableResult
-    public func recordMovement(productId: UUID, quantity: Double, lot: String?,
+    func recordMovement(productId: UUID, quantity: Double, lot: String?,
                                expiry: Date?, kind: MovementKind,
                                staffId: UUID?,
                                unitCostCents: Int? = nil) async throws(EMCoreError) -> UUID {
@@ -86,7 +112,7 @@ public struct Inventory: Sendable {
 
     /// Il costo e il valore di ogni prodotto in giacenza.
     /// - Throws: Un errore di rete o di decodifica.
-    public func costs() async throws(EMCoreError) -> [ProductCost] {
+    func costs() async throws(EMCoreError) -> [ProductCost] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.costs") {
             try await client.from("product_cost").select().order("name").execute().value
         }
@@ -94,7 +120,7 @@ public struct Inventory: Sendable {
 
     /// Il costo dei piatti che hanno una ricetta.
     /// - Throws: Un errore di rete o di decodifica.
-    public func dishCosts() async throws(EMCoreError) -> [DishCost] {
+    func dishCosts() async throws(EMCoreError) -> [DishCost] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.dishCosts") {
             try await client.from("dish_cost").select().order("name").execute().value
         }
@@ -103,7 +129,7 @@ public struct Inventory: Sendable {
     /// Le righe di ricetta di un piatto.
     /// - Parameter menuItemId: Il piatto di cui leggere la ricetta.
     /// - Throws: Un errore di rete o di decodifica.
-    public func recipe(menuItemId: UUID) async throws(EMCoreError) -> [RecipeItem] {
+    func recipe(menuItemId: UUID) async throws(EMCoreError) -> [RecipeItem] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.recipe") {
             try await client.from("recipe_items").select()
                 .eq("menu_item_id", value: menuItemId).execute().value
@@ -115,7 +141,7 @@ public struct Inventory: Sendable {
     /// `upsert` sul vincolo `(menu_item_id, product_id)`: ripetere lo stesso
     /// ingrediente ne cambia la quantità invece di crearne un doppione.
     /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
-    public func saveRecipeItem(menuItemId: UUID, productId: UUID,
+    func saveRecipeItem(menuItemId: UUID, productId: UUID,
                                quantity: Double) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "inventory.saveRecipeItem",
@@ -133,7 +159,7 @@ public struct Inventory: Sendable {
 
     /// Toglie un ingrediente dalla ricetta.
     /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
-    public func deleteRecipeItem(id: UUID) async throws(EMCoreError) {
+    func deleteRecipeItem(id: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "inventory.deleteRecipeItem",
             disposition: .mayHaveCommitted
@@ -144,7 +170,7 @@ public struct Inventory: Sendable {
 
     /// I lotti con scadenza, i più prossimi prima.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func expiring() async throws(EMCoreError) -> [ExpiringLot] {
+    func expiring() async throws(EMCoreError) -> [ExpiringLot] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.expiring") {
             try await client.from("expiring_lots").select().execute().value
         }
@@ -152,9 +178,15 @@ public struct Inventory: Sendable {
 
     /// La lista della spesa: i prodotti sotto la loro soglia minima.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func shoppingList() async throws(EMCoreError) -> [ShoppingItem] {
+    func shoppingList() async throws(EMCoreError) -> [ShoppingItem] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.shoppingList") {
             try await client.from("shopping_list").select().order("name").execute().value
         }
+    }
+}
+
+extension Inventory {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseInventory(client: client))
     }
 }

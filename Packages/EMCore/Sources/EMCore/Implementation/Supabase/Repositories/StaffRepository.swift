@@ -1,8 +1,8 @@
-public import Foundation
-import Supabase
+internal import Foundation
+internal import Supabase
 
 /// Operazioni sul personale del locale.
-public struct Workforce: Sendable {
+struct SupabaseWorkforce: WorkforceBackend {
     let client: SupabaseClient
     /// Crea il repository sul client Supabase condiviso.
     init(client: SupabaseClient) { self.client = client }
@@ -16,7 +16,7 @@ public struct Workforce: Sendable {
     /// turno, questa a chi amministra e deve poter riattivare qualcuno che era
     /// stato disattivato.
     /// - Throws: Un errore di rete o di decodifica.
-    public func allStaff() async throws(EMCoreError) -> [Staff] {
+    func allStaff() async throws(EMCoreError) -> [Staff] {
         try await SupabaseFailureTranslation.read(client: client, operation: "workforce.allStaff") {
             try await client.from("staff").select("id, name, permissions, active")
                 .order("name").execute().value
@@ -33,7 +33,7 @@ public struct Workforce: Sendable {
     /// - Throws: `42501` da una postazione non admin, `23514` per un PIN che
     ///   non è almeno quattro cifre, `23502` per un nome vuoto.
     @discardableResult
-    public func createStaff(name: String, pin: String,
+    func createStaff(name: String, pin: String,
                             permissions: [String] = []) async throws(EMCoreError) -> UUID {
         try await SupabaseFailureTranslation.call(
             operation: "workforce.createStaff",
@@ -51,7 +51,7 @@ public struct Workforce: Sendable {
     /// Cambia il PIN di una persona.
     /// - Throws: `42501` da una postazione non admin, `23514` per un PIN corto,
     ///   `23503` se la persona non esiste.
-    public func setPin(staffId: UUID, pin: String) async throws(EMCoreError) {
+    func setPin(staffId: UUID, pin: String) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "workforce.setPin",
             disposition: .mayHaveCommitted
@@ -67,7 +67,7 @@ public struct Workforce: Sendable {
     ///
     /// Non tocca il PIN: quello passa da ``setPin(staffId:pin:)``.
     /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
-    public func updateStaff(id: UUID, name: String, permissions: [String],
+    func updateStaff(id: UUID, name: String, permissions: [String],
                             active: Bool) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "workforce.updateStaff",
@@ -83,13 +83,19 @@ public struct Workforce: Sendable {
         }
     }
 
-    public func activeStaff() async throws(EMCoreError) -> [Staff] {
+    func activeStaff() async throws(EMCoreError) -> [Staff] {
         try await SupabaseFailureTranslation.read(client: client, operation: "workforce.activeStaff") {
             try await client.from("staff")
                 .select("id, name, permissions, active")
                 .eq("active", value: true)
                 .order("name").execute().value
         }
+    }
+}
+
+extension Workforce {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseWorkforce(client: client))
     }
 }
 

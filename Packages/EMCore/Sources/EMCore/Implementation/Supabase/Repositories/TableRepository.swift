@@ -1,8 +1,8 @@
-public import Foundation
-import Supabase
+internal import Foundation
+internal import Supabase
 
 /// Operazioni sulla piantina: sale e stato dei tavoli.
-public struct Tables: Sendable {
+struct SupabaseTables: TablesBackend {
     let client: SupabaseClient
 
     /// Crea il repository sul client Supabase condiviso.
@@ -13,7 +13,7 @@ public struct Tables: Sendable {
     /// Le sale del locale, ordinate per visualizzazione.
     /// - Returns: Le ``Room`` ordinate per ``Room/sort``.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func rooms() async throws(EMCoreError) -> [Room] {
+    func rooms() async throws(EMCoreError) -> [Room] {
         try await SupabaseFailureTranslation.read(client: client, operation: "tables.rooms") {
             try await client.from("rooms").select().order("sort").execute().value
         }
@@ -22,7 +22,7 @@ public struct Tables: Sendable {
     /// Lo stato corrente di tutti i tavoli, per sala e per nome.
     /// - Returns: I ``TableStatus`` di ogni tavolo.
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    public func tableStatus() async throws(EMCoreError) -> [TableStatus] {
+    func tableStatus() async throws(EMCoreError) -> [TableStatus] {
         try await SupabaseFailureTranslation.read(client: client, operation: "tables.tableStatus") {
             try await client.from("table_status").select()
                 .order("room_id").order("name").execute().value
@@ -30,7 +30,7 @@ public struct Tables: Sendable {
     }
 
     /// Authoritative floor snapshots followed by newest-value-buffered updates.
-    public func floorUpdates() -> AsyncStream<ResourceUpdate<TableSnapshot, EMCoreError>> {
+    func floorUpdates() -> AsyncStream<ResourceUpdate<TableSnapshot, EMCoreError>> {
         SupabaseSnapshotObservation.updates(
             client: client,
             tables: ["rooms", "tables", "orders", "order_lines", "reservations"]
@@ -64,7 +64,7 @@ public struct Tables: Sendable {
     /// - Throws: Un errore di rete, o `42501` da una postazione non admin — il
     ///   trigger `rooms_only_cover_without_admin` lascia passare solo il
     ///   coperto a chi admin non è.
-    public func saveRoom(id: UUID, name: String, sort: Int) async throws(EMCoreError) {
+    func saveRoom(id: UUID, name: String, sort: Int) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "tables.saveRoom",
             disposition: .mayHaveCommitted
@@ -81,7 +81,7 @@ public struct Tables: Sendable {
     /// cascata, e lo storico non si riscrive.
     /// - Throws: Un errore di rete, `42501` da una postazione non admin, o un
     ///   errore di integrità referenziale se la sala ha conti nello storico.
-    public func deleteRoom(id: UUID) async throws(EMCoreError) {
+    func deleteRoom(id: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "tables.deleteRoom",
             disposition: .mayHaveCommitted
@@ -94,7 +94,7 @@ public struct Tables: Sendable {
     /// - Throws: Un errore di rete, `42501` da una postazione non admin, o la
     ///   violazione di `unique (room_id, name)` se in quella sala il nome è già
     ///   preso.
-    public func saveTable(id: UUID, roomId: UUID, name: String, seats: Int,
+    func saveTable(id: UUID, roomId: UUID, name: String, seats: Int,
                           posX: Double, posY: Double, shape: String) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "tables.saveTable",
@@ -116,12 +116,18 @@ public struct Tables: Sendable {
     /// che tavolo sono stati.
     /// - Throws: Un errore di rete, `42501` da una postazione non admin, o un
     ///   errore di integrità referenziale se il tavolo ha conti.
-    public func deleteTable(id: UUID) async throws(EMCoreError) {
+    func deleteTable(id: UUID) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "tables.deleteTable",
             disposition: .mayHaveCommitted
         ) {
             _ = try await client.from("tables").delete().eq("id", value: id).execute()
         }
+    }
+}
+
+extension Tables {
+    init(client: SupabaseClient) {
+        self.init(backend: SupabaseTables(client: client))
     }
 }

@@ -84,3 +84,13 @@ public enum EMCoreError: Error, Sendable, Equatable {
     case invalidResponse(ResponseFailure)
     case backend(BackendFailure)
 }
+
+func captureEMCoreResult<Value: Sendable>(
+    _ operation: @escaping @Sendable () async throws(EMCoreError) -> Value
+) async -> Result<Value, EMCoreError> {
+    do {
+        return .success(try await operation())
+    } catch {
+        return .failure(error)
+    }
+}
