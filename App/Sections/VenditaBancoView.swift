@@ -21,11 +21,13 @@ import EMOrderTaking
 /// differenza fra «vendita rapida» e «scontrino parcheggiato» è solo quando ci
 /// si ferma.
 struct VenditaBancoView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
+    let delivery: OrderDelivery
     let staff: Staff
     let slot: TableStatus
     let fiscal: (any FiscalDevice)?
     let terminal: (any PaymentDevice)?
+    let repairDelivery: @MainActor @Sendable () async -> Void
 
     @State private var flow: SalaFlowModel
     @State private var draft = OrderDraft()
@@ -33,25 +35,21 @@ struct VenditaBancoView: View {
     /// essere una presa comanda e diventa il conto.
     @State private var daIncassare: UUID?
     @State private var errore: String?
-    private let queue: PendingWriteQueue
-
-    init(client: SupabaseClient, staff: Staff, slot: TableStatus,
-         fiscal: (any FiscalDevice)?, terminal: (any PaymentDevice)?) {
+    init(client: EMCoreClient, delivery: OrderDelivery, staff: Staff, slot: TableStatus,
+         fiscal: (any FiscalDevice)?, terminal: (any PaymentDevice)?,
+         repairDelivery: @escaping @MainActor @Sendable () async -> Void) {
         self.client = client
+        self.delivery = delivery
         self.staff = staff
         self.slot = slot
         self.fiscal = fiscal
         self.terminal = terminal
-        let orders = OrderRepository(client: client)
-        let queue = OfflineOrderQueue.make(orders: orders)
-        self.queue = queue
+        self.repairDelivery = repairDelivery
         _flow = State(initialValue: SalaFlowModel(
             staff: staff,
             dependencies: .live(
-                menu: MenuRepository(client: client),
-                devices: DeviceRepository(client: client),
-                orders: orders,
-                queue: queue,
+                client: client,
+                delivery: delivery,
                 buildRegistry: { rows in await HardwareComposer.buildRegistry(from: rows) })))
     }
 
@@ -109,14 +107,28 @@ struct VenditaBancoView: View {
     /// ordine che il server non ha salvato darebbe uno scontrino senza righe.
     private func inviaEIncassa() async {
         let salvata = await flow.send(draft: draft, table: slot, covers: 1)
+        await repairDelivery()
         guard salvata else { return }
+        guard flow.lastDelivery?.isAuthoritativelyDelivered == true else {
+            errore = String(localized: "Comanda in attesa della rete: il conto si potrà incassare dopo la conferma.")
+            return
+        }
         do {
-            daIncassare = try await OrderRepository(client: client)
+            daIncassare = try await client.orders
                 .openOrder(tableId: slot.tableId, covers: 1, waiterId: staff.id)
         } catch {
             // La vendita è salva: il conto si riprende da Conti, dove lo slot
             // adesso risulta occupato.
             errore = String(localized: "Comanda salvata, ma il conto non si è aperto: riprendilo da Conti.")
+        }
+    }
+}
+
+private extension DeliveryOutcome {
+    var isAuthoritativelyDelivered: Bool {
+        switch self {
+        case .delivered, .deliveredPendingCleanup: true
+        case .queued, .rejected: false
         }
     }
 }

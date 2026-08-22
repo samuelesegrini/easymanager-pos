@@ -8,9 +8,18 @@ let inventoryIntegrationEnabled = ProcessInfo.processInfo.environment["EM_IT"] =
 @Suite(.enabled(if: inventoryIntegrationEnabled), .serialized)
 @MainActor
 struct InventoryModelIntegrationTests {
-    func loggedAdmin() async throws -> SupabaseClient {
-        let client = SupabaseConfig.makeClient()
-        _ = try await client.auth.signIn(email: "admin@dev.local", password: "dev-password")
+    func loggedAdmin() async throws -> EMCoreClient {
+        let environment = ProcessInfo.processInfo.environment
+        let client = try EMCoreClient.live(configuration: EMCoreConfiguration(
+            endpoint: URL(string: environment["EM_SUPABASE_URL"] ?? "http://127.0.0.1:54321")!,
+            publicKey: environment["EM_SUPABASE_ANON_KEY"]
+                ?? "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0",
+            sessionPersistence: .memory
+        ))
+        _ = try await client.station.configure(StationCredentials(
+            email: "admin@dev.local",
+            password: "dev-password"
+        ))
         return client
     }
 
@@ -53,7 +62,7 @@ struct InventoryModelIntegrationTests {
     /// diventata rossa da sola, un giorno, senza che nulla fosse rotto.
     @Test func loadFillsShoppingListAndExpiring() async throws {
         let client = try await loggedAdmin()
-        let repo = InventoryRepository(client: client)
+        let repo = client.inventory
         let prodotto = try await repo.createProduct(
             barcode: "TEST-MOD-\(UUID().uuidString.prefix(8))",
             name: "Scadenza Modello", unit: "kg", minStock: 0)

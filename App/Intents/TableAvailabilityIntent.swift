@@ -32,7 +32,7 @@ struct TableAvailabilityIntent: AppIntent {
     )
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let statuses = try await TableRepository(client: SupabaseConfig.makeClient()).tableStatus()
+        let statuses = try await AppServices.client.tables.tableStatus()
         // Pubblica l'istantanea per il widget: così «tavoli liberi» via Siri lo aggiorna.
         SalaSnapshotStore.write(SalaSnapshotStore.snapshot(from: statuses, now: Date()))
         WidgetCenter.shared.reloadTimelines(ofKind: "SalaWidget")

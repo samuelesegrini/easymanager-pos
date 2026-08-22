@@ -5,6 +5,7 @@ import EMHardwareKit
 import EMFiscalIT
 import EMMoney
 import EMCheckout
+import EMOrderTaking
 
 /// I conti aperti visti dalla cassa: gli scontrini parcheggiati al banco in
 /// cima, i tavoli sotto. Un tap apre il conto da chiudere.
@@ -12,8 +13,10 @@ import EMCheckout
 /// Registratore fiscale e POS si risolvono dai dispositivi della postazione (la
 /// RT batte lo scontrino; il POS, se configurato, incassa senza ridigitare).
 struct ContiView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
+    let delivery: OrderDelivery
     let staff: Staff
+    let repairDelivery: @MainActor @Sendable () async -> Void
 
     @State private var tables: [TableStatus] = []
     @State private var fiscal: (any FiscalDevice)?
@@ -89,8 +92,15 @@ struct ContiView: View {
             }
         }
         .navigationDestination(for: TableStatus.self) { slot in
-            VenditaBancoView(client: client, staff: staff, slot: slot,
-                             fiscal: fiscal, terminal: terminal)
+            VenditaBancoView(
+                client: client,
+                delivery: delivery,
+                staff: staff,
+                slot: slot,
+                fiscal: fiscal,
+                terminal: terminal,
+                repairDelivery: repairDelivery
+            )
         }
         .navigationDestination(for: UUID.self) { orderId in
             if let fiscal {
@@ -122,8 +132,8 @@ struct ContiView: View {
 
     private func load() async {
         loading = true; defer { loading = false }
-        if let s = try? await TableRepository(client: client).tableStatus() { tables = s }
-        if let rows = try? await DeviceRepository(client: client).devices() {
+        if let s = try? await client.tables.tableStatus() { tables = s }
+        if let rows = try? await client.devices.devices() {
             let registry = await HardwareComposer.buildRegistry(from: rows)
             fiscal = try? await registry.fiscal()
             terminal = try? await registry.payment()
@@ -136,7 +146,7 @@ struct ContiView: View {
     private func svuota(_ slot: TableStatus) async {
         guard let orderId = slot.orderId else { return }
         do {
-            try await OrderRepository(client: client).cancelOrder(orderId)
+            try await client.orders.cancelOrder(orderId)
             errore = nil
             await load()
         } catch {

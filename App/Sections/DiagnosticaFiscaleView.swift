@@ -26,7 +26,7 @@ import EMMoney
 /// Provarle per davvero è una decisione del titolare, e si fa con una
 /// transazione vera.
 struct DiagnosticaFiscaleView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
 
     @State private var rows: [DeviceRow] = []
     @State private var esito: FiscalOutcome?
@@ -104,7 +104,7 @@ struct DiagnosticaFiscaleView: View {
         }
         .navigationTitle("Diagnostica RT")
         .task {
-            if let devices = try? await DeviceRepository(client: client).devices() {
+            if let devices = try? await client.devices.devices() {
                 rows = devices
             }
         }

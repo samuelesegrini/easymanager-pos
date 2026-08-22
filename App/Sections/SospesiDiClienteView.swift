@@ -16,7 +16,7 @@ import EMCheckout
 /// Il checkout che si apre **non batte un secondo scontrino**: quello è già
 /// uscito il giorno del pasto, con l'importo non riscosso.
 struct SospesiDiClienteView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
     let customerId: UUID
     let staff: Staff
 
@@ -66,9 +66,9 @@ struct SospesiDiClienteView: View {
     private func carica() async {
         caricamento = true
         defer { caricamento = false }
-        ordini = (try? await LoyaltyRepository(client: client)
+        ordini = (try? await client.loyalty
             .suspendedOrders(customerId: customerId)) ?? []
-        if let rows = try? await DeviceRepository(client: client).devices() {
+        if let rows = try? await client.devices.devices() {
             let registry = await HardwareComposer.buildRegistry(from: rows)
             fiscal = try? await registry.fiscal()
             terminal = try? await registry.payment()

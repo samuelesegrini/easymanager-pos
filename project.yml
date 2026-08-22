@@ -123,7 +123,9 @@ targets:
     type: app-extension
     platform: iOS
     deploymentTarget: "27.0"
-    sources: [Widgets]
+    sources:
+      - Widgets
+      - App/Shared/SalaSnapshot.swift
     dependencies:
       - package: EMCore
     info:

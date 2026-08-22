@@ -23,13 +23,13 @@ public final class ReservationsModel {
     /// L'ultimo errore in forma leggibile (per esempio il tavolo già prenotato).
     public private(set) var lastError: String?
 
-    private let repo: ReservationRepository
-    private let tableRepo: TableRepository
+    private let repo: Reservations
+    private let tableRepo: Tables
     private let staffId: UUID?
 
-    public init(client: SupabaseClient, staffId: UUID?, day: Date = Date()) {
-        self.repo = ReservationRepository(client: client)
-        self.tableRepo = TableRepository(client: client)
+    public init(client: EMCoreClient, staffId: UUID?, day: Date = Date()) {
+        self.repo = client.reservations
+        self.tableRepo = client.tables
         self.staffId = staffId
         self.day = day
     }

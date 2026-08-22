@@ -47,7 +47,7 @@ struct DocumentiView: View {
 
     /// Il simbolo di un esito. Tre simboli diversi di proposito: «non lo so» non
     /// deve somigliare a «è andata bene».
-    let client: SupabaseClient
+    let client: EMCoreClient
     let staff: Staff
 
     @State private var periodo: Periodo = .oggi
@@ -115,7 +115,7 @@ struct DocumentiView: View {
     private func carica() async {
         loading = true; defer { loading = false }
         let (da, a) = Self.intervallo(periodo, from: Date())
-        documenti = (try? await CheckoutRepository(client: client)
+        documenti = (try? await client.checkout
             .fiscalDocuments(from: da, to: a)) ?? []
     }
 
@@ -127,7 +127,7 @@ struct DocumentiView: View {
     /// che si timbra un giorno intero e non un documento solo.
     private func verificaInvio() async {
         loading = true; defer { loading = false }
-        guard let rows = try? await DeviceRepository(client: client).devices() else {
+        guard let rows = try? await client.devices.devices() else {
             avviso = String(localized: "Dispositivi non raggiungibili.")
             return
         }
@@ -139,7 +139,7 @@ struct DocumentiView: View {
         do {
             let esito = try await rt.transmissionReport()
             let stato = TransmissionStatus(rawValue: esito.transmission.rawValue) ?? .sconosciuto
-            let quanti = try await CheckoutRepository(client: client).setTransmissionStatus(
+            let quanti = try await client.checkout.setTransmissionStatus(
                 date: Date(), status: stato, detail: esito.transmissionDetail,
                 raw: esito.rawResponse)
             avviso = stato == .sconosciuto

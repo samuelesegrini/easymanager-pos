@@ -10,14 +10,14 @@ import EMMoney
 public struct ClientiView: View {
     /// Conservato per le schermate figlie che hanno un proprio repository —
     /// finora serviva solo a costruire il modello e si buttava via.
-    private let client: SupabaseClient
+    private let client: EMCoreClient
     @State private var model: LoyaltyModel
     @State private var search = ""
     @State private var manualCode = ""
     @State private var showManual = false
     @State private var creating = false
 
-    public init(client: SupabaseClient, scanner: (any ScanDevice)? = nil) {
+    public init(client: EMCoreClient, scanner: (any ScanDevice)? = nil) {
         self.client = client
         _model = State(initialValue: LoyaltyModel(client: client, scanner: scanner))
     }

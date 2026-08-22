@@ -8,7 +8,7 @@ import EMDesignSystem
 /// mappato, un payload cambiato senza preavviso. Senza una finestra come questa il
 /// primo segnale sarebbe un cliente che reclama un ordine mai arrivato in cucina.
 struct IntegrazioniView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
     @State private var events: [WebhookEvent] = []
     @State private var loading = false
 
@@ -63,7 +63,7 @@ struct IntegrazioniView: View {
         loading = true; defer { loading = false }
         // Se la lettura fallisce si tiene l'elenco attuale: azzerarlo a ogni errore
         // di rete toglierebbe dagli occhi gli errori che si stanno guardando.
-        if let recent = try? await IntegrationsRepository(client: client).recentEvents() {
+        if let recent = try? await client.integrations.recentEvents() {
             events = recent
         }
     }

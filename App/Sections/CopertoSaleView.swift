@@ -14,7 +14,7 @@ import EMMoney
 /// La tariffa si congela sull'ordine al momento dell'apertura: cambiarla qui
 /// non tocca i tavoli già seduti, solo quelli che si apriranno dopo.
 struct CopertoSaleView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
     @State private var rooms: [Room] = []
     @State private var loading = false
     @State private var errore: String?
@@ -58,7 +58,7 @@ struct CopertoSaleView: View {
         loading = true
         defer { loading = false }
         do {
-            rooms = try await TableRepository(client: client).rooms()
+            rooms = try await client.tables.rooms()
         } catch {
             errore = "Sale non caricate: \(error.localizedDescription)"
         }
@@ -66,7 +66,7 @@ struct CopertoSaleView: View {
 
     private func salva(room: Room, cents: Int) async {
         do {
-            try await MenuRepository(client: client)
+            try await client.menu
                 .setCoverCharge(roomId: room.id, cents: cents)
             errore = nil
             // Si rilegge dal server invece di fidarsi: così a schermo c'è quello
@@ -83,7 +83,7 @@ struct CopertoSaleView: View {
 
     private func salvaBanco(room: Room, isCounter: Bool) async {
         do {
-            try await MenuRepository(client: client)
+            try await client.menu
                 .setCounterRoom(roomId: room.id, isCounter: isCounter)
             errore = nil
             await load()

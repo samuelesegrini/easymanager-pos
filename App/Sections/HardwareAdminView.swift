@@ -6,7 +6,7 @@ import EMFiscalIT
 import EMMoney
 
 struct HardwareAdminView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
 
     @State private var rows: [DeviceRow]
     @State private var health: [String: HardwareStatus]
@@ -14,7 +14,7 @@ struct HardwareAdminView: View {
     @State private var busy = false
     @State private var nuovo = false
 
-    init(client: SupabaseClient, rows: [DeviceRow] = [],
+    init(client: EMCoreClient, rows: [DeviceRow] = [],
          health: [String: HardwareStatus] = [:], message: String? = nil) {
         self.client = client
         _rows = State(initialValue: rows)
@@ -102,7 +102,7 @@ struct HardwareAdminView: View {
     /// Se la lettura fallisce si tiene la lista attuale: azzerarla a ogni errore
     /// di rete toglierebbe dallo schermo i dispositivi già noti.
     private func ricarica() async {
-        if let devices = try? await DeviceRepository(client: client).allDevices() {
+        if let devices = try? await client.devices.allDevices() {
             rows = devices
         }
     }

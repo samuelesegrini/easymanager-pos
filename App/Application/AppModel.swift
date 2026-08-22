@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 import EMCore
-import Supabase
+import EMOrderTaking
 
 /// Lo stato di primo livello dell'app: quale schermata mostrare e come ci si autentica.
 ///
@@ -12,6 +12,12 @@ import Supabase
 @Observable
 @MainActor
 final class AppModel {
+    enum OrderDeliveryState: Equatable {
+        case unknown
+        case ready(pending: Int)
+        case failed(code: String)
+    }
+
     /// La fase corrente dell'app, che determina la schermata mostrata.
     enum Phase: Equatable {
         /// Avvio: si sta ripristinando la sessione.
@@ -32,13 +38,29 @@ final class AppModel {
     /// L'ultimo errore da mostrare, `nil` se l'ultima operazione è riuscita.
     var lastError: String?
 
-    /// Il client Supabase condiviso, passato alle feature.
-    let client: SupabaseClient
+    /// The single EMCore composition root shared by every feature.
+    let client: EMCoreClient
+    /// One durable submission pipeline shared by Sala and counter sales.
+    let orderDelivery: OrderDelivery
+    /// Host-owned replay health, visible regardless of the current role/screen.
+    private(set) var orderDeliveryState: OrderDeliveryState = .unknown
+    private(set) var orderDeliveryIncidents: [OrderOutboxIncident] = []
+    private(set) var orderDeliveryOutcomes: [DeliveryOutcome] = []
 
-    /// Crea il modello sul client indicato (di default quello di `EMCore`).
-    init(client: SupabaseClient = SupabaseConfig.makeClient()) {
+    /// Creates the model with an explicit composition root.
+    init(
+        client: EMCoreClient = AppServices.client,
+        orderDelivery: OrderDelivery? = nil
+    ) {
         self.client = client
-        Metrics.setClient(client)   // per l'upload dei report su Supabase
+        self.orderDelivery = orderDelivery ?? OrderDelivery(
+            outbox: FileOrderOutbox(
+                directory: URL.applicationSupportDirectory
+                    .appending(path: "EasyManager", directoryHint: .isDirectory)
+                    .appending(path: "pending-orders", directoryHint: .isDirectory)
+            ),
+            transport: client.orders
+        )
     }
 
     /// Ripristina la sessione all'avvio: porta a ``Phase/locked(_:)`` se c'è una
@@ -48,9 +70,9 @@ final class AppModel {
         // decisa (login, PIN, o una preview che la inietta) non la sovrascrive.
         guard phase == .loading else { return }
         do {
-            _ = try await client.auth.session   // sessione persistita dal SDK
-            let station = try await StationRepository(client: client).myStation()
+            let station = try await client.station.restore()
             phase = .locked(station)
+            await repairOrderDelivery()
         } catch {
             phase = .needsSetup
         }
@@ -62,17 +84,19 @@ final class AppModel {
     ///   - password: La password della postazione.
     func configure(email: String, password: String) async {
         do {
-            _ = try await client.auth.signIn(email: email, password: password)
-            let station = try await StationRepository(client: client).myStation()
+            let station = try await client.station.configure(
+                StationCredentials(email: email, password: password)
+            )
             lastError = nil
             phase = .locked(station)
+            await repairOrderDelivery()
         } catch {
             lastError = "Accesso postazione fallito: \(error.localizedDescription)"
         }
     }
 
     /// L'accesso alle postazioni, per chi deve scriverne le impostazioni.
-    var stationRepository: StationRepository { StationRepository(client: client) }
+    var stationRepository: StationSession { client.station }
 
     /// Rilegge la postazione dal server e la rimette nella fase corrente.
     ///
@@ -81,7 +105,7 @@ final class AppModel {
     /// nell'ambiente i valori di prima.
     func reloadStation() async {
         do {
-            let station = try await StationRepository(client: client).myStation()
+            let station = try await client.station.restore()
             switch phase {
             case .locked: phase = .locked(station)
             case .ready(_, let staff): phase = .ready(station, staff)
@@ -102,7 +126,7 @@ final class AppModel {
     func unlock(staff: Staff, pin: String) async {
         guard case .locked(let station) = phase else { return }
         do {
-            if try await PinService(client: client).verify(staffId: staff.id, pin: pin) {
+            if try await client.station.verifyPIN(staffID: staff.id, pin: pin) {
                 lastError = nil
                 phase = .ready(station, staff)
             } else {
@@ -116,6 +140,42 @@ final class AppModel {
     /// Riblocca la postazione a fine turno, tornando a ``Phase/locked(_:)``.
     func lock() {
         if case .ready(let station, _) = phase { phase = .locked(station) }
+    }
+
+    /// Restores or retries the durable order pipeline at the executable
+    /// lifecycle boundary, independent of which role screen is open.
+    func repairOrderDelivery() async {
+        let report: OrderDrainReport
+        do {
+            report = try await orderDelivery.drain()
+        } catch {
+            orderDeliveryState = .failed(code: error.diagnosticCode)
+            return
+        }
+
+        orderDeliveryOutcomes = report.outcomes
+        for incident in report.incidents where !orderDeliveryIncidents.contains(incident) {
+            orderDeliveryIncidents.append(incident)
+        }
+
+        do {
+            orderDeliveryState = .ready(pending: try await orderDelivery.pendingCount())
+        } catch {
+            orderDeliveryState = .failed(code: error.diagnosticCode)
+        }
+    }
+
+    func acknowledgeOrderDeliveryIncidents() {
+        orderDeliveryIncidents.removeAll()
+    }
+}
+
+private extension OrderDeliveryFailure {
+    var diagnosticCode: String {
+        switch self {
+        case .invalidInput(let code): code
+        case .localDurability(let failure): failure.diagnosticCode
+        }
     }
 }
 

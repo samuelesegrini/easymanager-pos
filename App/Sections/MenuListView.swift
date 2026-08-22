@@ -13,13 +13,13 @@ import EMMoney
 /// scrittura passa dalla policy admin, quindi la sezione vive nel ruolo admin:
 /// da un'altra postazione il server rifiuta e la scheda lo dice.
 struct MenuListView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
     @State private var categories: [MenuCategory] = []
     @State private var items: [MenuItem] = []
     @State private var loading = false
     @State private var showOnlySoldOut = false
 
-    init(client: SupabaseClient, categories: [MenuCategory] = [], items: [MenuItem] = []) {
+    init(client: EMCoreClient, categories: [MenuCategory] = [], items: [MenuItem] = []) {
         self.client = client
         _categories = State(initialValue: categories)
         _items = State(initialValue: items)
@@ -149,13 +149,13 @@ struct MenuListView: View {
     }
 
     private func toggleSoldOut(_ item: MenuItem) async {
-        try? await MenuRepository(client: client).setSoldOut(itemId: item.id, !item.isSoldOut)
+        try? await client.menu.setSoldOut(itemId: item.id, !item.isSoldOut)
         await load()
     }
 
     private func load() async {
         loading = true; defer { loading = false }
-        let repo = MenuRepository(client: client)
+        let repo = client.menu
         async let loadedCategories = repo.categories()
         async let loadedItems = repo.items()
         categories = (try? await loadedCategories) ?? categories

@@ -8,12 +8,12 @@ import EMFloorPlanManager
 /// Sola lettura sulla vista `table_status` (la stessa della sala), filtrata sugli
 /// occupati. Se la rete non risponde tiene la lista attuale, non la azzera.
 struct ComandeAperteView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
     @State private var tables: [TableStatus] = []
     @State private var loading = false
     @State private var newestFirst = true
 
-    init(client: SupabaseClient, tables: [TableStatus] = []) {
+    init(client: EMCoreClient, tables: [TableStatus] = []) {
         self.client = client
         _tables = State(initialValue: tables)
     }
@@ -72,7 +72,7 @@ struct ComandeAperteView: View {
 
     private func load() async {
         loading = true; defer { loading = false }
-        if let all = try? await TableRepository(client: client).tableStatus() {
+        if let all = try? await client.tables.tableStatus() {
             tables = all.filter(\.occupied)
         }
     }

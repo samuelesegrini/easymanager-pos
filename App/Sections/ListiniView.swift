@@ -55,7 +55,7 @@ struct ListiniView: View {
         return pezzi.isEmpty ? String(localized: "sempre") : pezzi.joined(separator: " · ")
     }
 
-    let client: SupabaseClient
+    let client: EMCoreClient
 
     @State private var listini: [PriceList] = []
     @State private var piatti: [MenuItem] = []
@@ -108,7 +108,7 @@ struct ListiniView: View {
     private func carica() async {
         caricamento = true
         defer { caricamento = false }
-        let menu = MenuRepository(client: client)
+        let menu = client.menu
         listini = (try? await menu.priceLists()) ?? []
         piatti = (try? await menu.items()) ?? []
     }
@@ -123,7 +123,7 @@ struct ListiniView: View {
             return
         }
         do {
-            _ = try await MenuRepository(client: client).savePriceList(listino)
+            _ = try await client.menu.savePriceList(listino)
             avviso = nil
             await carica()
         } catch {
@@ -134,7 +134,7 @@ struct ListiniView: View {
     private func elimina(_ ids: [UUID]) async {
         do {
             for id in ids {
-                try await MenuRepository(client: client).deletePriceList(id: id)
+                try await client.menu.deletePriceList(id: id)
             }
             avviso = nil
             await carica()
@@ -162,7 +162,7 @@ struct ListiniView: View {
 /// riferimento e un campo per l'override. Svuotare il campo toglie l'override e
 /// il piatto torna al prezzo di menù.
 struct PrezziListinoView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
     let listino: PriceList
     let piatti: [MenuItem]
 
@@ -194,7 +194,7 @@ struct PrezziListinoView: View {
         }
         .navigationTitle(listino.name)
         .task {
-            prezzi = (try? await MenuRepository(client: client)
+            prezzi = (try? await client.menu
                 .priceOverrides(listId: listino.id)) ?? [:]
         }
     }
@@ -205,7 +205,7 @@ struct PrezziListinoView: View {
     /// non salva niente e lo dice — `Money(euroText:)` conosce i separatori
     /// della lingua e rifiuta il resto, perché un prezzo non si indovina.
     private func conferma(_ piatto: MenuItem) async {
-        let repo = MenuRepository(client: client)
+        let repo = client.menu
         let testo = (digitato[piatto.id] ?? "").trimmingCharacters(in: .whitespaces)
         do {
             if testo.isEmpty {

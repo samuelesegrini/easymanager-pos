@@ -43,11 +43,11 @@ public final class InventoryModel {
     public private(set) var lastError: String?
     public private(set) var isLoading = false
 
-    private let repo: InventoryRepository
+    private let repo: Inventory
     private let staffId: UUID?
 
-    public init(client: SupabaseClient, staffId: UUID?) {
-        self.repo = InventoryRepository(client: client)
+    public init(client: EMCoreClient, staffId: UUID?) {
+        self.repo = client.inventory
         self.staffId = staffId
     }
 

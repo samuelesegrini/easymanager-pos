@@ -13,7 +13,7 @@ import EMCheckout
 /// trasmesso, e il reso è un secondo documento che lo rettifica. È il motivo per
 /// cui in tutta l'app non esiste un bottone «annulla scontrino».
 struct ResoView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
     let documento: FiscalDocument
     let staffId: UUID?
 
@@ -89,7 +89,7 @@ struct ResoView: View {
             avviso = String(localized: "Questo documento non è legato a un ordine: il reso va fatto a mano sulla RT.")
             return
         }
-        righe = (try? await OrderRepository(client: client).lines(orderId: orderId)) ?? []
+        righe = (try? await client.orders.lines(orderId: orderId)) ?? []
     }
 
     private func emetti() async {
@@ -108,16 +108,13 @@ struct ResoView: View {
                                            department: fiscalDepartment(forVat: riga.vatRate))
                 )
             }
-        } catch let issue as HardwareIssue {
+        } catch let issue {
             avviso = issue.displayMessage
-            return
-        } catch {
-            avviso = String(describing: error)
             return
         }
         guard !daRendere.isEmpty else { return }
 
-        guard let rows = try? await DeviceRepository(client: client).devices() else {
+        guard let rows = try? await client.devices.devices() else {
             avviso = String(localized: "Nessun registratore fiscale configurato in Hardware.")
             return
         }
@@ -132,7 +129,7 @@ struct ResoView: View {
             // restituisce *fuori* dalla corsia seriale, e un reso battuto mentre
             // la cassa emette uno scontrino si intreccerebbe sulla stessa RT.
             let esito = try await hub.refund(reso)
-            _ = try await CheckoutRepository(client: client).recordFiscalDocument(
+            _ = try await client.checkout.recordFiscalDocument(
                 kind: .reso, orderId: documento.orderId, parentDocumentId: documento.id,
                 docNumber: esito.documentNumber, totalCents: reso.total.cents,
                 transmissionStatus: TransmissionStatus(rawValue: esito.transmission.rawValue) ?? .sconosciuto,

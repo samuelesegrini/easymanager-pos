@@ -31,7 +31,7 @@ struct ComboEditorView: View {
         return nil
     }
 
-    let client: SupabaseClient
+    let client: EMCoreClient
     let item: MenuItem
     let piatti: [MenuItem]
 
@@ -123,7 +123,7 @@ struct ComboEditorView: View {
     private func carica() async {
         caricamento = true
         defer { caricamento = false }
-        let menu = MenuRepository(client: client)
+        let menu = client.menu
         gruppi = ((try? await menu.comboGroups()) ?? [])
             .filter { $0.menuItemId == item.id }
         let idGruppi = Set(gruppi.map(\.id))
@@ -145,7 +145,7 @@ struct ComboEditorView: View {
             return
         }
         do {
-            _ = try await MenuRepository(client: client).saveComboGroup(gruppo)
+            _ = try await client.menu.saveComboGroup(gruppo)
             avviso = nil
             await carica()
         } catch {
@@ -155,7 +155,7 @@ struct ComboEditorView: View {
 
     private func aggiungi(_ piatto: MenuItem, a gruppo: ComboGroup) async {
         do {
-            _ = try await MenuRepository(client: client).saveComboOption(
+            _ = try await client.menu.saveComboOption(
                 ComboOption(id: UUID(), groupId: gruppo.id, menuItemId: piatto.id))
             avviso = nil
             await carica()
@@ -167,12 +167,12 @@ struct ComboEditorView: View {
     }
 
     private func elimina(opzioni ids: [UUID]) async {
-        for id in ids { try? await MenuRepository(client: client).deleteComboOption(id: id) }
+        for id in ids { try? await client.menu.deleteComboOption(id: id) }
         await carica()
     }
 
     private func elimina(gruppi ids: [UUID]) async {
-        for id in ids { try? await MenuRepository(client: client).deleteComboGroup(id: id) }
+        for id in ids { try? await client.menu.deleteComboGroup(id: id) }
         await carica()
     }
 }

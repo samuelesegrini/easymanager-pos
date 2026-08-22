@@ -59,7 +59,7 @@ struct MenuEditorView: View {
         Decimal(centesimi) / 100
     }
 
-    let client: SupabaseClient
+    let client: EMCoreClient
     let categories: [MenuCategory]
     /// Tutti i piatti, per scegliere le opzioni di un menù composto. Li ha già
     /// caricati la lista: rileggerli qui sarebbe una query in più per niente.
@@ -81,7 +81,7 @@ struct MenuEditorView: View {
     ///   - item: Il piatto da modificare; `nil` per crearne uno.
     ///   - categories: Le categorie fra cui scegliere.
     ///   - onSaved: Chiamata dopo un salvataggio riuscito, per ricaricare l'elenco.
-    init(client: SupabaseClient, item: MenuItem?, tuttiIPiatti: [MenuItem] = [],
+    init(client: EMCoreClient, item: MenuItem?, tuttiIPiatti: [MenuItem] = [],
          categories: [MenuCategory], onSaved: @escaping () -> Void) {
         self.client = client
         self.tuttiIPiatti = tuttiIPiatti
@@ -256,7 +256,7 @@ struct MenuEditorView: View {
         salvataggioInCorso = true
         defer { salvataggioInCorso = false }
         do {
-            _ = try await MenuRepository(client: client).save(draft)
+            _ = try await client.menu.save(draft)
             onSaved()
             dismiss()
         } catch {
@@ -271,7 +271,7 @@ struct MenuEditorView: View {
         salvataggioInCorso = true
         defer { salvataggioInCorso = false }
         do {
-            try await MenuRepository(client: client).delete(itemId: id)
+            try await client.menu.delete(itemId: id)
             onSaved()
             dismiss()
         } catch {

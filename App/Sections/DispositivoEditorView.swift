@@ -9,7 +9,7 @@ import EMDesignSystem
 /// nuova, un cambio di IP dopo un riavvio del router, una RT tornata
 /// dall'assistenza — tutto passava da una query SQL.
 struct DispositivoEditorView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
     /// `nil` per aggiungere un dispositivo nuovo.
     let dispositivo: DeviceRow?
 
@@ -26,14 +26,14 @@ struct DispositivoEditorView: View {
     /// I generi che lo schema accetta (`devices.kind`, migrazione `00002`).
     private static let generi = ["receipt_printer", "fiscal_register", "payment_terminal"]
 
-    private var repo: DeviceRepository { DeviceRepository(client: client) }
+    private var repo: Devices { client.devices }
     private var nuovo: Bool { dispositivo == nil }
 
     /// Solo le stampanti di comanda hanno un reparto: è quello che indirizza la
     /// comanda alla macchina giusta. Una RT e un POS servono tutto il locale.
     private var vuoleReparto: Bool { genere == "receipt_printer" }
 
-    init(client: SupabaseClient, dispositivo: DeviceRow?) {
+    init(client: EMCoreClient, dispositivo: DeviceRow?) {
         self.client = client
         self.dispositivo = dispositivo
         _nome = State(initialValue: dispositivo?.name ?? "")

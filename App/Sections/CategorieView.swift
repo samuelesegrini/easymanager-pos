@@ -10,7 +10,7 @@ import EMDesignSystem
 /// categorie, quindi **su un'installazione vuota non si poteva creare niente**.
 /// La prima categoria arrivava da `seed.sql`.
 struct CategorieView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
 
     @State private var categorie: [MenuCategory] = []
     @State private var piatti: [MenuItem] = []
@@ -19,7 +19,7 @@ struct CategorieView: View {
     @State private var inModifica: MenuCategory?
     @State private var nuova = false
 
-    private var repo: MenuRepository { MenuRepository(client: client) }
+    private var repo: MenuCatalog { client.menu }
 
     var body: some View {
         List {
@@ -85,7 +85,7 @@ struct CategorieView: View {
 }
 
 private struct CategoriaSchedaView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
     let categoria: MenuCategory?
     /// Quanti piatti la citano: decide se si può cancellare.
     let piattiDentro: Int
@@ -96,7 +96,7 @@ private struct CategoriaSchedaView: View {
     @State private var inCorso = false
     @Environment(\.dismiss) private var dismiss
 
-    init(client: SupabaseClient, categoria: MenuCategory?, piattiDentro: Int) {
+    init(client: EMCoreClient, categoria: MenuCategory?, piattiDentro: Int) {
         self.client = client
         self.categoria = categoria
         self.piattiDentro = piattiDentro
@@ -142,7 +142,7 @@ private struct CategoriaSchedaView: View {
     private func salva() async {
         inCorso = true; defer { inCorso = false }
         do {
-            _ = try await MenuRepository(client: client).saveCategory(
+            _ = try await client.menu.saveCategory(
                 MenuCategory(id: categoria?.id ?? UUID(),
                              name: nome.trimmingCharacters(in: .whitespaces),
                              sort: ordine))
@@ -156,7 +156,7 @@ private struct CategoriaSchedaView: View {
         guard let categoria else { return }
         inCorso = true; defer { inCorso = false }
         do {
-            try await MenuRepository(client: client).deleteCategory(id: categoria.id)
+            try await client.menu.deleteCategory(id: categoria.id)
             dismiss()
         } catch {
             avviso = EMNoticeState(.errore, error.localizedDescription)

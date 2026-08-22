@@ -9,7 +9,7 @@ public struct AgendaView: View {
     @State private var editing: Reservation?
     @State private var creatingNew = false
 
-    public init(client: SupabaseClient, staffId: UUID?) {
+    public init(client: EMCoreClient, staffId: UUID?) {
         _model = State(initialValue: ReservationsModel(client: client, staffId: staffId))
     }
 

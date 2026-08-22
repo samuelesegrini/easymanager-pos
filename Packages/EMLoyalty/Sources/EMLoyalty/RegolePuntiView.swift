@@ -10,7 +10,7 @@ import EMDesignSystem
 /// commento non era mantenuta, e per passare da un punto ogni euro a uno ogni
 /// due serviva comunque qualcuno con l'accesso al database.
 public struct RegolePuntiView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
 
     @State private var centesimiPerPunto = 100
     @State private var valorePunto = 5
@@ -18,9 +18,9 @@ public struct RegolePuntiView: View {
     @State private var inCorso = false
     @State private var caricamento = false
 
-    public init(client: SupabaseClient) { self.client = client }
+    public init(client: EMCoreClient) { self.client = client }
 
-    private var repo: LoyaltyRepository { LoyaltyRepository(client: client) }
+    private var repo: Loyalty { client.loyalty }
 
     public var body: some View {
         Form {

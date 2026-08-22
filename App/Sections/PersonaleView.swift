@@ -8,12 +8,12 @@ import EMDesignSystem
 /// doc comment. Il risultato è che assumere un cameriere richiedeva una query
 /// SQL — e licenziarlo, cioè togliergli il PIN con cui entra in cassa, pure.
 struct PersonaleView: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
     @State private var staff: [Staff] = []
     @State private var loading = false
     @State private var nuova = false
 
-    init(client: SupabaseClient, staff: [Staff] = []) {
+    init(client: EMCoreClient, staff: [Staff] = []) {
         self.client = client
         _staff = State(initialValue: staff)
     }
@@ -83,7 +83,7 @@ struct PersonaleView: View {
 
     private func load() async {
         loading = true; defer { loading = false }
-        if let tutti = try? await StaffRepository(client: client).allStaff() {
+        if let tutti = try? await client.workforce.allStaff() {
             staff = tutti
         }
     }

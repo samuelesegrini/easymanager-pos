@@ -28,7 +28,7 @@ struct SearchMenuIntent: AppIntent {
     @Parameter(title: "Cosa cerchi") var query: String
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let menu = MenuRepository(client: SupabaseConfig.makeClient())
+        let menu = AppServices.client.menu
         async let items = menu.items()
         async let categories = menu.categories()
         let results = await MenuSearch.search(query, in: try await items, categories: try await categories)

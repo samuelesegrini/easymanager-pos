@@ -28,8 +28,7 @@ struct TodayRevenueIntent: AppIntent {
     )
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let cents = try await OrderRepository(client: SupabaseConfig.makeClient()).todayRevenueCents()
+        let cents = try await AppServices.client.orders.todayRevenueCents()
         return .result(dialog: IntentDialog(stringLiteral: revenueSummary(cents: cents)))
     }
 }
-

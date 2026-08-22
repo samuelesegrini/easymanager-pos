@@ -17,118 +17,63 @@ import EMOrderTaking
 @Observable
 @MainActor
 final class SalaFlowModel {
-    /// Le dipendenze iniettabili del flusso di sala: come caricare i dati,
-    /// costruire il servizio d'invio e leggere l'orario.
+    /// Builds the submission service after the coherent catalog snapshot has
+    /// supplied the active hardware configuration.
+    protocol SubmissionBuilding: Sendable {
+        func makeService(devices: [DeviceRow]) async -> OrderSubmissionService
+    }
+
+    struct LiveSubmissionBuilder: SubmissionBuilding {
+        let delivery: any OrderDelivering
+        let buildRegistry: @Sendable ([DeviceRow]) async -> HardwareHub
+
+        func makeService(devices: [DeviceRow]) async -> OrderSubmissionService {
+            let registry = await buildRegistry(devices)
+            return OrderSubmissionService(dependencies: .live(
+                delivery: delivery,
+                registry: registry
+            ))
+        }
+    }
+
+    /// Three feature-owned dependencies plus an explicit deterministic clock.
+    /// The backend may be EMCore, SQLite, REST, or any adapter implementing the
+    /// catalog and session contracts.
     struct Dependencies: Sendable {
-        let loadMenu: @Sendable () async throws -> ([MenuCategory], [MenuItem])
-        let loadDevices: @Sendable () async throws -> [DeviceRow]
-        let makeSubmissionService: @Sendable ([DeviceRow]) async -> OrderSubmissionService
+        let catalog: any OrderCatalogData
+        let session: any OrderSessionData
+        let submission: any SubmissionBuilding
         let now: @Sendable () -> Date
         let timeZone: @Sendable () -> TimeZone
-        /// I listini configurati, per il picker in cima alla presa comanda.
-        let loadPriceLists: @Sendable () async throws -> [PriceList]
-        /// I menù composti: gruppi di scelta e loro opzioni.
-        let loadCombos: @Sendable () async throws -> ([ComboGroup], [ComboOption])
-        /// I prezzi di un listino, per identificativo di piatto.
-        let priceOverrides: @Sendable (UUID) async throws -> [UUID: Int]
-        /// Il listino congelato su un ordine già aperto.
-        let orderPriceList: @Sendable (UUID) async throws -> UUID?
-        /// Il listino che il server applicherebbe **ora** in sala, per un tavolo
-        /// non ancora aperto: la regola è sua, non se ne tiene una copia qui.
-        let resolvePriceList: @Sendable () async throws -> UUID?
-        /// Apre (o ritrova) l'ordine del tavolo: cambiare listino ha bisogno di
-        /// un ordine su cui scrivere. È idempotente.
-        let openOrder: @Sendable (UUID, Int, UUID?) async throws -> UUID
-        /// Cambia il listino di un ordine aperto. Il server pretende il permesso.
-        let setOrderPriceList: @Sendable (UUID, UUID?, UUID?) async throws -> Void
 
-        /// I cinque parametri dei listini hanno un default inerte: chi costruisce
-        /// le dipendenze per un test che non parla di prezzi non deve inventarsi
-        /// cinque closure. Senza listini si vendono i prezzi di menù, che è
-        /// esattamente ciò che l'app faceva prima della migrazione `00018`.
         init(
-            loadMenu: @escaping @Sendable () async throws -> ([MenuCategory], [MenuItem]),
-            loadDevices: @escaping @Sendable () async throws -> [DeviceRow],
-            makeSubmissionService: @escaping @Sendable ([DeviceRow]) async -> OrderSubmissionService,
+            catalog: any OrderCatalogData,
+            session: any OrderSessionData,
+            submission: any SubmissionBuilding,
             now: @escaping @Sendable () -> Date,
-            timeZone: @escaping @Sendable () -> TimeZone,
-            loadPriceLists: @escaping @Sendable () async throws -> [PriceList] = { [] },
-            loadCombos: @escaping @Sendable () async throws -> ([ComboGroup], [ComboOption]) = { ([], []) },
-            priceOverrides: @escaping @Sendable (UUID) async throws -> [UUID: Int] = { _ in [:] },
-            orderPriceList: @escaping @Sendable (UUID) async throws -> UUID? = { _ in nil },
-            resolvePriceList: @escaping @Sendable () async throws -> UUID? = { nil },
-            openOrder: @escaping @Sendable (UUID, Int, UUID?) async throws -> UUID = { _, _, _ in UUID() },
-            setOrderPriceList: @escaping @Sendable (UUID, UUID?, UUID?) async throws -> Void = { _, _, _ in }
+            timeZone: @escaping @Sendable () -> TimeZone
         ) {
-            self.loadMenu = loadMenu
-            self.loadDevices = loadDevices
-            self.makeSubmissionService = makeSubmissionService
+            self.catalog = catalog
+            self.session = session
+            self.submission = submission
             self.now = now
             self.timeZone = timeZone
-            self.loadPriceLists = loadPriceLists
-            self.loadCombos = loadCombos
-            self.priceOverrides = priceOverrides
-            self.orderPriceList = orderPriceList
-            self.resolvePriceList = resolvePriceList
-            self.openOrder = openOrder
-            self.setOrderPriceList = setOrderPriceList
         }
 
         static func live(
-            menu: MenuRepository,
-            devices: DeviceRepository,
-            orders: OrderRepository,
-            queue: PendingWriteQueue,
+            client: EMCoreClient,
+            delivery: any OrderDelivering,
             buildRegistry: @escaping @Sendable ([DeviceRow]) async -> HardwareHub
         ) -> Self {
             Self(
-                loadMenu: {
-                    async let categories = menu.categories()
-                    async let items = menu.items()
-                    return try await (categories, items)
-                },
-                loadDevices: { try await devices.devices() },
-                makeSubmissionService: { rows in
-                    let registry = await buildRegistry(rows)
-                    let base = OrderSubmissionDependencies.live(orders: orders, registry: registry)
-                    // Si avvolge la sola scrittura: se cade la rete la comanda va in
-                    // coda invece di perdersi. La stampa resta com'era — rigiocarla
-                    // produrrebbe comande di carta doppie.
-                    return OrderSubmissionService(dependencies: OrderSubmissionDependencies(
-                        submit: { submissionId, tableId, covers, waiterId, lines in
-                            do {
-                                return try await base.submit(submissionId, tableId, covers, waiterId, lines)
-                            } catch {
-                                if OfflineOrderQueue.isConnectivity(error),
-                                   let payload = try? JSONEncoder().encode(PendingOrderPayload(
-                                       submissionId: submissionId, tableId: tableId, covers: covers,
-                                       waiterId: waiterId, lines: lines)) {
-                                    await queue.enqueue(PendingWrite(id: submissionId,
-                                                                     kind: "submit_order",
-                                                                     payload: payload,
-                                                                     createdAt: Date()))
-                                }
-                                throw error
-                            }
-                        },
-                        print: base.print
-                    ))
-                },
+                catalog: EMCoreOrderCatalogData(client: client),
+                session: EMCoreOrderSessionData(client: client),
+                submission: LiveSubmissionBuilder(
+                    delivery: delivery,
+                    buildRegistry: buildRegistry
+                ),
                 now: Date.init,
-                timeZone: { .current },
-                loadPriceLists: { try await menu.priceLists() },
-                loadCombos: {
-                    async let gruppi = menu.comboGroups()
-                    async let opzioni = menu.comboOptions()
-                    return try await (gruppi, opzioni)
-                },
-                priceOverrides: { try await menu.priceOverrides(listId: $0) },
-                orderPriceList: { try await orders.order(id: $0).priceListId },
-                resolvePriceList: { try await menu.resolvePriceList(channel: .sala) },
-                openOrder: { try await orders.openOrder(tableId: $0, covers: $1, waiterId: $2) },
-                setOrderPriceList: {
-                    try await orders.setPriceList(orderId: $0, priceListId: $1, staffId: $2)
-                }
+                timeZone: { .current }
             )
         }
     }
@@ -152,6 +97,7 @@ final class SalaFlowModel {
     private(set) var pricedItems: [MenuItem] = []
     private(set) var sending = false
     private(set) var lastPrintFailures: [OrderPrintFailure] = []
+    private(set) var lastDelivery: DeliveryOutcome?
     private var reprintService: OrderSubmissionService?
     var lastError: String?
     var lastMessage: String?
@@ -167,23 +113,18 @@ final class SalaFlowModel {
     /// Carica menù e dispositivi in parallelo; in caso di errore aggiorna ``lastError``.
     func load() async {
         do {
-            async let loadedMenu = dependencies.loadMenu()
-            async let loadedDevices = dependencies.loadDevices()
-            let (menu, devices) = try await (loadedMenu, loadedDevices)
-            categories = menu.0
-            items = menu.1
-            pricedItems = menu.1
-            self.devices = devices
+            let snapshot = try await dependencies.catalog.snapshot()
+            categories = snapshot.categories
+            items = snapshot.items
+            pricedItems = snapshot.items
+            devices = snapshot.devices
+            priceLists = snapshot.priceLists
+            comboGroups = snapshot.comboGroups
+            comboOptions = snapshot.comboOptions
             lastError = nil
         } catch {
             lastError = "Dati sala non caricati: \(error.localizedDescription)"
         }
-        // I listini non fanno fallire il caricamento della sala: senza di essi si
-        // vende ai prezzi di menù, che è il comportamento di prima.
-        priceLists = (try? await dependencies.loadPriceLists()) ?? []
-        // Come i listini: un menù composto che non si carica non deve impedire
-        // di prendere le comande normali.
-        (comboGroups, comboOptions) = (try? await dependencies.loadCombos()) ?? ([], [])
     }
 
     /// Prepara la presa comanda di un tavolo: stabilisce quale listino vale e
@@ -198,9 +139,9 @@ final class SalaFlowModel {
     func prepareTable(_ table: TableStatus) async {
         let listino: UUID?
         if let orderId = table.orderId {
-            listino = try? await dependencies.orderPriceList(orderId)
+            listino = try? await dependencies.session.orderPriceList(orderID: orderId)
         } else {
-            listino = try? await dependencies.resolvePriceList()
+            listino = try? await dependencies.session.resolvePriceList(channel: .sala)
         }
         await applyPriceList(listino)
     }
@@ -221,10 +162,17 @@ final class SalaFlowModel {
             if let existing = table.orderId {
                 orderId = existing
             } else {
-                orderId = try await dependencies.openOrder(
-                    table.tableId, table.covers ?? max(1, covers), staff.id)
+                orderId = try await dependencies.session.openOrder(
+                    tableID: table.tableId,
+                    covers: table.covers ?? max(1, covers),
+                    waiterID: staff.id
+                )
             }
-            try await dependencies.setOrderPriceList(orderId, listId, staff.id)
+            try await dependencies.session.setOrderPriceList(
+                orderID: orderId,
+                priceListID: listId,
+                staffID: staff.id
+            )
             await applyPriceList(listId)
             lastError = nil
         } catch {
@@ -235,7 +183,7 @@ final class SalaFlowModel {
     private func applyPriceList(_ listId: UUID?) async {
         currentPriceListId = listId
         guard let listId else { pricedItems = items; return }
-        let overrides = (try? await dependencies.priceOverrides(listId)) ?? [:]
+        let overrides = (try? await dependencies.catalog.priceOverrides(listID: listId)) ?? [:]
         pricedItems = EMCore.applyPriceList(overrides, to: items)
     }
 
@@ -259,9 +207,10 @@ final class SalaFlowModel {
         lastError = nil
         lastMessage = nil
         lastPrintFailures = []
+        lastDelivery = nil
         defer { sending = false }
 
-        let service = await dependencies.makeSubmissionService(devices)
+        let service = await dependencies.submission.makeService(devices: devices)
         reprintService = service
         do {
             let outcome = try await service.send(
@@ -274,11 +223,24 @@ final class SalaFlowModel {
                 time: Self.hhmm(dependencies.now(), timeZone: dependencies.timeZone())
             )
             let hasRemainingDraft = !draft.isEmpty
-            if outcome.printFailures.isEmpty {
+            lastDelivery = outcome.delivery
+            switch outcome.delivery {
+            case .queued:
+                lastMessage = hasRemainingDraft
+                    ? "Comanda salvata in attesa della rete. Restano righe da inviare."
+                    : "Comanda salvata in attesa della rete."
+            case .rejected(let rejection):
+                lastError = "Comanda rifiutata (\(rejection.code)). Correggi la riga e reinvia."
+                return false
+            case .delivered where outcome.printFailures.isEmpty:
                 lastMessage = hasRemainingDraft
                     ? "Comanda salvata. Restano righe da inviare."
                     : "Comanda inviata."
-            } else {
+            case .deliveredPendingCleanup where outcome.printFailures.isEmpty:
+                lastMessage = hasRemainingDraft
+                    ? "Comanda inviata; pulizia locale in attesa. Restano righe da inviare."
+                    : "Comanda inviata; pulizia locale in attesa."
+            case .deliveredPendingCleanup, .delivered:
                 lastPrintFailures = outcome.printFailures
                 lastError = "Comanda salvata, ma stampa fallita — "
                     + outcome.printFailures

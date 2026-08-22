@@ -25,11 +25,11 @@ public final class LoyaltyModel {
     /// `true` quando l'ultimo codice cercato non corrisponde a nessuna tessera.
     public private(set) var cardNotFound = false
 
-    private let repo: LoyaltyRepository
+    private let repo: Loyalty
     private let scanner: (any ScanDevice)?
 
-    public init(client: SupabaseClient, scanner: (any ScanDevice)? = nil) {
-        self.repo = LoyaltyRepository(client: client)
+    public init(client: EMCoreClient, scanner: (any ScanDevice)? = nil) {
+        self.repo = client.loyalty
         self.scanner = scanner
     }
 

@@ -153,6 +153,9 @@ struct RoleShellView: View {
         .sheet(isPresented: $feedbackAperto) {
             NavigationStack { FeedbackPostazioneView(model: model, station: station) }
         }
+        .overlay(alignment: .top) {
+            OrderDeliveryLifecycleBanner(model: model)
+        }
         .onOpenURL { url in
             // Deep link (widget, Siri, futuri universal link): salta alla sezione,
             // ma solo se è tra quelle del ruolo di questa postazione.
@@ -166,7 +169,12 @@ struct RoleShellView: View {
     @ViewBuilder
     private func content(for section: RoleSection) -> some View {
         switch section {
-        case .sala: SalaHomeView(client: model.client, staff: staff)
+        case .sala: SalaHomeView(
+            client: model.client,
+            delivery: model.orderDelivery,
+            staff: staff,
+            repairDelivery: { await model.repairOrderDelivery() }
+        )
         case .comandeAperte: ComandeAperteView(client: model.client)
         case .hardware: HardwareAdminView(client: model.client)
         case .menu: MenuListView(client: model.client)
@@ -175,7 +183,12 @@ struct RoleShellView: View {
             MagazzinoView(client: model.client, staffId: staff.id,
                           scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
         case .incasso: IncassoView(client: model.client)
-        case .conti: ContiView(client: model.client, staff: staff)
+        case .conti: ContiView(
+            client: model.client,
+            delivery: model.orderDelivery,
+            staff: staff,
+            repairDelivery: { await model.repairOrderDelivery() }
+        )
         case .agenda: AgendaView(client: model.client, staffId: staff.id)
         case .clienti:
             ClientiView(client: model.client,
@@ -195,6 +208,47 @@ struct RoleShellView: View {
         }
     } 
 
+}
+
+private struct OrderDeliveryLifecycleBanner: View {
+    let model: AppModel
+
+    var body: some View {
+        switch model.orderDeliveryState {
+        case .unknown:
+            EmptyView()
+        case .ready(let pending) where pending == 0 && model.orderDeliveryIncidents.isEmpty:
+            EmptyView()
+        case .ready(let pending):
+            banner(
+                text: model.orderDeliveryIncidents.isEmpty
+                    ? "\(pending) comande attendono la consegna"
+                    : "\(model.orderDeliveryIncidents.count) elementi della coda richiedono verifica",
+                systemImage: "arrow.triangle.2.circlepath"
+            )
+        case .failed:
+            banner(
+                text: "Stato della coda comande non verificabile",
+                systemImage: "exclamationmark.triangle"
+            )
+        }
+    }
+
+    private func banner(text: String, systemImage: String) -> some View {
+        HStack(spacing: 12) {
+            Label(text, systemImage: systemImage)
+            Spacer()
+            Button("Riprova") { Task { await model.repairOrderDelivery() } }
+            if !model.orderDeliveryIncidents.isEmpty {
+                Button("Conferma") { model.acknowledgeOrderDeliveryIncidents() }
+            }
+        }
+        .font(.callout.bold())
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.regularMaterial, in: Capsule())
+        .padding()
+    }
 }
 
 /// Un segnaposto onesto per le sezioni non ancora costruite: dice che arriva,
