@@ -138,7 +138,7 @@ public extension CheckoutModel {
             do {
                 try await checkout.suspendOrder(orderId: orderId, customerId: customer.id)
             } catch {
-                throw CheckoutFailure.repository(String(describing: error))
+                throw mapFailure(error, fallback: CheckoutFailure.repository)
             }
             await finishFiscalEmission(emission, finalPhase: .suspended(emission))
             return emission

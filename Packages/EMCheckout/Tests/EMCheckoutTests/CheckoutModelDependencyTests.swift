@@ -357,7 +357,16 @@ struct CheckoutModelDependencyTests {
             checkout: stores,
             loyalty: stores,
             fiscal: FakeFiscalDevice(),
-            terminal: nil
+            terminal: nil,
+            configuration: CheckoutConfiguration(
+                orchestrationPolicy: CheckoutOrchestrationPolicy(
+                    autoRepairPolicy: AutoRepairPolicy(
+                        maximumImmediateAttempts: 2,
+                        initialDelay: .zero,
+                        maximumDelay: .zero
+                    )
+                )
+            )
         )
 
         await model.load()
@@ -366,8 +375,14 @@ struct CheckoutModelDependencyTests {
 
         let attempted = await model.attemptSafeRepairs()
 
-        #expect(attempted == [.reloadSession])
-        #expect(stores.orderRequests == 2)
+        #expect(attempted == [
+            .exhausted(
+                suggestion: .reloadSession,
+                attempts: 2,
+                failure: .repository(String(describing: FakeCheckoutDataStoreError.repositoryUnavailable))
+            ),
+        ])
+        #expect(stores.orderRequests == 3)
     }
 
     @Test func modelDoesNotAttemptSafeRepairsWhenPolicyDisablesThem() async throws {
@@ -386,7 +401,14 @@ struct CheckoutModelDependencyTests {
             fiscal: FakeFiscalDevice(),
             terminal: nil,
             configuration: CheckoutConfiguration(
-                orchestrationPolicy: CheckoutOrchestrationPolicy(automaticallyAttemptsSafeRepairs: false)
+                orchestrationPolicy: CheckoutOrchestrationPolicy(
+                    automaticallyAttemptsSafeRepairs: false,
+                    autoRepairPolicy: AutoRepairPolicy(
+                        maximumImmediateAttempts: 2,
+                        initialDelay: .zero,
+                        maximumDelay: .zero
+                    )
+                )
             )
         )
 
@@ -395,6 +417,30 @@ struct CheckoutModelDependencyTests {
 
         #expect(attempted.isEmpty)
         #expect(stores.orderRequests == 1)
+    }
+
+    @Test func protectedRepairIsReportedWithoutChangingMoneyOrFiscalState() async throws {
+        let orderId = CheckoutFixtures.orderId
+        let stores = try FakeCheckoutDataStore(
+            order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
+            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
+        )
+        let model = CheckoutModel(
+            orderId: orderId,
+            staffId: nil,
+            orders: stores,
+            checkout: stores,
+            loyalty: stores,
+            fiscal: FakeFiscalDevice(),
+            terminal: nil
+        )
+
+        await model.load()
+        let outcome = await model.attemptRepair(.collectOutstanding(Money(cents: 800)))
+
+        #expect(outcome == .protected(suggestion: .collectOutstanding(Money(cents: 800))))
+        #expect(model.payments.isEmpty)
+        #expect(model.fiscalDocuments.isEmpty)
     }
 
     @Test func modelVoidsLastPaymentWhenStoreSupportsReversal() async throws {
@@ -496,6 +542,32 @@ struct CheckoutModelDependencyTests {
         ))
     }
 
+    @Test func uncertainPaymentMutationRequiresReconciliationInsteadOfRetry() async throws {
+        let orderId = CheckoutFixtures.orderId
+        let uncertain = EMCoreError.cancelled(.mayHaveCommitted)
+        let stores = try FakeCheckoutDataStore(
+            order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
+            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)],
+            recordPaymentError: uncertain
+        )
+        let model = CheckoutModel(
+            orderId: orderId,
+            staffId: nil,
+            orders: stores,
+            checkout: stores,
+            loyalty: stores,
+            fiscal: FakeFiscalDevice(),
+            terminal: nil
+        )
+
+        await model.load()
+        let result = await model.takeCash(Money(cents: 800))
+
+        #expect(result == .failed(.mutationOutcomeUncertain("cancelled")))
+        #expect(model.lastFailure == .mutationOutcomeUncertain("cancelled"))
+        #expect(model.safeRepairSuggestions.isEmpty)
+    }
+
     @Test func concurrentSettlementDoesNotEmitDuplicateFiscalReceipts() async throws {
         let orderId = CheckoutFixtures.orderId
         let stores = try FakeCheckoutDataStore(
@@ -593,7 +665,7 @@ struct CheckoutModelDependencyTests {
     }
 
     private func checkoutOrder(id: UUID, covers: Int, coverChargeCents: Int) throws -> Order {
-        try EMJSON.decoder.decode(Order.self, from: Data("""
+        try TestJSON.decoder.decode(Order.self, from: Data("""
         {"id":"\(id.uuidString)","table_id":null,"channel":"sala",
          "covers":\(covers),"cover_charge_cents":\(coverChargeCents),
          "waiter_id":null,"price_list_id":null,"status":"aperto",

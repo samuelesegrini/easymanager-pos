@@ -115,6 +115,68 @@ public struct CheckoutPreviewFixture: Sendable, Equatable {
     }
 }
 
+private enum CheckoutPreviewStoreFailure: Error {
+    case unavailable
+}
+
+/// A non-live dependency used only by the preview model initializer.
+///
+/// Preview state is installed directly from ``CheckoutPreviewFixture``. These
+/// operations deliberately fail if a preview accidentally attempts live I/O.
+struct CheckoutPreviewStore:
+    CheckoutOrderDataStore,
+    CheckoutPaymentDataStore,
+    CheckoutLoyaltyDataStore
+{
+    func order(id: UUID) async throws -> Order { throw CheckoutPreviewStoreFailure.unavailable }
+    func lines(orderId: UUID) async throws -> [OrderLine] { throw CheckoutPreviewStoreFailure.unavailable }
+    func payments(orderId: UUID) async throws -> [Payment] { throw CheckoutPreviewStoreFailure.unavailable }
+    func recordPayment(
+        orderId: UUID,
+        method: PaymentMethodDB,
+        amountCents: Int,
+        posReference: String?,
+        fiscalDocument: String?,
+        staffId: UUID?,
+        customerId: UUID?
+    ) async throws -> UUID { throw CheckoutPreviewStoreFailure.unavailable }
+    func stampFiscalDocument(orderId: UUID, document: String) async throws {
+        throw CheckoutPreviewStoreFailure.unavailable
+    }
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws {
+        throw CheckoutPreviewStoreFailure.unavailable
+    }
+    func recordFiscalDocument(
+        kind: FiscalDocumentKind,
+        orderId: UUID?,
+        parentDocumentId: UUID?,
+        docNumber: String?,
+        totalCents: Int,
+        transmissionStatus: TransmissionStatus,
+        transmissionDetail: String?,
+        rawResponse: String?,
+        staffId: UUID?
+    ) async throws -> UUID { throw CheckoutPreviewStoreFailure.unavailable }
+    func fiscalDocuments(orderId: UUID) async throws -> [FiscalDocument] {
+        throw CheckoutPreviewStoreFailure.unavailable
+    }
+    func byCard(_ code: String) async throws -> CustomerPoints? {
+        throw CheckoutPreviewStoreFailure.unavailable
+    }
+    func byId(_ id: UUID) async throws -> CustomerPoints? {
+        throw CheckoutPreviewStoreFailure.unavailable
+    }
+    func settings() async throws -> LoyaltySettings {
+        throw CheckoutPreviewStoreFailure.unavailable
+    }
+    func redeemAsPayment(
+        customerId: UUID,
+        orderId: UUID,
+        points: Int,
+        staffId: UUID?
+    ) async throws -> Int { throw CheckoutPreviewStoreFailure.unavailable }
+}
+
 /// Schermata dimostrativa della cassa, senza dipendenze da Supabase o hardware.
 ///
 /// Usa gli stessi tipi di dominio della cassa reale, ma non registra pagamenti e

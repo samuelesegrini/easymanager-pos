@@ -63,8 +63,8 @@ Quando una superficie deve leggere tutto lo stato operativo in modo coerente,
 `checkoutOperationalSnapshot(for:redeemablePoints:scenario:paymentPolicy:lastFiscalEmission:lastChangeDue:completionPreference:)`
 aggregano capability, readiness, cassa, recovery e raccomandazione.
 
-Quando qualcosa fallisce, `CheckoutModel.repairSuggestions` e
-`checkoutRepairSuggestions(for:availableMethods:)` trasformano errori e blocchi in azioni di
+Quando qualcosa fallisce, ``CheckoutModel/repairSuggestions`` e
+``checkoutRepairSuggestions(for:availableMethods:)`` trasformano errori e blocchi in azioni di
 recupero tipizzate, distinguendo quelle sicure da ritentare automaticamente da
 quelle che richiedono operatore.
 
@@ -245,6 +245,16 @@ una persona e congelata al momento dell'incasso.
 - ``CheckoutModel/sessions``
 - ``CheckoutModel/capabilityChanges``
 - ``CheckoutModel/events``
+
+### Riparazione sicura
+
+- ``CheckoutRepairSuggestion``
+- ``CheckoutRepairOutcome``
+- ``checkoutRepairSuggestions(for:availableMethods:)``
+- ``CheckoutModel/repairSuggestions``
+- ``CheckoutModel/safeRepairSuggestions``
+- ``CheckoutModel/attemptSafeRepairs()``
+- ``CheckoutModel/attemptRepair(_:)``
 
 ### Strumenti operatore
 

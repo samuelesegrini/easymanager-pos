@@ -103,6 +103,14 @@ public enum CheckoutEvent: Sendable, Equatable {
     case sessionLockChanged(CheckoutSessionLockStatus)
     /// Un comando è stato aggiunto alla coda offline locale.
     case offlineCommandQueued(CheckoutOfflineCommand)
+    /// Un recupero automatico sicuro è stato tentato.
+    case repairAttempted(CheckoutRepairSuggestion, attempt: Int)
+    /// Un recupero automatico ha ripristinato uno stato verificato.
+    case repairSucceeded(CheckoutRepairSuggestion, attempts: Int)
+    /// Il budget di recupero automatico è terminato senza verifica positiva.
+    case repairExhausted(CheckoutRepairSuggestion, attempts: Int)
+    /// Un recupero protetto è rimasto sotto controllo dell'operatore.
+    case protectedRepairDeferred(CheckoutRepairSuggestion)
 }
 
 /// Deriva la fase canonica di checkout da uno snapshot immutabile della sessione.

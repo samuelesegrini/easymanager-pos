@@ -67,7 +67,7 @@ public extension CheckoutModel {
             publish(.paymentRecorded(method: .altro, amount: Money(cents: cents), session: session))
             return .succeeded(session)
         } catch {
-            let failure = CheckoutFailure.loyalty(String(describing: error))
+            let failure = mapFailure(error, fallback: CheckoutFailure.loyalty)
             fail(.redeemPoints, with: failure)
             return .failed(failure)
         }
@@ -217,7 +217,7 @@ public extension CheckoutModel {
             publish(.paymentVoided(payment, session: session))
             return .succeeded(session)
         } catch {
-            let failure = CheckoutFailure.repository(String(describing: error))
+            let failure = mapFailure(error, fallback: CheckoutFailure.repository)
             fail(.voidLastPayment, with: failure)
             return .failed(failure)
         }
@@ -278,7 +278,7 @@ extension CheckoutModel {
             publish(.paymentRecorded(method: method, amount: quote.amountToRecord, session: session))
             return .succeeded(session)
         } catch {
-            let failure = CheckoutFailure.repository(String(describing: error))
+            let failure = mapFailure(error, fallback: CheckoutFailure.repository)
             fail(.recordPayment(method), with: failure)
             return .failed(failure)
         }

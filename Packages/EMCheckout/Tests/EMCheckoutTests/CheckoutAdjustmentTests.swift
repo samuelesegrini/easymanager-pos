@@ -32,7 +32,7 @@ final class StoreConRettifiche:
 
     func order(id: UUID) async throws -> Order {
         await Task.yield()
-        return try EMJSON.decoder.decode(Order.self, from: Data("""
+        return try TestJSON.decoder.decode(Order.self, from: Data("""
         {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
          "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
          "status":"aperto","settled_customer_id":null,

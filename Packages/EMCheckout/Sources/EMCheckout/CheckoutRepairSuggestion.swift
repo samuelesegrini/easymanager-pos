@@ -9,7 +9,7 @@ internal import EMDesignSystem
 /// Ogni suggerimento dichiara se puo essere automatizzato senza effetti fiscali o
 /// monetari. Le app host possono eseguire automaticamente solo i suggerimenti
 /// sicuri e mostrare conferma operatore per gli altri.
-enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
+public enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
     /// Ricarica la sessione da repository per recuperare dati temporaneamente incoerenti.
     case reloadSession
 
@@ -138,7 +138,7 @@ enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
 }
 
 /// Converte un failure tipizzato in suggerimenti di recupero.
-func checkoutRepairSuggestions(
+public func checkoutRepairSuggestions(
     for failure: CheckoutFailure,
     availableMethods: [PaymentMethodDB] = []
 ) -> [CheckoutRepairSuggestion] {
@@ -165,6 +165,9 @@ func checkoutRepairSuggestions(
         [.fixBillData([])]
     case .repository(let message):
         [.reloadSession, .inspectRepository(message)]
+    case .mutationOutcomeUncertain(let detail):
+        [.inspectRepository(detail ?? "uncertain-mutation"),
+         .manualReview(String(localized: "Riconcilia lo stato autorevole prima di ripetere l'operazione.", bundle: .module))]
     case .loyalty(let message):
         [.reloadSession, .inspectRepository(message)]
     case .hardware(let message):
@@ -210,7 +213,7 @@ func checkoutRepairSuggestions(
 /// `switch` copre **ogni** blocco: prima ne vedeva otto su diciannove, e i motivi
 /// di capability — metodo disabilitato, POS manuale spento, punti insufficienti —
 /// non avevano un suggerimento perche' vivevano in un'altra enumerazione.
-func checkoutRepairSuggestions(
+public func checkoutRepairSuggestions(
     for issues: [CheckoutBlocker]
 ) -> [CheckoutRepairSuggestion] {
     issues.flatMap { issue -> [CheckoutRepairSuggestion] in
@@ -275,4 +278,19 @@ func checkoutRepairSuggestions(
     }
 
     return []
+}
+
+/// Typed result of attempting one checkout repair.
+///
+/// Protected actions never execute automatically. In particular, this includes
+/// payment, fiscal, loyalty-value, discount, and tip mutations.
+public enum CheckoutRepairOutcome: Sendable, Equatable {
+    case succeeded(suggestion: CheckoutRepairSuggestion, attempts: Int)
+    case exhausted(
+        suggestion: CheckoutRepairSuggestion,
+        attempts: Int,
+        failure: CheckoutFailure?
+    )
+    case protected(suggestion: CheckoutRepairSuggestion)
+    case cancelled(suggestion: CheckoutRepairSuggestion, attempts: Int)
 }

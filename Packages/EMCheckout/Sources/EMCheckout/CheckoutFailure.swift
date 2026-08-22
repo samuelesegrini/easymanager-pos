@@ -14,6 +14,9 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
     /// `42501`, frammenti di JSON. Si leggono da ``diagnosticDetail`` e dal log
     /// eventi; ``displayMessage`` ne dà una versione per il cassiere.
     case repository(String)
+    /// The server may have committed a protected mutation even though its
+    /// response was lost or the caller was cancelled. Never retry blindly.
+    case mutationOutcomeUncertain(String?)
     /// Guasto sull'anagrafica punti. La stringa è **diagnostica**, non da mostrare.
     case loyalty(String)
     /// Guasto di un dispositivo, con un messaggio **già scritto per l'operatore**.
@@ -74,6 +77,8 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
         // leggibile in ``diagnosticDetail`` e nel log eventi.
         case .repository:
             String(localized: "Il conto non si e' salvato. Riprova; se insiste, controlla la connessione.", bundle: .module)
+        case .mutationOutcomeUncertain:
+            String(localized: "Esito incerto: rileggi e riconcilia il conto prima di ripetere l'operazione.", bundle: .module)
         case .loyalty:
             String(localized: "L'operazione sui punti non e' riuscita. Il saldo del cliente non e' cambiato.", bundle: .module)
         case .hardware(let message):
@@ -131,6 +136,8 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
     public var diagnosticDetail: String? {
         switch self {
         case .repository(let detail), .loyalty(let detail), .hardware(let detail):
+            detail
+        case .mutationOutcomeUncertain(let detail):
             detail
         case .electronicPaymentRecordingFailed(_, let reason):
             reason

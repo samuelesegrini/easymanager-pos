@@ -34,7 +34,7 @@ utile arriva solo dopo `load()`.
 
 ## Dipendenze personalizzate
 
-Il costruttore basato su `SupabaseClient` resta la strada breve per l'app
+Il costruttore basato su ``EMCoreClient`` resta la strada breve per l'app
 standard. Quando un progetto reale deve inserire cache offline, retry, logging,
 audit o un backend diverso, costruisci invece il modello con i protocolli
 ``CheckoutOrderDataStore``, ``CheckoutPaymentDataStore`` e

@@ -104,6 +104,14 @@ extension CheckoutEvent {
             String(localized: "Lock sessione: \(status.displayMessage)", bundle: .module)
         case .offlineCommandQueued(let command):
             String(localized: "Coda offline: \(command.displayMessage)", bundle: .module)
+        case .repairAttempted(let suggestion, let attempt):
+            String(localized: "Recupero \(attempt): \(suggestion.displayMessage)", bundle: .module)
+        case .repairSucceeded(let suggestion, let attempts):
+            String(localized: "Recupero riuscito dopo \(attempts) tentativi: \(suggestion.displayMessage)", bundle: .module)
+        case .repairExhausted(let suggestion, let attempts):
+            String(localized: "Recupero esaurito dopo \(attempts) tentativi: \(suggestion.displayMessage)", bundle: .module)
+        case .protectedRepairDeferred(let suggestion):
+            String(localized: "Conferma operatore richiesta: \(suggestion.displayMessage)", bundle: .module)
         }
     }
 
@@ -143,17 +151,24 @@ extension CheckoutEvent {
             "lock"
         case .offlineCommandQueued:
             "externaldrive.badge.plus"
+        case .repairAttempted:
+            "arrow.clockwise"
+        case .repairSucceeded:
+            "wrench.and.screwdriver.fill"
+        case .repairExhausted, .protectedRepairDeferred:
+            "person.badge.shield.checkmark"
         }
     }
 
     var tint: AnyShapeStyle {
         switch self {
-        case .operationFailed, .reconciliationRequired:
+        case .operationFailed, .reconciliationRequired, .repairExhausted, .protectedRepairDeferred:
             AnyShapeStyle(EMPalette.accento(.attesa))
-        case .paymentRecorded, .fiscalEmissionSucceeded, .customerAttached, .tipRecorded:
+        case .paymentRecorded, .fiscalEmissionSucceeded, .customerAttached, .tipRecorded, .repairSucceeded:
             AnyShapeStyle(EMPalette.accento(.quiete))
         case .paymentVoided, .operationStarted, .loadSucceeded, .changeDue, .fiscalEmissionStarted, .cardNotFound,
-             .phaseChanged, .operatorNoteAdded, .sessionLockChanged, .offlineCommandQueued, .discountApplied:
+             .phaseChanged, .operatorNoteAdded, .sessionLockChanged, .offlineCommandQueued, .discountApplied,
+             .repairAttempted:
             AnyShapeStyle(.secondary)
         }
     }

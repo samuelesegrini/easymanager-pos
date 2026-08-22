@@ -95,7 +95,7 @@ public protocol CheckoutLoyaltyDataStore: Sendable {
     ) async throws -> Int
 }
 
-extension OrderRepository: CheckoutOrderDataStore {}
-extension CheckoutRepository: CheckoutPaymentDataStore {}
-extension CheckoutRepository: CheckoutCashierAdjustmentDataStore {}
-extension LoyaltyRepository: CheckoutLoyaltyDataStore {}
+extension Orders: CheckoutOrderDataStore {}
+extension CheckoutLedger: CheckoutPaymentDataStore {}
+extension CheckoutLedger: CheckoutCashierAdjustmentDataStore {}
+extension Loyalty: CheckoutLoyaltyDataStore {}

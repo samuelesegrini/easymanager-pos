@@ -29,7 +29,7 @@ public struct CheckoutView: View {
 
     /// Costruisce la schermata di cassa per un ordine.
     /// - Parameters:
-    ///   - client: Il client verso il database.
+    ///   - client: Il client EMCore già configurato dall'app host.
     ///   - orderId: L'ordine da incassare.
     ///   - staffId: Chi sta alla cassa; timbrato su ogni pagamento e documento.
     ///   - fiscal: Il registratore telematico che batte i documenti.
@@ -40,7 +40,7 @@ public struct CheckoutView: View {
     ///   - openCashDrawer: Come aprire il cassetto, se la postazione ne ha uno;
     ///     `nil` nasconde del tutto la sezione.
     public init(
-        client: SupabaseClient,
+        client: EMCoreClient,
         orderId: UUID,
         staffId: UUID?,
         fiscal: any FiscalDevice,

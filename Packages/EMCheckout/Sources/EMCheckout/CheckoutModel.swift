@@ -93,7 +93,7 @@ public final class CheckoutModel {
     /// Costruisce il modello di un conto. Nulla viene letto qui: le righe, i
     /// pagamenti e le regole punti arrivano con ``load()``, da chiamare in `.task`.
     /// - Parameters:
-    ///   - client: Il client verso il database.
+    ///   - client: Il client EMCore già configurato dall'app host.
     ///   - orderId: L'ordine da incassare.
     ///   - staffId: Chi sta alla cassa; timbrato su ogni pagamento e documento.
     ///   - fiscal: Il registratore telematico che batte i documenti.
@@ -102,7 +102,7 @@ public final class CheckoutModel {
     ///   - configuration: Le regole operative della postazione: scenario, profilo
     ///     fiscale, metodi di pagamento abilitati e conferme richieste.
     public convenience init(
-        client: SupabaseClient,
+        client: EMCoreClient,
         orderId: UUID,
         staffId: UUID?,
         fiscal: any FiscalDevice,
@@ -112,9 +112,9 @@ public final class CheckoutModel {
         self.init(
             orderId: orderId,
             staffId: staffId,
-            orders: OrderRepository(client: client),
-            checkout: CheckoutRepository(client: client),
-            loyalty: LoyaltyRepository(client: client),
+            orders: client.orders,
+            checkout: client.checkout,
+            loyalty: client.loyalty,
             fiscal: fiscal,
             terminal: terminal,
             configuration: configuration
@@ -156,12 +156,12 @@ public final class CheckoutModel {
         isSuspended: Bool = false,
         failure: CheckoutFailure? = nil
     ) {
-        let client = SupabaseConfig.makeClient()
+        let store = CheckoutPreviewStore()
         self.orderId = UUID(uuidString: "00000000-0000-0000-0000-00000000CA55") ?? UUID()
         self.staffId = nil
-        self.orders = OrderRepository(client: client)
-        self.checkout = CheckoutRepository(client: client)
-        self.loyalty = LoyaltyRepository(client: client)
+        self.orders = store
+        self.checkout = store
+        self.loyalty = store
         // I doppi del pacchetto, non quelli del kit hardware: i mock di
         // `EMHardwareKit` sono usciti dal target principale e vivono nel
         // prodotto `EMHardwareKitTesting`, che una preview non deve linkare.

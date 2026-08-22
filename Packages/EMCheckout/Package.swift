@@ -51,7 +51,10 @@ let package = Package(
             // DocC pubblica solo il dump dei simboli — niente articoli, niente
             // tutorial, niente pagina principale. E i link rotti smettono di
             // segnalarsi, perche' nessuno li risolve piu'.
-            resources: [.process("Localizable.xcstrings")],
+            resources: [
+                .process("Localizable.xcstrings"),
+                .copy("EMCheckout.docc"),
+            ],
             swiftSettings: strictSwiftSettings
         ),
         .testTarget(

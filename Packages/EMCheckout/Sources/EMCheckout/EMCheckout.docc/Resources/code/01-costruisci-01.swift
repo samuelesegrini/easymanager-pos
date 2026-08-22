@@ -6,7 +6,7 @@ import EMFiscalIT
 import EMMoney
 
 struct CassaSchermo: View {
-    let client: SupabaseClient
+    let client: EMCoreClient
     let ordine: Order
     let cassiere: Staff
     let fiscal: any FiscalDevice

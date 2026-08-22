@@ -1,3 +1,5 @@
+public import EMCore
+
 /// Regole di orchestrazione per raccomandazioni e recuperi automatici.
 ///
 /// Questa policy controlla il comportamento dinamico del checkout senza spostare
@@ -12,12 +14,17 @@ public struct CheckoutOrchestrationPolicy: Sendable, Equatable {
     /// Indica se il modello può tentare recuperi sicuri quando l'app lo richiede.
     public let automaticallyAttemptsSafeRepairs: Bool
 
+    /// Retry budget used only for repairs classified as automatic.
+    public let autoRepairPolicy: AutoRepairPolicy
+
     public init(
         completionPreference: CheckoutCompletionPreference = .settleImmediately,
-        automaticallyAttemptsSafeRepairs: Bool = true
+        automaticallyAttemptsSafeRepairs: Bool = true,
+        autoRepairPolicy: AutoRepairPolicy = .standard
     ) {
         self.completionPreference = completionPreference
         self.automaticallyAttemptsSafeRepairs = automaticallyAttemptsSafeRepairs
+        self.autoRepairPolicy = autoRepairPolicy
     }
 
     /// Policy predefinita, uguale per ogni scenario.

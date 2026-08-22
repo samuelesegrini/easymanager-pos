@@ -37,7 +37,7 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
 
     func order(id: UUID) async throws -> Order {
         await settle()
-        return try EMJSON.decoder.decode(Order.self, from: Data("""
+        return try TestJSON.decoder.decode(Order.self, from: Data("""
         {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
          "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
          "status":"\(suspended ? "chiuso" : "aperto")",
@@ -80,7 +80,7 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
     ) async throws -> UUID {
         await settle()
         let id = UUID()
-        fiscalDocuments.append(try EMJSON.decoder.decode(FiscalDocument.self, from: Data("""
+        fiscalDocuments.append(try TestJSON.decoder.decode(FiscalDocument.self, from: Data("""
         {"id":"\(id.uuidString)","kind":"\(kind.rawValue)",
          "order_id":\(orderId.map { "\"\($0.uuidString)\"" } ?? "null"),
          "parent_document_id":null,"doc_number":\(docNumber.map { "\"\($0)\"" } ?? "null"),
@@ -167,7 +167,7 @@ final class RegistroPuntiStore: CheckoutOrderDataStore, CheckoutPaymentDataStore
 
     func order(id: UUID) async throws -> Order {
         await Task.yield()
-        return try EMJSON.decoder.decode(Order.self, from: Data("""
+        return try TestJSON.decoder.decode(Order.self, from: Data("""
         {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
          "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
          "status":"aperto","settled_customer_id":null,
