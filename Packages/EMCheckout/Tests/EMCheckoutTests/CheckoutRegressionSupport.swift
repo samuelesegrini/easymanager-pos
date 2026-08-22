@@ -35,23 +35,26 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
         try? await Task.sleep(for: .milliseconds(5))
     }
 
-    func order(id: UUID) async throws -> Order {
+    func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData {
         await settle()
-        return try TestJSON.decoder.decode(Order.self, from: Data("""
-        {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
-         "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
-         "status":"\(suspended ? "chiuso" : "aperto")",
-         "settled_customer_id":\(suspended ? "\"00000000-0000-0000-0000-0000000000C1\"" : "null"),
-         "opened_at":"2026-08-10T07:00:00+00:00","closed_at":null}
-        """.utf8))
+        do {
+            let order = try TestJSON.decoder.decode(Order.self, from: Data("""
+            {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
+             "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
+             "status":"\(suspended ? "chiuso" : "aperto")",
+             "settled_customer_id":\(suspended ? "\"00000000-0000-0000-0000-0000000000C1\"" : "null"),
+             "opened_at":"2026-08-10T07:00:00+00:00","closed_at":null}
+            """.utf8))
+            return CheckoutBillData(
+                order: order,
+                lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderID)]
+            )
+        } catch {
+            throw .invalidResponse(String(describing: error))
+        }
     }
 
-    func lines(orderId: UUID) async throws -> [OrderLine] {
-        await settle()
-        return [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
-    }
-
-    func payments(orderId: UUID) async throws -> [Payment] {
+    func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] {
         await settle()
         return payments
     }
@@ -59,7 +62,7 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
     func recordPayment(
         orderId: UUID, method: PaymentMethodDB, amountCents: Int, posReference: String?,
         fiscalDocument: String?, staffId: UUID?, customerId: UUID?
-    ) async throws -> UUID {
+    ) async throws(CheckoutDataFailure) -> UUID {
         await settle()
         let id = UUID()
         payments.append(Payment(
@@ -70,39 +73,45 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
         return id
     }
 
-    func stampFiscalDocument(orderId: UUID, document: String) async throws { await settle() }
-    func suspendOrder(orderId: UUID, customerId: UUID) async throws { await settle() }
+    func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure) { await settle() }
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure) { await settle() }
 
     func recordFiscalDocument(
         kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?, docNumber: String?,
         totalCents: Int, transmissionStatus: TransmissionStatus, transmissionDetail: String?,
         rawResponse: String?, staffId: UUID?
-    ) async throws -> UUID {
+    ) async throws(CheckoutDataFailure) -> UUID {
         await settle()
         let id = UUID()
-        fiscalDocuments.append(try TestJSON.decoder.decode(FiscalDocument.self, from: Data("""
-        {"id":"\(id.uuidString)","kind":"\(kind.rawValue)",
-         "order_id":\(orderId.map { "\"\($0.uuidString)\"" } ?? "null"),
-         "parent_document_id":null,"doc_number":\(docNumber.map { "\"\($0)\"" } ?? "null"),
-         "doc_date":"2026-08-10","total_cents":\(totalCents),
-         "transmission_status":"\(transmissionStatus.rawValue)",
-         "transmission_detail":null,"raw_response":null,"staff_id":null,
-         "created_at":"2026-08-10T07:00:00+00:00"}
-        """.utf8)))
+        let document: FiscalDocument
+        do {
+            document = try TestJSON.decoder.decode(FiscalDocument.self, from: Data("""
+            {"id":"\(id.uuidString)","kind":"\(kind.rawValue)",
+             "order_id":\(orderId.map { "\"\($0.uuidString)\"" } ?? "null"),
+             "parent_document_id":null,"doc_number":\(docNumber.map { "\"\($0)\"" } ?? "null"),
+             "doc_date":"2026-08-10","total_cents":\(totalCents),
+             "transmission_status":"\(transmissionStatus.rawValue)",
+             "transmission_detail":null,"raw_response":null,"staff_id":null,
+             "created_at":"2026-08-10T07:00:00+00:00"}
+            """.utf8))
+        } catch {
+            throw .invalidResponse(String(describing: error))
+        }
+        fiscalDocuments.append(document)
         return id
     }
 
-    func fiscalDocuments(orderId: UUID) async throws -> [FiscalDocument] {
+    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] {
         await settle()
         return fiscalDocuments
     }
 
-    func byCard(_ code: String) async throws -> CustomerPoints? { nil }
-    func byId(_ id: UUID) async throws -> CustomerPoints? { nil }
-    func settings() async throws -> LoyaltySettings { .standard }
+    func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? { nil }
+    func byId(_ id: UUID) async throws(CheckoutDataFailure) -> CustomerPoints? { nil }
+    func settings() async throws(CheckoutDataFailure) -> LoyaltySettings { .standard }
     func redeemAsPayment(
         customerId: UUID, orderId: UUID, points: Int, staffId: UUID?
-    ) async throws -> Int { 0 }
+    ) async throws(CheckoutDataFailure) -> Int { 0 }
 }
 
 /// RT che conta i documenti battuti, per dimostrare che non ne escono due.
@@ -151,8 +160,6 @@ final class RegistroPuntiStore: CheckoutOrderDataStore, CheckoutPaymentDataStore
     private let orderId = CheckoutFixtures.orderId
     private lazy var cliente = CustomerPoints.preview("Rossi", punti: 0)
 
-    struct ReteCaduta: Error {}
-
     var puntiCliente: Int { movimenti.reduce(0, +) }
     var clienteId: UUID { cliente.customerId }
 
@@ -165,21 +172,25 @@ final class RegistroPuntiStore: CheckoutOrderDataStore, CheckoutPaymentDataStore
         )
     }
 
-    func order(id: UUID) async throws -> Order {
+    func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData {
         await Task.yield()
-        return try TestJSON.decoder.decode(Order.self, from: Data("""
-        {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
-         "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
-         "status":"aperto","settled_customer_id":null,
-         "opened_at":"2026-08-10T07:00:00+00:00","closed_at":null}
-        """.utf8))
+        do {
+            let order = try TestJSON.decoder.decode(Order.self, from: Data("""
+            {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
+             "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
+             "status":"aperto","settled_customer_id":null,
+             "opened_at":"2026-08-10T07:00:00+00:00","closed_at":null}
+            """.utf8))
+            return CheckoutBillData(
+                order: order,
+                lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderID)]
+            )
+        } catch {
+            throw .invalidResponse(String(describing: error))
+        }
     }
 
-    func lines(orderId: UUID) async throws -> [OrderLine] {
-        [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
-    }
-
-    func payments(orderId: UUID) async throws -> [Payment] {
+    func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] {
         await Task.yield()
         return payments
     }
@@ -187,7 +198,7 @@ final class RegistroPuntiStore: CheckoutOrderDataStore, CheckoutPaymentDataStore
     func recordPayment(
         orderId: UUID, method: PaymentMethodDB, amountCents: Int, posReference: String?,
         fiscalDocument: String?, staffId: UUID?, customerId: UUID?
-    ) async throws -> UUID {
+    ) async throws(CheckoutDataFailure) -> UUID {
         await Task.yield()
         let id = UUID()
         payments.append(Payment(
@@ -198,29 +209,29 @@ final class RegistroPuntiStore: CheckoutOrderDataStore, CheckoutPaymentDataStore
         return id
     }
 
-    func stampFiscalDocument(orderId: UUID, document: String) async throws {}
-    func suspendOrder(orderId: UUID, customerId: UUID) async throws {}
+    func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure) {}
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure) {}
     func recordFiscalDocument(
         kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?, docNumber: String?,
         totalCents: Int, transmissionStatus: TransmissionStatus, transmissionDetail: String?,
         rawResponse: String?, staffId: UUID?
-    ) async throws -> UUID { UUID() }
-    func fiscalDocuments(orderId: UUID) async throws -> [FiscalDocument] { [] }
+    ) async throws(CheckoutDataFailure) -> UUID { UUID() }
+    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] { [] }
 
-    func byCard(_ code: String) async throws -> CustomerPoints? { try await byId(clienteId) }
-    func byId(_ id: UUID) async throws -> CustomerPoints? {
+    func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? { try await byId(clienteId) }
+    func byId(_ id: UUID) async throws(CheckoutDataFailure) -> CustomerPoints? {
         CustomerPoints.preview("Rossi", punti: puntiCliente)
     }
-    func settings() async throws -> LoyaltySettings { .standard }
+    func settings() async throws(CheckoutDataFailure) -> LoyaltySettings { .standard }
 
     /// I due passi vivono o muoiono insieme, come la transazione del database.
     func redeemAsPayment(
         customerId: UUID, orderId: UUID, points: Int, staffId: UUID?
-    ) async throws -> Int {
+    ) async throws(CheckoutDataFailure) -> Int {
         await Task.yield()
         chiamateRiscatto += 1
         let cents = points * LoyaltySettings.standard.pointValueCents
-        if laTransazioneFallisce { throw ReteCaduta() }
+        if laTransazioneFallisce { throw .connectivity("network-down") }
         movimenti.append(-points)
         _ = try await recordPayment(
             orderId: orderId, method: .altro, amountCents: cents, posReference: nil,

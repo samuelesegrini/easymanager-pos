@@ -1,4 +1,3 @@
-internal import EMCore
 internal import EMHardwareKit
 internal import EMFiscalIT
 internal import EMMoney
@@ -34,15 +33,11 @@ extension CheckoutModel {
         if let fiscal = error as? FiscalReceiptValidationError { return .fiscal(fiscal) }
         if let input = error as? CheckoutInputError { return .validation(input) }
         if let hardware = error as? HardwareIssue { return .hardware(hardware.displayMessage) }
-        if let core = error as? EMCoreError {
-            switch core {
-            case .cancelled(.mayHaveCommitted):
-                return .mutationOutcomeUncertain("cancelled")
-            case .connectivity(let detail) where detail.disposition == .mayHaveCommitted:
-                return .mutationOutcomeUncertain(detail.diagnosticCode ?? "connectivity")
-            default:
-                break
+        if let data = error as? CheckoutDataFailure {
+            if data.mutationDisposition == .mayHaveCommitted {
+                return .mutationOutcomeUncertain(data.diagnosticDetail)
             }
+            return fallback(data.diagnosticDetail ?? String(describing: data))
         }
         return fallback(String(describing: error))
     }

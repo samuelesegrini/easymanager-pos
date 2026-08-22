@@ -59,7 +59,10 @@ public extension CheckoutModel {
                 payments = try await checkout.payments(orderId: orderId)
                 self.customer = try await loyalty.byId(customer.id)
             } catch {
-                publish(.operationFailed(operation: .load, failure: .repository(String(describing: error))))
+                publish(.operationFailed(
+                    operation: .load,
+                    failure: mapFailure(error, fallback: CheckoutFailure.repository)
+                ))
             }
             lastChangeDue = .zero
             lastFailure = nil

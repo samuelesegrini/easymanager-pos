@@ -30,24 +30,35 @@ final class StoreConRettifiche:
         )
     }
 
-    func order(id: UUID) async throws -> Order {
+    func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData {
         await Task.yield()
-        return try TestJSON.decoder.decode(Order.self, from: Data("""
-        {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
-         "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
-         "status":"aperto","settled_customer_id":null,
-         "opened_at":"2026-08-10T07:00:00+00:00","closed_at":null,
-         "discount_cents":\(scontoCents),"tip_cents":\(mancia)}
-        """.utf8))
+        do {
+            let order = try TestJSON.decoder.decode(Order.self, from: Data("""
+            {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
+             "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
+             "status":"aperto","settled_customer_id":null,
+             "opened_at":"2026-08-10T07:00:00+00:00","closed_at":null,
+             "discount_cents":\(scontoCents),"tip_cents":\(mancia)}
+            """.utf8))
+            return CheckoutBillData(
+                order: order,
+                lines: [
+                    CheckoutFixtures.orderLine(
+                        "Risotto", cents: 1_500, quantity: 2,
+                        vatRate: 10.00, orderId: orderID
+                    ),
+                    CheckoutFixtures.orderLine(
+                        "Vino", cents: 1_000, quantity: 1,
+                        vatRate: 22.00, orderId: orderID
+                    ),
+                ]
+            )
+        } catch {
+            throw .invalidResponse(String(describing: error))
+        }
     }
 
-    // 30,00 al 10% + 10,00 al 22% = 40,00 imponibile.
-    func lines(orderId: UUID) async throws -> [OrderLine] {
-        [CheckoutFixtures.orderLine("Risotto", cents: 1_500, quantity: 2, vatRate: 10.00, orderId: orderId),
-         CheckoutFixtures.orderLine("Vino", cents: 1_000, quantity: 1, vatRate: 22.00, orderId: orderId)]
-    }
-
-    func payments(orderId: UUID) async throws -> [Payment] {
+    func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] {
         await Task.yield()
         return payments
     }
@@ -55,7 +66,7 @@ final class StoreConRettifiche:
     func recordPayment(
         orderId: UUID, method: PaymentMethodDB, amountCents: Int, posReference: String?,
         fiscalDocument: String?, staffId: UUID?, customerId: UUID?
-    ) async throws -> UUID {
+    ) async throws(CheckoutDataFailure) -> UUID {
         await Task.yield()
         let id = UUID()
         payments.append(Payment(
@@ -66,29 +77,29 @@ final class StoreConRettifiche:
         return id
     }
 
-    func applyDiscount(orderId: UUID, discountCents: Int, staffId: UUID?, reason: String?) async throws {
+    func applyDiscount(orderId: UUID, discountCents: Int, staffId: UUID?, reason: String?) async throws(CheckoutDataFailure) {
         await Task.yield()
         scontoCents = discountCents
         motivazioni.append(reason)
     }
 
-    func recordTip(orderId: UUID, amountCents: Int, staffId: UUID?) async throws {
+    func recordTip(orderId: UUID, amountCents: Int, staffId: UUID?) async throws(CheckoutDataFailure) {
         await Task.yield()
         mancieCents.append(amountCents)
     }
 
-    func stampFiscalDocument(orderId: UUID, document: String) async throws {}
-    func suspendOrder(orderId: UUID, customerId: UUID) async throws {}
+    func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure) {}
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure) {}
     func recordFiscalDocument(
         kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?, docNumber: String?,
         totalCents: Int, transmissionStatus: TransmissionStatus, transmissionDetail: String?,
         rawResponse: String?, staffId: UUID?
-    ) async throws -> UUID { UUID() }
-    func fiscalDocuments(orderId: UUID) async throws -> [FiscalDocument] { [] }
-    func byCard(_ code: String) async throws -> CustomerPoints? { nil }
-    func byId(_ id: UUID) async throws -> CustomerPoints? { nil }
-    func settings() async throws -> LoyaltySettings { .standard }
-    func redeemAsPayment(customerId: UUID, orderId: UUID, points: Int, staffId: UUID?) async throws -> Int { 0 }
+    ) async throws(CheckoutDataFailure) -> UUID { UUID() }
+    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] { [] }
+    func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? { nil }
+    func byId(_ id: UUID) async throws(CheckoutDataFailure) -> CustomerPoints? { nil }
+    func settings() async throws(CheckoutDataFailure) -> LoyaltySettings { .standard }
+    func redeemAsPayment(customerId: UUID, orderId: UUID, points: Int, staffId: UUID?) async throws(CheckoutDataFailure) -> Int { 0 }
 }
 
 @MainActor

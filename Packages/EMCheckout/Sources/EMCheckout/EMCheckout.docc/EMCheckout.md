@@ -269,11 +269,16 @@ una persona e congelata al momento dell'incasso.
 
 ### Integrazione applicativa
 
+- ``CheckoutBillData``
+- ``CheckoutDataFailure``
 - ``CheckoutOrderDataStore``
 - ``CheckoutPaymentDataStore``
 - ``CheckoutPaymentReversalDataStore``
 - ``CheckoutCashierAdjustmentDataStore``
 - ``CheckoutLoyaltyDataStore``
+- ``EMCoreCheckoutOrderData``
+- ``EMCoreCheckoutPaymentData``
+- ``EMCoreCheckoutLoyaltyData``
 
 ### Il conto
 

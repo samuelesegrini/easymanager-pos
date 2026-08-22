@@ -36,28 +36,29 @@ extension CheckoutModel {
     /// uscito dalla RT e nessuna rilettura lo annulla.
     func readSessionState() async throws(CheckoutFailure) {
         do {
-            async let ordine = orders.order(id: orderId)
-            async let righe = orders.lines(orderId: orderId)
+            async let billData = orders.bill(orderID: orderId)
             async let documenti = checkout.fiscalDocuments(orderId: orderId)
-            let letto = try await ordine
+            let letto = try await billData
             // Dall'ordine in blocco: coperti, tariffa e sconto arrivano dalla
             // stessa fonte e non possono disallinearsi fra loro.
-            bill = Bill(lines: try await righe, order: letto)
-            tip = Money(cents: letto.tipCents)
+            bill = Bill(lines: letto.lines, order: letto.order)
+            tip = Money(cents: letto.order.tipCents)
             try bill.validate()
             payments = try await checkout.payments(orderId: orderId)
             fiscalDocuments = try await documenti
             loyaltySettings = (try? await loyalty.settings()) ?? .standard
-            isSuspended = letto.settledCustomerId != nil && letto.status == .chiuso
+            isSuspended = letto.order.settledCustomerId != nil && letto.order.status == .chiuso
             // Un sospeso è già intestato a qualcuno: si aggancia da sé, così il
             // saldo di giorni dopo matura i punti a chi ha mangiato. Senza,
             // riaprendo il conto da «Da saldare» il cliente si perderebbe e
             // l'incasso finirebbe senza nome.
-            if let intestatario = letto.settledCustomerId, customer == nil {
+            if let intestatario = letto.order.settledCustomerId, customer == nil {
                 customer = try? await loyalty.byId(intestatario)
             }
         } catch let error as CheckoutInputError {
             throw .validation(error)
+        } catch let error as CheckoutDataFailure {
+            throw mapFailure(error, fallback: CheckoutFailure.repository)
         } catch {
             throw .repository(String(describing: error))
         }
@@ -97,7 +98,7 @@ public extension CheckoutModel {
             updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
             return true
         } catch {
-            fail(.attachCard, with: .loyalty(String(describing: error)))
+            fail(.attachCard, with: mapFailure(error, fallback: CheckoutFailure.loyalty))
             return false
         }
     }

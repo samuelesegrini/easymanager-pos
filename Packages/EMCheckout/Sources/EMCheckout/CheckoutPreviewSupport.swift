@@ -115,10 +115,6 @@ public struct CheckoutPreviewFixture: Sendable, Equatable {
     }
 }
 
-private enum CheckoutPreviewStoreFailure: Error {
-    case unavailable
-}
-
 /// A non-live dependency used only by the preview model initializer.
 ///
 /// Preview state is installed directly from ``CheckoutPreviewFixture``. These
@@ -128,9 +124,12 @@ struct CheckoutPreviewStore:
     CheckoutPaymentDataStore,
     CheckoutLoyaltyDataStore
 {
-    func order(id: UUID) async throws -> Order { throw CheckoutPreviewStoreFailure.unavailable }
-    func lines(orderId: UUID) async throws -> [OrderLine] { throw CheckoutPreviewStoreFailure.unavailable }
-    func payments(orderId: UUID) async throws -> [Payment] { throw CheckoutPreviewStoreFailure.unavailable }
+    func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData {
+        throw .backend("preview-unavailable")
+    }
+    func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] {
+        throw .backend("preview-unavailable")
+    }
     func recordPayment(
         orderId: UUID,
         method: PaymentMethodDB,
@@ -139,12 +138,12 @@ struct CheckoutPreviewStore:
         fiscalDocument: String?,
         staffId: UUID?,
         customerId: UUID?
-    ) async throws -> UUID { throw CheckoutPreviewStoreFailure.unavailable }
-    func stampFiscalDocument(orderId: UUID, document: String) async throws {
-        throw CheckoutPreviewStoreFailure.unavailable
+    ) async throws(CheckoutDataFailure) -> UUID { throw .backend("preview-unavailable") }
+    func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure) {
+        throw .backend("preview-unavailable")
     }
-    func suspendOrder(orderId: UUID, customerId: UUID) async throws {
-        throw CheckoutPreviewStoreFailure.unavailable
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure) {
+        throw .backend("preview-unavailable")
     }
     func recordFiscalDocument(
         kind: FiscalDocumentKind,
@@ -156,25 +155,25 @@ struct CheckoutPreviewStore:
         transmissionDetail: String?,
         rawResponse: String?,
         staffId: UUID?
-    ) async throws -> UUID { throw CheckoutPreviewStoreFailure.unavailable }
-    func fiscalDocuments(orderId: UUID) async throws -> [FiscalDocument] {
-        throw CheckoutPreviewStoreFailure.unavailable
+    ) async throws(CheckoutDataFailure) -> UUID { throw .backend("preview-unavailable") }
+    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] {
+        throw .backend("preview-unavailable")
     }
-    func byCard(_ code: String) async throws -> CustomerPoints? {
-        throw CheckoutPreviewStoreFailure.unavailable
+    func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? {
+        throw .backend("preview-unavailable")
     }
-    func byId(_ id: UUID) async throws -> CustomerPoints? {
-        throw CheckoutPreviewStoreFailure.unavailable
+    func byId(_ id: UUID) async throws(CheckoutDataFailure) -> CustomerPoints? {
+        throw .backend("preview-unavailable")
     }
-    func settings() async throws -> LoyaltySettings {
-        throw CheckoutPreviewStoreFailure.unavailable
+    func settings() async throws(CheckoutDataFailure) -> LoyaltySettings {
+        throw .backend("preview-unavailable")
     }
     func redeemAsPayment(
         customerId: UUID,
         orderId: UUID,
         points: Int,
         staffId: UUID?
-    ) async throws -> Int { throw CheckoutPreviewStoreFailure.unavailable }
+    ) async throws(CheckoutDataFailure) -> Int { throw .backend("preview-unavailable") }
 }
 
 /// Schermata dimostrativa della cassa, senza dipendenze da Supabase o hardware.

@@ -112,9 +112,9 @@ public final class CheckoutModel {
         self.init(
             orderId: orderId,
             staffId: staffId,
-            orders: client.orders,
-            checkout: client.checkout,
-            loyalty: client.loyalty,
+            orders: EMCoreCheckoutOrderData(orders: client.orders),
+            checkout: EMCoreCheckoutPaymentData(checkout: client.checkout),
+            loyalty: EMCoreCheckoutLoyaltyData(loyalty: client.loyalty),
             fiscal: fiscal,
             terminal: terminal,
             configuration: configuration

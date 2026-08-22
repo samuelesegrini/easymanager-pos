@@ -8,6 +8,34 @@ import EMMoney
 
 @MainActor
 struct CheckoutModelDependencyTests {
+    @Test func uncertainCheckoutMutationRemainsTyped() {
+        let failure = CheckoutDataFailure.mutationMayHaveCommitted("cancelled")
+
+        #expect(failure.mutationDisposition == .mayHaveCommitted)
+    }
+
+    @Test func loadReadsOneCoherentBill() async throws {
+        let orderId = CheckoutFixtures.orderId
+        let stores = try FakeCheckoutDataStore(
+            order: checkoutOrder(id: orderId, covers: 2, coverChargeCents: 150),
+            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
+        )
+        let model = CheckoutModel(
+            orderId: orderId,
+            staffId: nil,
+            orders: stores,
+            checkout: stores,
+            loyalty: stores,
+            fiscal: FakeFiscalDevice(),
+            terminal: nil
+        )
+
+        await model.load()
+
+        #expect(model.bill.total == Money(cents: 1_100))
+        #expect(stores.orderRequests == 1)
+    }
+
     @Test func dependencyInitializerLoadsAndSettlesWithoutSupabase() async throws {
         let orderId = CheckoutFixtures.orderId
         let stores = try FakeCheckoutDataStore(
@@ -678,9 +706,9 @@ struct CheckoutModelDependencyTests {
 private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPaymentReversalDataStore, CheckoutLoyaltyDataStore {
     private let storedOrder: Order
     private let storedLines: [OrderLine]
-    private let orderError: (any Error)?
-    private let recordPaymentError: (any Error)?
-    private let recordFiscalDocumentError: (any Error)?
+    private let orderError: CheckoutDataFailure?
+    private let recordPaymentError: CheckoutDataFailure?
+    private let recordFiscalDocumentError: CheckoutDataFailure?
     private var storedPayments: [Payment] = []
     private(set) var orderRequests = 0
 
@@ -693,30 +721,26 @@ private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPayme
     ) {
         self.storedOrder = order
         self.storedLines = lines
-        self.orderError = orderError
-        self.recordPaymentError = recordPaymentError
-        self.recordFiscalDocumentError = recordFiscalDocumentError
+        self.orderError = Self.dataFailure(orderError)
+        self.recordPaymentError = Self.dataFailure(recordPaymentError)
+        self.recordFiscalDocumentError = Self.dataFailure(recordFiscalDocumentError)
     }
 
-    func order(id: UUID) async throws -> Order {
+    func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData {
         orderRequests += 1
         if let orderError {
             throw orderError
         }
-        return storedOrder
-    }
-
-    func lines(orderId: UUID) async throws -> [OrderLine] {
-        storedLines
+        return CheckoutBillData(order: storedOrder, lines: storedLines)
     }
 
     @MainActor
-    func payments(orderId: UUID) async throws -> [Payment] {
+    func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] {
         storedPayments
     }
 
     @MainActor
-    func voidPayment(id: UUID, orderId: UUID, staffId: UUID?) async throws {
+    func voidPayment(id: UUID, orderId: UUID, staffId: UUID?) async throws(CheckoutDataFailure) {
         storedPayments.removeAll { $0.id == id && $0.orderId == orderId }
     }
 
@@ -729,7 +753,7 @@ private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPayme
         fiscalDocument: String?,
         staffId: UUID?,
         customerId: UUID?
-    ) async throws -> UUID {
+    ) async throws(CheckoutDataFailure) -> UUID {
         if let recordPaymentError {
             throw recordPaymentError
         }
@@ -748,9 +772,9 @@ private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPayme
         return id
     }
 
-    func stampFiscalDocument(orderId: UUID, document: String) async throws {}
+    func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure) {}
 
-    func suspendOrder(orderId: UUID, customerId: UUID) async throws {}
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure) {}
 
     func recordFiscalDocument(
         kind: FiscalDocumentKind,
@@ -762,33 +786,40 @@ private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPayme
         transmissionDetail: String?,
         rawResponse: String?,
         staffId: UUID?
-    ) async throws -> UUID {
+    ) async throws(CheckoutDataFailure) -> UUID {
         if let recordFiscalDocumentError {
             throw recordFiscalDocumentError
         }
         return UUID()
     }
 
-    func fiscalDocuments(orderId: UUID) async throws -> [FiscalDocument] {
+    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] {
         []
     }
 
-    func byCard(_ code: String) async throws -> CustomerPoints? {
+    func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? {
         nil
     }
 
-    func byId(_ id: UUID) async throws -> CustomerPoints? {
+    func byId(_ id: UUID) async throws(CheckoutDataFailure) -> CustomerPoints? {
         nil
     }
 
-    func settings() async throws -> LoyaltySettings {
+    func settings() async throws(CheckoutDataFailure) -> LoyaltySettings {
         .standard
     }
 
     func redeemAsPayment(
         customerId: UUID, orderId: UUID, points: Int, staffId: UUID?
-    ) async throws -> Int {
+    ) async throws(CheckoutDataFailure) -> Int {
         0
+    }
+
+    private static func dataFailure(_ error: (any Error)?) -> CheckoutDataFailure? {
+        guard let error else { return nil }
+        if let failure = error as? CheckoutDataFailure { return failure }
+        if let failure = error as? EMCoreError { return CheckoutDataFailure(failure) }
+        return .backend(String(describing: error))
     }
 }
 
