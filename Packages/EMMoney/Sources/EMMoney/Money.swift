@@ -132,7 +132,7 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
 
     /// L'importo nel formato richiesto dai protocolli Epson, con il punto decimale.
     ///
-    /// Usato dagli attributi XML di ``FiscalReceipt`` e ``PrintDocument`` inviati ai
+    /// Usato dagli attributi XML di `FiscalReceipt` e `PrintDocument` inviati ai
     /// dispositivi, dove il separatore è sempre il punto (`"12.50"`).
     public var xmlValue: String {
         rendered(decimalSeparator: ".")

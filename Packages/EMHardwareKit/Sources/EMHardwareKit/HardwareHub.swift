@@ -4,7 +4,7 @@ import Foundation
 ///
 /// `HardwareHub` è l'unico contenitore mutabile del package. Registra driver
 /// `Sendable`, li instrada per ruolo e chiave, serializza i comandi **per
-/// dispositivo** (vedi ``DeviceLane``) e calcola diagnostica concorrente con
+/// dispositivo** (vedi `DeviceLane`) e calcola diagnostica concorrente con
 /// task strutturati. Non è `@MainActor`: le operazioni hardware devono poter
 /// proseguire fuori dal main thread e tornare alla UI solo quando il chiamante
 /// aggiorna stato visibile.
@@ -37,7 +37,7 @@ public actor HardwareHub {
 
     /// Crea un hub vuoto pronto per ricevere i driver della postazione.
     ///
-    /// - Parameter statusCacheDuration: Finestra entro cui ``status(of:)``
+    /// - Parameter statusCacheDuration: Finestra entro cui ``status(of:refreshing:)``
     ///   riusa l'ultima osservazione invece di reinterrogare il dispositivo.
     ///   Serve perché una RT risponde in secondi e la readiness si ricalcola a
     ///   ogni tocco: senza cache, aprire una schermata di cassa manderebbe

@@ -4,9 +4,9 @@ Come rappresentare vendite, resi, saldi sospesi e trasmissioni senza legare il d
 
 ## Panoramica
 
-`EMHardwareKit` separa il documento fiscale dal driver che lo emette. ``FiscalReceipt`` e ``FiscalRefund`` descrivono il contenuto fiscale; ``HardwareFiscalDocument`` dichiara il tipo operativo da inviare a un ``FiscalDevice``.
+`EMFiscalIT` separa il documento fiscale dal driver che lo emette. ``FiscalReceipt`` e ``FiscalRefund`` descrivono il contenuto fiscale; ``HardwareFiscalDocument`` dichiara il tipo operativo da inviare a un ``FiscalDevice``.
 
-> Important: Un driver fiscale non deve inventare un numero documento. Se la RT non lo restituisce, il driver deve lanciare ``HardwareIssue/malformedResponse(_:)``.
+> Important: Un driver fiscale non deve inventare un numero documento. Se la RT non lo restituisce, il driver deve lanciare `HardwareIssue/malformedResponse(_:)`.
 
 ## Vendite e saldi
 

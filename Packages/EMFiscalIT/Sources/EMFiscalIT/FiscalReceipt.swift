@@ -6,7 +6,7 @@ public import Foundation
 ///
 /// Descrive *cosa* incassare — le righe di vendita e i pagamenti — in forma
 /// indipendente dalla marca; è il driver ``FiscalDevice`` a tradurlo nel
-/// protocollo del dispositivo. Gli importi sono sempre ``Money``, mai numeri a
+/// protocollo del dispositivo. Gli importi sono sempre `Money`, mai numeri a
 /// virgola mobile.
 public struct FiscalReceipt: Sendable, Equatable {
     /// Le righe di vendita del documento.
@@ -37,8 +37,13 @@ public struct FiscalReceipt: Sendable, Equatable {
     }
 
     /// Crea uno scontrino con le sue righe e i suoi pagamenti.
-    /// - Parameter reference: Gli estremi del documento richiamato, quando
-    ///   questo è il saldo di un corrispettivo non riscosso.
+    ///
+    /// - Parameters:
+    ///   - lines: Le righe di vendita del documento.
+    ///   - payments: I pagamenti che lo saldano; la loro somma dovrebbe
+    ///     pareggiare ``total``.
+    ///   - reference: Gli estremi del documento richiamato, quando questo è il
+    ///     saldo di un corrispettivo non riscosso.
     public init(lines: [Line], payments: [Payment], reference: Reference? = nil) {
         self.lines = lines
         self.payments = payments
@@ -65,7 +70,7 @@ public struct FiscalReceipt: Sendable, Equatable {
         ///   - unitPrice: Il prezzo di una singola unità.
         ///   - department: Il reparto fiscale della RT (l'aliquota IVA
         ///     configurata sul dispositivo, **non** cucina o bar).
-        /// - Throws: ``HardwareIssue/rejected(code:message:)`` se la quantità è
+        /// - Throws: `HardwareIssue/rejected(code:message:)` se la quantità è
         ///   negativa o se il totale di riga non è battibile su un registratore
         ///   telematico.
         ///

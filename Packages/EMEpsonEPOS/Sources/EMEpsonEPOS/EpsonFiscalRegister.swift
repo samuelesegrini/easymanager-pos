@@ -157,7 +157,7 @@ public struct EpsonFiscalDevice: FiscalDevice {
     }
 
     /// Il contenuto di un elemento, come ``element(_:in:)`` ma statica: serve a
-    /// ``transmission(from:)``, che è statica per essere provabile da sola.
+    /// `transmission(from:)`, che è statica per essere provabile da sola.
     static func elementValue(_ name: String, in xml: String) -> String? {
         guard let open = xml.range(of: "<\(name)>"),
               let close = xml.range(of: "</\(name)>", range: open.upperBound..<xml.endIndex)

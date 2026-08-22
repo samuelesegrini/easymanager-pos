@@ -14,9 +14,30 @@ Le regole per collegare app, driver e dispositivi senza accoppiare la UI a una m
 
 ```swift
 let hub = HardwareHub()
-await hub.registerPrintDevice(kitchenPrinter, department: "cucina")
+try await hub.registerPrintDevice(kitchenPrinter, department: "cucina")
 try await hub.print(document, department: "cucina")
 ```
+
+## Estendere il kit
+
+I ruoli e le capability sono struct, non enum: un pacchetto driver ne dichiara di propri senza toccare questo modulo, ed è così che `EMFiscalIT` aggiunge i registratori telematici.
+
+```swift
+public extension HardwareRole {
+    static let scale = HardwareRole("scale")
+}
+
+public extension HardwareHub {
+    func weigh() async throws -> Int {
+        let device: any ScaleDevice = try device(role: .scale)
+        // Attraverso la corsia, non chiamando il driver: l'accessore lo
+        // restituisce *fuori* dalla serializzazione.
+        return try await onLane(device.id) { try await device.weigh() }
+    }
+}
+```
+
+> Important: Chi prende un driver con un accessore e lo usa direttamente salta la corsia seriale. Passa da ``HardwareHub/onLane(_:_:)``.
 
 ## Errori
 
@@ -28,3 +49,4 @@ I driver traducono errori di rete, protocollo e stato fisico in ``HardwareIssue`
 - ``HardwareIssue``
 - ``HardwareCapability``
 - ``HardwareDiagnosticSnapshot``
+- ``HardwareRole``

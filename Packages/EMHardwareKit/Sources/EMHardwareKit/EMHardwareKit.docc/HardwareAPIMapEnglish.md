@@ -8,23 +8,26 @@ Use this page when integrating a new package or driver with `EMHardwareKit`.
 
 | Area | API | Purpose |
 | --- | --- | --- |
-| Routing | ``HardwareHub`` | Registers and resolves configured devices. |
-| Identity | ``HardwareDeviceID`` / ``HardwareEndpoint`` | Stable IDs and optional physical endpoints. |
-| Capabilities | ``HardwareRole`` / ``HardwareCapability`` | Describes what a device can do. |
+| Routing | ``HardwareHub`` | Registers, resolves, and serializes configured devices. |
+| Identity | ``HardwareDeviceID`` / ``HardwareEndpoint`` | Stable per-instance IDs and optional physical endpoints. |
+| Capabilities | ``HardwareRole`` / ``HardwareCapability`` | Extensible descriptions of what a device can do. |
 | Printing | ``PrintDevice`` / ``PrintDocument`` | Non-fiscal production prints and courtesy documents. |
-| Fiscal | ``FiscalDevice`` / ``HardwareFiscalDocument`` | Fiscal sales, refunds, closes, and transmission checks. |
 | Payments | ``PaymentDevice`` / ``PaymentOutcome`` | Electronic payment requests and results. |
-| Scanning | ``ScanDevice`` | Barcode and QR streams. |
-| Diagnostics | ``HardwareDiagnosticSnapshot`` / ``HardwareIssue`` | Admin health checks and typed failures. |
-| Money | ``Money`` | Integer cents and stable formatting. |
+| Scanning | ``ScanDevice`` | Barcode and QR sessions. |
+| Customer display | ``CustomerDisplayDevice`` | Courtesy display beside the till. |
+| Serialization | ``HardwareHub/onLane(_:_:)`` | The extension point: run a command on a device's lane. |
+| Diagnostics | ``HardwareDiagnosticSnapshot`` / ``HardwareStatus`` / ``HardwareIssue`` | Observed health and typed failures. |
+| Readiness | ``HardwareReadiness`` / ``HardwareReadinessRequirement`` | Can this flow start? |
+
+Fiscal devices, receipts, and the Italian transmission model live in `EMFiscalIT`. `Money` lives in `EMMoney`.
 
 ## Topics
 
 - ``HardwareHub``
 - ``HardwareDevice``
 - ``PrintDevice``
-- ``FiscalDevice``
 - ``PaymentDevice``
 - ``ScanDevice``
+- ``CustomerDisplayDevice``
 - ``HardwareIssue``
-- ``Money``
+- ``HardwareStatus``

@@ -35,21 +35,21 @@ public extension HardwareReadinessRequirement {
     static let fiscalTransmissionReport = Self(role: .fiscal, capability: .fiscalTransmissionReport)
 }
 
-/// Registrazione e comandi fiscali instradati attraverso ``HardwareHub``.
+/// Registrazione e comandi fiscali instradati attraverso `HardwareHub`.
 ///
 /// Vive qui e non nel kit hardware, ma passa dalle stesse corsie: ogni comando
-/// va attraverso ``HardwareHub/onLane(_:_:)``, quindi due scontrini sulla stessa
+/// va attraverso `HardwareHub/onLane(_:_:)`, quindi due scontrini sulla stessa
 /// RT non si sovrappongono mai — che è l'unica ragione per cui questo pacchetto
 /// può stare fuori senza perdere la garanzia.
 public extension HardwareHub {
     /// Registra o sostituisce il dispositivo fiscale principale della postazione.
-    /// - Throws: ``HardwareIssue/duplicateDeviceID(_:)`` se l'identificativo è già preso.
+    /// - Throws: `HardwareIssue/duplicateDeviceID(_:)` se l'identificativo è già preso.
     func registerFiscalDevice(_ device: any FiscalDevice) throws {
         try register(device)
     }
 
     /// Restituisce il dispositivo fiscale principale.
-    /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se non è stato registrato.
+    /// - Throws: `HardwareIssue/missingDevice(role:key:)` se non è stato registrato.
     func fiscal() throws -> any FiscalDevice {
         try device(role: .fiscal)
     }
@@ -58,7 +58,7 @@ public extension HardwareHub {
     ///
     /// - Parameter document: Vendita, reso o saldo sospeso da emettere.
     /// - Returns: Esito fiscale restituito dal driver.
-    /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se manca il dispositivo
+    /// - Throws: `HardwareIssue/missingDevice(role:key:)` se manca il dispositivo
     ///   fiscale, oppure l'errore emesso dal driver.
     func issue(_ document: HardwareFiscalDocument) async throws -> FiscalOutcome {
         let device = try fiscal()
@@ -83,7 +83,7 @@ public extension HardwareHub {
 
     /// Esegue la chiusura giornaliera sul dispositivo fiscale principale.
     ///
-    /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se manca il dispositivo
+    /// - Throws: `HardwareIssue/missingDevice(role:key:)` se manca il dispositivo
     ///   fiscale, oppure l'errore emesso dal driver.
     func dailyClose() async throws {
         let device = try fiscal()
@@ -96,5 +96,26 @@ public extension HardwareHub {
     func transmissionReport() async throws -> FiscalOutcome {
         let device = try fiscal()
         return try await onLane(device.id) { try await device.transmissionReport() }
+    }
+}
+
+public extension HardwareHub {
+    /// Esegue più comandi sul dispositivo fiscale, senza che nessun altro si infili.
+    ///
+    /// È la ragione per cui le sessioni esistono. Un documento commerciale non è
+    /// un comando: è aprire, mandare le righe, mandare i pagamenti, chiudere. Fra
+    /// un passo e l'altro la corsia sarebbe libera, e un secondo scontrino che
+    /// entrasse lì in mezzo si mescolerebbe al primo — sulla stessa RT, nella
+    /// stessa memoria fiscale.
+    ///
+    /// - Parameter body: I comandi da mandare, in sequenza.
+    /// - Returns: Ciò che restituisce il blocco.
+    /// - Throws: `HardwareIssue/missingDevice(role:key:)` se manca il
+    ///   dispositivo fiscale, oppure l'errore emesso dai comandi.
+    func withFiscalDevice<T: Sendable>(
+        perform body: sending @escaping (any FiscalDevice) async throws -> T
+    ) async throws -> T {
+        let device = try fiscal()
+        return try await onLane(device.id) { try await body(device) }
     }
 }

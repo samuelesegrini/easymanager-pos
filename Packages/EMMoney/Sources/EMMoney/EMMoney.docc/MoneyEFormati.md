@@ -1,6 +1,6 @@
 # Money e formati
 
-Regole per rappresentare importi monetari e formattarli verso UI e protocolli hardware.
+Regole per rappresentare importi monetari e formattarli verso UI e protocolli di dispositivo.
 
 ## Panoramica
 
@@ -15,7 +15,7 @@ let xmlText = total.xmlValue
 
 ## Input utente
 
-``Money/init(euroText:locale:)`` accetta solo importi completi e localizzati. Testo extra, separatori multipli, notazione esponenziale, negativi e valori sopra ``Money/handTypedCeiling`` vengono rifiutati.
+``Money/init(euroText:locale:maximum:)`` accetta solo importi completi e localizzati. Testo extra, separatori multipli, notazione esponenziale, negativi e valori sopra ``Money/handTypedCeiling`` vengono rifiutati.
 
 ## Output hardware
 

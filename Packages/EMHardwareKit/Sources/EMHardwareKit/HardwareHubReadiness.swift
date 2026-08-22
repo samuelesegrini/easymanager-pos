@@ -2,7 +2,7 @@
 public extension HardwareHub {
     /// Valuta se un insieme di requisiti hardware e' pronto per un flusso operativo.
     ///
-    /// Il metodo riusa ``diagnosticSnapshot()`` per interrogare i dispositivi in parallelo
+    /// Il metodo riusa ``diagnosticSnapshot(refreshing:)`` per interrogare i dispositivi in parallelo
     /// e poi applica la policy di readiness su valori gia' raccolti. L'ordine delle entries
     /// nel risultato segue l'ordine dei requisiti, cosi' la UI puo' mostrare messaggi nella
     /// stessa sequenza del flusso.

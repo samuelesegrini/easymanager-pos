@@ -13,11 +13,11 @@ if snapshot.hasFailures {
 }
 ```
 
-La readiness risponde a una domanda piu' operativa: "posso avviare questo flusso?". Un checkout, per esempio, puo' chiedere fiscalita e pagamento elettronico prima di iniziare l'incasso.
+La readiness risponde a una domanda piu' operativa: «posso avviare questo flusso?». Una vendita al banco, per esempio, chiede la stampante del reparto e il terminale di pagamento prima di cominciare.
 
 ```swift
 let readiness = await hub.readiness(for: [
-    .fiscalSale,
+    .printDocument(department: "cucina"),
     .electronicPayment,
 ])
 
@@ -28,7 +28,9 @@ if !readiness.isReady {
 
 ## Stato
 
-``HardwareStatus`` distingue pronto, degradato e non disponibile. ``HardwareIssue`` conserva la causa operativa: carta finita, coperchio aperto, dispositivo occupato, endpoint errato o risposta malformata.
+``HardwareStatus`` distingue pronto, degradato e non disponibile — tre casi, non due, perché **degradato** è uno stato vero: una stampante col coperchio aperto ha risposto, e chiamarla «non risponde» manda a controllare la rete invece del coperchio. ``HardwareIssue`` conserva la causa operativa: carta finita, coperchio aperto, dispositivo occupato, endpoint errato o risposta malformata.
+
+Lo stato è **osservato**, non dichiarato: ``HardwareHub/status(of:refreshing:)`` interroga il dispositivo e tiene il risultato in cache per ``HardwareHub/statusCacheDuration``, perché una RT risponde in secondi e la readiness si ricalcola a ogni tocco. Un comando invalida la cache: dopo una stampa il rotolo può essere finito.
 
 ## Topics
 
@@ -39,4 +41,3 @@ if !readiness.isReady {
 - ``HardwareReadinessRequirement``
 - ``HardwareStatus``
 - ``HardwareIssue``
-- ``DeviceHealth``

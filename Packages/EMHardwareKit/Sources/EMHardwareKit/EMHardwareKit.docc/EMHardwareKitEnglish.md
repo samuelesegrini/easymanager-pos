@@ -1,21 +1,28 @@
 # EMHardwareKit English
 
-Brand-independent hardware contracts for EasyManager.
+Brand-independent device contracts for restaurant hardware.
 
 ## Overview
 
-`EMHardwareKit` defines the async, Sendable boundary between the app and physical devices: production printers, fiscal registers, payment devices, scanners, and diagnostics.
+`EMHardwareKit` defines the async, `Sendable` boundary between an app and physical devices: production printers, payment terminals, scanners, and customer displays.
 
-Use ``HardwareHub`` for routing and health checks, depend on capabilities instead of concrete brands, and map every driver failure to ``HardwareIssue``.
+Three properties are worth knowing before you write a driver.
+
+**No default answers a question the device should answer.** ``HardwareDevice/status()`` and ``HardwareDevice/id`` are requirements without defaults. A driver that cannot report its own state fails to compile rather than reporting `.ready` forever — which is exactly what this package used to do, in production, for every printer in the building.
+
+**One command at a time, per device.** ``HardwareHub`` queues commands by ``HardwareDeviceID``. Two prints to the same printer never interleave; two prints to different printers stay parallel. Use ``HardwareHub/withPrintDevice(department:perform:)`` when an operation spans several commands.
+
+**No retries.** A `notReachable` after a POST does not tell you whether the device executed the command. Retrying is how you print the same document twice. The caller — who knows what was being printed — decides.
+
+Roles and capabilities are extensible structs, not enums, so a driver package can declare its own without modifying this module. Italian fiscal devices live in `EMFiscalIT`; `Money` lives in `EMMoney`.
 
 ## Topics
 
 - ``HardwareHub``
+- ``HardwareDevice``
 - ``PrintDevice``
-- ``FiscalDevice``
 - ``PaymentDevice``
 - ``ScanDevice``
+- ``CustomerDisplayDevice``
 - ``HardwareIssue``
 - ``PrintDocument``
-- ``HardwareFiscalDocument``
-- ``Money``

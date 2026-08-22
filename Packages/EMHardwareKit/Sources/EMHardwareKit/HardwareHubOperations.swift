@@ -51,3 +51,54 @@ public extension HardwareHub {
         try scanner().scan()
     }
 }
+
+/// Sessioni: più comandi allo stesso dispositivo, senza che nessun altro si infili.
+///
+/// ``HardwareHub/onLane(_:_:)`` garantisce che *un* comando non si sovrapponga a
+/// un altro. Non basta quando l'operazione è fatta di più comandi — aprire uno
+/// scontrino, mandare le righe, chiudere — perché fra un comando e il successivo
+/// la corsia è libera e qualcun altro può entrare. Una sessione tiene la corsia
+/// per tutta la durata del blocco.
+///
+/// - Important: Il dispositivo resta occupato finché il blocco non finisce,
+///   diagnostica compresa. Tienilo corto: è il tempo in cui nessun altro può
+///   parlare con quel dispositivo.
+public extension HardwareHub {
+    /// Esegue più comandi sulla stampante di un reparto, senza interruzioni.
+    ///
+    /// - Parameters:
+    ///   - department: Chiave di routing della stampante.
+    ///   - body: I comandi da mandare, in sequenza.
+    /// - Returns: Ciò che restituisce il blocco.
+    /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se il reparto non è
+    ///   configurato, oppure l'errore emesso dai comandi.
+    func withPrintDevice<T: Sendable>(
+        department: String,
+        perform body: sending @escaping (any PrintDevice) async throws -> T
+    ) async throws -> T {
+        let device = try printDevice(department: department)
+        return try await onLane(device.id) { try await body(device) }
+    }
+
+    /// Esegue più comandi sul terminale di pagamento, senza interruzioni.
+    ///
+    /// - Parameter body: I comandi da mandare, in sequenza.
+    /// - Returns: Ciò che restituisce il blocco.
+    func withPaymentDevice<T: Sendable>(
+        perform body: sending @escaping (any PaymentDevice) async throws -> T
+    ) async throws -> T {
+        let device = try payment()
+        return try await onLane(device.id) { try await body(device) }
+    }
+
+    /// Esegue più comandi sul display cliente, senza interruzioni.
+    ///
+    /// - Parameter body: I comandi da mandare, in sequenza.
+    /// - Returns: Ciò che restituisce il blocco.
+    func withCustomerDisplay<T: Sendable>(
+        perform body: sending @escaping (any CustomerDisplayDevice) async throws -> T
+    ) async throws -> T {
+        let device = try customerDisplay()
+        return try await onLane(device.id) { try await body(device) }
+    }
+}

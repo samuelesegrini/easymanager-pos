@@ -178,3 +178,76 @@ struct HardwareHubLaneTests {
         #expect(elapsed < .milliseconds(35), "cucina e bar si aspettano a vicenda")
     }
 }
+
+/// Dispositivo che registra la sequenza dei comandi ricevuti, per vedere se due
+/// sessioni si sono mescolate.
+actor SequenceRecordingPrintDevice: PrintDevice {
+    private(set) var received: [String] = []
+
+    nonisolated let id = HardwareDeviceID("sequenza")
+
+    func print(_ document: PrintDocument) async throws {
+        received.append(document.title)
+        // Fra un comando e il successivo di una stessa sessione c'è un'attesa:
+        // è esattamente la finestra in cui, senza sessione, un altro entrerebbe.
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+
+    nonisolated func status() async -> HardwareStatus { .ready }
+}
+
+@Suite("Hub — sessioni")
+struct HardwareHubSessionTests {
+    @Test("Due sessioni sullo stesso dispositivo non si mescolano")
+    func sessionsDoNotInterleave() async throws {
+        let printer = SequenceRecordingPrintDevice()
+        let hub = HardwareHub()
+        try await hub.registerPrintDevice(printer, department: "cucina")
+
+        await withTaskGroup(of: Void.self) { group in
+            for etichetta in ["A", "B"] {
+                group.addTask {
+                    try? await hub.withPrintDevice(department: "cucina") { device in
+                        for passo in 1...3 {
+                            try await device.print(document("\(etichetta)\(passo)"))
+                        }
+                    }
+                }
+            }
+        }
+
+        let ricevuti = await printer.received
+        // Una sessione intera, poi l'altra. Non «A1 B1 A2 B2 A3 B3».
+        #expect(ricevuti == ["A1", "A2", "A3", "B1", "B2", "B3"]
+                || ricevuti == ["B1", "B2", "B3", "A1", "A2", "A3"],
+                "le due sessioni si sono mescolate: \(ricevuti)")
+    }
+}
+
+extension HardwareHubSessionTests {
+    /// La controprova: senza sessione, gli stessi sei comandi si mescolano.
+    ///
+    /// Serve a dimostrare che il test qui sopra misura qualcosa. Un test che
+    /// passa anche quando la garanzia non c'è non è un test, è una decorazione.
+    @Test("Senza sessione gli stessi comandi si mescolano")
+    func withoutASessionCommandsInterleave() async throws {
+        let printer = SequenceRecordingPrintDevice()
+        let hub = HardwareHub()
+        try await hub.registerPrintDevice(printer, department: "cucina")
+
+        await withTaskGroup(of: Void.self) { group in
+            for etichetta in ["A", "B"] {
+                group.addTask {
+                    for passo in 1...3 {
+                        try? await hub.print(document("\(etichetta)\(passo)"), department: "cucina")
+                    }
+                }
+            }
+        }
+
+        let ricevuti = await printer.received
+        #expect(ricevuti.count == 6)
+        #expect(ricevuti != ["A1", "A2", "A3", "B1", "B2", "B3"])
+        #expect(ricevuti != ["B1", "B2", "B3", "A1", "A2", "A3"])
+    }
+}

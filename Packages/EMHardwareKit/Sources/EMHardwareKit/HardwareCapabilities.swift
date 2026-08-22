@@ -49,7 +49,7 @@ public struct HardwareRole: RawRepresentable, Sendable, Hashable, Codable, Custo
 /// driver. Un dispositivo può avere più capability dello stesso ruolo.
 ///
 /// Estendibile come ``HardwareRole``, e per la stessa ragione: le funzioni
-/// fiscali le dichiara ``EMFiscalIT``, non questo package.
+/// fiscali le dichiara `EMFiscalIT`, non questo package.
 public struct HardwareCapability: RawRepresentable, Sendable, Hashable, Codable, CustomStringConvertible {
     /// Il valore persistito e mostrato nei log tecnici.
     public var rawValue: String

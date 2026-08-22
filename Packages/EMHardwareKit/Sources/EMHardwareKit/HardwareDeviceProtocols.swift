@@ -36,7 +36,7 @@ public protocol HardwareDevice: Sendable {
     /// Non ha default: un driver che non sa rispondere deve dirlo con
     /// ``HardwareStatus/unavailable(_:)``, non tacere e farsi dare per pronto.
     /// Può costare un giro di rete; l'hub la chiama con cache — vedi
-    /// ``HardwareHub/status(of:)``.
+    /// ``HardwareHub/status(of:refreshing:)``.
     func status() async -> HardwareStatus
 }
 

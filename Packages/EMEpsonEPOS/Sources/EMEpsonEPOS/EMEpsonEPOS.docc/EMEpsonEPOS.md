@@ -5,31 +5,48 @@ I driver Epson per stampanti termiche e registratori telematici, sopra i protoco
 ## Overview
 
 Questo package è l'unico punto in cui l'app conosce la marca Epson. Fornisce due
-driver concreti — ``EpsonReceiptPrinter`` per le comande e ``EpsonFiscalRegister``
-per gli scontrini fiscali — che implementano `ReceiptPrinter` e `FiscalRegister`
-(nel pacchetto `EMHardwareKit`). Tutto il resto dell'app resta cieco al modello:
+driver concreti — ``EpsonPrintDevice`` per le comande e ``EpsonFiscalDevice``
+per gli scontrini fiscali — che implementano `PrintDevice` (in `EMHardwareKit`) e
+`FiscalDevice` (in `EMFiscalIT`). Tutto il resto dell'app resta cieco al modello:
 per cambiare marca basta un nuovo package come questo.
 
 I driver parlano i due dialetti HTTP di Epson, **ePOS-Print** (serie TM) e
 **Fiscal ePOS-Print** (serie FP). I documenti si costruiscono a stringa con
 ``EPOSPrintXML`` e ``FiscalXML`` — piccoli e piatti, non giustificano una
 libreria XML — e le risposte passano da ``EPOSResponse``, che mappa i codici del
-dispositivo sui casi di `HardwareError`.
+dispositivo sui casi di `HardwareIssue`.
 
 ```swift
-let printer = EpsonReceiptPrinter(host: "192.168.1.50")
+let printer = EpsonPrintDevice(host: "192.168.1.50")
 try await printer.print(job)          // ePOS-Print
 
-let rt = EpsonFiscalRegister(host: "192.168.1.60")
+let rt = EpsonFiscalDevice(host: "192.168.1.60")
 let outcome = try await rt.receipt(scontrino)   // Fiscal ePOS-Print
 ```
 
+## Stato osservato, non dichiarato
+
+Entrambi i driver implementano `status()`, che è un requisito di `HardwareDevice`
+senza default. Prima esponevano un `checkHealth()` che, attraverso
+`any PrintDevice`, non veniva **mai** eseguito: il dispatch statico del metodo di
+estensione mandava al default del protocollo, che rispondeva `.ready` a chiunque.
+Il pannello dispositivi ha riportato «Pronto» per ogni stampante del locale senza
+mandare un pacchetto.
+
+L'identificativo lo derivano dall'**host** e non dal nome del tipo, altrimenti due
+stampanti in due reparti risponderebbero lo stesso `HardwareDeviceID` — e con la
+corsia seriale dell'hub quella collisione sarebbe uno stallo fra cucina e bar.
+
 ## Topics
+
+### Approfondimenti
+
+- <doc:DriverEpson>
 
 ### Driver
 
-- ``EpsonReceiptPrinter``
-- ``EpsonFiscalRegister``
+- ``EpsonPrintDevice``
+- ``EpsonFiscalDevice``
 
 ### Serializzazione XML
 

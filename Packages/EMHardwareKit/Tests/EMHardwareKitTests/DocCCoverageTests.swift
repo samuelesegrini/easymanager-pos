@@ -46,7 +46,6 @@ struct HardwareDocCCoverageTests {
             "ContrattiDiIntegrazione.md",
             "ConcorrenzaEIsolamento.md",
             "DiagnosticaHardware.md",
-            "DriverEpson.md",
         ]
 
         for article in italianArticles {
