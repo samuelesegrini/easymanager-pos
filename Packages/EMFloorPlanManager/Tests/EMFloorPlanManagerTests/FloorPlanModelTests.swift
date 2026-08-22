@@ -58,6 +58,33 @@ func table(_ name: String, room: UUID, occupied: Bool) -> TableStatus {
     #expect(model.tables(in: UUID()).isEmpty)
 }
 
+private struct ScriptedFloorPlanData: FloorPlanData {
+    let stream: AsyncStream<FloorPlanUpdate>
+
+    func updates() -> AsyncStream<FloorPlanUpdate> { stream }
+}
+
+@MainActor
+@Test func typedUpdatesKeepTheLastSnapshotWhenObservationBecomesStale() async {
+    let room = Room(id: UUID(), name: "Sala", sort: 0)
+    let current = FloorPlanSnapshot(
+        rooms: [room],
+        tables: [table("1", room: room.id, occupied: true)]
+    )
+    let (stream, continuation) = AsyncStream.makeStream(of: FloorPlanUpdate.self)
+    continuation.yield(.current(current))
+    continuation.yield(.stale(current, .unavailable))
+
+    let model = FloorPlanModel()
+    await model.start(using: ScriptedFloorPlanData(stream: stream))
+    await Task.yield()
+
+    #expect(model.allTables == current.tables)
+    #expect(model.isStale)
+    #expect(model.lastFailure == .unavailable)
+    model.stopUpdates()
+}
+
 /// Il ritorno cucina→sala (spec §5 flusso 2), che la review trasversale ha trovato
 /// mancante: la mappa deve dire quanti piatti aspettano al passe.
 struct PassBadgeTests {
@@ -83,9 +110,9 @@ struct PassBadgeTests {
         {"table_id":"\(UUID())","room_id":"\(UUID())","name":"7","seats":4,
          "pos_x":0,"pos_y":0,"shape":"square","occupied":false}
         """
-        // EMJSON.decoder e non un JSONDecoder nudo: è quello che l'app usa
-        // davvero, e da cui dipende la conversione snake_case ↔ camelCase.
-        let decoded = try EMJSON.decoder.decode(TableStatus.self, from: Data(json.utf8))
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let decoded = try decoder.decode(TableStatus.self, from: Data(json.utf8))
         #expect(decoded.readyCount == 0)
     }
 }

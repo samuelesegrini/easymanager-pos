@@ -13,18 +13,13 @@ import EMCore
 /// nessuno — è esattamente lo scenario "rete giù durante il servizio".
 @MainActor
 struct KitchenErrorChannelTests {
-    // ponytail: la suite costa ~11s perché supabase-swift ritenta prima di
-    // arrendersi, e il timeout non è configurabile dall'esterno senza reggere una
-    // sessione custom. Si paga: è il prezzo per provare davvero il percorso d'errore.
     private func unreachableBoard() -> KitchenBoard {
-        let client = SupabaseClient(supabaseURL: URL(string: "http://127.0.0.1:1")!,
-                                    supabaseKey: "chiave-finta")
-        return KitchenBoard(client: client, department: "cucina")
+        KitchenBoard(data: UnavailableKitchenData(), department: "cucina")
     }
 
     @Test func aFailedRefreshSaysSoInsteadOfPretendingTheBoardIsEmpty() async {
         let board = unreachableBoard()
-        await board.load()
+        await board.start()
         #expect(board.lastError != nil)
         #expect(board.lines.isEmpty)          // non inventa righe
     }
@@ -33,17 +28,67 @@ struct KitchenErrorChannelTests {
         let board = unreachableBoard()
         let line = KitchenLine.preview("Frittura", status: .inviata)
         await board.advance(line)
-        let error = try? #require(board.lastError)
+        let error = board.lastError ?? ""
         // Il messaggio dice QUALE piatto non è stato aggiornato: al passe ci sono
         // dieci righe, "errore" e basta non aiuterebbe.
-        #expect(error?.contains("Frittura") == true)
+        #expect(error.contains("Frittura"))
     }
 
     @Test func dismissingClearsTheMessage() async {
         let board = unreachableBoard()
-        await board.load()
+        await board.start()
         #expect(board.lastError != nil)
         board.dismissError()
         #expect(board.lastError == nil)
     }
+}
+
+private struct UnavailableKitchenData: KitchenData {
+    func updates(department: String) -> AsyncStream<KitchenUpdate> {
+        AsyncStream { continuation in
+            continuation.yield(.stale(nil, .unavailable))
+            continuation.finish()
+        }
+    }
+
+    func advance(
+        lineID: UUID,
+        to status: OrderLineStatus
+    ) async throws(KitchenDataFailure) {
+        throw .unavailable
+    }
+}
+
+private struct ScriptedKitchenData: KitchenData {
+    let stream: AsyncStream<KitchenUpdate>
+
+    func updates(department: String) -> AsyncStream<KitchenUpdate> { stream }
+
+    func advance(
+        lineID: UUID,
+        to status: OrderLineStatus
+    ) async throws(KitchenDataFailure) {}
+}
+
+@MainActor
+@Test func typedUpdatesPreserveTicketsAndExposeStaleness() async {
+    let line = KitchenLine.preview("Frittura", status: .inviata)
+    let snapshot = KitchenSnapshot(lines: [line])
+    let (stream, continuation) = AsyncStream.makeStream(of: KitchenUpdate.self)
+    continuation.yield(.current(snapshot))
+    continuation.yield(.stale(snapshot, .unavailable))
+
+    let board = KitchenBoard(data: ScriptedKitchenData(stream: stream), department: "cucina")
+    await board.start()
+    await Task.yield()
+
+    #expect(board.lines == [line])
+    #expect(board.isStale)
+    #expect(board.lastFailure == .unavailable)
+    board.stop()
+}
+
+@Test func cancelledMutationPreservesUncertainCommitState() {
+    #expect(KitchenDataFailure(EMCoreError.cancelled(.mayHaveCommitted)) == .mutationMayHaveCommitted)
+    #expect(KitchenDataFailure(EMCoreError.cancelled(.notSent)) == .cancelled)
 }

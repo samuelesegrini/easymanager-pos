@@ -1,10 +1,10 @@
-import Foundation
-import Observation
-import EMCore
+public import Foundation
+public import Observation
+public import EMCore
 
 /// Lo stato osservabile della mappa della sala: sale, tavoli e sala selezionata.
 ///
-/// Tiene l'anagrafica caricata da `TableRepository` e la filtra per
+/// Tiene l'anagrafica caricata da `Tables` e la filtra per
 /// sala per ``FloorPlanView``. Gli errori di caricamento non sollevano: finiscono
 /// in ``lastError``, così la mappa già a schermo non sparisce quando la rete cade.
 @Observable
@@ -18,8 +18,11 @@ public final class FloorPlanModel {
     public var selectedRoom: Room?
     /// L'ultimo errore di caricamento da mostrare, `nil` se l'ultimo è riuscito.
     public var lastError: String?
+    /// L'ultimo fallimento tipizzato ricevuto dalla sorgente dati.
+    public private(set) var lastFailure: FloorPlanDataFailure?
+    /// `true` quando i dati visibili sono utili ma non più confermati correnti.
+    public private(set) var isStale = false
 
-    private var liveUpdates: RealtimeObserver?
     private var pump: Task<Void, Never>?
 
     /// Crea un modello vuoto; i dati arrivano con ``load(using:)`` o ``apply(rooms:tables:)``.
@@ -52,58 +55,54 @@ public final class FloorPlanModel {
         }
     }
 
-    /// Carica sale e tavoli dal repository, in parallelo.
-    ///
-    /// In caso di errore aggiorna ``lastError`` senza sollevare e senza svuotare
-    /// i dati già presenti.
-    /// - Parameter repository: L'accesso ai dati della sala (`TableRepository`).
-    public func load(using repository: TableRepository) async {
-        do {
-            async let loadedRooms = repository.rooms()
-            async let loadedTables = repository.tableStatus()
-            apply(rooms: try await loadedRooms, tables: try await loadedTables)
-            lastError = nil
-        } catch {
-            lastError = "Sala non aggiornata: \(error.localizedDescription)"
-        }
-    }
-
-    /// Tiene la mappa fresca da sola: a ogni cambio di riga d'ordine ricarica.
-    ///
-    /// È la metà di ritorno del flusso vitale (spec §5 flusso 2): la cucina segna
-    /// «pronta» e il badge deve comparire in sala **senza che il cameriere tocchi
-    /// niente**. Prima questa vista si caricava una volta sola e restava ferma.
-    ///
-    /// - Note: una postazione è di sala **o** di cucina, mai entrambe, quindi
-    ///   questo osservatore e quello del Kitchen Display non convivono nello stesso
-    ///   processo (si contenderebbero la stessa channel `order_lines`).
-    /// - Parameter client: Il client Supabase della postazione.
-    public func startLiveUpdates(client: SupabaseClient) async {
-        let repository = TableRepository(client: client)
-        await load(using: repository)
-        await liveUpdates?.stop()
-        let observer = RealtimeObserver(client: client)
-        liveUpdates = observer
-        guard let stream = try? await observer.changes(table: "order_lines") else {
-            // Senza realtime la sala resta utilizzabile, solo non si aggiorna da
-            // sé: si dice, invece di far credere che sia tutto aggiornato.
-            lastError = "Aggiornamento automatico non attivo: tira giù per ricaricare."
-            return
-        }
-        pump = Task { [weak self] in
-            for await _ in stream {
-                guard let self else { return }
-                await self.load(using: repository)
+    /// Applies the initial authoritative snapshot and then keeps consuming
+    /// freshness-aware updates from the feature-owned data seam.
+    public func start(using data: any FloorPlanData) async {
+        stopUpdates()
+        let updates = data.updates()
+        await withCheckedContinuation { started in
+            pump = Task { [weak self] in
+                var receivedInitial = false
+                for await update in updates {
+                    guard let self else {
+                        if !receivedInitial { started.resume() }
+                        return
+                    }
+                    self.receive(update)
+                    if !receivedInitial {
+                        receivedInitial = true
+                        started.resume()
+                    }
+                }
+                if !receivedInitial {
+                    self?.receive(.stale(nil, .unavailable))
+                    started.resume()
+                }
             }
         }
     }
 
-    /// Ferma l'ascolto e libera la channel. Idempotente.
-    public func stopLiveUpdates() async {
+    /// Stops this model's update consumption. Idempotent.
+    public func stopUpdates() {
         pump?.cancel()
         pump = nil
-        await liveUpdates?.stop()
-        liveUpdates = nil
+    }
+
+    private func receive(_ update: FloorPlanUpdate) {
+        switch update {
+        case .current(let snapshot):
+            apply(rooms: snapshot.rooms, tables: snapshot.tables)
+            isStale = false
+            lastFailure = nil
+            lastError = nil
+        case .stale(let snapshot, let failure):
+            if let snapshot {
+                apply(rooms: snapshot.rooms, tables: snapshot.tables)
+            }
+            isStale = true
+            lastFailure = failure
+            lastError = failure.displayMessage
+        }
     }
 
     /// I tavoli di una sala.

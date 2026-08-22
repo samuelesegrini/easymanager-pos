@@ -1,5 +1,5 @@
-import EMCore
-import EMDesignSystem
+public import EMCore
+public import EMDesignSystem
 
 public extension EMStatus {
     /// Lo stato di una riga di comanda, come lo vede la cucina.

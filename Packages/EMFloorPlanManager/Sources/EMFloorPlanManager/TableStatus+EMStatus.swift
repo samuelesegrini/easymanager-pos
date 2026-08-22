@@ -1,5 +1,5 @@
-import EMCore
-import EMDesignSystem
+public import EMCore
+public import EMDesignSystem
 
 /// Quale stato vince, quando su un tavolo ne valgono due.
 ///

@@ -1,4 +1,4 @@
-import EMDesignSystem
+public import EMDesignSystem
 
 extension WaitLevel: VocabolarioDiStato {}
 

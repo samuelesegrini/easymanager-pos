@@ -6,7 +6,8 @@ import EMDesignSystem
 func waitText(_ seconds: TimeInterval) -> String {
     let total = Int(max(0, seconds))
     let m = total / 60, s = total % 60
-    return m > 0 ? "\(m)m \(String(format: "%02d", s))s" : "\(s)s"
+    let paddedSeconds = s < 10 ? "0\(s)" : "\(s)"
+    return m > 0 ? "\(m)m \(paddedSeconds)s" : "\(s)s"
 }
 
 /// La barra di riepilogo, sempre in cima: ticket aperti, attesa più vecchia,

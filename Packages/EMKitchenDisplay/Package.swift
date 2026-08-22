@@ -1,5 +1,12 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.3
 import PackageDescription
+
+let strictSwiftSettings: [SwiftSetting] = [
+    .swiftLanguageMode(.version("6.3")),
+    .strictMemorySafety(),
+    .enableUpcomingFeature("InternalImportsByDefault"),
+    .treatAllWarnings(as: .error),
+]
 
 let package = Package(
     name: "EMKitchenDisplay",
@@ -11,8 +18,15 @@ let package = Package(
         .package(path: "../EMDesignSystem"),
     ],
     targets: [
-        .target(name: "EMKitchenDisplay",
-                dependencies: ["EMCore", "EMDesignSystem"]),
-        .testTarget(name: "EMKitchenDisplayTests", dependencies: ["EMKitchenDisplay"]),
+        .target(
+            name: "EMKitchenDisplay",
+            dependencies: ["EMCore", "EMDesignSystem"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "EMKitchenDisplayTests",
+            dependencies: ["EMKitchenDisplay"],
+            swiftSettings: strictSwiftSettings
+        ),
     ]
 )

@@ -1,6 +1,6 @@
-import SwiftUI
-import EMCore
-import EMDesignSystem
+public import SwiftUI
+public import EMCore
+internal import EMDesignSystem
 
 /// La schermata del passe per un reparto: barra di riepilogo sempre in cima,
 /// interruttore ticket/aggregata, e la board che si aggiorna da sola via Realtime.
@@ -16,7 +16,7 @@ public struct KitchenBoardView: View {
         var id: String { rawValue }
     }
 
-    public init(client: SupabaseClient, department: String,
+    public init(client: EMCoreClient, department: String,
                 thresholds: WaitThresholds = .standard) {
         _board = State(initialValue: KitchenBoard(client: client, department: department,
                                                   thresholds: thresholds))
@@ -58,7 +58,7 @@ public struct KitchenBoardView: View {
         }
         .navigationTitle(String(localized: "Cucina · \(board.department)", bundle: .module))
         .task { await board.start() }
-        .onDisappear { Task { await board.stop() } }
+        .onDisappear { board.stop() }
         // Il richiamo di una comanda nuova. Rispetta le impostazioni della
         // postazione, ha un volume, pulsa — che in cucina conta piu' dell'aptica,
         // visto che l'iPad non ce l'ha — e si annuncia a VoiceOver, cosa che il
