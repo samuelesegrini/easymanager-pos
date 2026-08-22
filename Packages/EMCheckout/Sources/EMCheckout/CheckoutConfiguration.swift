@@ -14,6 +14,22 @@ public struct CheckoutConfiguration: Sendable, Equatable {
     public let orchestrationPolicy: CheckoutOrchestrationPolicy
     /// Numero massimo di buoni pasto inseribili dal cassiere nella UI standard.
     public let maximumVoucherCount: Int
+    /// Mostra in cassa le sezioni di diagnostica: stato del lock, note operative,
+    /// coda dei comandi offline e registro degli eventi.
+    ///
+    /// Spente per default, e non per pudore. Un registratore di cassa che mostra
+    /// al cassiere la propria coda di sincronizzazione e il proprio audit trail
+    /// gli sta chiedendo di leggere quattro sezioni che non gli servono per
+    /// incassare, in mezzo a quelle che gli servono. Restano raggiungibili quando
+    /// una postazione fa da banco di assistenza, o quando si sta cercando un
+    /// guasto — che sono i due momenti in cui valgono davvero.
+    ///
+    /// I dati non spariscono: ``CheckoutModel/eventLog``,
+    /// ``CheckoutModel/operatorNotes`` e ``CheckoutModel/offlineCommands``
+    /// restano leggibili. Cambia solo chi li ha davanti agli occhi durante un
+    /// servizio.
+    public let showsOperatorDiagnostics: Bool
+
     /// Percentuale massima di sconto che il cassiere può applicare da solo.
     ///
     /// **Non è un'autorizzazione.** È un limite locale, che il modello applica
@@ -40,6 +56,7 @@ public struct CheckoutConfiguration: Sendable, Equatable {
         orchestrationPolicy: CheckoutOrchestrationPolicy? = nil,
         maximumVoucherCount: Int = 20,
         maximumDiscountPercentage: Int = 20,
+        showsOperatorDiagnostics: Bool = false,
         requiresFiscalActionConfirmation: Bool = true,
         maximumEventLogCount: Int = 100
     ) {
@@ -49,6 +66,7 @@ public struct CheckoutConfiguration: Sendable, Equatable {
         self.orchestrationPolicy = orchestrationPolicy ?? .standard
         self.maximumVoucherCount = max(1, maximumVoucherCount)
         self.maximumDiscountPercentage = min(100, max(0, maximumDiscountPercentage))
+        self.showsOperatorDiagnostics = showsOperatorDiagnostics
         self.requiresFiscalActionConfirmation = requiresFiscalActionConfirmation
         self.maximumEventLogCount = max(1, maximumEventLogCount)
     }

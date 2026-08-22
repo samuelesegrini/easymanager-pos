@@ -136,13 +136,15 @@ public struct CheckoutView: View {
                 settle: requestSettlement
             )
             CheckoutCashDrawerSection(openCashDrawer: openCashDrawer, errorMessage: $cashDrawerError)
-            CheckoutOperatorToolsSection(
-                lockStatus: state.sessionLockStatus,
-                notes: state.operatorNotes,
-                offlineCommands: state.offlineCommands,
-                addNote: actions.addOperatorNote,
-                clearOfflineCommands: actions.clearOfflineCommands
-            )
+            if state.showsOperatorDiagnostics {
+                CheckoutOperatorToolsSection(
+                    lockStatus: state.sessionLockStatus,
+                    notes: state.operatorNotes,
+                    offlineCommands: state.offlineCommands,
+                    addNote: actions.addOperatorNote,
+                    clearOfflineCommands: actions.clearOfflineCommands
+                )
+            }
             CheckoutFailureSection(message: state.errorMessage)
             CheckoutRepairSection(suggestions: state.repairSuggestions, reload: actions.load)
             CheckoutReadinessSection(
@@ -150,7 +152,9 @@ public struct CheckoutView: View {
                 settlementIssues: state.settlementReadiness.issues,
                 suspensionIssues: state.suspensionReadiness.issues
             )
-            CheckoutEventLogSection(events: state.eventLog)
+            if state.showsOperatorDiagnostics {
+                CheckoutEventLogSection(events: state.eventLog)
+            }
         }
         .navigationTitle(String(localized: "Cassa", bundle: .module))
         .task(name: "EMCheckout.CheckoutView.load") { await model.load() }

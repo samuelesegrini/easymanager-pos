@@ -78,6 +78,16 @@ struct CheckoutBlockerTests {
         #expect(blocco.displayMessage.contains("gastronomia"))
     }
 
+    /// Le sezioni di diagnostica non stanno davanti al cassiere durante un
+    /// servizio: la cassa mostrava lock, note, coda di sincronizzazione e log
+    /// eventi in mezzo alle sezioni che servono a incassare.
+    @Test("La diagnostica in cassa e' spenta salvo richiesta esplicita")
+    func operatorDiagnosticsAreOffByDefault() {
+        #expect(!CheckoutConfiguration.standard.showsOperatorDiagnostics)
+        #expect(!CheckoutConfiguration().showsOperatorDiagnostics)
+        #expect(CheckoutConfiguration(showsOperatorDiagnostics: true).showsOperatorDiagnostics)
+    }
+
     @Test("I preset storici conservano il comportamento di prima")
     func presetsKeepTheirOldBehaviour() {
         #expect(CheckoutScenario.restaurant.supportsSuspendedBills)

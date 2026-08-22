@@ -49,6 +49,8 @@ struct CheckoutScreenState {
     let tip: Money
     /// `false` quando lo store non sa applicare sconti ne' registrare mance.
     let supportsAdjustments: Bool
+    /// `false` quando la cassa nasconde lock, note, coda offline e log eventi.
+    let showsOperatorDiagnostics: Bool
 
     var bill: Bill { session.bill }
     var outstanding: Money { session.outstanding }
@@ -94,7 +96,8 @@ extension CheckoutModel {
             discount: snapshot.session.bill.discount,
             maximumDiscount: maximumApplicableDiscount,
             tip: tip,
-            supportsAdjustments: supportsCashierAdjustments
+            supportsAdjustments: supportsCashierAdjustments,
+            showsOperatorDiagnostics: configuration.showsOperatorDiagnostics
         )
     }
 }
