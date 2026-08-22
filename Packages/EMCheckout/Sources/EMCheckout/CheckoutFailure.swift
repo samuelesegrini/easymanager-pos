@@ -6,8 +6,20 @@ internal import EMDesignSystem
 public enum CheckoutFailure: Error, Equatable, Sendable {
     case checkout(CheckoutError)
     case fiscal(FiscalReceiptValidationError)
+    /// Guasto di persistenza. La stringa è **diagnostica**, non da mostrare.
+    ///
+    /// Ci finiscono gli errori di PostgREST così come arrivano — codici `23514`,
+    /// `42501`, frammenti di JSON. Si leggono da ``diagnosticDetail`` e dal log
+    /// eventi; ``displayMessage`` ne dà una versione per il cassiere.
     case repository(String)
+    /// Guasto sull'anagrafica punti. La stringa è **diagnostica**, non da mostrare.
     case loyalty(String)
+    /// Guasto di un dispositivo, con un messaggio **già scritto per l'operatore**.
+    ///
+    /// A differenza di ``repository(_:)`` e ``loyalty(_:)`` questa stringa si
+    /// mostra: arriva da `HardwareIssue.displayMessage`, che è curato per la UI.
+    /// Chi costruisce il caso da un errore sconosciuto passa una frase
+    /// localizzata, non `String(describing:)`.
     case hardware(String)
     case validation(CheckoutInputError)
     case overpayment(method: PaymentMethodDB, amount: Money, outstanding: Money)
@@ -15,6 +27,14 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
     case paymentMethodDisabled(PaymentMethodDB)
     case manualElectronicPaymentDisabled
     case paymentReversalUnsupported
+    /// Questa cassa non sa applicare sconti né registrare mance.
+    case cashierAdjustmentsUnsupported
+    /// Lo sconto chiesto è negativo o supera il tetto della postazione.
+    case invalidDiscount(amount: Money, maximum: Money)
+    /// Lo sconto porterebbe il dovuto sotto quanto già incassato.
+    case discountBelowAmountPaid(paid: Money)
+    /// La mancia dev'essere positiva: zero non si registra.
+    case invalidTip(amount: Money)
     case paymentAlreadyFiscalized
     case noPaymentToVoid
     case sessionLocked(CheckoutSessionLockStatus)
@@ -47,7 +67,14 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
             String(localized: "C'è già un'operazione di cassa in corso: attendi che finisca.", bundle: .module)
         case .fiscal(.unbalancedReceipt):
             String(localized: "Il documento fiscale non pareggia il totale del conto.", bundle: .module)
-        case .repository(let message), .loyalty(let message), .hardware(let message):
+        // Il dettaglio grezzo NON si mostra: e' un errore di PostgREST, e al
+        // cassiere arriverebbe un `23514` o il nome di un tipo Swift. Resta
+        // leggibile in ``diagnosticDetail`` e nel log eventi.
+        case .repository:
+            String(localized: "Il conto non si e' salvato. Riprova; se insiste, controlla la connessione.", bundle: .module)
+        case .loyalty:
+            String(localized: "L'operazione sui punti non e' riuscita. Il saldo del cliente non e' cambiato.", bundle: .module)
+        case .hardware(let message):
             message
         case .validation(.invalidSplitWays):
             String(localized: "Il numero di quote deve essere positivo.", bundle: .module)
@@ -63,6 +90,14 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
             String(localized: "Il POS manuale non è abilitato su questa cassa.", bundle: .module)
         case .paymentReversalUnsupported:
             String(localized: "Questa cassa non supporta l'annullo dei pagamenti.", bundle: .module)
+        case .cashierAdjustmentsUnsupported:
+            String(localized: "Questa cassa non supporta sconti e mance.", bundle: .module)
+        case .invalidDiscount(let amount, let maximum):
+            String(localized: "Sconto di \(EMMoney.testo(cents: amount.cents)) rifiutato: il massimo e' \(EMMoney.testo(cents: maximum.cents)).", bundle: .module)
+        case .discountBelowAmountPaid(let paid):
+            String(localized: "Lo sconto scenderebbe sotto i \(EMMoney.testo(cents: paid.cents)) gia' incassati.", bundle: .module)
+        case .invalidTip(let amount):
+            String(localized: "Mancia di \(EMMoney.testo(cents: amount.cents)) rifiutata: dev'essere positiva.", bundle: .module)
         case .paymentAlreadyFiscalized:
             String(localized: "Il pagamento è già legato a un documento fiscale.", bundle: .module)
         case .noPaymentToVoid:
@@ -82,6 +117,27 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
             String(localized: "Emissione fiscale già in corso.", bundle: .module)
         case .electronicPaymentRecordingFailed(let reference, let reason):
             String(localized: "Pagamento elettronico approvato (rif. \(reference)) ma non registrato: \(reason)", bundle: .module)
+        }
+    }
+
+    /// Il dettaglio tecnico del guasto, quando ce n'e' uno.
+    ///
+    /// Serve a chi deve capire *cosa* e' successo — supporto, log, schermata di
+    /// diagnostica — e non va mostrato in cassa: ``displayMessage`` esiste per
+    /// quello. Su un guasto di persistenza qui c'e' l'errore di PostgREST
+    /// integrale, che e' l'unica cosa con cui si apre un ticket utile.
+    public var diagnosticDetail: String? {
+        switch self {
+        case .repository(let detail), .loyalty(let detail), .hardware(let detail):
+            detail
+        case .electronicPaymentRecordingFailed(_, let reason):
+            reason
+        case .checkout, .fiscal, .validation, .overpayment, .invalidPaymentAmount,
+             .paymentMethodDisabled, .manualElectronicPaymentDisabled,
+             .paymentReversalUnsupported, .paymentAlreadyFiscalized, .noPaymentToVoid,
+             .cashierAdjustmentsUnsupported, .invalidDiscount, .discountBelowAmountPaid, .invalidTip,
+             .sessionLocked, .fiscalEmissionAlreadyInProgress, .operationAlreadyInProgress:
+            nil
         }
     }
 }

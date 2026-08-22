@@ -115,4 +115,89 @@ end
 \$\$;
 rollback;"
 
+assert_sql_succeeds "il riscatto sul conto e' atomico: o punti e sconto, o niente" "
+begin;
+select set_config('request.jwt.claims','{\"app_metadata\":{\"station_role\":\"cassa\"}}', true);
+set local role authenticated;
+do \$\$
+declare
+  v_cust uuid; v_table uuid; v_staff uuid; v_item uuid;
+  v_ieri uuid; v_oggi uuid; v_sub uuid;
+  v_totale bigint; v_prima int; v_dopo int;
+  v_sconto int; v_pagamenti int; v_legati int;
+begin
+  select id into v_cust from customers where card_code='TESSERA-DEV-1';
+  if v_cust is null then raise exception 'seed: manca il cliente di sviluppo'; end if;
+  select id into v_table from tables where name='5';
+  select id into v_staff from staff where name='Mario';
+  select id into v_item from menu_items where name='Margherita';
+
+  -- Visita di ieri: si paga tutto col cliente agganciato, e i punti maturano.
+  -- Serve un saldo da cui riscattare che non dipenda da quanti run sono passati.
+  v_sub := gen_random_uuid();
+  perform submit_order(v_sub, v_table, 2, v_staff,
+    jsonb_build_array(jsonb_build_object('menu_item_id',v_item,'quantity',4,
+                      'variants','[]'::jsonb,'course',1)));
+  select order_id into v_ieri from order_lines where submission_id=v_sub limit 1;
+  select coalesce(sum(unit_price_cents::bigint*quantity),0) into v_totale
+    from order_lines where order_id=v_ieri;
+  perform record_payment(v_ieri,'contanti',v_totale::int,null,null,v_staff,v_cust);
+
+  select punti into v_prima from customer_points where customer_id=v_cust;
+  if v_prima < 10 then raise exception 'seed: saldo punti insufficiente (%)', v_prima; end if;
+
+  -- Visita di oggi: il conto resta aperto, e i punti si spendono qui.
+  v_sub := gen_random_uuid();
+  perform submit_order(v_sub, v_table, 2, v_staff,
+    jsonb_build_array(jsonb_build_object('menu_item_id',v_item,'quantity',2,
+                      'variants','[]'::jsonb,'course',1)));
+  select order_id into v_oggi from order_lines where submission_id=v_sub limit 1;
+
+  v_sconto := redeem_points_as_payment(v_cust, v_oggi, 10, v_staff);
+  if v_sconto <> 50 then raise exception 'sconto errato: %', v_sconto; end if;
+
+  select count(*) into v_pagamenti from payments
+   where order_id=v_oggi and method='altro' and amount_cents=50;
+  if v_pagamenti <> 1 then raise exception 'sconto non registrato sul conto'; end if;
+
+  -- Il movimento di riscatto DEVE puntare al pagamento che lo incarna: e' il
+  -- legame che rende «punti scalati senza sconto» una riga impossibile, invece
+  -- di un'ipotesi da verificare a mano.
+  select count(*) into v_legati from loyalty_movements m
+    join payments p on p.id = m.payment_id
+   where m.customer_id=v_cust and m.reason='riscatto' and p.order_id=v_oggi;
+  if v_legati <> 1 then raise exception 'movimento punti non legato al pagamento'; end if;
+
+  -- Da 50 centesimi il trigger non fa maturare nulla (serve 1,00 EUR per punto),
+  -- quindi il saldo scende esattamente dei punti riscattati.
+  select punti into v_dopo from customer_points where customer_id=v_cust;
+  if v_dopo <> v_prima - 10 then
+    raise exception 'saldo dopo il riscatto: % (atteso %)', v_dopo, v_prima - 10;
+  end if;
+
+  -- E ora il caso che l'audit ha trovato: il riscatto fallisce a meta' strada.
+  -- Si chiude il conto pagandolo (record_payment chiude da solo a saldo
+  -- raggiunto: niente UPDATE diretta, niente dipendenza dalle policy RLS), poi
+  -- si riscatta su un ordine non piu' aperto. Deve fallire PER INTERO.
+  select coalesce(sum(unit_price_cents::bigint*quantity),0)
+       - coalesce((select sum(amount_cents::bigint) from payments where order_id=v_oggi),0)
+    into v_totale from order_lines where order_id=v_oggi;
+  perform record_payment(v_oggi,'contanti',v_totale::int,null,null,v_staff,null);
+  if (select status from orders where id=v_oggi) <> 'chiuso' then
+    raise exception 'l''ordine doveva chiudersi a saldo raggiunto';
+  end if;
+
+  select punti into v_prima from customer_points where customer_id=v_cust;
+  begin
+    perform redeem_points_as_payment(v_cust, v_oggi, 5, v_staff);
+    raise exception 'riscatto accettato su un ordine chiuso';
+  exception when check_violation then null;
+  end;
+  if (select punti from customer_points where customer_id=v_cust) <> v_prima then
+    raise exception 'punti scalati da un riscatto fallito: il rollback non ha tenuto';
+  end if;
+end
+\$\$;
+rollback;"
+
 echo "LOYALTY DB OK"

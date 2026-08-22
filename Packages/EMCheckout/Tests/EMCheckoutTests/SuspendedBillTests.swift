@@ -15,7 +15,7 @@ struct SuspendedBillTests {
                                department: "cucina", vatRate: 10, quantity: 1,
                                variants: [], note: nil, course: 1,
                                status: .servita, createdAt: Date())],
-             covers: covers, coverChargeCents: coperto)
+             covers: covers, coverChargeCents: coperto, discountCents: 0)
     }
 
     private func pagamento(_ cents: Int, _ metodo: PaymentMethodDB = .contanti) -> Payment {

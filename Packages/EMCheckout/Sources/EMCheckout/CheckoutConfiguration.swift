@@ -14,6 +14,17 @@ public struct CheckoutConfiguration: Sendable, Equatable {
     public let orchestrationPolicy: CheckoutOrchestrationPolicy
     /// Numero massimo di buoni pasto inseribili dal cassiere nella UI standard.
     public let maximumVoucherCount: Int
+    /// Percentuale massima di sconto che il cassiere può applicare da solo.
+    ///
+    /// **Non è un'autorizzazione.** È un limite locale, che il modello applica
+    /// prima di chiamare il database: serve a rendere difficile l'errore di
+    /// battitura e a costringere i casi grossi a passare da chi ha la chiave del
+    /// gestionale. Chi ha accesso al database, o a un client scritto a mano, non
+    /// lo incontra nemmeno. Un'autorizzazione vera richiede identità e permessi
+    /// verificati sul server, che oggi non ci sono (il PIN non autorizza niente).
+    ///
+    /// `100` lascia scontare fino ad azzerare il conto; `0` disabilita lo sconto.
+    public let maximumDiscountPercentage: Int
     /// Richiede conferma del cassiere prima di emettere un documento fiscale.
     public let requiresFiscalActionConfirmation: Bool
     /// Numero massimo di eventi di dominio conservati da ``CheckoutModel/eventLog``.
@@ -28,6 +39,7 @@ public struct CheckoutConfiguration: Sendable, Equatable {
         paymentPolicy: CheckoutPaymentPolicy = .standard,
         orchestrationPolicy: CheckoutOrchestrationPolicy? = nil,
         maximumVoucherCount: Int = 20,
+        maximumDiscountPercentage: Int = 20,
         requiresFiscalActionConfirmation: Bool = true,
         maximumEventLogCount: Int = 100
     ) {
@@ -36,6 +48,7 @@ public struct CheckoutConfiguration: Sendable, Equatable {
         self.paymentPolicy = paymentPolicy
         self.orchestrationPolicy = orchestrationPolicy ?? .standard(for: scenario)
         self.maximumVoucherCount = max(1, maximumVoucherCount)
+        self.maximumDiscountPercentage = min(100, max(0, maximumDiscountPercentage))
         self.requiresFiscalActionConfirmation = requiresFiscalActionConfirmation
         self.maximumEventLogCount = max(1, maximumEventLogCount)
     }

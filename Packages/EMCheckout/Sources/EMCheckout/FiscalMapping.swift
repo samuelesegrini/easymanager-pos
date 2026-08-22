@@ -128,6 +128,7 @@ public func buildFiscalReceipt(
             department: fiscalDepartment(forVat: fiscalProfile.coverChargeVatRate, profile: fiscalProfile)
         ))
     }
+    lines.append(contentsOf: discountLines(for: bill, over: lines))
     var righePagamento = payments.map {
         FiscalReceipt.Payment(method: fiscalMethod($0.method),
                               amount: Money(cents: $0.amountCents))
@@ -137,4 +138,42 @@ public func buildFiscalReceipt(
         righePagamento.append(FiscalReceipt.Payment(method: .nonRiscosso, amount: unpaid))
     }
     return FiscalReceipt(lines: lines, payments: righePagamento, reference: reference)
+}
+
+/// Le righe di sconto da aggiungere al documento, una per reparto interessato.
+///
+/// Uno sconto di conto non appartiene a un'aliquota: appartiene a tutte, in
+/// proporzione a quanto ciascuna pesa. Metterlo su un reparto solo abbatterebbe
+/// la base di quell'aliquota e lascerebbe intatte le altre, dichiarando un'IVA
+/// che non corrisponde a quanto incassato.
+///
+/// Le righe escono **negative** e ordinate per reparto, così il documento resta
+/// deterministico: la RT stampa lo sconto dove il cliente se lo aspetta e due
+/// emissioni dello stesso conto producono lo stesso scontrino.
+///
+/// - Parameters:
+///   - bill: Il conto, da cui si legge lo sconto già limitato all'imponibile.
+///   - lines: Le righe di vendita già costruite, che fanno da base di riparto.
+/// - Returns: Una riga per reparto scontato; vuoto quando non c'è sconto.
+func discountLines(for bill: Bill, over lines: [FiscalReceipt.Line]) -> [FiscalReceipt.Line] {
+    let sconto = bill.discount
+    guard sconto > .zero, !lines.isEmpty else { return [] }
+
+    // Si raggruppa per reparto perché è il reparto — non la riga — a portare
+    // l'aliquota: due piatti al 10% condividono una sola base imponibile.
+    let reparti = Dictionary(grouping: lines, by: \.department)
+        .map { (reparto: $0.key, base: $0.value.reduce(Money.zero) { addMoney($0, $1.total) }) }
+        .sorted { $0.reparto < $1.reparto }
+
+    let quote = distributeDiscount(sconto, over: reparti.map(\.base))
+
+    return zip(reparti, quote).compactMap { reparto, quota in
+        guard quota > .zero else { return nil }
+        return FiscalReceipt.Line(
+            description: String(localized: "Sconto", bundle: .module),
+            quantity: 1,
+            unitPrice: Money(cents: -quota.cents),
+            department: reparto.reparto
+        )
+    }
 }

@@ -4,15 +4,20 @@ internal import EMHardwareKit
 
 /// Tutto quello che serve a disegnare la cassa una volta sola.
 ///
-/// Le sezioni ricevono fette di questo valore invece del modello vivo. Il motivo
-/// è misurabile: leggendo `model.capabilities` in cinque punti diversi, un solo
-/// passaggio di `body` rivalutava `checkoutCapabilities()` dieci volte, e ogni
-/// valutazione ricostruisce la sessione, riscorre i pagamenti e alloca l'elenco
-/// dei motivi di blocco. Qui la valutazione è una.
+/// Le sezioni ricevono fette di questo valore invece del modello vivo, e il
+/// motivo è il riuso: una sezione che dipende dalla classe `@Observable` non si
+/// può disegnare da uno snapshot — niente preview senza Supabase, niente
+/// customer display su una scena separata, niente test di sola vista. Questo è
+/// il motivo che regge da solo, ed è verificabile aprendo una preview.
 ///
-/// L'altro motivo è il riuso: una sezione che dipende dalla classe `@Observable`
-/// non si può disegnare da uno snapshot — niente preview senza Supabase, niente
-/// customer display su una scena separata, niente test di sola vista.
+/// C'è anche un effetto sul costo di render, ed è bene dire cosa si sa e cosa
+/// no. Le proiezioni del modello — `capabilities`, `settlementReadiness`,
+/// `registerSummary` — sono proprietà **calcolate**: ognuna ricostruisce la
+/// sessione, riscorre i pagamenti e alloca l'elenco dei motivi di blocco, a ogni
+/// lettura. Raggrupparle qui garantisce che un passaggio di `body` le valuti una
+/// volta invece di una per ogni sezione che le legge. Quanto valga in pratica
+/// **non è stato misurato**: nessun profilo è stato preso, e senza quello il
+/// guadagno resta un'aspettativa ragionata, non un numero.
 struct CheckoutScreenState {
     let session: CheckoutSession
     let phase: CheckoutPhase
@@ -34,6 +39,14 @@ struct CheckoutScreenState {
     let eventLog: [CheckoutEvent]
     let errorMessage: String?
     let maximumVoucherCount: Int
+    /// Sconto attualmente applicato al conto, `.zero` quando non ce n'e'.
+    let discount: Money
+    /// Sconto massimo che questa postazione lascia applicare.
+    let maximumDiscount: Money
+    /// Mancia gia' registrata su questo conto. Non entra nel residuo.
+    let tip: Money
+    /// `false` quando lo store non sa applicare sconti ne' registrare mance.
+    let supportsAdjustments: Bool
 
     var bill: Bill { session.bill }
     var outstanding: Money { session.outstanding }
@@ -75,7 +88,11 @@ extension CheckoutModel {
             offlineCommands: offlineCommands,
             eventLog: eventLog,
             errorMessage: lastError,
-            maximumVoucherCount: configuration.maximumVoucherCount
+            maximumVoucherCount: configuration.maximumVoucherCount,
+            discount: snapshot.session.bill.discount,
+            maximumDiscount: maximumApplicableDiscount,
+            tip: tip,
+            supportsAdjustments: supportsCashierAdjustments
         )
     }
 }
@@ -100,6 +117,8 @@ struct CheckoutActions {
     var takeRemainingElectronic: (String?) async -> Void = { _ in }
     var takeVoucher: (Money, Int) async -> Void = { _, _ in }
     var voidLastPayment: () async -> Void = {}
+    var applyDiscount: (Money, String?) async -> Void = { _, _ in }
+    var recordTip: (Money) async -> Void = { _ in }
     var addOperatorNote: (String) -> Bool = { _ in false }
     var clearOfflineCommands: (Set<UUID>) -> Void = { _ in }
     var settle: () async throws -> Void = {}
@@ -121,6 +140,8 @@ struct CheckoutActions {
             takeRemainingElectronic: { await model.takeRemainingElectronic(manualReference: $0) },
             takeVoucher: { await model.takeVoucher(value: $0, count: $1) },
             voidLastPayment: { await model.voidLastPayment() },
+            applyDiscount: { await model.applyDiscount($0, reason: $1) },
+            recordTip: { await model.recordTip($0) },
             addOperatorNote: { model.addOperatorNote($0) != nil },
             clearOfflineCommands: { model.removeOfflineCommands(withIDs: $0) },
             settle: settle,

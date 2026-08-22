@@ -96,6 +96,16 @@ public struct CheckoutView: View {
                 canVoid: state.canVoidLastPayment,
                 voidLastPayment: actions.voidLastPayment
             )
+            CheckoutAdjustmentSection(
+                discount: state.discount,
+                maximumDiscount: state.maximumDiscount,
+                tip: state.tip,
+                grossTotal: state.bill.grossTotal,
+                outstanding: state.outstanding,
+                isEnabled: state.supportsAdjustments,
+                applyDiscount: { await actions.applyDiscount($0, $1) },
+                recordTip: { await actions.recordTip($0) }
+            )
             CheckoutCustomerSection(
                 customer: state.customer,
                 capabilities: state.capabilities,

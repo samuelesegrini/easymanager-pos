@@ -175,7 +175,9 @@ extension CheckoutModel {
         } catch let issue as HardwareIssue {
             throw .hardware(issue.displayMessage)
         } catch {
-            throw .hardware(String(describing: error))
+            // `.hardware` si mostra al cassiere: qui non ci va `String(describing:)`,
+            // che stamperebbe il nome di un tipo Swift sullo schermo di cassa.
+            throw .hardware(String(localized: "Il registratore telematico non ha risposto.", bundle: .module))
         }
     }
 

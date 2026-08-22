@@ -56,6 +56,25 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     public let openedAt: Date
     /// L'istante di chiusura, quando l'ordine è chiuso.
     public let closedAt: Date?
+    /// Lo sconto manuale applicato all'intero conto, in centesimi. Mai negativo.
+    ///
+    /// Abbatte il dovuto: `record_payment` lo sottrae prima di decidere se il
+    /// conto è coperto. Vive sull'ordine e non sulla riga perché è uno sconto di
+    /// conto — sul documento commerciale si ripartisce fra i reparti IVA in
+    /// proporzione a quanto ciascuno pesa, altrimenti l'IVA dichiarata su un
+    /// conto ad aliquote miste sarebbe sbagliata.
+    ///
+    /// Arrivata con la migrazione `00033`: assente significa zero.
+    @SinceMigration public private(set) var discountCents: Int
+    /// La mancia incassata sul conto, in centesimi. Mai negativa.
+    ///
+    /// **Non è un corrispettivo**: non compare sul documento commerciale, non
+    /// genera IVA e non entra fra i pagamenti dell'ordine — quelli devono
+    /// pareggiare il totale fiscale, e una mancia lì dentro farebbe rifiutare
+    /// l'emissione. Viaggia accanto al conto, non dentro.
+    ///
+    /// Arrivata con la migrazione `00033`: assente significa zero.
+    @SinceMigration public private(set) var tipCents: Int
 
 }
 

@@ -18,10 +18,23 @@ struct DocCCoverageTests {
     /// L'elenco si legge dai sorgenti invece di essere scritto a mano: la lista
     /// precedente ne copriva 43 su 81, e nessuno se ne accorgeva quando la
     /// superficie cambiava. Cosi' il test non puo' andare fuori sincrono.
+    ///
+    /// **I membri dei blocchi `public extension` contano come gli altri.** Prima
+    /// non contavano: la ricerca voleva la parola `public` a inizio riga, e
+    /// dentro `public extension CheckoutModel { func settle() … }` quella parola
+    /// non c'e' — il membro eredita la visibilita' dal blocco. Il risultato era
+    /// che il test copriva con rigore i tipi di dato, cioe' la parte inerte
+    /// della superficie, ed era cieco su tutto cio' che il pacchetto *fa*:
+    /// battere uno scontrino, incassare, annullare un pagamento, riscattare
+    /// punti. Trentatre' simboli, di cui uno solo curato, e la suite verde.
     @Test("La pagina principale cura ogni simbolo pubblico")
     func landingPageCoversPublicCheckoutAPI() throws {
         let landing = try String(contentsOf: doccURL.appending(path: "EMCheckout.md"), encoding: .utf8)
         let declaration = /^public (?:struct|enum|final class|actor|protocol|func) ([A-Za-z_][A-Za-z0-9_]*)/
+        let publicExtension = /^public extension ([A-Za-z_][A-Za-z0-9_]*)/
+        // Solo i membri a un livello di rientro: piu' dentro si e' nel corpo di
+        // una funzione, dove `var` e `func` sono dettagli privati.
+        let member = /^    (?:func|var) ([A-Za-z_][A-Za-z0-9_]*)/
 
         var missing: [String] = []
         for file in try FileManager.default.contentsOfDirectory(at: sourcesURL, includingPropertiesForKeys: nil)
@@ -30,11 +43,31 @@ struct DocCCoverageTests {
             // I file dietro trait sono curati come codice dall'altro test: nella
             // build predefinita quei simboli non esistono e il link non risolve.
             guard !source.hasPrefix("#if ") else { continue }
+
+            /// Il tipo del `public extension` in corso, se siamo dentro a uno.
+            var esteso: String?
             for line in source.split(separator: "\n") {
-                guard let match = line.prefixMatch(of: declaration) else { continue }
-                let symbol = String(match.1)
-                if !landing.contains("``\(symbol)") {
-                    missing.append(symbol)
+                if let match = line.prefixMatch(of: declaration) {
+                    let symbol = String(match.1)
+                    if !landing.contains("``\(symbol)") {
+                        missing.append(symbol)
+                    }
+                }
+
+                // Una parentesi chiusa in colonna zero chiude il blocco: qui i
+                // file sono formattati cosi', e contare le graffe si romperebbe
+                // sulla prima che compare dentro una stringa.
+                if line == "}" {
+                    esteso = nil
+                } else if let match = line.prefixMatch(of: publicExtension) {
+                    esteso = String(match.1)
+                } else if line.starts(with: "extension ") || line.starts(with: "internal extension ") {
+                    esteso = nil
+                } else if let tipo = esteso, let match = line.prefixMatch(of: member) {
+                    let symbol = "\(tipo)/\(match.1)"
+                    if !landing.contains("``\(symbol)") {
+                        missing.append(symbol)
+                    }
                 }
             }
         }
@@ -79,6 +112,7 @@ struct DocCCoverageTests {
             "FiscalitaEReparti.md",
             "IlCicloDelConto.md",
             "SospesiEDocumentoDiSaldo.md",
+            "ScontoEMancia.md",
         ]
 
         for article in italianArticles {

@@ -78,6 +78,12 @@ extension CheckoutEvent {
             String(localized: "Pagamento \(method.rawValue): \(EMMoney.testo(cents: amount.cents))", bundle: .module)
         case .paymentVoided(let payment, _):
             String(localized: "Pagamento annullato: \(EMMoney.testo(cents: payment.amountCents))", bundle: .module)
+        case .discountApplied(let amount, _):
+            amount > .zero
+                ? String(localized: "Sconto applicato: \(EMMoney.testo(cents: amount.cents))", bundle: .module)
+                : String(localized: "Sconto rimosso", bundle: .module)
+        case .tipRecorded(let amount, _):
+            String(localized: "Mancia: \(EMMoney.testo(cents: amount.cents))", bundle: .module)
         case .changeDue(let amount):
             String(localized: "Resto dovuto: \(EMMoney.testo(cents: amount.cents))", bundle: .module)
         case .fiscalEmissionStarted(let kind):
@@ -109,6 +115,10 @@ extension CheckoutEvent {
             "person.crop.circle"
         case .cardNotFound:
             "questionmark.app"
+        case .discountApplied:
+            "tag"
+        case .tipRecorded:
+            "hands.clap"
         case .paymentRecorded:
             "creditcard"
         case .paymentVoided:
@@ -138,10 +148,10 @@ extension CheckoutEvent {
         switch self {
         case .operationFailed, .reconciliationRequired:
             AnyShapeStyle(EMPalette.accento(.attesa))
-        case .paymentRecorded, .fiscalEmissionSucceeded, .customerAttached:
+        case .paymentRecorded, .fiscalEmissionSucceeded, .customerAttached, .tipRecorded:
             AnyShapeStyle(EMPalette.accento(.quiete))
         case .paymentVoided, .operationStarted, .loadSucceeded, .changeDue, .fiscalEmissionStarted, .cardNotFound,
-             .phaseChanged, .operatorNoteAdded, .sessionLockChanged, .offlineCommandQueued:
+             .phaseChanged, .operatorNoteAdded, .sessionLockChanged, .offlineCommandQueued, .discountApplied:
             AnyShapeStyle(.secondary)
         }
     }
@@ -158,6 +168,10 @@ extension CheckoutOperation {
             String(localized: "tessera", bundle: .module)
         case .redeemPoints:
             String(localized: "punti", bundle: .module)
+        case .applyDiscount:
+            String(localized: "sconto", bundle: .module)
+        case .recordTip:
+            String(localized: "mancia", bundle: .module)
         case .recordPayment(let method):
             String(localized: "pagamento \(method.rawValue)", bundle: .module)
         case .electronicPayment:

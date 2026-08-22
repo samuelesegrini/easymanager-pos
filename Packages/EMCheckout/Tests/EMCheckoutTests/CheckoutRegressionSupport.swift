@@ -96,7 +96,9 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
     func byCard(_ code: String) async throws -> CustomerPoints? { nil }
     func byId(_ id: UUID) async throws -> CustomerPoints? { nil }
     func settings() async throws -> LoyaltySettings { .standard }
-    func redeem(customerId: UUID, points: Int) async throws -> Int { 0 }
+    func redeemAsPayment(
+        customerId: UUID, orderId: UUID, points: Int, staffId: UUID?
+    ) async throws -> Int { 0 }
 }
 
 /// RT che conta i documenti battuti, per dimostrare che non ne escono due.
@@ -120,5 +122,100 @@ struct SlowPaymentDevice: PaymentDevice {
     func pay(_ amount: Money) async throws -> PaymentOutcome {
         try await Task.sleep(for: .milliseconds(30))
         return .approved(reference: "POS-SLOW")
+    }
+}
+
+/// Un'anagrafica punti che tiene un **registro**, come il database vero.
+///
+/// Il saldo è la somma dei movimenti, non un contatore: è l'unico modo perché il
+/// test possa distinguere «il riscatto non è avvenuto» da «il riscatto è avvenuto
+/// e qualcuno ha rimesso a posto il numero».
+@MainActor
+final class RegistroPuntiStore: CheckoutOrderDataStore, CheckoutPaymentDataStore, CheckoutLoyaltyDataStore {
+    /// Se `true`, la transazione remota fallisce **per intero**, come farebbe un
+    /// `rollback`: né punti scalati, né pagamento registrato.
+    var laTransazioneFallisce = false
+    private(set) var chiamateRiscatto = 0
+    private(set) var movimenti: [Int] = []
+    private(set) var payments: [Payment] = []
+    private let orderId = CheckoutFixtures.orderId
+    private lazy var cliente = CustomerPoints.preview("Rossi", punti: 0)
+
+    struct ReteCaduta: Error {}
+
+    var puntiCliente: Int { movimenti.reduce(0, +) }
+    var clienteId: UUID { cliente.customerId }
+
+    func accreditaPuntiIniziali(_ punti: Int) { movimenti.append(punti) }
+
+    func makeModel() -> CheckoutModel {
+        CheckoutModel(
+            orderId: orderId, staffId: nil, orders: self, checkout: self,
+            loyalty: self, fiscal: MockFiscalDevice(), terminal: nil
+        )
+    }
+
+    func order(id: UUID) async throws -> Order {
+        await Task.yield()
+        return try EMJSON.decoder.decode(Order.self, from: Data("""
+        {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
+         "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
+         "status":"aperto","settled_customer_id":null,
+         "opened_at":"2026-08-10T07:00:00+00:00","closed_at":null}
+        """.utf8))
+    }
+
+    func lines(orderId: UUID) async throws -> [OrderLine] {
+        [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
+    }
+
+    func payments(orderId: UUID) async throws -> [Payment] {
+        await Task.yield()
+        return payments
+    }
+
+    func recordPayment(
+        orderId: UUID, method: PaymentMethodDB, amountCents: Int, posReference: String?,
+        fiscalDocument: String?, staffId: UUID?, customerId: UUID?
+    ) async throws -> UUID {
+        await Task.yield()
+        let id = UUID()
+        payments.append(Payment(
+            id: id, orderId: orderId, method: method, amountCents: amountCents,
+            posReference: posReference, fiscalDocument: fiscalDocument,
+            customerId: customerId, staffId: staffId, createdAt: Date(timeIntervalSince1970: 1)
+        ))
+        return id
+    }
+
+    func stampFiscalDocument(orderId: UUID, document: String) async throws {}
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws {}
+    func recordFiscalDocument(
+        kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?, docNumber: String?,
+        totalCents: Int, transmissionStatus: TransmissionStatus, transmissionDetail: String?,
+        rawResponse: String?, staffId: UUID?
+    ) async throws -> UUID { UUID() }
+    func fiscalDocuments(orderId: UUID) async throws -> [FiscalDocument] { [] }
+
+    func byCard(_ code: String) async throws -> CustomerPoints? { try await byId(clienteId) }
+    func byId(_ id: UUID) async throws -> CustomerPoints? {
+        CustomerPoints.preview("Rossi", punti: puntiCliente)
+    }
+    func settings() async throws -> LoyaltySettings { .standard }
+
+    /// I due passi vivono o muoiono insieme, come la transazione del database.
+    func redeemAsPayment(
+        customerId: UUID, orderId: UUID, points: Int, staffId: UUID?
+    ) async throws -> Int {
+        await Task.yield()
+        chiamateRiscatto += 1
+        let cents = points * LoyaltySettings.standard.pointValueCents
+        if laTransazioneFallisce { throw ReteCaduta() }
+        movimenti.append(-points)
+        _ = try await recordPayment(
+            orderId: orderId, method: .altro, amountCents: cents, posReference: nil,
+            fiscalDocument: nil, staffId: staffId, customerId: customerId
+        )
+        return cents
     }
 }

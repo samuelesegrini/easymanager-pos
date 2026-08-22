@@ -113,3 +113,70 @@ struct CheckoutRegressionTests {
         #expect(fiscal.receipts.isEmpty, "nessun documento deve uscire dalla RT")
     }
 }
+
+/// Regressioni sull'audit avversariale del 21 agosto 2026 (§A1).
+@MainActor
+struct RiscattoPuntiRegressionTests {
+    /// Il difetto originale: `redeem` scalava i punti con una chiamata e
+    /// registrava lo sconto con un'altra. Caduta la rete fra le due, il cliente
+    /// restava senza punti e il conto senza sconto — e siccome il residuo non si
+    /// muoveva, nessuna quadratura di cassa lo mostrava. Peggio: l'errore
+    /// sembrava un guasto transitorio, quindi il cassiere riprovava, e ogni
+    /// tentativo bruciava altri punti.
+    @Test("Un riscatto fallito non lascia il cliente senza punti")
+    func failedRedemptionLeavesThePointsBalanceIntact() async throws {
+        let store = RegistroPuntiStore()
+        store.accreditaPuntiIniziali(100)
+        let model = store.makeModel()
+        await model.load()
+        model.attachCustomer(try await store.byId(store.clienteId))
+
+        let residuoPrima = model.outstanding
+        store.laTransazioneFallisce = true
+
+        let esito = await model.redeem(points: 50)
+
+        guard case .failed = esito else {
+            Issue.record("il riscatto doveva fallire")
+            return
+        }
+        #expect(store.puntiCliente == 100, "i punti non si scalano se lo sconto non arriva")
+        #expect(model.outstanding == residuoPrima)
+        #expect(store.payments.isEmpty)
+
+        // E riprovare è sicuro: non c'è uno stato intermedio da cui recuperare.
+        _ = await model.redeem(points: 50)
+        #expect(store.puntiCliente == 100, "nemmeno il retry erode il saldo")
+        #expect(store.chiamateRiscatto == 2)
+
+        // Al cassiere non arriva il nome di un tipo Swift (§A2).
+        let messaggio = try #require(model.lastError)
+        #expect(!messaggio.contains("ReteCaduta"))
+    }
+
+    @Test("Un riscatto riuscito scala i punti e sconta il conto insieme")
+    func successfulRedemptionMovesBothSides() async throws {
+        let store = RegistroPuntiStore()
+        store.accreditaPuntiIniziali(100)
+        let model = store.makeModel()
+        await model.load()
+        model.attachCustomer(try await store.byId(store.clienteId))
+
+        let residuoPrima = model.outstanding
+        let esito = await model.redeem(points: 50)
+
+        guard case .succeeded = esito else {
+            Issue.record("il riscatto doveva riuscire")
+            return
+        }
+        let sconto = 50 * LoyaltySettings.standard.pointValueCents
+        #expect(store.puntiCliente == 50)
+        #expect(model.outstanding == Money(cents: residuoPrima.cents - sconto))
+        #expect(model.payments.count == 1)
+        #expect(model.payments.first?.method == .altro)
+        // Una chiamata sola: se qui ne comparissero due, i due passi sarebbero
+        // tornati separabili e la finestra si sarebbe riaperta.
+        #expect(store.chiamateRiscatto == 1)
+        #expect(model.customer?.punti == 50, "il saldo mostrato in cassa è quello aggiornato")
+    }
+}

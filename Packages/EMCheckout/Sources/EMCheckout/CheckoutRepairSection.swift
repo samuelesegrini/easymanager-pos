@@ -42,6 +42,8 @@ private extension CheckoutRepairSuggestion {
             "banknote"
         case .reduceTenderedAmount:
             "minus.circle"
+        case .reduceDiscount:
+            "tag"
         case .useAvailablePaymentMethods:
             "creditcard"
         case .updatePaymentPolicy:

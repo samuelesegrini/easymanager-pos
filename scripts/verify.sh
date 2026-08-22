@@ -63,6 +63,8 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_sospesi_db.sh
   echo "== Fiscal DB harness =="
   ./scripts/check_fiscal_db.sh
+  echo "== Mancia e sconto DB harness =="
+  ./scripts/check_mancia_sconto_db.sh
   echo "== Combo DB harness =="
   ./scripts/check_combo_db.sh
   echo "== Feedback DB harness =="

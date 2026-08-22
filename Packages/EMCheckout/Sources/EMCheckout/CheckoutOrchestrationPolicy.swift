@@ -2,7 +2,9 @@
 ///
 /// Questa policy controlla il comportamento dinamico del checkout senza spostare
 /// decisioni operative nella UI. I recuperi automatici restano limitati alle
-/// azioni dichiarate sicure da ``CheckoutRepairSuggestion/isSafeToAutoAttempt``.
+/// azioni dichiarate sicure da `CheckoutRepairSuggestion.isSafeToAutoAttempt`,
+/// che è interno al pacchetto: come link simbolo DocC non lo risolve, quindi qui
+/// va scritto come codice.
 public struct CheckoutOrchestrationPolicy: Sendable, Equatable {
     /// Preferenza usata quando più chiusure operative sono possibili.
     public let completionPreference: CheckoutCompletionPreference

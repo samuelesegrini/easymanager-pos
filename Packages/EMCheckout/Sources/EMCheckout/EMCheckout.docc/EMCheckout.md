@@ -151,6 +151,7 @@ swift package show-traits --package-path Packages/EMCheckout
 
 - <doc:DividereIlConto>
 - <doc:SospesiEDocumentoDiSaldo>
+- <doc:ScontoEMancia>
 
 ### Fiscalità e diagnostica
 
@@ -187,8 +188,71 @@ swift package show-traits --package-path Packages/EMCheckout
 - ``CheckoutView``
 - ``CheckoutCustomerDisplayView``
 
+### Aprire il conto e agganciare il cliente
+
+- ``CheckoutModel/load()``
+- ``CheckoutModel/attachCustomer(_:)``
+- ``CheckoutModel/attachCard(_:)``
+- ``CheckoutModel/redeemablePoints``
+
+### Incassare
+
+- ``CheckoutModel/takeCash(_:)``
+- ``CheckoutModel/takeRemainingCash(tendered:)``
+- ``CheckoutModel/takeElectronic(_:manualReference:)``
+- ``CheckoutModel/takeRemainingElectronic(manualReference:)``
+- ``CheckoutModel/takeVoucher(value:count:)``
+- ``CheckoutModel/redeem(points:)``
+- ``CheckoutModel/voidLastPayment()``
+
+### Sconto e mancia
+
+Due rettifiche che il cassiere fa con lo stesso gesto e che davanti al fisco sono
+opposte. Lo **sconto** e' un minor corrispettivo: abbatte l'imponibile, si
+ripartisce fra i reparti IVA in proporzione a quanto ciascuno pesa sul conto, e
+compare sul documento commerciale. La **mancia** non e' un corrispettivo: non e'
+il prezzo di niente, non genera IVA, non entra fra i pagamenti dell'ordine e non
+compare sul documento — ma e' reddito di chi la riceve, quindi viene attribuita a
+una persona e congelata al momento dell'incasso.
+
+- ``CheckoutModel/applyDiscount(_:reason:)``
+- ``CheckoutModel/maximumApplicableDiscount``
+- ``CheckoutModel/recordTip(_:)``
+- ``CheckoutModel/supportsCashierAdjustments``
+
+### Chiudere il conto
+
+- ``CheckoutModel/settle()``
+- ``CheckoutModel/suspend()``
+- ``CheckoutModel/previewSettlementReceipt()``
+- ``CheckoutModel/previewSuspensionReceipt()``
+- ``CheckoutModel/courtesyBill``
+
+### Leggere lo stato della cassa
+
+- ``CheckoutModel/session``
+- ``CheckoutModel/outstanding``
+- ``CheckoutModel/capabilities``
+- ``CheckoutModel/settlementReadiness``
+- ``CheckoutModel/suspensionReadiness``
+- ``CheckoutModel/registerSummary``
+- ``CheckoutModel/recoveryActions``
+- ``CheckoutModel/emittedFiscalKinds``
+- ``CheckoutModel/canVoidLastPayment``
+- ``CheckoutModel/allowsLocalCheckoutActions``
+
+### Osservare i cambiamenti
+
+- ``CheckoutModel/sessions``
+- ``CheckoutModel/capabilityChanges``
+- ``CheckoutModel/events``
+
 ### Strumenti operatore
 
+- ``CheckoutModel/addOperatorNote(_:)``
+- ``CheckoutModel/updateSessionLockStatus(_:)``
+- ``CheckoutModel/enqueueOfflineCommand(_:)``
+- ``CheckoutModel/removeOfflineCommands(withIDs:)``
 - ``CheckoutCourtesyBill``
 - ``CheckoutOperatorNote``
 - ``CheckoutSessionLockStatus``
@@ -199,6 +263,7 @@ swift package show-traits --package-path Packages/EMCheckout
 - ``CheckoutOrderDataStore``
 - ``CheckoutPaymentDataStore``
 - ``CheckoutPaymentReversalDataStore``
+- ``CheckoutCashierAdjustmentDataStore``
 - ``CheckoutLoyaltyDataStore``
 
 ### Il conto

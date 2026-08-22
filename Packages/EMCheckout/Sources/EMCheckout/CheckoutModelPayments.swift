@@ -4,13 +4,19 @@ public import EMHardwareKit
 public extension CheckoutModel {
     /// Riscatta punti: scala il saldo sul database e registra lo sconto come
     /// importo non riscosso, che sul documento fiscale diventa `nonRiscosso`.
+    ///
+    /// Lo scalo dei punti e la registrazione dello sconto sono **un atto solo**,
+    /// affidato a ``CheckoutLoyaltyDataStore/redeemAsPayment(customerId:orderId:points:staffId:)``.
+    /// Divisi in due chiamate, una caduta di rete fra loro lascia il cliente
+    /// senza punti e il conto senza sconto — e il conto, restando intero, non
+    /// segnala nulla a nessuno. Se questa operazione fallisce, non e' successo
+    /// niente: il saldo punti e' quello di prima e riprovare e' sicuro.
     @discardableResult
     func redeem(points: Int) async -> CheckoutActionResult {
         guard points > 0 else { return .succeeded(session) }
         publish(.operationStarted(.redeemPoints))
-        // I punti si scalano sul database prima di registrare lo sconto: il lock
-        // tiene insieme i due passi, così un incasso parallelo non consuma il
-        // residuo che il riscatto ha appena quotato.
+        // Il lock copre l'intera transazione remota, così un incasso parallelo
+        // non consuma il residuo che il riscatto sta per quotare.
         do {
             try beginExclusiveOperation(.redeemPoints)
         } catch {
@@ -34,14 +40,29 @@ public extension CheckoutModel {
             return .failed(failure)
         }
         do {
-            let cents = try await loyalty.redeem(customerId: customer.id, points: points)
+            // Una chiamata sola: o scala i punti *e* registra lo sconto, o non
+            // fa niente. Non c'e' uno stato intermedio da compensare a mano.
+            let cents = try await loyalty.redeemAsPayment(
+                customerId: customer.id,
+                orderId: orderId,
+                points: points,
+                staffId: staffId
+            )
             guard cents > 0 else { return .succeeded(session) }
-            let result = await recordLocked(method: .altro, amount: Money(cents: cents), posReference: nil)
-            // Ricarica il saldo: dopo il riscatto il cliente ha meno punti.
-            self.customer = try await loyalty.byId(customer.id)
-            if case .failed = result {
-                return result
+            // Rileggo entrambi i lati di cio' che e' cambiato: i pagamenti del
+            // conto e il saldo punti del cliente. Una rilettura fallita non
+            // annulla il riscatto — quello e' gia' committato — quindi non
+            // diventa il fallimento dell'operazione.
+            do {
+                payments = try await checkout.payments(orderId: orderId)
+                self.customer = try await loyalty.byId(customer.id)
+            } catch {
+                publish(.operationFailed(operation: .load, failure: .repository(String(describing: error))))
             }
+            lastChangeDue = .zero
+            lastFailure = nil
+            updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
+            publish(.paymentRecorded(method: .altro, amount: Money(cents: cents), session: session))
             return .succeeded(session)
         } catch {
             let failure = CheckoutFailure.loyalty(String(describing: error))
@@ -121,8 +142,9 @@ public extension CheckoutModel {
                 fail(.electronicPayment, with: .hardware(error.displayMessage))
                 return .declined(reason: error.displayMessage)
             } catch {
-                fail(.electronicPayment, with: .hardware("terminale non raggiungibile"))
-                return .declined(reason: "terminale non raggiungibile")
+                let messaggio = String(localized: "Il terminale di pagamento non e' raggiungibile.", bundle: .module)
+                fail(.electronicPayment, with: .hardware(messaggio))
+                return .declined(reason: messaggio)
             }
         } else {
             guard configuration.paymentPolicy.allowsManualElectronicReference else {

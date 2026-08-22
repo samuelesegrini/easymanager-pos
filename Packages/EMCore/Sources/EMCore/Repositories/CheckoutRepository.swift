@@ -67,6 +67,63 @@ public struct CheckoutRepository: Sendable {
         ])).execute()
     }
 
+    /// Applica uno sconto manuale all'intero conto.
+    ///
+    /// Lo sconto abbatte il dovuto **anche per il server**: è `record_payment` a
+    /// decidere quando il conto è coperto, e se lo sconto vivesse solo in cassa
+    /// l'ordine non si chiuderebbe mai e il tavolo resterebbe occupato.
+    ///
+    /// Si applica solo a conto aperto: su un conto già battuto cambierebbe
+    /// l'imponibile di un documento fiscale già uscito dalla RT, e quello si
+    /// corregge con un reso, non con un `update`.
+    /// - Parameters:
+    ///   - orderId: Il conto da scontare.
+    ///   - discountCents: Lo sconto in centesimi; `0` lo rimuove.
+    ///   - staffId: Chi lo applica, timbrato sull'ordine.
+    ///   - reason: La motivazione, se data.
+    /// - Throws: Un errore di rete o dell'RPC (`42501` senza ruolo di cassa,
+    ///   `23514` se il conto non è aperto, se lo sconto supera il totale o se
+    ///   scenderebbe sotto quanto già incassato).
+    public func applyDiscount(
+        orderId: UUID,
+        discountCents: Int,
+        staffId: UUID?,
+        reason: String?
+    ) async throws {
+        _ = try await client.rpc("apply_order_discount", params: RPCParams.postgres([
+            "order_id": orderId,
+            "discount_cents": discountCents,
+            "staff_id": staffId,
+            "reason": reason,
+        ])).execute()
+    }
+
+    /// Registra una mancia sul conto e ne materializza subito la distribuzione.
+    ///
+    /// La mancia **non** è un incasso dell'ordine: non entra fra i `payments`, non
+    /// compare sul documento commerciale e non genera IVA. Non è il prezzo di
+    /// niente — è una liberalità verso il personale — ed è per questo che vive in
+    /// un campo suo e in `tip_allocations`.
+    ///
+    /// È però reddito di chi la riceve, e va quindi attribuita a una persona: la
+    /// distribuzione (al cameriere del conto o divisa fra il personale attivo)
+    /// segue `tip_settings` e viene **congelata al momento dell'incasso**, così
+    /// cambiare la regola domani non riscrive le buste paga di ieri.
+    /// - Parameters:
+    ///   - orderId: Il conto su cui è stata lasciata.
+    ///   - amountCents: L'importo della mancia, in centesimi.
+    ///   - staffId: Chi sta incassando; riceve la mancia se l'ordine non ha un
+    ///     cameriere e la regola è «al cameriere».
+    /// - Throws: Un errore di rete o dell'RPC (`42501` senza ruolo di cassa,
+    ///   `23514` per importo non valido o nessun destinatario).
+    public func recordTip(orderId: UUID, amountCents: Int, staffId: UUID?) async throws {
+        _ = try await client.rpc("record_tip", params: RPCParams.postgres([
+            "order_id": orderId,
+            "amount_cents": amountCents,
+            "staff_id": staffId,
+        ])).execute()
+    }
+
     /// Registra nel registro fiscale un documento appena emesso dalla RT.
     ///
     /// Distinto da ``stampFiscalDocument(orderId:document:)``, che lega il numero

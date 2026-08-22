@@ -10,7 +10,7 @@ struct BillTests {
             CheckoutFixtures.orderLine("A", cents: 1000, quantity: 2),
             CheckoutFixtures.orderLine("B", cents: 550, quantity: 1),
         ],
-                        covers: 0, coverChargeCents: 0)
+                        covers: 0, coverChargeCents: 0, discountCents: 0)
         #expect(bill.total == Money(cents: 2550))
     }
     @Test func outstandingSubtractsPayments() {
@@ -24,13 +24,13 @@ struct BillTests {
     @Test func subtotalOfSelectedLines() {
         let a = CheckoutFixtures.orderLine("A", cents: 1000, quantity: 2)
         let b = CheckoutFixtures.orderLine("B", cents: 550, quantity: 1)
-        let bill = Bill(lines: [a, b], covers: 0, coverChargeCents: 0)
+        let bill = Bill(lines: [a, b], covers: 0, coverChargeCents: 0, discountCents: 0)
         #expect(subtotal(of: [a.id], in: bill) == Money(cents: 2000))
         #expect(subtotal(of: [a.id, b.id], in: bill) == Money(cents: 2550))
     }
 
     @Test func validateRejectsNegativeCoverData() {
-        let bill = Bill(lines: [CheckoutFixtures.orderLine("A", cents: 1000)], covers: -1, coverChargeCents: -250)
+        let bill = Bill(lines: [CheckoutFixtures.orderLine("A", cents: 1000)], covers: -1, coverChargeCents: -250, discountCents: 0)
         #expect(throws: CheckoutInputError.invalidBill([
             .negativeCovers(-1),
             .negativeCoverChargeCents(-250),
@@ -42,7 +42,7 @@ struct BillTests {
     @Test func validateRejectsImportedInvalidLines() {
         let freeLine = CheckoutFixtures.orderLine("A", cents: 0, quantity: 0)
         let refundLine = CheckoutFixtures.orderLine("B", cents: -100, vatRate: -1)
-        let bill = Bill(lines: [freeLine, refundLine], covers: 0, coverChargeCents: 0)
+        let bill = Bill(lines: [freeLine, refundLine], covers: 0, coverChargeCents: 0, discountCents: 0)
 
         #expect(throws: CheckoutInputError.invalidBill([
             .invalidLineQuantity(id: freeLine.id, quantity: 0),
@@ -54,7 +54,7 @@ struct BillTests {
     }
 
     @Test func validatedBillWrapsValidBill() throws {
-        let bill = Bill(lines: [CheckoutFixtures.orderLine("A", cents: 1000)], covers: 1, coverChargeCents: 250)
+        let bill = Bill(lines: [CheckoutFixtures.orderLine("A", cents: 1000)], covers: 1, coverChargeCents: 250, discountCents: 0)
         let validated = try bill.validated()
         #expect(validated.bill == bill)
     }
@@ -93,7 +93,7 @@ struct FiscalTests {
             coverChargeVatRate: 22.00
         )
         let bill = Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, vatRate: 10.00)],
-                        covers: 1, coverChargeCents: 250)
+                        covers: 1, coverChargeCents: 250, discountCents: 0)
         let receipt = buildFiscalReceipt(
             bill: bill,
             payments: [CheckoutFixtures.payment(cents: 1050, method: .pos)],
@@ -138,7 +138,7 @@ struct FiscalTests {
 
     @Test func buildsReceiptFromBillAndPayments() {
         let bill = Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, quantity: 2, vatRate: 10.00)],
-                        covers: 0, coverChargeCents: 0)
+                        covers: 0, coverChargeCents: 0, discountCents: 0)
         let receipt = buildFiscalReceipt(bill: bill, payments: [CheckoutFixtures.payment(cents: 1600, method: .pos)])
         Attachment.record(receiptDebugSummary(receipt), named: "receipt-summary.txt")
 
@@ -149,7 +149,7 @@ struct FiscalTests {
 
     @Test func balancedReceiptRejectsPaymentMismatch() {
         let bill = Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, quantity: 2, vatRate: 10.00)],
-                        covers: 0, coverChargeCents: 0)
+                        covers: 0, coverChargeCents: 0, discountCents: 0)
         #expect(throws: FiscalReceiptValidationError.unbalancedReceipt(
             expected: Money(cents: 1600),
             actual: Money(cents: 1500)
@@ -163,7 +163,7 @@ struct FiscalTests {
 
     @Test func balancedReceiptAllowsSuspendedUnpaidAmount() throws {
         let bill = Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, quantity: 2, vatRate: 10.00)],
-                        covers: 0, coverChargeCents: 0)
+                        covers: 0, coverChargeCents: 0, discountCents: 0)
         let receipt = try buildBalancedFiscalReceipt(bill: bill, payments: [], unpaid: Money(cents: 1600))
         Attachment.record(receiptDebugSummary(receipt), named: "suspended-receipt-summary.txt")
 

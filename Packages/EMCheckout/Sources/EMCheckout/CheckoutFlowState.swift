@@ -51,6 +51,10 @@ public enum CheckoutOperation: Sendable, Equatable {
     case updateSessionLock
     /// Registra un comando offline da sincronizzare fuori dal flusso fiscale.
     case enqueueOfflineCommand
+    /// Applica o rimuove uno sconto manuale sull'intero conto.
+    case applyDiscount
+    /// Registra una mancia, che non è un pagamento del conto.
+    case recordTip
     /// Emette il documento fiscale finale e chiude il conto.
     case settle
     /// Emette un documento fiscale con non riscosso e chiude il conto come sospeso.
@@ -75,6 +79,10 @@ public enum CheckoutEvent: Sendable, Equatable {
     case paymentRecorded(method: PaymentMethodDB, amount: Money, session: CheckoutSession)
     /// Un pagamento non fiscalizzato è stato annullato dallo store di cassa.
     case paymentVoided(Payment, session: CheckoutSession)
+    /// Uno sconto di conto è stato applicato o rimosso: l'imponibile è cambiato.
+    case discountApplied(Money, session: CheckoutSession)
+    /// Una mancia è stata registrata. Non muove il residuo: non paga il conto.
+    case tipRecorded(Money, session: CheckoutSession)
     /// Un pagamento in contanti ha generato resto da consegnare.
     case changeDue(Money)
     /// L'emissione fiscale è iniziata per il tipo di documento richiesto.

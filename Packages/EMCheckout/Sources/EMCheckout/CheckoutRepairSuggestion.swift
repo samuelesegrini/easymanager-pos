@@ -20,6 +20,9 @@ enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
     /// Riduci l'importo consegnato a quello registrabile sul conto.
     case reduceTenderedAmount(method: PaymentMethodDB, maximum: Money)
 
+    /// Riduci lo sconto entro il tetto della postazione.
+    case reduceDiscount(maximum: Money)
+
     /// Usa uno dei metodi di pagamento ancora abilitati.
     case useAvailablePaymentMethods([PaymentMethodDB])
 
@@ -55,6 +58,8 @@ enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
             "collectOutstanding-\(amount.cents)"
         case .reduceTenderedAmount(let method, let maximum):
             "reduceTenderedAmount-\(method.rawValue)-\(maximum.cents)"
+        case .reduceDiscount(let maximum):
+            "reduceDiscount-\(maximum.cents)"
         case .useAvailablePaymentMethods(let methods):
             "useAvailablePaymentMethods-\(methods.map(\.rawValue).joined(separator: "-"))"
         case .updatePaymentPolicy(let method):
@@ -83,6 +88,7 @@ enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
         case .attachCustomer,
              .collectOutstanding,
              .reduceTenderedAmount,
+             .reduceDiscount,
              .useAvailablePaymentMethods,
              .updatePaymentPolicy,
              .configureElectronicPayment,
@@ -106,6 +112,8 @@ enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
             String(localized: "Incassa ancora \(EMMoney.testo(cents: amount.cents)).", bundle: .module)
         case .reduceTenderedAmount(let method, let maximum):
             String(localized: "Riduci il pagamento \(method.rawValue) a \(EMMoney.testo(cents: maximum.cents)).", bundle: .module)
+        case .reduceDiscount(let maximum):
+            String(localized: "Riduci lo sconto a \(EMMoney.testo(cents: maximum.cents)).", bundle: .module)
         case .useAvailablePaymentMethods(let methods):
             String(localized: "Usa un metodo disponibile: \(methods.map(\.rawValue).joined(separator: ", ")).", bundle: .module)
         case .updatePaymentPolicy(let method):
@@ -171,6 +179,14 @@ func checkoutRepairSuggestions(
         [.updatePaymentPolicy(method)]
     case .manualElectronicPaymentDisabled:
         [.configureElectronicPayment]
+    case .cashierAdjustmentsUnsupported:
+        [.manualReview(String(localized: "Questa cassa non applica sconti ne' registra mance: correggi dal gestionale.", bundle: .module))]
+    case .invalidDiscount(_, let maximum):
+        [.reduceDiscount(maximum: maximum)]
+    case .discountBelowAmountPaid:
+        [.manualReview(String(localized: "Annulla prima un pagamento, poi riapplica lo sconto.", bundle: .module))]
+    case .invalidTip:
+        [.manualReview(String(localized: "Inserisci una mancia positiva.", bundle: .module))]
     case .paymentReversalUnsupported:
         [.manualReview(String(localized: "Abilita uno store che supporti l'annullo dei pagamenti o correggi dal gestionale.", bundle: .module))]
     case .paymentAlreadyFiscalized:

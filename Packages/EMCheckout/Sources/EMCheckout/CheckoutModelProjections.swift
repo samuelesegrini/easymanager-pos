@@ -158,6 +158,7 @@ public extension CheckoutModel {
             case .attachCustomer,
                  .collectOutstanding,
                  .reduceTenderedAmount,
+                 .reduceDiscount,
                  .useAvailablePaymentMethods,
                  .updatePaymentPolicy,
                  .configureElectronicPayment,

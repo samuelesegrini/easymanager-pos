@@ -87,6 +87,39 @@ public struct LoyaltyRepository: Sendable {
         ])).execute().value
     }
 
+    /// Riscatta punti **e** registra lo sconto sul conto, in una transazione sola.
+    ///
+    /// Da preferire a ``redeem(customerId:points:)`` ogni volta che c'è un ordine
+    /// su cui registrare lo sconto. Le due chiamate separate lasciano una finestra
+    /// in cui i punti sono già scalati e il pagamento no: lì dentro una caduta di
+    /// rete costa al cliente i punti senza dargli lo sconto, e il conto — rimasto
+    /// intero — non lo segnala a nessuno.
+    ///
+    /// `redeem_points_as_payment` chiama al proprio interno `record_payment`,
+    /// quindi vale anche qui il lock sull'ordine e la chiusura del conto a saldo
+    /// raggiunto.
+    /// - Parameters:
+    ///   - customerId: Il cliente che riscatta.
+    ///   - orderId: Il conto su cui registrare lo sconto.
+    ///   - points: Quanti punti scalare.
+    ///   - staffId: Chi sta alla cassa, timbrato sul pagamento.
+    /// - Returns: Lo sconto registrato, in centesimi.
+    /// - Throws: L'errore dell'RPC (saldo insufficiente, ordine non aperto,
+    ///   ruolo non abilitato).
+    public func redeemAsPayment(
+        customerId: UUID,
+        orderId: UUID,
+        points: Int,
+        staffId: UUID?
+    ) async throws -> Int {
+        try await client.rpc("redeem_points_as_payment", params: RPCParams.postgres([
+            "customer_id": customerId,
+            "order_id": orderId,
+            "points": points,
+            "staff_id": staffId,
+        ])).execute().value
+    }
+
     /// I clienti che hanno conti da saldare, dal debito più alto.
     ///
     /// Chi non deve niente non c'è: la vista `customer_open_balance` lo esclude,

@@ -711,7 +711,9 @@ private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPayme
         .standard
     }
 
-    func redeem(customerId: UUID, points: Int) async throws -> Int {
+    func redeemAsPayment(
+        customerId: UUID, orderId: UUID, points: Int, staffId: UUID?
+    ) async throws -> Int {
         0
     }
 }

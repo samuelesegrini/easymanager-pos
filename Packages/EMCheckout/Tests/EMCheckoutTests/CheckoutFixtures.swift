@@ -36,7 +36,7 @@ enum CheckoutFixtures {
         covers: Int = 0,
         coverChargeCents: Int = 0
     ) -> Bill {
-        Bill(lines: lines, covers: covers, coverChargeCents: coverChargeCents)
+        Bill(lines: lines, covers: covers, coverChargeCents: coverChargeCents, discountCents: 0)
     }
 
     static func payment(

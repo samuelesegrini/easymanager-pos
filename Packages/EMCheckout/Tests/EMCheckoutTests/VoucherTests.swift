@@ -95,6 +95,33 @@ struct VoucherTests {
         ).displayMessage == "Pagamento pos da \(EMMoney.testo(cents: 0)) rifiutato.")
     }
 
+    /// Il dettaglio tecnico resta leggibile, ma non passa dallo schermo di cassa.
+    ///
+    /// Prima esisteva un caso combinato `.repository, .loyalty, .hardware` che
+    /// restituiva la stringa associata: al cassiere arrivava `ReteCaduta()`, o un
+    /// `23514` di PostgREST, nel momento in cui il messaggio conta di piu'.
+    @Test("Il guasto tecnico si mostra tradotto e si diagnostica per intero")
+    func technicalFailuresNeverLeakRawDetailToTheCashier() {
+        let grezzo = "PostgrestError(code: 23514, message: \"ordine non aperto\")"
+
+        for failure in [CheckoutFailure.repository(grezzo), .loyalty(grezzo)] {
+            #expect(
+                !failure.displayMessage.contains(grezzo),
+                "il dettaglio grezzo non deve comparire in cassa"
+            )
+            #expect(!failure.displayMessage.isEmpty)
+            #expect(failure.diagnosticDetail == grezzo, "ma deve restare diagnosticabile")
+        }
+
+        // `.hardware` e' l'eccezione dichiarata: la stringa arriva gia' scritta
+        // per l'operatore da `HardwareIssue.displayMessage`, quindi si mostra.
+        let guasto = "Carta esaurita nel registratore."
+        #expect(CheckoutFailure.hardware(guasto).displayMessage == guasto)
+
+        // Un errore di dominio non ha dettaglio tecnico da esporre.
+        #expect(CheckoutFailure.checkout(.noCustomer).diagnosticDetail == nil)
+    }
+
     @Test("Il buono pasto sulla RT non è né contante né elettronico")
     func hasItsOwnFiscalMethod() {
         #expect(fiscalMethod(.buonoPasto) == .buonoPasto)

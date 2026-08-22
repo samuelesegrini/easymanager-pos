@@ -28,6 +28,8 @@ public enum BillValidationError: Error, Equatable, Sendable {
     case negativeCovers(Int)
     /// La tariffa del coperto non può essere negativa.
     case negativeCoverChargeCents(Int)
+    /// Lo sconto di conto non può essere negativo: sarebbe un ricarico travestito.
+    case negativeDiscountCents(Int)
     /// Una riga d'ordine deve avere quantità positiva.
     case invalidLineQuantity(id: UUID, quantity: Int)
     /// Una riga d'ordine non può avere prezzo unitario negativo.
@@ -58,6 +60,14 @@ public struct Bill: Sendable, Equatable, CustomDebugStringConvertible {
     /// ritoccare il coperto della sala a servizio iniziato non muove i conti già
     /// aperti. `0` per asporto, delivery e sale senza coperto.
     public let coverChargeCents: Int
+    /// Lo sconto manuale applicato all'intero conto, in centesimi. Mai negativo,
+    /// mai oltre l'imponibile: ``discount`` lo limita.
+    ///
+    /// Vive sull'ordine, non sulla riga, ed è **il server a conoscerlo**: se il
+    /// conto costruito in cassa lo ignorasse, la cassa chiederebbe più di quanto
+    /// `record_payment` considera dovuto, chiuderebbe l'ordine in anticipo e
+    /// mostrerebbe un residuo che nessuno può più incassare.
+    public let discountCents: Int
 
     /// Costruisce il conto.
     ///
@@ -71,26 +81,60 @@ public struct Bill: Sendable, Equatable, CustomDebugStringConvertible {
     ///   - covers: I coperti dell'ordine.
     ///   - coverChargeCents: La tariffa congelata sull'ordine, in centesimi; `0`
     ///     per asporto, delivery e sale senza coperto.
-    public init(lines: [OrderLine], covers: Int, coverChargeCents: Int) {
+    ///   - discountCents: Lo sconto manuale sull'ordine, in centesimi; `0` quando
+    ///     non ce n'è. Anche questo senza default, e per la stessa ragione del
+    ///     coperto: lo zero implicito è un valore *plausibile*, ed è proprio
+    ///     quello che rende l'omissione invisibile finché non costa denaro.
+    public init(lines: [OrderLine], covers: Int, coverChargeCents: Int, discountCents: Int) {
         self.lines = lines.map {
             BillItem(id: $0.id, name: $0.itemName, quantity: $0.quantity,
                      unitPrice: Money(cents: $0.unitPriceCents), vatRate: $0.vatRate)
         }
         self.covers = covers
         self.coverChargeCents = coverChargeCents
+        self.discountCents = discountCents
     }
 
-    @available(*, unavailable, message: "Passa sempre covers e coverChargeCents: ometterli produce un conto senza coperto.")
+    /// Costruisce il conto prendendo dall'ordine **tutti** gli importi che stanno
+    /// sull'ordine e non sulle righe: coperti, tariffa di coperto e sconto.
+    ///
+    /// Da preferire all'inizializzatore per parti quando l'ordine c'è. Tre numeri
+    /// passati a mano sono tre occasioni di prenderne uno dalla fonte sbagliata o
+    /// di dimenticarne uno quando se ne aggiunge un quarto; qui la fonte è una
+    /// sola e non si può disallineare.
+    public init(lines: [OrderLine], order: Order) {
+        self.init(
+            lines: lines,
+            covers: order.covers,
+            coverChargeCents: order.coverChargeCents,
+            discountCents: order.discountCents
+        )
+    }
+
+    @available(*, unavailable, message: "Passa sempre covers, coverChargeCents e discountCents: ometterli produce un conto sbagliato. Con un Order a disposizione usa Bill(lines:order:).")
     public init(lines: [OrderLine]) {
-        self.init(lines: lines, covers: 0, coverChargeCents: 0)
+        self.init(lines: lines, covers: 0, coverChargeCents: 0, discountCents: 0)
     }
 
     /// Il coperto del conto: coperti per tariffa. `.zero` quando non si applica,
     /// e allora non deve comparire da nessuna parte — né sul conto né in cassa.
     public var coverCharge: Money { multiplyMoney(Money(cents: coverChargeCents), by: covers) }
 
-    /// Quanto è dovuto: le righe più il coperto.
-    public var total: Money { lines.reduce(coverCharge) { addMoney($0, $1.total) } }
+    /// L'imponibile del conto: le righe più il coperto, **prima** dello sconto.
+    ///
+    /// È la base su cui lo sconto si ripartisce fra i reparti, ed è il totale che
+    /// il preconto mostra sopra la riga di sconto.
+    public var grossTotal: Money { lines.reduce(coverCharge) { addMoney($0, $1.total) } }
+
+    /// Lo sconto effettivamente applicabile: mai negativo, mai oltre l'imponibile.
+    ///
+    /// Il limite sta qui e non nel chiamante: uno sconto oltre il conto darebbe un
+    /// totale negativo, e un totale negativo alla RT è un documento che non si
+    /// può battere.
+    public var discount: Money { min(max(Money(cents: discountCents), .zero), grossTotal) }
+
+    /// Quanto è dovuto: le righe più il coperto, meno lo sconto.
+    public var total: Money { subtractMoney(grossTotal, discount) }
 
     /// Tutti gli errori strutturali presenti nel conto.
     public var validationErrors: [BillValidationError] {
@@ -100,6 +144,9 @@ public struct Bill: Sendable, Equatable, CustomDebugStringConvertible {
         }
         if coverChargeCents < 0 {
             errors.append(.negativeCoverChargeCents(coverChargeCents))
+        }
+        if discountCents < 0 {
+            errors.append(.negativeDiscountCents(discountCents))
         }
         for line in lines {
             if line.quantity <= 0 {
@@ -128,7 +175,7 @@ public struct Bill: Sendable, Equatable, CustomDebugStringConvertible {
     }
 
     public var debugDescription: String {
-        "Bill(covers: \(covers), coverChargeCents: \(coverChargeCents))"
+        "Bill(covers: \(covers), coverChargeCents: \(coverChargeCents), discountCents: \(discountCents))"
     }
 }
 

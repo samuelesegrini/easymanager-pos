@@ -1,3 +1,4 @@
+internal import EMHardwareKit
 public import EMCore
 
 public extension CheckoutModel {
@@ -37,8 +38,10 @@ extension CheckoutModel {
             async let righe = orders.lines(orderId: orderId)
             async let documenti = checkout.fiscalDocuments(orderId: orderId)
             let letto = try await ordine
-            bill = Bill(lines: try await righe,
-                        covers: letto.covers, coverChargeCents: letto.coverChargeCents)
+            // Dall'ordine in blocco: coperti, tariffa e sconto arrivano dalla
+            // stessa fonte e non possono disallinearsi fra loro.
+            bill = Bill(lines: try await righe, order: letto)
+            tip = Money(cents: letto.tipCents)
             try bill.validate()
             payments = try await checkout.payments(orderId: orderId)
             fiscalDocuments = try await documenti

@@ -7,7 +7,7 @@ import EMHardwareKit
 struct CheckoutReadinessTests {
     @Test func settlementReadinessReportsOutstandingAmount() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: nil,
             outstanding: Money(cents: 800),
@@ -22,7 +22,7 @@ struct CheckoutReadinessTests {
 
     @Test func suspensionReadinessRequiresCustomerAndOutstanding() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 800, method: .contanti)],
             customer: nil,
             outstanding: .zero,
@@ -37,7 +37,7 @@ struct CheckoutReadinessTests {
 
     @Test func retailScenarioDisablesSuspendedBills() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: nil,
             outstanding: Money(cents: 800),
@@ -51,7 +51,7 @@ struct CheckoutReadinessTests {
 
     @Test func settlementPreviewUsesBalancedFiscalReceipt() throws {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 800, method: .pos)],
             customer: nil,
             outstanding: .zero,
@@ -68,7 +68,7 @@ struct CheckoutReadinessTests {
 
     @Test func suspensionPreviewAddsUnpaidAmount() throws {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 300, method: .contanti)],
             customer: nil,
             outstanding: Money(cents: 500),
@@ -107,7 +107,7 @@ struct CheckoutReadinessTests {
 
     @Test func registerSummaryGroupsPaymentsByMethod() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [
                 CheckoutFixtures.payment(cents: 300, method: .contanti),
                 CheckoutFixtures.payment(cents: 500, method: .pos)
@@ -129,7 +129,7 @@ struct CheckoutReadinessTests {
 
     @Test func recommendationSuggestsCollectingAvailablePaymentMethods() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: nil,
             outstanding: Money(cents: 1_000),
@@ -147,7 +147,7 @@ struct CheckoutReadinessTests {
 
     @Test func recommendationCanPreferSuspendingRestaurantBills() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: CheckoutFixtures.customer(points: 0),
             outstanding: Money(cents: 1_000),
@@ -165,7 +165,7 @@ struct CheckoutReadinessTests {
 
     @Test func recommendationBlocksRetailSuspensionPreferenceWithPaymentFallback() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: CheckoutFixtures.customer(points: 0),
             outstanding: Money(cents: 1_000),
@@ -197,7 +197,7 @@ struct CheckoutReadinessTests {
             registryFailureMessage: "offline"
         )
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: nil,
             outstanding: Money(cents: 1_000),
@@ -228,7 +228,7 @@ struct CheckoutReadinessTests {
             registryFailureMessage: "offline"
         )
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: CheckoutFixtures.customer(points: 100),
             outstanding: Money(cents: 1_000),
@@ -252,7 +252,7 @@ struct CheckoutReadinessTests {
 
     @Test func operationalSnapshotAggregatesCheckoutState() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 400, method: .contanti)],
             customer: CheckoutFixtures.customer(points: 20),
             outstanding: Money(cents: 600),
@@ -279,7 +279,7 @@ struct CheckoutReadinessTests {
 
     @Test func operationalSnapshotUsesConfiguredCompletionPreference() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: CheckoutFixtures.customer(points: 0),
             outstanding: Money(cents: 1_000),
@@ -310,7 +310,7 @@ struct CheckoutReadinessTests {
             registryFailureMessage: "offline"
         )
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 1_000, method: .pos)],
             customer: nil,
             outstanding: .zero,
@@ -359,7 +359,7 @@ struct CheckoutReadinessTests {
             registryFailureMessage: "offline"
         )
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 1_000, method: .pos)],
             customer: nil,
             outstanding: .zero,

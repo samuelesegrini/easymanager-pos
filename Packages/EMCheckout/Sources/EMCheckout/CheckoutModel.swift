@@ -13,12 +13,19 @@ public import EMHardwareKit
 @MainActor
 @Observable
 public final class CheckoutModel {
-    public internal(set) var bill = Bill(lines: [], covers: 0, coverChargeCents: 0)
+    public internal(set) var bill = Bill(lines: [], covers: 0, coverChargeCents: 0, discountCents: 0)
     public internal(set) var payments: [Payment] = []
     public internal(set) var lastFailure: CheckoutFailure?
     public internal(set) var lastFiscalEmission: FiscalEmissionResult?
     /// Resto calcolato sull'ultimo pagamento in contanti sopra residuo.
     public internal(set) var lastChangeDue: Money = .zero
+    /// La mancia registrata su questo conto.
+    ///
+    /// Vive qui e **non** dentro ``CheckoutSession``, di proposito: la sessione è
+    /// ciò da cui si costruisce il documento commerciale, e una mancia lì dentro
+    /// prima o poi finirebbe in un totale fiscale. Non è un corrispettivo, non
+    /// genera IVA e non abbassa il residuo — il conto va pagato tutto lo stesso.
+    public internal(set) var tip: Money = .zero
     /// Stato canonico del flow di checkout.
     ///
     /// Usalo invece di derivare stato UI o recovery da `payments`, `outstanding`,

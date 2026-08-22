@@ -18,7 +18,7 @@ da UI, intent, import o rete.
 
 | Area | API permissiva | API convalidata o gate consigliato |
 | --- | --- | --- |
-| Conto | ``Bill/init(lines:covers:coverChargeCents:)`` | ``Bill/validated()`` o ``Bill/validate()`` |
+| Conto | ``Bill/init(lines:covers:coverChargeCents:discountCents:)`` | ``Bill/validated()`` o ``Bill/validate()`` |
 | Split | ``splitEqually(_:ways:)`` | ``validatedSplitEqually(_:ways:)`` |
 | Pagamenti | Chiamata diretta al repository | ``validatePaymentRecording(method:amount:outstanding:)`` o ``CheckoutModel`` |
 | Documento fiscale | ``buildFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)`` | ``buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)`` |

@@ -34,7 +34,8 @@ public struct CheckoutPreviewFixture: Sendable, Equatable {
                 orderLine("Tiramisù", cents: 600, quantity: 1, department: "cucina", id: stableUUID("000000000103")),
             ],
             covers: 2,
-            coverChargeCents: 250
+            coverChargeCents: 250,
+            discountCents: 0
         ),
         note: "Conto dimostrativo senza Supabase, RT o POS reali."
     )
@@ -48,7 +49,8 @@ public struct CheckoutPreviewFixture: Sendable, Equatable {
                 orderLine("Calice vino", cents: 500, quantity: 2, department: "bar", vatRate: 22.00, id: stableUUID("000000000112")),
             ],
             covers: 2,
-            coverChargeCents: 250
+            coverChargeCents: 250,
+            discountCents: 0
         ),
         payments: [
             payment(cents: 1500, method: .contanti, id: stableUUID("000000000201")),

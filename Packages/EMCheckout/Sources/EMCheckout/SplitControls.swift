@@ -77,11 +77,11 @@ struct SplitControls: View {
     @Previewable @State var ways = 3
     Form {
         SplitControls(
-            bill: Bill(lines: [], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [], covers: 0, coverChargeCents: 0, discountCents: 0),
             outstanding: Money(cents: 1000),
             capabilities: checkoutCapabilities(
                 for: CheckoutSession(
-                    bill: Bill(lines: [], covers: 0, coverChargeCents: 0),
+                    bill: Bill(lines: [], covers: 0, coverChargeCents: 0, discountCents: 0),
                     payments: [],
                     customer: nil,
                     outstanding: Money(cents: 1000),
