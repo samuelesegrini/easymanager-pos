@@ -22,9 +22,13 @@ xcodegen generate >/dev/null
 DERIVED="DerivedData/docc"
 OUT="DerivedData/docc-archives"
 DEST="generic/platform=iOS"
-PACKAGES=(EMCore EMMoney EMHardwareKit EMFiscalIT EMCheckout EMEpsonEPOS EMDesignSystem EMFloorPlanManager EMOrderTaking)
+PACKAGES=(EMMoney EMHardwareKit EMFiscalIT EMCheckout EMEpsonEPOS EMDesignSystem EMFloorPlanManager EMOrderTaking)
 
 rm -rf "$OUT"; mkdir -p "$OUT"
+
+echo "▸ EMCore"
+Packages/EMCore/Scripts/generate-documentation.sh
+cp -R Packages/EMCore/.build/documentation/EMCore.doccarchive "$OUT/"
 
 for scheme in "${PACKAGES[@]}"; do
   echo "▸ $scheme"
