@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Lo stato di una prenotazione dal momento in cui si prende al servizio.
 public enum ReservationStatus: String, Codable, Sendable, CaseIterable {

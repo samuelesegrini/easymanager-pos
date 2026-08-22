@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Il tipo di un documento emesso dal registratore telematico.
 ///
@@ -61,7 +61,7 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     ///
     /// È un `date` di Postgres (`"2026-08-05"`), letto nel fuso del locale: la
     /// giornata fiscale è quella di Roma, non di UTC.
-    @PostgresDay<RomeDay> public private(set) var docDate: Date
+    public private(set) var docDate: Date
     /// Il totale in centesimi interi.
     public let totalCents: Int
     /// Com'è andato l'invio telematico.
@@ -84,6 +84,40 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
         self.transmissionStatus = transmissionStatus
         self.transmissionDetail = transmissionDetail
         self.createdAt = createdAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, orderId, parentDocumentId, docNumber, docDate, totalCents
+        case transmissionStatus, transmissionDetail, createdAt
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        kind = try container.decode(FiscalDocumentKind.self, forKey: .kind)
+        orderId = try container.decodeIfPresent(UUID.self, forKey: .orderId)
+        parentDocumentId = try container.decodeIfPresent(UUID.self, forKey: .parentDocumentId)
+        docNumber = try container.decodeIfPresent(String.self, forKey: .docNumber)
+        let day = try container.decode(String.self, forKey: .docDate)
+        docDate = try PostgresDay<RomeDay>.date(day)
+        totalCents = try container.decode(Int.self, forKey: .totalCents)
+        transmissionStatus = try container.decode(TransmissionStatus.self, forKey: .transmissionStatus)
+        transmissionDetail = try container.decodeIfPresent(String.self, forKey: .transmissionDetail)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(kind, forKey: .kind)
+        try container.encodeIfPresent(orderId, forKey: .orderId)
+        try container.encodeIfPresent(parentDocumentId, forKey: .parentDocumentId)
+        try container.encodeIfPresent(docNumber, forKey: .docNumber)
+        try container.encode(PostgresDay<RomeDay>.stringa(docDate), forKey: .docDate)
+        try container.encode(totalCents, forKey: .totalCents)
+        try container.encode(transmissionStatus, forKey: .transmissionStatus)
+        try container.encodeIfPresent(transmissionDetail, forKey: .transmissionDetail)
+        try container.encode(createdAt, forKey: .createdAt)
     }
 
 

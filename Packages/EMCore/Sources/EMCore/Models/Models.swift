@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Il ruolo operativo di una postazione, che ne determina le schermate disponibili.
 public enum StationRole: String, Codable, Sendable, CaseIterable {
@@ -24,7 +24,7 @@ public struct Station: Codable, Sendable, Identifiable, Equatable {
     public let role: StationRole
     /// Il reparto di competenza, quando il ruolo ne prevede uno (per esempio la cucina).
     public let department: String?
-    /// L'utente di autenticazione Supabase legato a questa postazione, se accreditata.
+    /// L'utente di autenticazione legato a questa postazione, se accreditata.
     public let authUserId: UUID?
     /// L'istante di creazione della postazione.
     public let createdAt: Date
@@ -58,14 +58,9 @@ public struct Station: Codable, Sendable, Identifiable, Equatable {
     /// contro un database non ancora migrato mancano dal payload, e la
     /// postazione deve partire lo stesso invece di non configurarsi affatto.
     ///
-    /// - Note: qui **non** si usa ``SinceMigration``, ed è deliberato. Quel
-    ///   wrapper promette «colonna assente = valore neutro, che è anche il
-    ///   default della colonna», e le due cose qui non coincidono: i default
-    ///   sono `true`, `true` e `80`, mentre i neutri sarebbero `false`, `false`
-    ///   e `0`. Usarlo spegnerebbe il suono e azzererebbe il volume contro un
-    ///   database vecchio — in silenzio, che è il modo peggiore. Le `CodingKeys`
-    ///   non servono: la conversione snake_case ↔ camelCase la fa ``EMJSON``,
-    ///   e quelle sintetizzate portano già i nomi giusti.
+    /// - Note: i default sono `true`, `true` e `80`, non i valori neutri dei
+    ///   rispettivi tipi. La decodifica esplicita evita di spegnere gli avvisi
+    ///   quando legge un payload prodotto prima della migrazione.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
@@ -82,8 +77,9 @@ public struct Station: Codable, Sendable, Identifiable, Equatable {
 
 /// Un membro del personale, con i suoi permessi operativi.
 ///
-/// Si autentica al proprio turno con un PIN, verificato da ``PinService``. Il PIN
-/// non è mai in questo modello: vive solo lato server.
+/// Si autentica al proprio turno con un PIN, verificato da
+/// ``StationSession/verifyPIN(staffID:pin:)``. Il PIN non è mai in questo
+/// modello: vive solo lato server.
 // Hashable perché la UnlockView (Task 9) lo usa come tag di un Picker.
 public struct Staff: Codable, Sendable, Identifiable, Hashable {
     public let id: UUID

@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Un listino: un insieme di prezzi che sostituisce quello di menù per una
 /// fascia oraria, un canale o entrambi.

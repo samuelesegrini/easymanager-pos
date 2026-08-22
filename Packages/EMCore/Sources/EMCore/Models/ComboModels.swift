@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Un gruppo di scelta dentro un menù composto ("Base", "Primo", "Salsa").
 ///

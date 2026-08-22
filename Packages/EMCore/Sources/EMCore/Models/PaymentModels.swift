@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Il metodo di un ``Payment`` come persistito (schema §5). Distinto dal
 /// `PaymentMethod` fiscale di EMHardwareKit: qui è il dato, là è come lo batte la RT.

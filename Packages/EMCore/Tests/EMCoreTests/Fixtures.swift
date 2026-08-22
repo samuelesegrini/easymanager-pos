@@ -1,5 +1,4 @@
 import Foundation
-import Supabase
 @testable import EMCore
 
 extension MenuItem {
@@ -24,11 +23,4 @@ extension MenuItemDraft {
                       priceCents: 1000, vatRate: 10.0, department: "cucina",
                       variants: [], allergens: [], sort: 0)
     }
-}
-
-/// Entra come postazione admin sul Supabase locale. Credenziali del seed
-/// (vedi ledger): i test d'integrazione girano solo con `EM_IT=1` e
-/// `supabase start`.
-func signInAdmin(_ client: SupabaseClient) async throws {
-    try await client.auth.signIn(email: "admin@dev.local", password: "dev-password")
 }

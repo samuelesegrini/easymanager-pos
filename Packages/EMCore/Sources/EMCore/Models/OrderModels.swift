@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Il canale attraverso cui arriva un ordine.
 public enum OrderChannel: String, Codable, Sendable, CaseIterable {
@@ -35,7 +35,7 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     /// coperto. Il dovuto è ``covers`` × questo valore.
     ///
     /// Arrivata con la migrazione `00014`: assente significa zero.
-    @SinceMigration public private(set) var coverChargeCents: Int
+    public private(set) var coverChargeCents: Int
     /// Il membro del personale che ha aperto l'ordine.
     public let waiterId: UUID?
     /// Il ``PriceList`` con cui l'ordine è nato, **congelato all'apertura**:
@@ -65,7 +65,7 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     /// conto ad aliquote miste sarebbe sbagliata.
     ///
     /// Arrivata con la migrazione `00033`: assente significa zero.
-    @SinceMigration public private(set) var discountCents: Int
+    public private(set) var discountCents: Int
     /// La mancia incassata sul conto, in centesimi. Mai negativa.
     ///
     /// **Non è un corrispettivo**: non compare sul documento commerciale, non
@@ -74,7 +74,46 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     /// l'emissione. Viaggia accanto al conto, non dentro.
     ///
     /// Arrivata con la migrazione `00033`: assente significa zero.
-    @SinceMigration public private(set) var tipCents: Int
+    public private(set) var tipCents: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case id, tableId, channel, covers, coverChargeCents, waiterId, priceListId
+        case status, settledCustomerId, openedAt, closedAt, discountCents, tipCents
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        tableId = try container.decodeIfPresent(UUID.self, forKey: .tableId)
+        channel = try container.decode(OrderChannel.self, forKey: .channel)
+        covers = try container.decode(Int.self, forKey: .covers)
+        coverChargeCents = try container.decodeIfPresent(Int.self, forKey: .coverChargeCents) ?? 0
+        waiterId = try container.decodeIfPresent(UUID.self, forKey: .waiterId)
+        priceListId = try container.decodeIfPresent(UUID.self, forKey: .priceListId)
+        status = try container.decode(OrderStatus.self, forKey: .status)
+        settledCustomerId = try container.decodeIfPresent(UUID.self, forKey: .settledCustomerId)
+        openedAt = try container.decode(Date.self, forKey: .openedAt)
+        closedAt = try container.decodeIfPresent(Date.self, forKey: .closedAt)
+        discountCents = try container.decodeIfPresent(Int.self, forKey: .discountCents) ?? 0
+        tipCents = try container.decodeIfPresent(Int.self, forKey: .tipCents) ?? 0
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encodeIfPresent(tableId, forKey: .tableId)
+        try container.encode(channel, forKey: .channel)
+        try container.encode(covers, forKey: .covers)
+        try container.encode(coverChargeCents, forKey: .coverChargeCents)
+        try container.encodeIfPresent(waiterId, forKey: .waiterId)
+        try container.encodeIfPresent(priceListId, forKey: .priceListId)
+        try container.encode(status, forKey: .status)
+        try container.encodeIfPresent(settledCustomerId, forKey: .settledCustomerId)
+        try container.encode(openedAt, forKey: .openedAt)
+        try container.encodeIfPresent(closedAt, forKey: .closedAt)
+        try container.encode(discountCents, forKey: .discountCents)
+        try container.encode(tipCents, forKey: .tipCents)
+    }
 
 }
 
@@ -239,7 +278,7 @@ public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
 ///
 /// A differenza di ``OrderLine`` non porta id, prezzo o stato — quelli li assegna
 /// il database — ma solo cosa ha scelto il cliente. È il payload di
-/// ``OrderRepository/submitOrder(submissionId:tableId:covers:waiterId:lines:)``.
+/// ``Orders/submitOrder(submissionId:tableId:covers:waiterId:lines:)``.
 public struct NewOrderLine: Codable, Sendable, Equatable {
     /// Il ``MenuItem`` ordinato.
     public let menuItemId: UUID
@@ -274,6 +313,7 @@ public struct NewOrderLine: Codable, Sendable, Equatable {
     ///   - course: La portata; `1` di default.
     ///   - nameOverride: Il nome concordato; `nil` di default.
     ///   - priceOverrideCents: Il prezzo concordato in centesimi; `nil` di default.
+    ///   - choices: Le scelte di un menù composto; vuoto di default.
     public init(menuItemId: UUID, quantity: Int,
                 variants: [OrderVariant] = [], note: String? = nil,
                 course: Int = 1, nameOverride: String? = nil,

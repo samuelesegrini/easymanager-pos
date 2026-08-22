@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Un cliente con il suo saldo punti (vista `customer_points`).
 ///

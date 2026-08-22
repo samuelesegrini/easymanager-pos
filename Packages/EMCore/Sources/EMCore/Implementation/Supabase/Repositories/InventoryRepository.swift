@@ -1,0 +1,160 @@
+public import Foundation
+import Supabase
+
+/// L'accesso al magazzino: giacenze, ricerca per barcode, movimenti, scadenze, lista spesa.
+///
+/// Le scritture su `stock_movements` passano da `record_movement` (solo admin); lo
+/// scarico automatico per ricetta lo fa un trigger sul database quando si invia una
+/// comanda, quindi qui non c'è un metodo per quello: succede da sé, su ogni canale.
+public struct Inventory: Sendable {
+    let client: SupabaseClient
+
+    /// Crea il repository sul client Supabase condiviso.
+    init(client: SupabaseClient) { self.client = client }
+
+    /// Le giacenze di tutti i prodotti, per nome.
+    /// - Returns: I ``ProductStock`` con la giacenza calcolata dai movimenti.
+    /// - Throws: Un errore di rete o di decodifica se la query fallisce.
+    public func stock() async throws(EMCoreError) -> [ProductStock] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "inventory.stock") {
+            try await client.from("product_stock").select().order("name").execute().value
+        }
+    }
+
+    /// Il prodotto con questo codice a barre, se censito.
+    /// - Parameter barcode: Il codice letto dallo scanner.
+    /// - Returns: Il ``ProductStock`` corrispondente, o `nil` se il barcode è sconosciuto.
+    /// - Throws: Un errore di rete o di decodifica se la query fallisce.
+    public func productBy(barcode: String) async throws(EMCoreError) -> ProductStock? {
+        try await SupabaseFailureTranslation.read(client: client, operation: "inventory.productByBarcode") {
+            let rows: [ProductStock] = try await client.from("product_stock").select()
+                .eq("barcode", value: barcode).limit(1).execute().value
+            return rows.first
+        }
+    }
+
+    /// Crea un prodotto in anagrafica (serve il ruolo admin).
+    /// - Returns: L'identificativo del prodotto creato.
+    /// - Throws: Un errore di rete o di permesso se l'inserimento fallisce.
+    @discardableResult
+    public func createProduct(barcode: String?, name: String, unit: String,
+                              minStock: Double) async throws(EMCoreError) -> UUID {
+        try await SupabaseFailureTranslation.call(
+            operation: "inventory.createProduct",
+            disposition: .mayHaveCommitted
+        ) {
+            struct Created: Decodable { let id: UUID }
+            let created: Created = try await client.from("products")
+                .insert(RPCParams([
+                    "barcode": barcode,
+                    "name": name,
+                    "unit": unit,
+                    "min_stock": minStock,
+                ]))
+                .select("id").single().execute().value
+            return created.id
+        }
+    }
+
+    /// Registra un movimento manuale (carico, scarico per spreco, rettifica).
+    /// - Returns: L'identificativo del movimento creato.
+    /// - Throws: Un errore di rete o dell'RPC (ruolo non autorizzato, quantità nulla).
+    @discardableResult
+    public func recordMovement(productId: UUID, quantity: Double, lot: String?,
+                               expiry: Date?, kind: MovementKind,
+                               staffId: UUID?,
+                               unitCostCents: Int? = nil) async throws(EMCoreError) -> UUID {
+        try await SupabaseFailureTranslation.call(
+            operation: "inventory.recordMovement",
+            disposition: .mayHaveCommitted
+        ) {
+            let encodedExpiry = expiry.map(PostgresDay<UTCDay>.stringa)
+            return try await client.rpc(
+                "record_movement",
+                params: RPCParams.postgres([
+                    "product_id": productId,
+                    "quantity": quantity,
+                    "lot": lot,
+                    "expiry": encodedExpiry,
+                    "kind": kind,
+                    "staff_id": staffId,
+                    "unit_cost_cents": unitCostCents,
+                ])
+            ).execute().value
+        }
+    }
+
+    /// Il costo e il valore di ogni prodotto in giacenza.
+    /// - Throws: Un errore di rete o di decodifica.
+    public func costs() async throws(EMCoreError) -> [ProductCost] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "inventory.costs") {
+            try await client.from("product_cost").select().order("name").execute().value
+        }
+    }
+
+    /// Il costo dei piatti che hanno una ricetta.
+    /// - Throws: Un errore di rete o di decodifica.
+    public func dishCosts() async throws(EMCoreError) -> [DishCost] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "inventory.dishCosts") {
+            try await client.from("dish_cost").select().order("name").execute().value
+        }
+    }
+
+    /// Le righe di ricetta di un piatto.
+    /// - Parameter menuItemId: Il piatto di cui leggere la ricetta.
+    /// - Throws: Un errore di rete o di decodifica.
+    public func recipe(menuItemId: UUID) async throws(EMCoreError) -> [RecipeItem] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "inventory.recipe") {
+            try await client.from("recipe_items").select()
+                .eq("menu_item_id", value: menuItemId).execute().value
+        }
+    }
+
+    /// Aggiunge o aggiorna un ingrediente della ricetta.
+    ///
+    /// `upsert` sul vincolo `(menu_item_id, product_id)`: ripetere lo stesso
+    /// ingrediente ne cambia la quantità invece di crearne un doppione.
+    /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
+    public func saveRecipeItem(menuItemId: UUID, productId: UUID,
+                               quantity: Double) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "inventory.saveRecipeItem",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.from("recipe_items")
+                .upsert(RPCParams([
+                    "menu_item_id": menuItemId,
+                    "product_id": productId,
+                    "quantity": quantity,
+                ]), onConflict: "menu_item_id,product_id")
+                .execute()
+        }
+    }
+
+    /// Toglie un ingrediente dalla ricetta.
+    /// - Throws: Un errore di rete, o `42501` da una postazione non admin.
+    public func deleteRecipeItem(id: UUID) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "inventory.deleteRecipeItem",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.from("recipe_items").delete().eq("id", value: id).execute()
+        }
+    }
+
+    /// I lotti con scadenza, i più prossimi prima.
+    /// - Throws: Un errore di rete o di decodifica se la query fallisce.
+    public func expiring() async throws(EMCoreError) -> [ExpiringLot] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "inventory.expiring") {
+            try await client.from("expiring_lots").select().execute().value
+        }
+    }
+
+    /// La lista della spesa: i prodotti sotto la loro soglia minima.
+    /// - Throws: Un errore di rete o di decodifica se la query fallisce.
+    public func shoppingList() async throws(EMCoreError) -> [ShoppingItem] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "inventory.shoppingList") {
+            try await client.from("shopping_list").select().order("name").execute().value
+        }
+    }
+}

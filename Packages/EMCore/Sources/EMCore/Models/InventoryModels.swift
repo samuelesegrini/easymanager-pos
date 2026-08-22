@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Il tipo di movimento di magazzino.
 public enum MovementKind: String, Codable, Sendable, CaseIterable {
@@ -60,7 +60,7 @@ public struct ExpiringLot: Codable, Sendable, Identifiable, Equatable {
     /// È un `date` di Postgres (`"2026-08-26"`): si legge e si scrive a
     /// mezzanotte UTC, lo stesso fuso in entrambi i versi, così la scadenza non
     /// slitta di un giorno.
-    @PostgresDay<UTCDay> public private(set) var expiry: Date
+    public private(set) var expiry: Date
 
     init(id: UUID, productId: UUID, name: String, quantity: Double,
          lot: String?, expiry: Date) {
@@ -70,6 +70,32 @@ public struct ExpiringLot: Codable, Sendable, Identifiable, Equatable {
         self.quantity = quantity
         self.lot = lot
         self.expiry = expiry
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, productId, name, quantity, lot, expiry
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        productId = try container.decode(UUID.self, forKey: .productId)
+        name = try container.decode(String.self, forKey: .name)
+        quantity = try container.decode(Double.self, forKey: .quantity)
+        lot = try container.decodeIfPresent(String.self, forKey: .lot)
+        expiry = try PostgresDay<UTCDay>.date(
+            container.decode(String.self, forKey: .expiry)
+        )
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(productId, forKey: .productId)
+        try container.encode(name, forKey: .name)
+        try container.encode(quantity, forKey: .quantity)
+        try container.encodeIfPresent(lot, forKey: .lot)
+        try container.encode(PostgresDay<UTCDay>.stringa(expiry), forKey: .expiry)
     }
 
 }

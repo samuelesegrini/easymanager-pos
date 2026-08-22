@@ -1,5 +1,12 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.3
 import PackageDescription
+
+let strictSwiftSettings: [SwiftSetting] = [
+    .swiftLanguageMode(.version("6.3")),
+    .strictMemorySafety(),
+    .enableUpcomingFeature("InternalImportsByDefault"),
+    .treatAllWarnings(as: .error),
+]
 
 let package = Package(
     name: "EMCore",
@@ -15,8 +22,28 @@ let package = Package(
             dependencies: [
                 .product(name: "Supabase", package: "supabase-swift"),
             ],
-            resources: [.process("Localizable.xcstrings")]
+            resources: [
+                .process("Localizable.xcstrings"),
+            ],
+            swiftSettings: strictSwiftSettings
         ),
-        .testTarget(name: "EMCoreTests", dependencies: ["EMCore"]),
+        .testTarget(
+            name: "EMCoreTests",
+            dependencies: ["EMCore"],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "EMCoreIntegrationTests",
+            dependencies: [
+                "EMCore",
+                .product(name: "Supabase", package: "supabase-swift"),
+            ],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "EMCorePublicInterfaceTests",
+            dependencies: ["EMCore"],
+            swiftSettings: strictSwiftSettings
+        ),
     ]
 )

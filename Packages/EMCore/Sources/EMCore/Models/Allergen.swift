@@ -1,4 +1,4 @@
-import Foundation
+internal import Foundation
 
 /// I 14 allergeni a dichiarazione obbligatoria (Reg. UE 1169/2011, Allegato II).
 ///
