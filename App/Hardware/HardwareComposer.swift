@@ -15,7 +15,7 @@ enum HardwareComposer {
         /// L'hub con i driver che si sono potuti costruire.
         var hub: HardwareHub
         /// I dispositivi rifiutati, con il messaggio da mostrare a chi amministra.
-        var rejected: [(row: DeviceRow, reason: String)]
+        var rejected: [(row: DeviceConfiguration, reason: String)]
     }
 
     /// Costruisce l'hub dalle righe di configurazione.
@@ -25,9 +25,9 @@ enum HardwareComposer {
     /// composizione: gli altri si registrano lo stesso e il problema arriva a
     /// schermo. Fermare tutto lascerebbe il locale senza stampanti per colpa di
     /// una riga sbagliata.
-    static func build(from rows: [DeviceRow]) async -> Result {
+    static func build(from rows: [DeviceConfiguration]) async -> Result {
         let hub = HardwareHub()
-        var rejected: [(row: DeviceRow, reason: String)] = []
+        var rejected: [(row: DeviceConfiguration, reason: String)] = []
 
         for row in rows {
             do {
@@ -51,7 +51,7 @@ enum HardwareComposer {
     }
 
     /// L'hub soltanto, per i chiamanti che non mostrano i rifiuti.
-    static func buildRegistry(from rows: [DeviceRow]) async -> HardwareHub {
+    static func buildRegistry(from rows: [DeviceConfiguration]) async -> HardwareHub {
         await build(from: rows).hub
     }
 }

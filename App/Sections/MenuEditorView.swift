@@ -29,7 +29,7 @@ struct MenuEditorView: View {
     /// fuori dal thread principale — come nei test, che non montano la view.
     /// - Parameter draft: La bozza in lavorazione.
     /// - Returns: Il ``Problema`` trovato, o `nil` se il piatto è valido.
-    nonisolated static func validate(_ draft: MenuItemDraft) -> Problema? {
+    nonisolated static func validate(_ draft: MenuItemInput) -> Problema? {
         if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { return .nomeMancante }
         if draft.priceCents < 0 { return .prezzoNonValido }
         if draft.variants.contains(where: {
@@ -69,7 +69,7 @@ struct MenuEditorView: View {
     /// pulsante «Elimina» finché non è stato salvato almeno una volta.
     private let esistente: Bool
 
-    @State private var draft: MenuItemDraft
+    @State private var draft: MenuItemInput
     @State private var avviso: String?
     @State private var salvataggioInCorso = false
     @State private var chiedeConfermaEliminazione = false
@@ -88,10 +88,10 @@ struct MenuEditorView: View {
         self.categories = categories
         self.onSaved = onSaved
         self.esistente = item != nil
-        _draft = State(initialValue: item.map { MenuItemDraft(from: $0) }
+        _draft = State(initialValue: item.map { MenuItemInput(from: $0) }
             // Piatto nuovo: la prima categoria è solo un default modificabile
             // col picker. Il reparto decide la stampante di comanda.
-            ?? MenuItemDraft(id: nil, categoryId: categories.first?.id ?? UUID(),
+            ?? MenuItemInput(id: nil, categoryId: categories.first?.id ?? UUID(),
                              name: "", priceCents: 0, vatRate: 10, department: "cucina",
                              variants: [], allergens: [], sort: 0))
     }

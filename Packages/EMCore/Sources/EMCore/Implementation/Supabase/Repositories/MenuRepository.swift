@@ -1,60 +1,26 @@
-public import Foundation
+import Foundation
 import Supabase
 
-/// I dati di un piatto in fase di modifica: `id` nullo significa "nuovo".
-///
-/// Distinto da ``MenuItem``, che è la forma autorevole già salvata (con
-/// ``MenuItem/soldOut`` e ``MenuItem/soldOutAt`` che l'editor non tocca — quello
-/// resta un affare di `set_sold_out`, non della scheda del piatto).
-public struct MenuItemDraft: Codable, Sendable {
-    /// `nil` per un piatto nuovo: lasciarlo fuori dal JSON fa generare l'id al
-    /// database. Presente per un piatto esistente: seleziona la riga da aggiornare.
-    public var id: UUID?
-    /// La ``MenuCategory`` a cui appartiene il piatto.
-    public var categoryId: UUID
-    /// Il nome del piatto.
-    public var name: String
-    /// Il prezzo base in centesimi interi.
-    public var priceCents: Int
-    /// L'aliquota IVA in percentuale (per esempio `10.0` per il 10%, non `0.10`).
-    public var vatRate: Double
-    /// Il reparto di produzione (cucina, bar…), che decide la stampante di comanda.
-    public var department: String
-    /// Le varianti selezionabili.
-    public var variants: [MenuItem.Variant]
-    /// Gli allergeni dichiarati, dall'elenco di legge.
-    public var allergens: [Allergen]
-    /// L'ordine di visualizzazione all'interno della categoria.
-    public var sort: Int
+struct MenuItemPayload: Encodable, Sendable {
+    let categoryId: UUID
+    let name: String
+    let priceCents: Int
+    let vatRate: Double
+    let department: String
+    let variants: [MenuItem.Variant]
+    let allergens: [Allergen]
+    let sort: Int
 
-    /// Crea una bozza da zero.
-    public init(id: UUID?, categoryId: UUID, name: String, priceCents: Int,
-                vatRate: Double, department: String, variants: [MenuItem.Variant],
-                allergens: [Allergen], sort: Int) {
-        self.id = id
-        self.categoryId = categoryId
-        self.name = name
-        self.priceCents = priceCents
-        self.vatRate = vatRate
-        self.department = department
-        self.variants = variants
-        self.allergens = allergens
-        self.sort = sort
+    init(domain: MenuItemInput) {
+        categoryId = domain.categoryId
+        name = domain.name
+        priceCents = domain.priceCents
+        vatRate = domain.vatRate
+        department = domain.department
+        variants = domain.variants
+        allergens = domain.allergens
+        sort = domain.sort
     }
-
-    /// Copia un piatto esistente cambiando solo ciò che serve.
-    public init(from item: MenuItem, priceCents: Int? = nil, name: String? = nil) {
-        self.id = item.id
-        self.categoryId = item.categoryId
-        self.name = name ?? item.name
-        self.priceCents = priceCents ?? item.priceCents
-        self.vatRate = item.vatRate
-        self.department = item.department
-        self.variants = item.variants
-        self.allergens = item.allergens
-        self.sort = item.sort
-    }
-
 }
 
 /// Operazioni sul menù: categorie, piatti e disponibilità.
@@ -88,7 +54,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             try await comboOptions()
         }
         async let devicesResult = captureEMCoreResult {
-            () async throws(EMCoreError) -> [DeviceRow] in
+            () async throws(EMCoreError) -> [DeviceConfiguration] in
             try await SupabaseDevices(client: client).devices()
         }
 
@@ -151,16 +117,17 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
     /// - Parameter draft: La bozza da salvare; `draft.id` nullo crea un piatto nuovo.
     /// - Returns: Il piatto come l'ha salvato il server.
     /// - Throws: Un errore di rete, o `42501` se la postazione non è admin.
-    func save(_ draft: MenuItemDraft) async throws(EMCoreError) -> MenuItem {
+    func save(_ input: MenuItemInput) async throws(EMCoreError) -> MenuItem {
         try await SupabaseFailureTranslation.call(
             operation: "menu.saveItem",
             disposition: .mayHaveCommitted
         ) {
-            if let id = draft.id {
-                return try await client.from("menu_items").update(draft)
+            let payload = MenuItemPayload(domain: input)
+            if let id = input.id {
+                return try await client.from("menu_items").update(payload)
                     .eq("id", value: id).select().single().execute().value
             }
-            return try await client.from("menu_items").insert(draft)
+            return try await client.from("menu_items").insert(payload)
                 .select().single().execute().value
         }
     }

@@ -11,7 +11,7 @@ import EMDesignSystem
 struct DispositivoEditorView: View {
     let client: EMCoreClient
     /// `nil` per aggiungere un dispositivo nuovo.
-    let dispositivo: DeviceRow?
+    let dispositivo: DeviceConfiguration?
 
     @State private var nome: String
     @State private var genere: String
@@ -33,7 +33,7 @@ struct DispositivoEditorView: View {
     /// comanda alla macchina giusta. Una RT e un POS servono tutto il locale.
     private var vuoleReparto: Bool { genere == "receipt_printer" }
 
-    init(client: EMCoreClient, dispositivo: DeviceRow?) {
+    init(client: EMCoreClient, dispositivo: DeviceConfiguration?) {
         self.client = client
         self.dispositivo = dispositivo
         _nome = State(initialValue: dispositivo?.name ?? "")
@@ -121,7 +121,7 @@ struct DispositivoEditorView: View {
     private func salva() async {
         inCorso = true; defer { inCorso = false }
         do {
-            try await repo.save(DeviceRow(
+            try await repo.save(DeviceConfiguration(
                 id: dispositivo?.id ?? UUID(),
                 name: nome.trimmingCharacters(in: .whitespaces),
                 kind: genere,

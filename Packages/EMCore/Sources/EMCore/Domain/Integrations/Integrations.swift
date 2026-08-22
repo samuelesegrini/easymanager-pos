@@ -1,5 +1,5 @@
 protocol IntegrationsBackend: Sendable {
-    func recentEvents(limit: Int) async throws(EMCoreError) -> [WebhookEvent]
+    func recentEvents(limit: Int) async throws(EMCoreError) -> [IntegrationEvent]
 }
 
 /// The external-integration event journal.
@@ -12,7 +12,7 @@ public struct Integrations: Sendable {
 
     public func recentEvents(
         limit: Int = 50
-    ) async throws(EMCoreError) -> [WebhookEvent] {
+    ) async throws(EMCoreError) -> [IntegrationEvent] {
         try await backend.recentEvents(limit: limit)
     }
 }

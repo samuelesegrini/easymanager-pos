@@ -128,13 +128,13 @@ private struct SalaSessionStub: OrderSessionData {
 private struct SalaSubmissionStub: SalaFlowModel.SubmissionBuilding {
     let service: OrderSubmissionService
 
-    func makeService(devices: [DeviceRow]) async -> OrderSubmissionService { service }
+    func makeService(devices: [DeviceConfiguration]) async -> OrderSubmissionService { service }
 }
 
 private func emptyCatalog(
     categories: [MenuCategory] = [],
     items: [MenuItem] = [],
-    devices: [DeviceRow] = []
+    devices: [DeviceConfiguration] = []
 ) -> OrderCatalogSnapshot {
     OrderCatalogSnapshot(
         categories: categories,
@@ -363,14 +363,15 @@ func loadPublishesMenuAndDeviceData() async throws {
         vatRate: 10, department: "pizzeria", variants: [], allergens: [],
         soldOut: false, sort: 1
     )
-    let deviceData = Data(#"""
-    [{
-        "id":"00000000-0000-0000-0000-000000000333",
-        "name":"Pizzeria","kind":"receipt_printer","driver":"epson_epos",
-        "host":"127.0.0.1","department":"pizzeria","active":true
-    }]
-    """#.utf8)
-    let devices = try JSONDecoder().decode([DeviceRow].self, from: deviceData)
+    let devices = [DeviceConfiguration(
+        id: UUID(uuidString: "00000000-0000-0000-0000-000000000333")!,
+        name: "Pizzeria",
+        kind: "receipt_printer",
+        driver: "epson_epos",
+        host: "127.0.0.1",
+        department: "pizzeria",
+        active: true
+    )]
     let service = OrderSubmissionService(dependencies: .init(
         submit: { _, _, _, _, _ in [makeAuthoritativeLine()] }, print: { _, _ in }
     ))

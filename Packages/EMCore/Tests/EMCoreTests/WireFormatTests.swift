@@ -349,16 +349,15 @@ private func decodifica<T: Decodable>(_ tipo: T.Type, _ json: String) throws -> 
     #expect(s.active)
 }
 
-@Test func decodificaDeviceRow() throws {
-    let d = try decodifica(DeviceRow.self, """
+@Test func deviceRecordConvertsToDomainConfiguration() throws {
+    let record = try decodifica(DeviceRecord.self, """
     {"id":"45811c19-2aa2-4d4d-8edb-57605e058a40","name":"Stampante cucina",
      "kind":"receipt_printer","driver":"epson_epos","host":"192.168.1.51",
-     "department":"cucina","active":true,
-     "created_at":"2026-08-06T07:42:17.973964+00:00"}
+     "department":"cucina","active":true}
     """)
-    #expect(d.driver == "epson_epos")
-    #expect(d.department == "cucina")
-    #expect(d.active)
+
+    #expect(record.domain.name == "Stampante cucina")
+    #expect(record.domain.active)
 }
 
 // MARK: - Listini e menù composti
@@ -406,27 +405,30 @@ private func decodifica<T: Decodable>(_ tipo: T.Type, _ json: String) throws -> 
 
 // MARK: - Integrazioni
 
-@Test func decodificaWebhookEvent() throws {
-    let e = try decodifica(WebhookEvent.self, """
+@Test func integrationEventRecordConvertsToDomainEvent() throws {
+    let record = try decodifica(IntegrationEventRecord.self, """
     {"id":"3fef3958-8d71-4712-ba2b-432c399a4966","source":"deliverect",
      "external_id":"EXT-901","kind":"order.created",
      "received_at":"2026-08-06T07:42:17.973964+00:00","processed_at":null,
      "error":null}
     """)
-    #expect(e.externalId == "EXT-901")
-    #expect(e.isPending)
-    #expect(!e.isFailed)
+    let event = record.domain
+    #expect(event.externalId == "EXT-901")
+    #expect(event.isPending)
+    #expect(!event.isFailed)
 }
 
 // MARK: - Codifica (il verso opposto)
 
-/// `MenuItemDraft` con `id` nullo deve lasciare la chiave **fuori** dal JSON:
-/// è così che il database genera l'id di un piatto nuovo.
-@Test func codificaMenuItemDraftSenzaIdOmetteLaChiave() throws {
-    let draft = MenuItemDraft(id: nil, categoryId: UUID(), name: "Nuovo",
+/// The vendor payload omits the domain identifier so inserts let the database generate it.
+@Test func menuItemPayloadOmitsDomainIdentifier() throws {
+    let input = MenuItemInput(id: nil, categoryId: UUID(), name: "Nuovo",
                               priceCents: 500, vatRate: 10, department: "cucina",
                               variants: [], allergens: [], sort: 0)
-    let testo = String(decoding: try EMJSON.encoder.encode(draft), as: UTF8.self)
+    let testo = String(
+        decoding: try EMJSON.encoder.encode(MenuItemPayload(domain: input)),
+        as: UTF8.self
+    )
     #expect(!testo.contains("\"id\""))
     #expect(testo.contains("\"category_id\""))
     #expect(testo.contains("\"price_cents\""))

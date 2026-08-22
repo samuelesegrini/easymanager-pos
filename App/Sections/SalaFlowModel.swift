@@ -20,14 +20,14 @@ final class SalaFlowModel {
     /// Builds the submission service after the coherent catalog snapshot has
     /// supplied the active hardware configuration.
     protocol SubmissionBuilding: Sendable {
-        func makeService(devices: [DeviceRow]) async -> OrderSubmissionService
+        func makeService(devices: [DeviceConfiguration]) async -> OrderSubmissionService
     }
 
     struct LiveSubmissionBuilder: SubmissionBuilding {
         let delivery: any OrderDelivering
-        let buildRegistry: @Sendable ([DeviceRow]) async -> HardwareHub
+        let buildRegistry: @Sendable ([DeviceConfiguration]) async -> HardwareHub
 
-        func makeService(devices: [DeviceRow]) async -> OrderSubmissionService {
+        func makeService(devices: [DeviceConfiguration]) async -> OrderSubmissionService {
             let registry = await buildRegistry(devices)
             return OrderSubmissionService(dependencies: .live(
                 delivery: delivery,
@@ -63,7 +63,7 @@ final class SalaFlowModel {
         static func live(
             client: EMCoreClient,
             delivery: any OrderDelivering,
-            buildRegistry: @escaping @Sendable ([DeviceRow]) async -> HardwareHub
+            buildRegistry: @escaping @Sendable ([DeviceConfiguration]) async -> HardwareHub
         ) -> Self {
             Self(
                 catalog: EMCoreOrderCatalogData(client: client),
@@ -80,7 +80,7 @@ final class SalaFlowModel {
 
     private(set) var categories: [MenuCategory] = []
     private(set) var items: [MenuItem] = []
-    private(set) var devices: [DeviceRow] = []
+    private(set) var devices: [DeviceConfiguration] = []
     /// I listini fra cui la sala può scegliere.
     private(set) var priceLists: [PriceList] = []
     /// I gruppi di scelta dei menù composti, per tutto il menù.

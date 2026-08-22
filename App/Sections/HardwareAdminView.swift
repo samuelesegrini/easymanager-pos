@@ -8,13 +8,13 @@ import EMMoney
 struct HardwareAdminView: View {
     let client: EMCoreClient
 
-    @State private var rows: [DeviceRow]
+    @State private var rows: [DeviceConfiguration]
     @State private var health: [String: HardwareStatus]
     @State private var message: String?
     @State private var busy = false
     @State private var nuovo = false
 
-    init(client: EMCoreClient, rows: [DeviceRow] = [],
+    init(client: EMCoreClient, rows: [DeviceConfiguration] = [],
          health: [String: HardwareStatus] = [:], message: String? = nil) {
         self.client = client
         _rows = State(initialValue: rows)
@@ -148,7 +148,7 @@ struct HardwareAdminView: View {
     NavigationStack {
         HardwareAdminView(
             client: AppModel.preview(.needsSetup).client,
-            rows: DeviceRow.previewList,
+            rows: DeviceConfiguration.previewList,
             health: ["cucina": .ready, "bar": .unavailable(.notReachable(endpoint: "192.168.1.51"))])
     }
 }
@@ -164,7 +164,7 @@ struct HardwareAdminView: View {
     NavigationStack {
         HardwareAdminView(
             client: AppModel.preview(.needsSetup).client,
-            rows: DeviceRow.previewList,
+            rows: DeviceConfiguration.previewList,
             message: "Stampa inviata a Stampante Cucina.")
     }
 }

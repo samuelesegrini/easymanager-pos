@@ -11,7 +11,7 @@ struct MenuWriteTests {
         let repo = MenuCatalog(client: client)
         let categoria = try await repo.categories().first!
 
-        let creato = try await repo.save(MenuItemDraft(
+        let creato = try await repo.save(MenuItemInput(
             id: nil, categoryId: categoria.id, name: "Piatto di prova",
             priceCents: 1234, vatRate: 10.0, department: "cucina",
             variants: [], allergens: [.glutine, .latte], sort: 99))
@@ -24,7 +24,7 @@ struct MenuWriteTests {
         let riletto = try #require(try await repo.items().first { $0.id == creato.id })
         #expect(riletto.vatRate == 10.0)
 
-        let modificato = try await repo.save(MenuItemDraft(from: creato, priceCents: 1500))
+        let modificato = try await repo.save(MenuItemInput(from: creato, priceCents: 1500))
         #expect(modificato.id == creato.id)
         #expect(modificato.priceCents == 1500)
         #expect(modificato.vatRate == 10.0)

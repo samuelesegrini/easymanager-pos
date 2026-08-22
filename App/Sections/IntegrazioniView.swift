@@ -9,10 +9,10 @@ import EMDesignSystem
 /// primo segnale sarebbe un cliente che reclama un ordine mai arrivato in cucina.
 struct IntegrazioniView: View {
     let client: EMCoreClient
-    @State private var events: [WebhookEvent] = []
+    @State private var events: [IntegrationEvent] = []
     @State private var loading = false
 
-    private var failed: [WebhookEvent] { events.filter(\.isFailed) }
+    private var failed: [IntegrationEvent] { events.filter(\.isFailed) }
 
     var body: some View {
         List {
@@ -41,7 +41,7 @@ struct IntegrazioniView: View {
     }
 
     @ViewBuilder
-    private func row(_ event: WebhookEvent) -> some View {
+    private func row(_ event: IntegrationEvent) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(event.source.capitalized).font(.headline)

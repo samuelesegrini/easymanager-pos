@@ -1,9 +1,9 @@
 public import Foundation
 
 protocol DevicesBackend: Sendable {
-    func devices() async throws(EMCoreError) -> [DeviceRow]
-    func allDevices() async throws(EMCoreError) -> [DeviceRow]
-    func save(_ device: DeviceRow) async throws(EMCoreError)
+    func devices() async throws(EMCoreError) -> [DeviceConfiguration]
+    func allDevices() async throws(EMCoreError) -> [DeviceConfiguration]
+    func save(_ device: DeviceConfiguration) async throws(EMCoreError)
     func delete(id: UUID) async throws(EMCoreError)
 }
 
@@ -15,15 +15,15 @@ public struct Devices: Sendable {
         self.backend = backend
     }
 
-    public func devices() async throws(EMCoreError) -> [DeviceRow] {
+    public func devices() async throws(EMCoreError) -> [DeviceConfiguration] {
         try await backend.devices()
     }
 
-    public func allDevices() async throws(EMCoreError) -> [DeviceRow] {
+    public func allDevices() async throws(EMCoreError) -> [DeviceConfiguration] {
         try await backend.allDevices()
     }
 
-    public func save(_ device: DeviceRow) async throws(EMCoreError) {
+    public func save(_ device: DeviceConfiguration) async throws(EMCoreError) {
         try await backend.save(device)
     }
 

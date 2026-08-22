@@ -7,7 +7,7 @@ public struct OrderingCatalog: Sendable, Equatable {
     public let priceLists: [PriceList]
     public let comboGroups: [ComboGroup]
     public let comboOptions: [ComboOption]
-    public let devices: [DeviceRow]
+    public let devices: [DeviceConfiguration]
 
     public init(
         categories: [MenuCategory],
@@ -15,7 +15,7 @@ public struct OrderingCatalog: Sendable, Equatable {
         priceLists: [PriceList],
         comboGroups: [ComboGroup],
         comboOptions: [ComboOption],
-        devices: [DeviceRow]
+        devices: [DeviceConfiguration]
     ) {
         self.categories = categories
         self.items = items
@@ -31,7 +31,7 @@ protocol MenuCatalogBackend: Sendable {
     func categories() async throws(EMCoreError) -> [MenuCategory]
     func items() async throws(EMCoreError) -> [MenuItem]
     func setSoldOut(itemId: UUID, _ flag: Bool) async throws(EMCoreError)
-    func save(_ draft: MenuItemDraft) async throws(EMCoreError) -> MenuItem
+    func save(_ input: MenuItemInput) async throws(EMCoreError) -> MenuItem
     func delete(itemId: UUID) async throws(EMCoreError)
     func saveCategory(_ category: MenuCategory) async throws(EMCoreError) -> MenuCategory
     func deleteCategory(id: UUID) async throws(EMCoreError)
@@ -77,8 +77,8 @@ public struct MenuCatalog: Sendable {
         try await backend.setSoldOut(itemId: itemId, flag)
     }
 
-    public func save(_ draft: MenuItemDraft) async throws(EMCoreError) -> MenuItem {
-        try await backend.save(draft)
+    public func save(_ input: MenuItemInput) async throws(EMCoreError) -> MenuItem {
+        try await backend.save(input)
     }
 
     public func delete(itemId: UUID) async throws(EMCoreError) {

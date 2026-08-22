@@ -30,7 +30,7 @@ public enum OrderTakingDataFailure: LocalizedError, Sendable, Equatable {
 public struct OrderCatalogSnapshot: Sendable, Equatable {
     public let categories: [MenuCategory]
     public let items: [MenuItem]
-    public let devices: [DeviceRow]
+    public let devices: [DeviceConfiguration]
     public let priceLists: [PriceList]
     public let comboGroups: [ComboGroup]
     public let comboOptions: [ComboOption]
@@ -38,7 +38,7 @@ public struct OrderCatalogSnapshot: Sendable, Equatable {
     public init(
         categories: [MenuCategory],
         items: [MenuItem],
-        devices: [DeviceRow],
+        devices: [DeviceConfiguration],
         priceLists: [PriceList],
         comboGroups: [ComboGroup],
         comboOptions: [ComboOption]

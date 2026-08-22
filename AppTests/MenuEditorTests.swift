@@ -14,21 +14,21 @@ import EMMoney
 struct MenuEditorTests {
     @Test("Un piatto senza nome non è salvabile")
     func rejectsEmptyName() {
-        var draft = MenuItemDraft.sample
+        var draft = MenuItemInput.sample
         draft.name = "   "
         #expect(MenuEditorView.validate(draft) == .nomeMancante)
     }
 
     @Test("Un prezzo negativo non è salvabile")
     func rejectsNegativePrice() {
-        var draft = MenuItemDraft.sample
+        var draft = MenuItemInput.sample
         draft.priceCents = -1
         #expect(MenuEditorView.validate(draft) == .prezzoNonValido)
     }
 
     @Test("Una variante che porta il prezzo sotto zero non è salvabile")
     func rejectsVariantBelowZero() {
-        var draft = MenuItemDraft.sample
+        var draft = MenuItemInput.sample
         draft.priceCents = 100
         draft.variants = [.init(name: "Sconto", priceDeltaCents: -200)]
         #expect(MenuEditorView.validate(draft) == .variantePortaSottoZero)
@@ -36,7 +36,7 @@ struct MenuEditorTests {
 
     @Test("Una variante senza nome non è salvabile")
     func rejectsUnnamedVariant() {
-        var draft = MenuItemDraft.sample
+        var draft = MenuItemInput.sample
         // «Aggiungi variante» ne crea una vuota: salvarla così stamperebbe una
         // riga cieca sulla comanda di cucina.
         draft.variants = [.init(name: " ", priceDeltaCents: 0)]
@@ -86,11 +86,11 @@ struct MenuEditorTests {
     }
 }
 
-extension MenuItemDraft {
+extension MenuItemInput {
     /// Una bozza valida, da sporcare campo per campo nei test.
     /// (Gemella di quella in `EMCoreTests`: i due bundle di test non si vedono.)
-    static var sample: MenuItemDraft {
-        MenuItemDraft(id: nil, categoryId: UUID(), name: "Piatto",
+    static var sample: MenuItemInput {
+        MenuItemInput(id: nil, categoryId: UUID(), name: "Piatto",
                       priceCents: 1000, vatRate: 10.0, department: "cucina",
                       variants: [], allergens: [], sort: 0)
     }

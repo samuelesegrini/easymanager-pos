@@ -28,7 +28,7 @@ import EMMoney
 struct DiagnosticaFiscaleView: View {
     let client: EMCoreClient
 
-    @State private var rows: [DeviceRow] = []
+    @State private var rows: [DeviceConfiguration] = []
     @State private var esito: FiscalOutcome?
     @State private var errore: String?
     @State private var inCorso = false
@@ -110,7 +110,7 @@ struct DiagnosticaFiscaleView: View {
         }
     }
 
-    private var registratore: DeviceRow? {
+    private var registratore: DeviceConfiguration? {
         rows.first { $0.kind == "fiscal_register" }
     }
 

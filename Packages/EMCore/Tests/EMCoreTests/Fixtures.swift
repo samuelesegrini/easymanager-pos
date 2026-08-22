@@ -16,10 +16,10 @@ extension MenuItem {
     }
 }
 
-extension MenuItemDraft {
+extension MenuItemInput {
     /// Una bozza valida, da sporcare campo per campo nei test.
-    static var sample: MenuItemDraft {
-        MenuItemDraft(id: nil, categoryId: UUID(), name: "Piatto",
+    static var sample: MenuItemInput {
+        MenuItemInput(id: nil, categoryId: UUID(), name: "Piatto",
                       priceCents: 1000, vatRate: 10.0, department: "cucina",
                       variants: [], allergens: [], sort: 0)
     }
