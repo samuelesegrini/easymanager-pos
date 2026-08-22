@@ -22,8 +22,13 @@ let package = Package(
             dependencies: [
                 .product(name: "Supabase", package: "supabase-swift"),
             ],
+            // Il catalogo .docc NON va escluso: escluderlo lo toglie dal target, e
+            // DocC pubblica solo il dump dei simboli — niente articoli, niente
+            // pagina principale. E i link rotti smettono di segnalarsi, perche'
+            // nessuno li risolve piu'.
             resources: [
                 .process("Localizable.xcstrings"),
+                .copy("EMCore.docc"),
             ],
             swiftSettings: strictSwiftSettings
         ),

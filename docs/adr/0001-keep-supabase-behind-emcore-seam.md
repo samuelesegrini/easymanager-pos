@@ -9,10 +9,12 @@ For the `0.1.0` release, `EMCore` remains one public library product and
 Supabase remains its live persistence implementation. Supabase is not part of
 the library's public identity or interface.
 
-`EMCore` exposes domain values and deep domain modules. Feature packages own the
-smallest `Sendable` interfaces they consume. Live construction hides the
-concrete client, repository adapters, wire representations, observation
-channels, and failure translation inside EMCore's implementation.
+`EMCore` exposes domain values and deep domain modules. Each public module is a
+vendor-neutral facade under `Domain/` that delegates through an internal backend
+interface to an internal adapter under `Implementation/Supabase`. Feature
+packages own the smallest `Sendable` interfaces they consume. Live construction
+hides the concrete client, repository adapters, wire representations,
+observation channels, and failure translation inside EMCore's implementation.
 
 This keeps the package useful out of the box without creating an
 `EMCoreSupabase` product, publishing a generic database interface that mirrors
@@ -33,6 +35,12 @@ PostgREST, or moving the live implementation into the host app.
   before a real second implementation exists.
 - Backend replaceability is a seam property, not a promise to ship several
   database integrations in `0.1.0`.
+- The internal backend interface is a test seam, not a public extension point.
+  It exists so EMCore's own deterministic suite can drive its domain modules
+  through scripted adapters; it is never exported.
+- A host constructs the client once at its composition root and injects the
+  individual module or feature interface each screen consumes. `EMCoreClient`
+  itself does not travel into presentation code.
 - The library does not publish generic `Database`, query-builder, table, or RPC
   abstractions. A future implementation instead satisfies the same domain
   operations and their contract tests.

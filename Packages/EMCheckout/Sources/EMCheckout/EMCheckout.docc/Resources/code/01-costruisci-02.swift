@@ -6,15 +6,24 @@ import EMFiscalIT
 import EMMoney
 
 struct CassaSchermo: View {
-    let client: EMCoreClient
+    let conti: any CheckoutOrderDataStore
+    let incassi: any CheckoutCashierAdjustmentDataStore
+    let fedelta: any CheckoutLoyaltyDataStore
     let ordine: Order
     let cassiere: Staff
     let fiscal: any FiscalDevice
     let terminal: (any PaymentDevice)?
 
     var body: some View {
-        // CheckoutView costruisce il proprio CheckoutModel e lo carica in `.task`.
-        CheckoutView(client: client, orderId: ordine.id, staffId: cassiere.id,
-                     fiscal: fiscal, terminal: terminal)
+        // CheckoutView riceve un modello già costruito e lo carica in `.task`.
+        CheckoutView(model: CheckoutModel(
+            orderId: ordine.id,
+            staffId: cassiere.id,
+            orders: conti,
+            checkout: incassi,
+            loyalty: fedelta,
+            fiscal: fiscal,
+            terminal: terminal
+        ))
     }
 }

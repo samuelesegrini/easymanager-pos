@@ -18,22 +18,24 @@
 
         @Steps {
             @Step {
-                Parti da una vista che riceve l'ordine da incassare e i
-                dispositivi: il registratore fiscale e — se c'è — il terminale POS.
+                Parti da una vista che riceve le tre superfici di persistenza
+                del conto, l'ordine da incassare e i dispositivi: il registratore
+                fiscale e — se c'è — il terminale POS.
 
                 @Code(name: "CassaSchermo.swift", file: "01-costruisci-01.swift")
             }
 
             @Step {
-                Consegna il tutto a ``CheckoutView``. Costruisce il proprio
-                ``CheckoutModel`` e lo carica in `.task`: righe, coperto e
-                pagamenti già registrati arrivano da soli.
+                Costruisci il ``CheckoutModel`` e consegnalo a ``CheckoutView``,
+                che lo carica in `.task`: righe, coperto e pagamenti già
+                registrati arrivano da soli.
 
                 @Code(name: "CassaSchermo.swift", file: "01-costruisci-02.swift")
             }
 
             @Step {
-                Se invece ti serve il modello da solo, costruiscilo e chiamane
+                Gli adapter su EMCore sono espliciti. Se ti serve il modello da
+                solo, costruiscilo e chiamane
                 ``CheckoutModel/load()``. Nulla viene letto nel costruttore: dopo
                 il caricamento hai ``CheckoutModel/bill`` e
                 ``CheckoutModel/outstanding``.

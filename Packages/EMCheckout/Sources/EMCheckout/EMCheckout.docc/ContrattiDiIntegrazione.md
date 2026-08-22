@@ -18,27 +18,29 @@ collegare una nuova schermata, un nuovo repository o un nuovo dispositivo.
 
 ``CheckoutModel`` coordina quattro dipendenze:
 
-- `OrderRepository`, per leggere ordine e righe insieme.
-- `CheckoutRepository`, per registrare pagamenti, documenti e stato dell'ordine.
-- `LoyaltyRepository`, per agganciare clienti, riscattare punti e recuperare i
-  sospesi.
-- `FiscalRegister` e `PaymentTerminal`, per parlare con RT e POS.
+- ``CheckoutOrderDataStore``, per leggere il conto — ordine e righe — in una
+  lettura sola.
+- ``CheckoutPaymentDataStore``, per registrare pagamenti, documenti e stato
+  dell'ordine.
+- ``CheckoutLoyaltyDataStore``, per agganciare clienti, riscattare punti e
+  recuperare i sospesi.
+- `FiscalDevice` e `PaymentDevice`, per parlare con RT e POS.
 
-La vista pubblica, ``CheckoutView``, costruisce il modello e chiama
-``CheckoutModel/load()`` in `.task`. I flussi personalizzati possono usare direttamente
-``CheckoutModel``; il costruttore non legge dal database, quindi il primo stato
-utile arriva solo dopo `load()`.
+Sono protocolli posseduti da questo pacchetto, non dal database: il chiamante
+costruisce il modello e lo consegna a ``CheckoutView``, che chiama
+``CheckoutModel/load()`` in `.task`. Il costruttore non legge nulla, quindi il
+primo stato utile arriva solo dopo `load()`.
 
 > Note: Questa separazione permette a test, preview e flussi custom di costruire
 > il modello senza aprire connessioni al momento dell'inizializzazione.
 
 ## Dipendenze personalizzate
 
-Il costruttore basato su ``EMCoreClient`` resta la strada breve per l'app
-standard. Quando un progetto reale deve inserire cache offline, retry, logging,
-audit o un backend diverso, costruisci invece il modello con i protocolli
-``CheckoutOrderDataStore``, ``CheckoutPaymentDataStore`` e
-``CheckoutLoyaltyDataStore``:
+Sopra EMCore le tre superfici hanno adapter espliciti —
+``EMCoreCheckoutOrderData``, ``EMCoreCheckoutPaymentData`` e
+``EMCoreCheckoutLoyaltyData``. Quando un progetto reale deve inserire cache
+offline, retry, logging, audit o un backend diverso, implementa gli stessi
+protocolli e costruisci il modello con le tue dipendenze:
 
 ```swift, showLineNumbers
 let model = CheckoutModel(

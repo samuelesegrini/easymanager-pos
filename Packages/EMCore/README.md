@@ -35,7 +35,12 @@ standalone release, publish that directory as the package repository root.
 
 - `EMCoreClient` is the only live composition root. Its immutable domain modules
   express orders, menu, tables, kitchen, checkout, loyalty, inventory,
-  workforce, stations, devices, integrations, and reservations.
+  workforce, stations, devices, integrations, and reservations. Each module is a
+  vendor-neutral facade over an internal backend interface; the Supabase adapter
+  behind it is never named in a public declaration.
+- A host constructs the client once, at its composition root, and hands
+  presentation the individual module or feature interface it uses. Passing the
+  whole client into views or feature models is not the intended shape.
 - Supabase types, table names, RPC parameters, wire helpers, and authentication
   storage are implementation details. Consumers do not import Supabase.
 - Public async operations use `throws(EMCoreError)`. Cancellation is explicit;
@@ -84,12 +89,15 @@ belongs here only when a real implementation and shared contract tests exist.
 
 ```sh
 Scripts/test.sh
-Scripts/generate-documentation.sh
 ```
 
 The test script runs the deterministic, external-consumer, and opt-in live
 targets explicitly. The deterministic suite is vendor-free; the external
 consumer imports only EMCore. Live Supabase integration tests live in their own
 target and require the repository's disposable backend harness, so they remain
-a separate release gate. The documentation command combines the public symbol
-graph with the conceptual catalog and writes `.build/documentation/EMCore.doccarchive`.
+a separate release gate.
+
+Documentation follows the same path as every other package in this repository:
+the `EMCore.docc` catalog lives inside the target, so `xcodebuild docbuild
+-scheme EMCore` and the monorepo's `scripts/docs.sh` both produce
+`EMCore.doccarchive` without a package-specific command.

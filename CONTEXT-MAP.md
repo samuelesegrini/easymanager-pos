@@ -13,13 +13,13 @@ vocabolario non ancora scritto.
 | Pacchetto | Di cosa parla | Glossario |
 | --- | --- | --- |
 | `EMCheckout` | conto, incassi, sconto, mancia, sospesi, documenti fiscali | [`Packages/EMCheckout/CONTEXT.md`](Packages/EMCheckout/CONTEXT.md) |
-| `EMCore` | repository, modelli condivisi, coda offline, realtime, PIN | — |
+| `EMCore` | valori di dominio condivisi, moduli di dominio, osservazione tipata, riparazione | — |
 | `EMMoney` | importi in centesimi interi e loro formati | — |
 | `EMFiscalIT` | documento commerciale, resi, trasmissione all'AdE | — |
 | `EMHardwareKit` | driver, hub dei dispositivi, diagnostica | — |
 | `EMEpsonEPOS` | protocollo Epson per RT e stampanti | — |
 | `EMDesignSystem` | componenti e vocabolari di stato dell'interfaccia | — |
-| `EMOrderTaking` | comande, invii, righe d'ordine | — |
+| `EMOrderTaking` | comande, invii, righe d'ordine, consegna durevole | — |
 | `EMKitchenDisplay` | monitor di cucina, tempi, stati di preparazione | — |
 | `EMReservations` | agenda, prenotazioni, capienza | — |
 | `EMLoyalty` | clienti, punti, tessere | — |
@@ -28,6 +28,21 @@ vocabolario non ancora scritto.
 | `EMIntegrationsKit` | portali e delivery, diario delle integrazioni | — |
 | `EMDeliverect`, `EMGoogleReserve`, `EMTheFork` | i singoli provider | — |
 | `EMMacros` | macro di supporto, senza dominio proprio | — |
+
+Tre cose che `EMCore` **non** possiede, e che si cercano altrove:
+
+- la **coda delle comande** — persistenza prima dell'invio, replay FIFO,
+  identità stabile della submission — vive in `EMOrderTaking`, che è il
+  contesto proprietario dell'invariante «una comanda inviata una volta sola»;
+- la **tastiera del PIN** e la sua presentazione stanno nell'app, perché sono
+  una schermata, non una regola di dominio;
+- la **configurazione**: endpoint, chiavi, App Group, bundle e ambiente li
+  risolve l'app e li passa già risolti. `EMCore` non legge niente di globale.
+
+Chi integra `EMCore` vede moduli di dominio e valori; l'adapter Supabase è
+interno al pacchetto e non compare in nessuna dichiarazione pubblica. Le feature
+possiedono le proprie interfacce di persistenza, e l'app le compone in un posto
+solo.
 
 ## Decisioni architetturali
 

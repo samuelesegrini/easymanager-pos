@@ -10,17 +10,23 @@ ciclo di vita realtime. Non offre query, nomi di tabelle o un client del vendor.
 
 ```text
 Host app
-   │ configura una volta
+   │ configura una volta, in un posto solo
    ▼
 EMCoreClient ──► moduli di dominio immutabili e Sendable
    │
    ├── Orders / MenuCatalog / Tables / Kitchen
    ├── CheckoutLedger / Loyalty / Inventory
    └── Workforce / StationSession / Devices / Integrations / Reservations
-   │
+   │              (facade pubblica, Domain/)
+   │  ┄┄┄┄┄┄┄┄┄┄  interfaccia backend interna  ┄┄┄┄┄┄┄┄┄┄
    ▼
-Implementation/Supabase (internal)
+SupabaseOrders / SupabaseMenuCatalog / …   (Implementation/Supabase, internal)
 ```
+
+Il taglio a metà del disegno è la ragione per cui i moduli si possono provare
+senza un server: la facade pubblica parla con un'interfaccia interna, e in un
+test quell'interfaccia è un adapter scritto a mano. Non è un punto di estensione
+pubblico — chi vuole un altro database passa dalle interfacce delle feature.
 
 ## Configurazione esplicita
 
@@ -56,10 +62,16 @@ automatico.
 
 ## Feature-owned seams
 
-EMCheckout, EMFloorPlanManager, EMKitchenDisplay ed EMOrderTaking possiedono le
-interfacce minime di dati che consumano. I moduli EMCore sono gli adapter live;
-i test usano adapter deterministici. È anche il punto di estensione per REST,
-SQLite, CloudKit o un altro backend reale.
+EMCheckout, EMFloorPlanManager, EMKitchenDisplay, EMOrderTaking,
+EMInventoryManager, EMLoyalty ed EMReservations possiedono le interfacce minime
+di dati che consumano. I moduli EMCore sono gli adapter live; i test usano
+adapter deterministici. È anche il punto di estensione per REST, SQLite,
+CloudKit o un altro backend reale.
+
+L'host costruisce il client una volta e consegna a ogni schermata il singolo
+modulo — o l'interfaccia di feature — che usa davvero. Un modello o una vista
+che tiene l'intero ``EMCoreClient`` è una dipendenza che nessuna preview e
+nessun test riescono a sostituire.
 
 EMCore non espone un protocollo database generico: query e CRUD allargherebbero
 ogni feature ai dettagli della persistenza. Un secondo backend gestito da

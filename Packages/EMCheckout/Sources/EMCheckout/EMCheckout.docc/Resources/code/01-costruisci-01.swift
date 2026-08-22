@@ -6,7 +6,9 @@ import EMFiscalIT
 import EMMoney
 
 struct CassaSchermo: View {
-    let client: EMCoreClient
+    let conti: any CheckoutOrderDataStore
+    let incassi: any CheckoutCashierAdjustmentDataStore
+    let fedelta: any CheckoutLoyaltyDataStore
     let ordine: Order
     let cassiere: Staff
     let fiscal: any FiscalDevice
