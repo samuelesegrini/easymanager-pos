@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMOrderTaking
 
 /// Il menù composto in bozza: il prezzo lo fa il contenitore più i supplementi,

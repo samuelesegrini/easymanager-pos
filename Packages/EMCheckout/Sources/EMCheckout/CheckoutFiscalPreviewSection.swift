@@ -2,6 +2,8 @@ internal import SwiftUI
 internal import EMDesignSystem
 internal import EMCore
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 enum CheckoutFiscalPreviewRequest: String, Identifiable {
     case settlement

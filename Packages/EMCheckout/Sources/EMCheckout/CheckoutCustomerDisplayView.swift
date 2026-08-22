@@ -1,6 +1,8 @@
 public import SwiftUI
 internal import EMDesignSystem
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 /// Display cliente read-only per totale, pagamenti e residuo.
 ///

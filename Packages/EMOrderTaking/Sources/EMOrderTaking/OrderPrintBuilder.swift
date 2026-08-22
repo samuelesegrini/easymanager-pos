@@ -1,6 +1,7 @@
 import Foundation
 import EMCore
 import EMHardwareKit
+import EMMoney
 
 /// Il costruttore delle comande di reparto a partire dalle righe di un ordine.
 ///

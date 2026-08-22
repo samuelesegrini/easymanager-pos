@@ -2,6 +2,8 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// La ricerca del menù a parole: «primi senza glutine sotto 12 euro».
 ///

@@ -1,5 +1,7 @@
 public import EMCore
-public import EMHardwareKit
+import EMHardwareKit
+import EMFiscalIT
+public import EMMoney
 
 /// La fase canonica di un flusso di checkout.
 ///

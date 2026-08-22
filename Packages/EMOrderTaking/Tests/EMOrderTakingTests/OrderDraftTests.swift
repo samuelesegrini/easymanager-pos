@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMOrderTaking
 
 func item(_ name: String, _ cents: Int, _ department: String,

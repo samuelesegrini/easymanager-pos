@@ -1,6 +1,8 @@
 import Testing
 import EMCore
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMDesignSystem
 @testable import EMCheckout
 
@@ -85,14 +87,14 @@ struct VoucherTests {
             amount: Money(cents: 700),
             outstanding: Money(cents: 600)
         ).displayMessage == """
-        Pagamento contanti da \(EMMoney.testo(cents: 700)) rifiutato: \
-        restano \(EMMoney.testo(cents: 600)).
+        Pagamento contanti da \(EMMoneyFormat.testo(cents: 700)) rifiutato: \
+        restano \(EMMoneyFormat.testo(cents: 600)).
         """)
 
         #expect(CheckoutFailure.invalidPaymentAmount(
             method: .pos,
             amount: .zero
-        ).displayMessage == "Pagamento pos da \(EMMoney.testo(cents: 0)) rifiutato.")
+        ).displayMessage == "Pagamento pos da \(EMMoneyFormat.testo(cents: 0)) rifiutato.")
     }
 
     /// Il dettaglio tecnico resta leggibile, ma non passa dallo schermo di cassa.

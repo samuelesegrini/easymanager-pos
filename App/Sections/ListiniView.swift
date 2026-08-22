@@ -2,6 +2,8 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// I listini del locale: si creano, si datano (fascia oraria, giorni, canale) e
 /// si riempiono di prezzi.

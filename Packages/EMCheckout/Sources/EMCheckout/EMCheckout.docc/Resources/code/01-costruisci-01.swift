@@ -2,6 +2,8 @@ import SwiftUI
 import EMCheckout
 import EMCore
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 struct CassaSchermo: View {
     let client: SupabaseClient

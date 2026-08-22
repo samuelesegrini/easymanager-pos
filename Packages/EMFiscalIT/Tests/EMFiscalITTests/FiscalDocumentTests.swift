@@ -1,11 +1,13 @@
 import Foundation
 import Testing
-@testable import EMHardwareKit
+import EMHardwareKit
+import EMMoney
+@testable import EMFiscalIT
 
 @Suite("Hardware fiscal documents")
 struct HardwareFiscalDocumentTests {
-    @Test func saleDocumentExposesReceiptAndTotal() {
-        let receipt = sampleReceipt()
+    @Test func saleDocumentExposesReceiptAndTotal() throws {
+        let receipt = try sampleReceipt()
         let document = HardwareFiscalDocument.sale(receipt)
 
         #expect(document.receipt == receipt)
@@ -13,9 +15,9 @@ struct HardwareFiscalDocumentTests {
         #expect(document.total == Money(cents: 800))
     }
 
-    @Test func refundDocumentExposesRefundAndTotal() {
+    @Test func refundDocumentExposesRefundAndTotal() throws {
         let refund = FiscalRefund(
-            lines: [sampleLine()],
+            lines: [try sampleLine()],
             originalDocumentNumber: "DOC-1",
             originalDate: Date(timeIntervalSince1970: 0)
         )
@@ -26,13 +28,13 @@ struct HardwareFiscalDocumentTests {
         #expect(document.total == Money(cents: 800))
     }
 
-    @Test func suspendedSettlementKeepsOriginalReference() {
+    @Test func suspendedSettlementKeepsOriginalReference() throws {
         let reference = FiscalReceipt.Reference(
             documentNumber: "SOSP-1",
             date: Date(timeIntervalSince1970: 100)
         )
         let receipt = FiscalReceipt(
-            lines: [sampleLine()],
+            lines: [try sampleLine()],
             payments: [.init(method: .contanti, amount: Money(cents: 800))],
             reference: reference
         )
@@ -42,14 +44,14 @@ struct HardwareFiscalDocumentTests {
         #expect(document.total == Money(cents: 800))
     }
 
-    private func sampleReceipt() -> FiscalReceipt {
+    private func sampleReceipt() throws -> FiscalReceipt {
         FiscalReceipt(
-            lines: [sampleLine()],
+            lines: [try sampleLine()],
             payments: [.init(method: .contanti, amount: Money(cents: 800))]
         )
     }
 
-    private func sampleLine() -> FiscalReceipt.Line {
-        FiscalReceipt.Line(description: "Margherita", quantity: 1, unitPrice: Money(cents: 800), department: 1)
+    private func sampleLine() throws -> FiscalReceipt.Line {
+        try FiscalReceipt.Line(description: "Margherita", quantity: 1, unitPrice: Money(cents: 800), department: 1)
     }
 }

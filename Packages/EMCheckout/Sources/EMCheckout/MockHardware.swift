@@ -1,5 +1,7 @@
 #if MockHardware
 public import EMHardwareKit
+public import EMFiscalIT
+public import EMMoney
 
 /// Registratore fiscale deterministico per test, preview e documentazione.
 ///

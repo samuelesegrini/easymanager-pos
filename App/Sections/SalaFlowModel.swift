@@ -2,6 +2,8 @@ import Foundation
 import Observation
 import EMCore
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMOrderTaking
 
 /// Lo stato osservabile del flusso di sala: menù, dispositivi e invio comande.

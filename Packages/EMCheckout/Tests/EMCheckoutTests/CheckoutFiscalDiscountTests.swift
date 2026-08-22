@@ -2,6 +2,8 @@ import Foundation
 import Testing
 import EMCore
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 @testable import EMCheckout
 
 @Suite("Sconto sul documento fiscale")

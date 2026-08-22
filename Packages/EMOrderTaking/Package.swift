@@ -10,10 +10,11 @@ let package = Package(
         .package(path: "../EMCore"),
         .package(path: "../EMDesignSystem"),
         .package(path: "../EMHardwareKit"),
+        .package(path: "../EMMoney"),
     ],
     targets: [
         .target(name: "EMOrderTaking",
-                dependencies: ["EMCore", "EMDesignSystem", "EMHardwareKit"]),
+                dependencies: ["EMCore", "EMDesignSystem", "EMHardwareKit", "EMMoney"]),
         .testTarget(name: "EMOrderTakingTests", dependencies: ["EMOrderTaking"]),
     ]
 )

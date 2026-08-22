@@ -1,5 +1,7 @@
 public import Foundation
 public import EMHardwareKit
+public import EMFiscalIT
+import EMMoney
 
 /// Un registratore telematico Epson (FP-81 II RT e simili), via Fiscal ePOS-Print.
 ///
@@ -11,6 +13,12 @@ public struct EpsonFiscalDevice: FiscalDevice {
     let host: String
     let timeout: TimeInterval
 
+    /// Identificativo derivato dall'indirizzo, non dal nome del tipo.
+    public var id: HardwareDeviceID { HardwareDeviceID("epson-fiscal-\(host)") }
+
+    /// L'indirizzo, nella forma che la diagnostica sa mostrare.
+    public var endpoint: HardwareEndpoint? { HardwareEndpoint(hostAndPort: host) }
+
     /// Crea il driver per un registratore telematico raggiungibile a un dato host.
     /// - Parameters:
     ///   - host: L'indirizzo come `"ip"` oppure `"ip:porta"`.
@@ -20,7 +28,7 @@ public struct EpsonFiscalDevice: FiscalDevice {
         self.timeout = timeout
     }
 
-    var endpoint: URL? {
+    var serviceURL: URL? {
         URL(string: "http://\(host)/cgi-bin/fpmate.cgi?devid=local_printer&timeout=\(Int(timeout * 1000))")
     }
 
@@ -46,13 +54,31 @@ public struct EpsonFiscalDevice: FiscalDevice {
         _ = try await send(FiscalXML.zReport())
     }
 
-    /// Verifica che la RT risponda, senza emettere alcun documento.
-    /// - Throws: Un `HardwareIssue` se il dispositivo non risponde.
-    public func checkHealth() async throws {
-        _ = try await send("""
-        <?xml version="1.0" encoding="utf-8"?>
-        <Service><printerFiscalReceipt><displayText operator="1" data="" /></printerFiscalReceipt></Service>
-        """)
+    /// Interroga la RT senza emettere alcun documento.
+    ///
+    /// Era `checkHealth()`, e come nella stampante non veniva mai eseguito:
+    /// attraverso `any FiscalDevice` si dispatchava al default dell'estensione,
+    /// che rispondeva sempre `.ready`. La cassa poteva dichiararsi pronta a
+    /// incassare su una RT spenta.
+    ///
+    /// - Returns: `.ready` se la RT risponde, altrimenti `.unavailable`.
+    public func status() async -> HardwareStatus {
+        do {
+            _ = try await send("""
+            <?xml version="1.0" encoding="utf-8"?>
+            <Service><printerFiscalReceipt><displayText operator="1" data="" /></printerFiscalReceipt></Service>
+            """)
+            return .ready
+        } catch let issue as HardwareIssue {
+            switch issue {
+            case .paperOut, .coverOpen, .busy:
+                return .degraded(issue)
+            default:
+                return .unavailable(issue)
+            }
+        } catch {
+            return .unavailable(.unknown(error.localizedDescription))
+        }
     }
 
     /// Emette un documento di reso sul registratore telematico.
@@ -106,8 +132,8 @@ public struct EpsonFiscalDevice: FiscalDevice {
 
     @discardableResult
     private func send(_ xml: String) async throws -> String {
-        guard let endpoint else { throw HardwareIssue.misconfigured(endpoint: host) }
-        var request = URLRequest(url: endpoint)
+        guard let serviceURL else { throw HardwareIssue.misconfigured(endpoint: host) }
+        var request = URLRequest(url: serviceURL)
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
         request.setValue("text/xml; charset=utf-8", forHTTPHeaderField: "Content-Type")

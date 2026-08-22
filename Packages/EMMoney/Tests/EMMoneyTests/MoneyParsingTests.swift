@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import EMHardwareKit
+@testable import EMMoney
 
 /// Leggere un importo digitato a mano è un bordo del sistema: da qui in dentro
 /// il denaro è solo centesimi interi.

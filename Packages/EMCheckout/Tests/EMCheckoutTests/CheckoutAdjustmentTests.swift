@@ -2,6 +2,10 @@ import Foundation
 import Testing
 import EMCore
 import EMHardwareKit
+import EMHardwareKitTesting
+import EMFiscalITTesting
+import EMFiscalIT
+import EMMoney
 @testable import EMCheckout
 
 /// Store che modella le rettifiche come il database: lo sconto abbatte il dovuto,

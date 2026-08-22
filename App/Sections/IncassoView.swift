@@ -2,6 +2,8 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// L'incasso di oggi, in grande, per la cassa. Sola lettura; si riaggiorna a mano.
 ///

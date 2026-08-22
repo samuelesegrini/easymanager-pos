@@ -2,6 +2,8 @@ import Foundation
 import Testing
 import EMCore
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMOrderTaking
 @testable import EasyManager
 

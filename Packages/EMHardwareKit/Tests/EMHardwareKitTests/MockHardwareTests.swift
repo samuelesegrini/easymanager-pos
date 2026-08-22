@@ -1,4 +1,6 @@
 import Testing
+import EMHardwareKitTesting
+import EMMoney
 @testable import EMHardwareKit
 
 @Suite("Mock hardware")
@@ -10,21 +12,6 @@ struct MockHardwareTests {
         try await printer.print(document)
 
         #expect(await printer.printedDocuments() == [document])
-    }
-
-    @Test func mockFiscalDeviceIssuesProgressiveOutcomes() async throws {
-        let fiscal = MockFiscalDevice(documentPrefix: "TEST")
-        let receipt = FiscalReceipt(
-            lines: [.init(description: "Caffe", quantity: 1, unitPrice: Money(cents: 120), department: 1)],
-            payments: [.init(method: .contanti, amount: Money(cents: 120))]
-        )
-
-        let first = try await fiscal.receipt(receipt)
-        let second = try await fiscal.receipt(receipt)
-
-        #expect(first.documentNumber == "TEST-1")
-        #expect(second.documentNumber == "TEST-2")
-        #expect(await fiscal.issuedDocuments() == [.sale(receipt), .sale(receipt)])
     }
 
     @Test func unavailableMockDeviceThrowsConfiguredIssue() async {
@@ -39,7 +26,7 @@ struct MockHardwareTests {
         let scanner = MockScanDevice(values: ["A", "B"])
         var values: [String] = []
 
-        for await code in scanner.codes {
+        for await code in scanner.scan() {
             values.append(code)
         }
 

@@ -1,6 +1,8 @@
 public import Foundation
 public import EMCore
-public import EMHardwareKit
+import EMHardwareKit
+import EMFiscalIT
+public import EMMoney
 
 /// Preconto non fiscale costruito dallo stato corrente del checkout.
 ///

@@ -1,6 +1,8 @@
 import Foundation
 import EMCore
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 @testable import EMCheckout
 
 enum CheckoutFixtures {

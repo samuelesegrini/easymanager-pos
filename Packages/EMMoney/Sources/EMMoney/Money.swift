@@ -28,12 +28,19 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
     /// L'importo nullo, elemento neutro di somme e sottrazioni.
     public static let zero = Money(cents: 0)
 
-    /// Il massimo importo digitabile a mano, in centesimi: 1.000,00 € per unità.
+    /// Il tetto di default per un importo **digitato a mano**: 1.000,00 €.
     ///
-    /// Non è una regola commerciale, è una difesa: `order_lines.price_override_cents`
-    /// è un `int4`, e un importo enorme partirebbe verso il server per farsi
-    /// rifiutare con un `22003` quando ormai la comanda è in sospeso.
-    public static let maxTypedCents = 100_000
+    /// È una difesa dall'errore di battitura, non un vincolo di schema. Il
+    /// commento che stava qui diceva un'altra cosa — che serviva a proteggere
+    /// `order_lines.price_override_cents`, un `int4` — e non tornava: un `int4`
+    /// arriva a 2.147.483.647 centesimi, ventunmila volte questa cifra. Il tetto
+    /// vero è ergonomico: su una riga di conto, mille euro digitati a mano sono
+    /// quasi sempre uno zero di troppo.
+    ///
+    /// Chi ha un limite proprio lo passa a
+    /// ``init(euroText:locale:maximum:)``; chi vuole leggere un importo e basta
+    /// passa `nil`.
+    public static let handTypedCeiling = Money(cents: 100_000)
 
     /// Converte un importo in euro già letto (per esempio dal `format: .currency`
     /// di un `TextField`) in centesimi interi.
@@ -60,15 +67,17 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
     ///
     /// Rifiuta tutto ciò che non è per intero un importo: testo in coda, doppi
     /// separatori, notazione esponenziale, negativi e qualunque cifra sopra
-    /// ``maxTypedCents``. Un parser di soldi che accetta troppo sbaglia senza
+    /// `maximum`. Un parser di soldi che accetta troppo sbaglia senza
     /// farsi sentire.
     ///
     /// - Parameters:
     ///   - euroText: L'importo come l'ha digitato l'utente.
     ///   - locale: La lingua con cui interpretare i separatori; quella di
     ///     sistema per default.
+    ///   - maximum: Il tetto oltre il quale il testo si rifiuta;
+    ///     ``handTypedCeiling`` per default, `nil` per non porne.
     /// - Returns: L'importo, o `nil` se il testo non è un importo valido.
-    public init?(euroText: String, locale: Locale = .current) {
+    public init?(euroText: String, locale: Locale = .current, maximum: Money? = .handTypedCeiling) {
         let pulito = euroText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !pulito.isEmpty else { return nil }
 
@@ -106,7 +115,9 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
         let rounded = Self.roundedCentsDecimal(fromEuro: euro)
         // `intValue` su un Decimal fuori scala restituisce spazzatura invece di
         // troncare: il confronto va fatto prima, da Decimal a Decimal.
-        guard rounded <= Decimal(Self.maxTypedCents) else { return nil }
+        if let maximum {
+            guard rounded <= Decimal(maximum.cents) else { return nil }
+        }
 
         euro = rounded
         self.init(cents: NSDecimalNumber(decimal: rounded).intValue)
@@ -148,7 +159,40 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
         return "\(sign)\(value / 100)\(decimalSeparator)\(paddedFractional)"
     }
 
+    /// Moltiplica l'importo per una quantità, senza esplodere.
+    ///
+    /// `+` e `-` restano totali e continuano a trappare, perché su un `Int` a 64
+    /// bit una somma di soldi che va in overflow vuol dire che l'input era già
+    /// assurdo, e fermarsi è meglio che stampare un totale sbagliato. La
+    /// **moltiplicazione** no: è l'unica operazione che un dato d'ingresso — una
+    /// quantità di riga — può portare fuori scala da sola, e per quella la
+    /// risposta giusta è «non si può», non un crash.
+    ///
+    /// - Parameter quantity: Il numero di unità.
+    /// - Returns: Il prodotto, o `nil` se non è rappresentabile.
+    public func multiplied(by quantity: Int) -> Money? {
+        let (product, overflow) = cents.multipliedReportingOverflow(by: quantity)
+        return overflow ? nil : Money(cents: product)
+    }
+
+    /// Somma una sequenza di importi, senza esplodere.
+    ///
+    /// - Parameter amounts: Gli importi da sommare.
+    /// - Returns: La somma, o `nil` se non è rappresentabile.
+    public static func sum(_ amounts: some Sequence<Money>) -> Money? {
+        var running = 0
+        for amount in amounts {
+            let (next, overflow) = running.addingReportingOverflow(amount.cents)
+            if overflow { return nil }
+            running = next
+        }
+        return Money(cents: running)
+    }
+
     /// Somma due importi sommandone i centesimi.
+    ///
+    /// - Important: Trappa in overflow, di proposito. Per una somma che può
+    ///   davvero uscire di scala usa ``sum(_:)``.
     public static func + (a: Money, b: Money) -> Money { Money(cents: a.cents + b.cents) }
     /// Sottrae il secondo importo dal primo; il risultato può essere negativo.
     public static func - (a: Money, b: Money) -> Money { Money(cents: a.cents - b.cents) }

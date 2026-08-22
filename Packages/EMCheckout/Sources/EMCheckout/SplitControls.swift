@@ -2,6 +2,8 @@ internal import SwiftUI
 internal import EMDesignSystem
 internal import EMCore
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 /// I controlli "alla romana": scegli in quanti, e paga UNA quota per volta col
 /// metodo scelto. Le quote sommano esatte (resto sulle prime), da `splitEqually`.

@@ -1,63 +1,22 @@
-/// High-level one-shot operations routed through ``HardwareHub``.
+public import EMMoney
+/// Le operazioni una-tantum instradate attraverso ``HardwareHub``.
 ///
-/// These helpers keep callers on the modern hub API without forcing every feature to
-/// repeat the same accessor-then-command sequence. They intentionally do not add retry,
-/// queuing or UI policy: those decisions belong to orchestration layers above the kit.
+/// Ogni comando qui dentro passa dalla corsia seriale del dispositivo: due
+/// chiamate insieme alla stessa stampante si mettono in fila, due stampanti
+/// diverse restano parallele. È la ragione per cui questi helper esistono invece
+/// di lasciare che ogni feature ripeta «prendi il driver, poi mandagli il
+/// comando»: prendere il driver e usarlo fuori dall'hub salta la corsia.
 public extension HardwareHub {
     /// Stampa un documento non fiscale sul dispositivo configurato per il reparto.
     ///
     /// - Parameters:
     ///   - document: Documento da stampare.
     ///   - department: Chiave di routing della stampante di produzione.
-    /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se il reparto non e'
+    /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se il reparto non è
     ///   configurato, oppure l'errore emesso dal driver.
     func print(_ document: PrintDocument, department: String) async throws {
         let device = try printDevice(department: department)
-        try await device.print(document)
-    }
-
-    /// Emette un documento fiscale usando il dispositivo fiscale principale.
-    ///
-    /// - Parameter document: Vendita, reso o saldo sospeso da emettere.
-    /// - Returns: Esito fiscale restituito dal driver.
-    /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se manca il dispositivo
-    ///   fiscale, oppure l'errore emesso dal driver.
-    func issue(_ document: HardwareFiscalDocument) async throws -> FiscalOutcome {
-        let device = try fiscal()
-        return try await device.issue(document)
-    }
-
-    /// Emette una ricevuta fiscale di vendita usando il dispositivo fiscale principale.
-    ///
-    /// - Parameter receipt: Ricevuta da battere.
-    /// - Returns: Esito fiscale restituito dal driver.
-    func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
-        try await issue(.sale(receipt))
-    }
-
-    /// Emette un reso fiscale usando il dispositivo fiscale principale.
-    ///
-    /// - Parameter refund: Documento di reso da battere.
-    /// - Returns: Esito fiscale restituito dal driver.
-    func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome {
-        try await issue(.refund(refund))
-    }
-
-    /// Esegue la chiusura giornaliera sul dispositivo fiscale principale.
-    ///
-    /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se manca il dispositivo
-    ///   fiscale, oppure l'errore emesso dal driver.
-    func dailyClose() async throws {
-        let device = try fiscal()
-        try await device.dailyClose()
-    }
-
-    /// Interroga l'esito dell'ultima trasmissione telematica del dispositivo fiscale.
-    ///
-    /// - Returns: Esito normalizzato della trasmissione riportato dal driver.
-    func transmissionReport() async throws -> FiscalOutcome {
-        let device = try fiscal()
-        return try await device.transmissionReport()
+        try await onLane(device.id) { try await device.print(document) }
     }
 
     /// Richiede un pagamento elettronico al terminale principale.
@@ -66,14 +25,29 @@ public extension HardwareHub {
     /// - Returns: Esito del terminale di pagamento.
     func pay(_ amount: Money) async throws -> PaymentOutcome {
         let device = try payment()
-        return try await device.pay(amount)
+        return try await onLane(device.id) { try await device.pay(amount) }
     }
 
-    /// Restituisce il flusso codici dello scanner principale.
+    /// Mostra una riga sul display cliente della postazione.
     ///
-    /// - Returns: Stream asincrono emesso dal driver scanner.
+    /// - Parameters:
+    ///   - text: Testo già localizzato dal chiamante.
+    ///   - total: Totale da affiancare, quando il momento ne ha uno.
+    func display(_ text: String, total: Money? = nil) async throws {
+        let device = try customerDisplay()
+        try await onLane(device.id) { try await device.display(text, total: total) }
+    }
+
+    /// Apre una sessione di scansione sullo scanner principale.
+    ///
+    /// - Returns: Flusso asincrono dei codici della sessione.
     /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se manca lo scanner.
+    /// - Note: Il flusso **non** passa dalla corsia: una sessione di scansione
+    ///   dura quanto l'operatore, e tenere occupato il dispositivo per tutto quel
+    ///   tempo bloccherebbe anche la diagnostica. Lo scanner è l'unico
+    ///   dispositivo del kit che produce invece di consumare, e non ha un buffer
+    ///   da intrecciare.
     func scanCodes() throws -> AsyncStream<String> {
-        try scanner().codes
+        try scanner().scan()
     }
 }

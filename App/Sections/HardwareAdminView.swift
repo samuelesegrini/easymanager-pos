@@ -2,18 +2,20 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 struct HardwareAdminView: View {
     let client: SupabaseClient
 
     @State private var rows: [DeviceRow]
-    @State private var health: [String: DeviceHealth]
+    @State private var health: [String: HardwareStatus]
     @State private var message: String?
     @State private var busy = false
     @State private var nuovo = false
 
     init(client: SupabaseClient, rows: [DeviceRow] = [],
-         health: [String: DeviceHealth] = [:], message: String? = nil) {
+         health: [String: HardwareStatus] = [:], message: String? = nil) {
         self.client = client
         _rows = State(initialValue: rows)
         _health = State(initialValue: health)
@@ -107,18 +109,29 @@ struct HardwareAdminView: View {
 
     private func refreshHealth() async {
         busy = true; defer { busy = false }
-        health = await HardwareComposer.buildRegistry(from: rows).allHealth()
+        // Prima era `allHealth()`, che interrogava solo le stampanti e — per
+        // via del dispatch statico di `checkHealth()` — rispondeva «ok» senza
+        // mandare un pacchetto. Lo snapshot interroga *tutti* i dispositivi, in
+        // parallelo, e riporta quello che hanno detto davvero.
+        let snapshot = await HardwareComposer.buildRegistry(from: rows).diagnosticSnapshot()
+        health = Dictionary(
+            snapshot.entries.compactMap { entry in entry.key.map { ($0, entry.status) } },
+            uniquingKeysWith: { first, _ in first }
+        )
     }
 
     private func testPrint(department: String, name: String) async {
         busy = true; defer { busy = false }
         do {
             let registry = await HardwareComposer.buildRegistry(from: rows)
-            let printer = try await registry.printDevice(department: department)
-            try await printer.print(PrintDocument(
+            // Attraverso l'hub, non prendendo il driver e usandolo: l'accessore
+            // restituisce il driver *fuori* dalla corsia seriale, e una prova di
+            // stampa lanciata mentre parte una comanda intreccerebbe le due.
+            try await registry.print(PrintDocument(
                 title: "PROVA DI STAMPA",
                 subtitle: name,
-                lines: [.init(text: "Se leggi questo, la stampante e' collegata.")]))
+                lines: [.init(text: "Se leggi questo, la stampante e' collegata.")]),
+                department: department)
             message = "Stampa inviata a \(name)."
         } catch let error as HardwareIssue {
             message = error.displayMessage
@@ -136,7 +149,7 @@ struct HardwareAdminView: View {
         HardwareAdminView(
             client: AppModel.preview(.needsSetup).client,
             rows: DeviceRow.previewList,
-            health: ["cucina": .ok, "bar": .failing("Timeout 192.168.1.51")])
+            health: ["cucina": .ready, "bar": .unavailable(.notReachable(endpoint: "192.168.1.51"))])
     }
 }
 

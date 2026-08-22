@@ -2,6 +2,8 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMCheckout
 
 /// I conti aperti visti dalla cassa: gli scontrini parcheggiati al banco in

@@ -1,5 +1,7 @@
 public import EMCore
-public import EMHardwareKit
+import EMHardwareKit
+import EMFiscalIT
+public import EMMoney
 
 /// Preferenza operativa usata per scegliere la prossima azione consigliata.
 ///

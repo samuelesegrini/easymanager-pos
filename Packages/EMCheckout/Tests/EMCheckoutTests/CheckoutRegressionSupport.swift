@@ -1,6 +1,10 @@
 import Foundation
 import EMCore
 import EMHardwareKit
+import EMHardwareKitTesting
+import EMFiscalITTesting
+import EMFiscalIT
+import EMMoney
 @testable import EMCheckout
 
 /// Uno store di cassa che **sospende davvero** su ogni scrittura.

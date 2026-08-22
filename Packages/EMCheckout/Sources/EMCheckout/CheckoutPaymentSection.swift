@@ -3,6 +3,8 @@ internal import SwiftUI
 internal import EMDesignSystem
 internal import EMCore
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 struct CheckoutPaymentSection: View {
     let state: CheckoutScreenState
@@ -120,7 +122,7 @@ private struct CheckoutManualPaymentSubmitButton: View {
             outstanding: outstanding,
             policy: paymentPolicy
         )
-        AsyncButton(String(localized: "Registra \(EMMoney.testo(cents: amount.cents))", bundle: .module), systemImage: method.systemImage) {
+        AsyncButton(String(localized: "Registra \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module), systemImage: method.systemImage) {
             switch method {
             case .contanti:
                 await actions.takeCash(amount)
@@ -135,7 +137,7 @@ private struct CheckoutManualPaymentSubmitButton: View {
         }
         .disabled(quote == nil || quote?.amountToRecord ?? .zero <= .zero)
         if let quote, quote.changeDue > .zero {
-            Text("Resto: \(EMMoney.testo(cents: quote.changeDue.cents))", bundle: .module)
+            Text("Resto: \(EMMoneyFormat.testo(cents: quote.changeDue.cents))", bundle: .module)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -178,7 +180,7 @@ private struct CheckoutTenderSuggestionGroup: View {
                     await submit(suggestion)
                 }
                 if suggestion.changeDue > .zero {
-                    Text("Resto: \(EMMoney.testo(cents: suggestion.changeDue.cents))", bundle: .module)
+                    Text("Resto: \(EMMoneyFormat.testo(cents: suggestion.changeDue.cents))", bundle: .module)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -194,12 +196,12 @@ private struct CheckoutFullPaymentButtons: View {
 
     var body: some View {
         if capabilities.canTakeCash {
-            AsyncButton(String(localized: "Contanti — tutto (\(EMMoney.testo(cents: outstanding.cents)))", bundle: .module)) {
+            AsyncButton(String(localized: "Contanti — tutto (\(EMMoneyFormat.testo(cents: outstanding.cents)))", bundle: .module)) {
                 await actions.takeRemainingCash(nil)
             }
         }
         if capabilities.canTakeElectronic {
-            AsyncButton(String(localized: "Elettronico — tutto (\(EMMoney.testo(cents: outstanding.cents)))", bundle: .module)) {
+            AsyncButton(String(localized: "Elettronico — tutto (\(EMMoneyFormat.testo(cents: outstanding.cents)))", bundle: .module)) {
                 await actions.takeRemainingElectronic(nil)
             }
         }
@@ -230,9 +232,9 @@ struct CheckoutVoidLastPaymentSection: View {
 private extension CheckoutTenderSuggestion {
     var title: String {
         if isExact {
-            return String(localized: "Incassa \(EMMoney.testo(cents: tendered.cents))", bundle: .module)
+            return String(localized: "Incassa \(EMMoneyFormat.testo(cents: tendered.cents))", bundle: .module)
         }
-        return String(localized: "Ricevi \(EMMoney.testo(cents: tendered.cents))", bundle: .module)
+        return String(localized: "Ricevi \(EMMoneyFormat.testo(cents: tendered.cents))", bundle: .module)
     }
 }
 
@@ -289,7 +291,7 @@ private struct CheckoutVoucherSubmitButton: View {
             policy: paymentPolicy
         )
         let quota = quote?.amountToRecord ?? .zero
-        AsyncButton(String(localized: "Incassa \(EMMoney.testo(cents: quota.cents))", bundle: .module)) {
+        AsyncButton(String(localized: "Incassa \(EMMoneyFormat.testo(cents: quota.cents))", bundle: .module)) {
             await actions.takeVoucher(value, count)
             reset()
         }

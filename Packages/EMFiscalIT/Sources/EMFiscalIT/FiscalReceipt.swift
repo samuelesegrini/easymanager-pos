@@ -1,3 +1,5 @@
+public import EMHardwareKit
+public import EMMoney
 public import Foundation
 
 /// Un documento commerciale da battere su un registratore telematico.
@@ -55,7 +57,47 @@ public struct FiscalReceipt: Sendable, Equatable {
         /// dispositivo. NON è il reparto di produzione (cucina/pizzeria/bar).
         public var department: Int
 
-        public init(description: String, quantity: Int, unitPrice: Money, department: Int) {
+        /// Crea una riga di vendita, rifiutando quelle che non sono battibili.
+        ///
+        /// - Parameters:
+        ///   - description: La descrizione stampata sullo scontrino.
+        ///   - quantity: Le unità vendute; non negativa.
+        ///   - unitPrice: Il prezzo di una singola unità.
+        ///   - department: Il reparto fiscale della RT (l'aliquota IVA
+        ///     configurata sul dispositivo, **non** cucina o bar).
+        /// - Throws: ``HardwareIssue/rejected(code:message:)`` se la quantità è
+        ///   negativa o se il totale di riga non è battibile su un registratore
+        ///   telematico.
+        ///
+        /// ## Perché questo inizializzatore può fallire
+        ///
+        /// `total` era `unitPrice.cents * quantity`, senza controlli: una
+        /// quantità abbastanza grande faceva terminare il processo — in cassa,
+        /// col conto aperto. `EMOrderTaking` si era scritto un `checkedLineTotal`
+        /// tutto suo proprio per non arrivarci mai, che è il segno che la
+        /// guardia stava nel posto sbagliato: nel chiamante, e non nel tipo che
+        /// possiede l'invariante.
+        ///
+        /// Il tetto non è inventato. Il campo importo di una RT italiana arriva
+        /// a 9.999.999,99 €: sopra quella cifra non c'è un totale grande, c'è un
+        /// documento che il dispositivo rifiuta comunque — e vale la pena
+        /// scoprirlo qui invece che davanti al cliente.
+        public init(
+            description: String,
+            quantity: Int,
+            unitPrice: Money,
+            department: Int
+        ) throws(HardwareIssue) {
+            guard quantity >= 0 else {
+                throw .rejected(code: "quantity-negative",
+                                message: "una riga di vendita non ha quantità negativa: per togliere c'è il reso")
+            }
+            guard let total = unitPrice.multiplied(by: quantity),
+                  total.cents.magnitude <= UInt(FiscalReceipt.maxDocumentCents)
+            else {
+                throw .rejected(code: "line-total-out-of-range",
+                                message: "totale di riga fuori dalla scala di un registratore telematico")
+            }
             self.description = description
             self.quantity = quantity
             self.unitPrice = unitPrice
@@ -63,7 +105,10 @@ public struct FiscalReceipt: Sendable, Equatable {
         }
 
         /// Il totale della riga: prezzo unitario per quantità.
-        public var total: Money { Money(cents: unitPrice.cents * quantity) }
+        ///
+        /// Non può uscire di scala: l'inizializzatore rifiuta le righe che lo
+        /// farebbero.
+        public var total: Money { unitPrice.multiplied(by: quantity) ?? .zero }
     }
 
     /// Un pagamento che salda (in tutto o in parte) lo scontrino.
@@ -80,8 +125,21 @@ public struct FiscalReceipt: Sendable, Equatable {
         }
     }
 
+    /// Il massimo importo che un registratore telematico italiano rappresenta:
+    /// 9.999.999,99 €.
+    ///
+    /// È il campo del dispositivo, non una regola commerciale. Serve a
+    /// ``FiscalReceipt/Line/init(description:quantity:unitPrice:department:)``
+    /// per rifiutare in cassa le righe che la RT rifiuterebbe comunque, e a
+    /// rendere totale ``total``.
+    public static let maxDocumentCents = 999_999_999
+
     /// Il totale del documento: la somma dei totali di riga.
-    public var total: Money { lines.reduce(Money.zero) { $0 + $1.total } }
+    ///
+    /// Non può uscire di scala. Ogni riga vale al massimo
+    /// ``maxDocumentCents``, quindi per sfondare un `Int` a 64 bit servirebbero
+    /// più di nove miliardi di righe: uno scontrino da trecento gigabyte di RAM.
+    public var total: Money { Money.sum(lines.map(\.total)) ?? .zero }
 }
 
 /// Il metodo con cui è stato saldato un ``FiscalReceipt/Payment``.
@@ -121,7 +179,7 @@ public struct FiscalRefund: Sendable, Equatable {
     }
 
     /// Il totale reso: la somma delle righe.
-    public var total: Money { lines.reduce(Money.zero) { $0 + $1.total } }
+    public var total: Money { Money.sum(lines.map(\.total)) ?? .zero }
 }
 
 /// Com'è andata l'ultima trasmissione telematica dei corrispettivi all'Agenzia
@@ -174,14 +232,4 @@ public struct FiscalOutcome: Sendable, Equatable {
         self.transmissionDetail = transmissionDetail
         self.rawResponse = rawResponse
     }
-}
-
-/// L'esito di un pagamento richiesto a un ``PaymentDevice``.
-public enum PaymentOutcome: Sendable, Equatable {
-    /// Pagamento approvato; la stringa associata è il riferimento della transazione.
-    case approved(reference: String)
-    /// Pagamento rifiutato; la stringa associata ne spiega il motivo.
-    case declined(reason: String)
-    /// Pagamento annullato dall'operatore o dal cliente.
-    case cancelled
 }

@@ -2,6 +2,8 @@ import Foundation
 import Testing
 import EMCore
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 @testable import EMCheckout
 
 private func line(_ name: String, cents: Int, qty: Int, vat: Double = 10.00) -> OrderLine {

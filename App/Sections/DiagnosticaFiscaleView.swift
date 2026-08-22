@@ -3,6 +3,8 @@ import EMCore
 import EMDesignSystem
 import EMEpsonEPOS
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// La diagnostica del registratore telematico: cosa gli mandiamo e cosa risponde.
 ///
@@ -34,8 +36,10 @@ struct DiagnosticaFiscaleView: View {
     /// Un esempio con una riga sola: serve a mostrare la forma dell'XML, non a
     /// battere niente.
     private var esempio: FiscalReceipt.Line {
-        .init(description: "Esempio", quantity: 1,
-              unitPrice: Money(cents: 1000), department: 2)
+        // I valori sono letterali e dentro la scala di qualunque RT: se questa
+        // riga non si costruisse sarebbe un bug qui, non un caso da gestire.
+        try! FiscalReceipt.Line(description: "Esempio", quantity: 1,
+                                unitPrice: Money(cents: 1000), department: 2)
     }
 
     var body: some View {

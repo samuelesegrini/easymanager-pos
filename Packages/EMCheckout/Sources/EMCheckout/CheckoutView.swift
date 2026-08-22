@@ -2,6 +2,8 @@ public import SwiftUI
 internal import EMDesignSystem
 public import EMCore
 public import EMHardwareKit
+public import EMFiscalIT
+public import EMMoney
 
 /// Il conto alla cassa: righe, quanto resta, e i modi per incassare. Il "resta" si
 /// aggiorna a ogni pagamento; a saldo zero si batte lo scontrino e il tavolo si libera.
@@ -287,11 +289,11 @@ private enum CheckoutFiscalConfirmation: Identifiable {
     var message: String {
         switch self {
         case .settlement(.saldoSospeso, let total):
-            String(localized: "La RT emetterà un documento di saldo da \(EMMoney.testo(cents: total.cents)) collegato al sospeso originale.", bundle: .module)
+            String(localized: "La RT emetterà un documento di saldo da \(EMMoneyFormat.testo(cents: total.cents)) collegato al sospeso originale.", bundle: .module)
         case .settlement(_, let total):
-            String(localized: "La RT emetterà uno scontrino da \(EMMoney.testo(cents: total.cents)) e il conto verrà chiuso.", bundle: .module)
+            String(localized: "La RT emetterà uno scontrino da \(EMMoneyFormat.testo(cents: total.cents)) e il conto verrà chiuso.", bundle: .module)
         case .suspension(let customerName, let outstanding):
-            String(localized: "La RT emetterà uno scontrino con \(EMMoney.testo(cents: outstanding.cents)) non riscossi e il debito resterà intestato a \(customerName).", bundle: .module)
+            String(localized: "La RT emetterà uno scontrino con \(EMMoneyFormat.testo(cents: outstanding.cents)) non riscossi e il debito resterà intestato a \(customerName).", bundle: .module)
         }
     }
 

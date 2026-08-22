@@ -1,0 +1,180 @@
+import Testing
+import EMHardwareKitTesting
+import EMMoney
+@testable import EMHardwareKit
+
+/// Stampante spia: registra i documenti e, se richiesto, dichiara di non poter stampare.
+actor SpyPrintDevice: PrintDevice {
+    private var documents: [PrintDocument] = []
+    private let configuredStatus: HardwareStatus
+
+    nonisolated let id: HardwareDeviceID
+
+    init(id: HardwareDeviceID = HardwareDeviceID("spy-print"), status: HardwareStatus = .ready) {
+        self.id = id
+        self.configuredStatus = status
+    }
+
+    func print(_ document: PrintDocument) async throws {
+        switch configuredStatus {
+        case .ready:
+            documents.append(document)
+        case .degraded(let issue), .unavailable(let issue):
+            throw issue
+        }
+    }
+
+    func printedTitles() -> [String] {
+        documents.map(\.title)
+    }
+
+    nonisolated func status() async -> HardwareStatus {
+        configuredStatus
+    }
+}
+
+func document(_ title: String) -> PrintDocument {
+    PrintDocument(title: title, lines: [.init(text: "riga")])
+}
+
+@Suite("Hub — instradamento")
+struct HardwareHubRoutingTests {
+    @Test func hubRoutesDocumentsToThePrintDeviceOfTheDepartment() async throws {
+        let cucina = SpyPrintDevice(id: HardwareDeviceID("cucina"))
+        let bar = SpyPrintDevice(id: HardwareDeviceID("bar"))
+        let hub = HardwareHub()
+        try await hub.registerPrintDevice(cucina, department: "cucina")
+        try await hub.registerPrintDevice(bar, department: "bar")
+
+        try await hub.print(document("ordine bar"), department: "bar")
+
+        #expect(await bar.printedTitles() == ["ordine bar"])
+        #expect(await cucina.printedTitles().isEmpty)
+    }
+
+    @Test func missingDepartmentIsATypedHardwareIssue() async {
+        let hub = HardwareHub()
+        await #expect(throws: HardwareIssue.self) {
+            _ = try await hub.printDevice(department: "pasticceria")
+        }
+    }
+
+    @Test("Sostituire la stampante di un reparto non lascia in giro la vecchia")
+    func replacingADepartmentDeviceForgetsTheOldOne() async throws {
+        let hub = HardwareHub()
+        try await hub.registerPrintDevice(SpyPrintDevice(id: HardwareDeviceID("vecchia")), department: "cucina")
+        try await hub.registerPrintDevice(SpyPrintDevice(id: HardwareDeviceID("nuova")), department: "cucina")
+
+        #expect(await hub.registeredDeviceIDs == [HardwareDeviceID("nuova")])
+    }
+
+    @Test("Due dispositivi con lo stesso identificativo non entrano tutti e due")
+    func duplicateIdentifiersAreRejected() async throws {
+        let hub = HardwareHub()
+        try await hub.registerPrintDevice(SpyPrintDevice(id: HardwareDeviceID("epson")), department: "cucina")
+
+        await #expect(throws: HardwareIssue.duplicateDeviceID(HardwareDeviceID("epson"))) {
+            try await hub.registerPrintDevice(SpyPrintDevice(id: HardwareDeviceID("epson")), department: "bar")
+        }
+    }
+}
+
+@Suite("Hub — diagnostica")
+struct HardwareHubDiagnosticsTests {
+    @Test func diagnosticSnapshotContainsRegisteredDevices() async throws {
+        let hub = HardwareHub()
+        try await hub.registerPrintDevice(SpyPrintDevice(id: HardwareDeviceID("kitchen")), department: "cucina")
+        try await hub.registerPaymentDevice(MockPaymentDevice(id: HardwareDeviceID("pos")))
+
+        let snapshot = await hub.diagnosticSnapshot()
+
+        #expect(snapshot.entries.map(\.id).contains(HardwareDeviceID("kitchen")))
+        #expect(snapshot.entries.map(\.id).contains(HardwareDeviceID("pos")))
+        #expect(!snapshot.hasFailures)
+    }
+
+    @Test("La diagnostica riporta la stampante rotta come rotta")
+    func snapshotReportsBrokenDevices() async throws {
+        let hub = HardwareHub()
+        try await hub.registerPrintDevice(
+            SpyPrintDevice(id: HardwareDeviceID("bar"), status: .unavailable(.paperOut)),
+            department: "bar"
+        )
+
+        let snapshot = await hub.diagnosticSnapshot()
+
+        #expect(snapshot.hasFailures)
+        #expect(snapshot.entries.first?.status == .unavailable(.paperOut))
+    }
+
+    @Test("Lo stato di un identificativo mai registrato non è «pronto»")
+    func statusOfAnUnknownDeviceIsNotReady() async {
+        let hub = HardwareHub()
+        let status = await hub.status(of: HardwareDeviceID("fantasma"))
+        #expect(status == .unavailable(.deviceNotRegistered(HardwareDeviceID("fantasma"))))
+    }
+}
+
+/// Stampante che dichiara quando entra e quando esce, per vedere se due comandi
+/// si sovrappongono.
+actor OverlapDetectingPrintDevice: PrintDevice {
+    private(set) var maxConcurrent = 0
+    private var current = 0
+
+    nonisolated let id: HardwareDeviceID
+
+    init(id: HardwareDeviceID) { self.id = id }
+
+    func print(_ document: PrintDocument) async throws {
+        current += 1
+        maxConcurrent = max(maxConcurrent, current)
+        // Una vera stampante ci mette del tempo: senza attesa non ci sarebbe
+        // finestra in cui sovrapporsi, e il test passerebbe anche senza corsia.
+        try? await Task.sleep(for: .milliseconds(20))
+        current -= 1
+    }
+
+    nonisolated func status() async -> HardwareStatus { .ready }
+}
+
+@Suite("Hub — corsia seriale per dispositivo")
+struct HardwareHubLaneTests {
+    @Test("Due comande alla stessa stampante non si intrecciano")
+    func commandsToOneDeviceDoNotOverlap() async throws {
+        let printer = OverlapDetectingPrintDevice(id: HardwareDeviceID("cucina"))
+        let hub = HardwareHub()
+        try await hub.registerPrintDevice(printer, department: "cucina")
+
+        await withTaskGroup(of: Void.self) { group in
+            for index in 0..<6 {
+                group.addTask {
+                    try? await hub.print(document("comanda \(index)"), department: "cucina")
+                }
+            }
+        }
+
+        #expect(await printer.maxConcurrent == 1, "due comandi si sono sovrapposti sulla stessa stampante")
+    }
+
+    @Test("Stampanti diverse restano parallele")
+    func commandsToDifferentDevicesStayParallel() async throws {
+        let hub = HardwareHub()
+        let cucina = OverlapDetectingPrintDevice(id: HardwareDeviceID("cucina"))
+        let bar = OverlapDetectingPrintDevice(id: HardwareDeviceID("bar"))
+        try await hub.registerPrintDevice(cucina, department: "cucina")
+        try await hub.registerPrintDevice(bar, department: "bar")
+
+        let clock = ContinuousClock()
+        let elapsed = await clock.measure {
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { try? await hub.print(document("c"), department: "cucina") }
+                group.addTask { try? await hub.print(document("b"), department: "bar") }
+            }
+        }
+
+        // Serializzate sarebbero 40 ms; in parallelo circa 20. Il margine è
+        // largo perché il test gira anche su macchine cariche: qui interessa
+        // che non siano *in fila*, non quanto siano veloci.
+        #expect(elapsed < .milliseconds(35), "cucina e bar si aspettano a vicenda")
+    }
+}

@@ -2,6 +2,8 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMCheckout
 
 /// Il reso di un documento: si spuntano le righe che tornano indietro, la RT
@@ -46,7 +48,7 @@ struct ResoView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(riga.itemName)
-                                    Text("\(EMMoney.testo(cents: riga.unitPriceCents)) · \(riga.quantity) vendut\(riga.quantity == 1 ? "o" : "i")")
+                                    Text("\(EMMoneyFormat.testo(cents: riga.unitPriceCents)) · \(riga.quantity) vendut\(riga.quantity == 1 ? "o" : "i")")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -92,28 +94,44 @@ struct ResoView: View {
 
     private func emetti() async {
         inCorso = true; defer { inCorso = false }
-        let daRendere = righe.compactMap { riga -> FiscalReceipt.Line? in
-            let q = quantita[riga.id] ?? 0
-            guard q > 0 else { return nil }
-            return FiscalReceipt.Line(description: riga.itemName, quantity: q,
-                                      unitPrice: Money(cents: riga.unitPriceCents),
-                                      department: fiscalDepartment(forVat: riga.vatRate))
+        // La riga fiscale può rifiutarsi di nascere: la quantità la digita
+        // l'operatore, e una quantità fuori scala non è un caso da ignorare — è
+        // una cosa da dire, prima di provare a battere il reso.
+        var daRendere: [FiscalReceipt.Line] = []
+        do {
+            for riga in righe {
+                let q = quantita[riga.id] ?? 0
+                guard q > 0 else { continue }
+                daRendere.append(
+                    try FiscalReceipt.Line(description: riga.itemName, quantity: q,
+                                           unitPrice: Money(cents: riga.unitPriceCents),
+                                           department: fiscalDepartment(forVat: riga.vatRate))
+                )
+            }
+        } catch let issue as HardwareIssue {
+            avviso = issue.displayMessage
+            return
+        } catch {
+            avviso = String(describing: error)
+            return
         }
         guard !daRendere.isEmpty else { return }
 
-        guard let rows = try? await DeviceRepository(client: client).devices(),
-              let rt = try? await HardwareComposer.buildRegistry(from: rows).fiscal()
-        else {
+        guard let rows = try? await DeviceRepository(client: client).devices() else {
             avviso = String(localized: "Nessun registratore fiscale configurato in Hardware.")
             return
         }
+        let hub = await HardwareComposer.buildRegistry(from: rows)
         let reso = FiscalRefund(lines: daRendere,
                                 originalDocumentNumber: documento.docNumber ?? "",
                                 originalDate: documento.docDate)
         do {
             // Prima si batte, poi si registra: se l'ordine fosse inverso il
             // registro conterrebbe resi mai usciti dalla stampante.
-            let esito = try await rt.refund(reso)
+            // Attraverso l'hub, non prendendo il driver: l'accessore lo
+            // restituisce *fuori* dalla corsia seriale, e un reso battuto mentre
+            // la cassa emette uno scontrino si intreccerebbe sulla stessa RT.
+            let esito = try await hub.refund(reso)
             _ = try await CheckoutRepository(client: client).recordFiscalDocument(
                 kind: .reso, orderId: documento.orderId, parentDocumentId: documento.id,
                 docNumber: esito.documentNumber, totalCents: reso.total.cents,

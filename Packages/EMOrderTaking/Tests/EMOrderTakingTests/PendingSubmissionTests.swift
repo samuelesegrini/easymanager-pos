@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMOrderTaking
 
 /// Un invio fallito non dice se il server ha salvato: queste prove coprono i

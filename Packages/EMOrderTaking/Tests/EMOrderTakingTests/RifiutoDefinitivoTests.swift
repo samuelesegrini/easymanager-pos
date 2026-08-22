@@ -2,6 +2,7 @@ import Testing
 import Foundation
 import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMOrderTaking
 
 /// Un rifiuto che si ripeterà identico non deve lasciare la comanda in sospeso.

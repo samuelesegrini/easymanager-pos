@@ -1,5 +1,7 @@
 internal import Foundation
-public import EMHardwareKit
+import EMHardwareKit
+import EMFiscalIT
+public import EMMoney
 
 /// Un input non valido passato a una funzione di cassa.
 public enum CheckoutInputError: Error, Equatable, Sendable {

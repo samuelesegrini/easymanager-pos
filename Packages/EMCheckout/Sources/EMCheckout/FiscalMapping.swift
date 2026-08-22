@@ -1,6 +1,8 @@
 internal import Foundation
 public import EMCore
-public import EMHardwareKit
+import EMHardwareKit
+public import EMFiscalIT
+public import EMMoney
 
 /// La mappa fra aliquote IVA percentuali e reparti configurati sulla RT.
 public struct FiscalDepartmentMap: Sendable, Equatable {

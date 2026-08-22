@@ -1,5 +1,5 @@
 import Testing
-@testable import EMHardwareKit
+@testable import EMMoney
 
 @Test func formatsWholeAndFractionalAmounts() {
     #expect(Money(cents: 800).formatted() == "8,00")

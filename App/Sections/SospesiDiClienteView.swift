@@ -2,6 +2,8 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMCheckout
 
 /// I conti che un cliente ha lasciato in sospeso: uno per riga, un tap per

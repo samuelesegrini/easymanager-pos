@@ -1,6 +1,8 @@
 public import Observation
 public import EMCore
-public import EMHardwareKit
+import EMHardwareKit
+import EMFiscalIT
+public import EMMoney
 
 public extension CheckoutModel {
     /// Quanto resta da incassare.

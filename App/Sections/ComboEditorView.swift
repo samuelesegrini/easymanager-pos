@@ -2,6 +2,8 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// La composizione di un piatto: i gruppi di scelta e le loro opzioni.
 ///
@@ -48,7 +50,7 @@ struct ComboEditorView: View {
                             Spacer()
                             Text(opzione.priceDeltaCents == 0
                                  ? String(localized: "compreso")
-                                 : "+ \(EMMoney.testo(cents: opzione.priceDeltaCents))")
+                                 : "+ \(EMMoneyFormat.testo(cents: opzione.priceDeltaCents))")
                                 .foregroundStyle(.secondary).monospacedDigit()
                         }
                     }

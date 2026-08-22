@@ -1,6 +1,8 @@
 internal import SwiftUI
 internal import EMDesignSystem
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 struct CheckoutBillSection: View {
     let bill: Bill

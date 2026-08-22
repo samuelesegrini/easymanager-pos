@@ -1,5 +1,7 @@
 #if FiscalDiagnostics
-public import EMHardwareKit
+import EMHardwareKit
+public import EMFiscalIT
+public import EMMoney
 
 /// Informazioni di controllo su un documento fiscale generato da EMCheckout.
 ///

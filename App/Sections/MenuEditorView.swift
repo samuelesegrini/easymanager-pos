@@ -2,6 +2,8 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// La scheda di un piatto: nome, prezzo, IVA, categoria, reparto, varianti, allergeni.
 ///

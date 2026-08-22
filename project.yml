@@ -23,8 +23,12 @@ packages:
     path: Packages/EMCore
   EMDesignSystem:
     path: Packages/EMDesignSystem
+  EMMoney:
+    path: Packages/EMMoney
   EMHardwareKit:
     path: Packages/EMHardwareKit
+  EMFiscalIT:
+    path: Packages/EMFiscalIT
   EMEpsonEPOS:
     path: Packages/EMEpsonEPOS
   EMFloorPlanManager:
@@ -58,7 +62,9 @@ targets:
     dependencies:
       - package: EMCore
       - package: EMDesignSystem
+      - package: EMMoney
       - package: EMHardwareKit
+      - package: EMFiscalIT
       - package: EMEpsonEPOS
       - package: EMFloorPlanManager
       - package: EMOrderTaking

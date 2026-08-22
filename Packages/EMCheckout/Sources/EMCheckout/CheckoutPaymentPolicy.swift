@@ -1,5 +1,5 @@
 public import EMCore
-public import EMHardwareKit
+public import EMMoney
 
 /// Policy operativa per i pagamenti di una sessione di checkout.
 ///

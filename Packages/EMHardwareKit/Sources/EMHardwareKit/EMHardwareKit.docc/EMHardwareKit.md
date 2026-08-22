@@ -43,9 +43,9 @@ try await hub.print(document, department: "cucina")
 - ``HardwareHub``
 - ``HardwareDevice``
 - ``PrintDevice``
-- ``FiscalDevice``
 - ``PaymentDevice``
 - ``ScanDevice``
+- ``CustomerDisplayDevice``
 - ``HardwareDeviceID``
 - ``HardwareEndpoint``
 - ``HardwareRole``
@@ -60,27 +60,20 @@ try await hub.print(document, department: "cucina")
 - ``HardwareReadiness``
 - ``HardwareReadinessEntry``
 - ``HardwareReadinessRequirement``
-- ``DeviceHealth``
 
 ### Documenti e pagamenti
 
 - ``PrintDocument``
 - ``FiscalReceipt``
 - ``FiscalRefund``
-- ``HardwareFiscalDocument``
 - ``FiscalPayment``
 - ``FiscalOutcome``
 - ``FiscalTransmission``
 - ``PaymentOutcome``
 - ``PaymentMethod``
-- ``Money``
 
 ### Supporto test e preview
 
-- ``MockPrintDevice``
-- ``MockFiscalDevice``
-- ``MockPaymentDevice``
-- ``MockScanDevice``
 
 ### English
 

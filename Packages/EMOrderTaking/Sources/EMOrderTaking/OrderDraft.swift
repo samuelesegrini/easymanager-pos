@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import EMCore
 import EMHardwareKit
+import EMMoney
 
 /// La bozza di comanda in sala: le righe scelte prima dell'invio.
 ///

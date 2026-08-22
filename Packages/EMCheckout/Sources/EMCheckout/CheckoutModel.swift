@@ -2,6 +2,8 @@ public import Foundation
 public import Observation
 public import EMCore
 public import EMHardwareKit
+public import EMFiscalIT
+public import EMMoney
 
 /// Il modello del conto alla cassa: carica righe e pagamenti, incassa (contanti o
 /// elettronico, con o senza terminale), e al saldo batte UN documento fiscale,
@@ -160,8 +162,11 @@ public final class CheckoutModel {
         self.orders = OrderRepository(client: client)
         self.checkout = CheckoutRepository(client: client)
         self.loyalty = LoyaltyRepository(client: client)
-        self.fiscal = MockFiscalDevice()
-        self.terminal = MockPaymentDevice()
+        // I doppi del pacchetto, non quelli del kit hardware: i mock di
+        // `EMHardwareKit` sono usciti dal target principale e vivono nel
+        // prodotto `EMHardwareKitTesting`, che una preview non deve linkare.
+        self.fiscal = MockCheckoutFiscalDevice()
+        self.terminal = MockCheckoutPaymentDevice()
         self.configuration = .standard
         self.bill = fixture.bill
         self.payments = fixture.payments

@@ -1,5 +1,7 @@
 import Foundation
-public import EMHardwareKit
+import EMHardwareKit
+public import EMFiscalIT
+import EMMoney
 
 /// Il traduttore verso il dialetto Fiscal ePOS-Print delle RT Epson (serie FP).
 ///

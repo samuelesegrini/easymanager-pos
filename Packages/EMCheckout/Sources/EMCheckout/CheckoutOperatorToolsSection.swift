@@ -122,7 +122,7 @@ extension CheckoutOfflineCommand {
     var displayMessage: String {
         switch self {
         case .recordPayment(_, let method, let amount, _):
-            String(localized: "Pagamento \(method.rawValue) \(EMMoney.testo(cents: amount.cents))", bundle: .module)
+            String(localized: "Pagamento \(method.rawValue) \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module)
         case .voidPayment(_, let paymentId):
             String(localized: "Annullo pagamento \(paymentId.uuidString)", bundle: .module)
         case .attachCustomer(_, let customerId):

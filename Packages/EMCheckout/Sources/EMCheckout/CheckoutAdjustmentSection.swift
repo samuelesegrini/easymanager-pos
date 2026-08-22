@@ -2,6 +2,8 @@ internal import Foundation
 internal import SwiftUI
 internal import EMDesignSystem
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 /// Sconto di conto e mancia, i due gesti con cui il cassiere corregge il dovuto.
 ///
@@ -75,7 +77,7 @@ struct CheckoutAdjustmentSection: View {
             }
             TextField(String(localized: "Motivo dello sconto", bundle: .module), text: $motivazione)
                 .textFieldStyle(.roundedBorder)
-            Text("Massimo su questo conto: \(EMMoney.testo(cents: maximumDiscount.cents))", bundle: .module)
+            Text("Massimo su questo conto: \(EMMoneyFormat.testo(cents: maximumDiscount.cents))", bundle: .module)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -115,7 +117,7 @@ struct CheckoutAdjustmentSection: View {
         // Il cassiere deve sapere che il residuo non si muove: senza questa riga
         // la reazione naturale a «ho registrato la mancia e il conto non cala» è
         // registrarla una seconda volta.
-        Text("La mancia non paga il conto e non finisce sullo scontrino: restano \(EMMoney.testo(cents: outstanding.cents)) da incassare.", bundle: .module)
+        Text("La mancia non paga il conto e non finisce sullo scontrino: restano \(EMMoneyFormat.testo(cents: outstanding.cents)) da incassare.", bundle: .module)
             .font(.caption)
             .foregroundStyle(.secondary)
     }

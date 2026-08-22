@@ -1,5 +1,7 @@
 import Foundation
 public import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// Il traduttore da `PrintDocument` al dialetto ePOS-Print di Epson (serie TM).
 ///

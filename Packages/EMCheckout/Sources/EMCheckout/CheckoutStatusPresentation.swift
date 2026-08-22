@@ -1,6 +1,8 @@
 internal import SwiftUI
 internal import EMDesignSystem
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 extension CheckoutPhase {
     var title: String {
@@ -12,7 +14,7 @@ extension CheckoutPhase {
         case .ready:
             String(localized: "Pronto per incassare", bundle: .module)
         case .partiallyPaid(let outstanding):
-            String(localized: "Pagamento parziale: restano \(EMMoney.testo(cents: outstanding.cents))", bundle: .module)
+            String(localized: "Pagamento parziale: restano \(EMMoneyFormat.testo(cents: outstanding.cents))", bundle: .module)
         case .fullyPaidNotFiscalized:
             String(localized: "Conto coperto, scontrino da battere", bundle: .module)
         case .fiscalEmissionPending(let kind):
@@ -69,23 +71,23 @@ extension CheckoutEvent {
         case .operationStarted(let operation):
             String(localized: "Operazione avviata: \(operation.displayTitle)", bundle: .module)
         case .loadSucceeded(let session):
-            String(localized: "Conto caricato: \(session.bill.lines.count) righe, \(EMMoney.testo(cents: session.outstanding.cents)) restanti", bundle: .module)
+            String(localized: "Conto caricato: \(session.bill.lines.count) righe, \(EMMoneyFormat.testo(cents: session.outstanding.cents)) restanti", bundle: .module)
         case .customerAttached(let customer):
             customer.map { "Cliente agganciato: \($0.name)" } ?? "Cliente rimosso"
         case .cardNotFound:
             String(localized: "Tessera non trovata", bundle: .module)
         case .paymentRecorded(let method, let amount, _):
-            String(localized: "Pagamento \(method.rawValue): \(EMMoney.testo(cents: amount.cents))", bundle: .module)
+            String(localized: "Pagamento \(method.rawValue): \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module)
         case .paymentVoided(let payment, _):
-            String(localized: "Pagamento annullato: \(EMMoney.testo(cents: payment.amountCents))", bundle: .module)
+            String(localized: "Pagamento annullato: \(EMMoneyFormat.testo(cents: payment.amountCents))", bundle: .module)
         case .discountApplied(let amount, _):
             amount > .zero
-                ? String(localized: "Sconto applicato: \(EMMoney.testo(cents: amount.cents))", bundle: .module)
+                ? String(localized: "Sconto applicato: \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module)
                 : String(localized: "Sconto rimosso", bundle: .module)
         case .tipRecorded(let amount, _):
-            String(localized: "Mancia: \(EMMoney.testo(cents: amount.cents))", bundle: .module)
+            String(localized: "Mancia: \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module)
         case .changeDue(let amount):
-            String(localized: "Resto dovuto: \(EMMoney.testo(cents: amount.cents))", bundle: .module)
+            String(localized: "Resto dovuto: \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module)
         case .fiscalEmissionStarted(let kind):
             String(localized: "Emissione fiscale avviata: \(kind.rawValue)", bundle: .module)
         case .fiscalEmissionSucceeded(let emission):

@@ -1,5 +1,7 @@
 public import EMCore
-public import EMHardwareKit
+import EMHardwareKit
+import EMFiscalIT
+public import EMMoney
 
 /// Totali di cassa per la sessione di checkout corrente.
 ///

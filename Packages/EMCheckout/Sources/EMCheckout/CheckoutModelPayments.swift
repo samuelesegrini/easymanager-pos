@@ -1,5 +1,7 @@
 internal import EMCore
 public import EMHardwareKit
+import EMFiscalIT
+public import EMMoney
 
 public extension CheckoutModel {
     /// Riscatta punti: scala il saldo sul database e registra lo sconto come

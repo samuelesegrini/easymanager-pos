@@ -3,6 +3,8 @@ internal import SwiftUI
 internal import EMDesignSystem
 internal import EMCore
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 struct CheckoutGuidanceSection: View {
     let phase: CheckoutPhase
@@ -96,7 +98,7 @@ private struct CheckoutCollectPaymentRecommendation: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text("Incassa ancora \(EMMoney.testo(cents: amount.cents))", bundle: .module)
+            Text("Incassa ancora \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module)
                 .bold()
             ForEach(methods, id: \.rawValue) { method in
                 CheckoutRecommendedPaymentButton(
@@ -119,11 +121,11 @@ private struct CheckoutRecommendedPaymentButton: View {
     var body: some View {
         switch method {
         case .contanti:
-            AsyncButton(String(localized: "Contanti \(EMMoney.testo(cents: amount.cents))", bundle: .module), systemImage: method.systemImage) {
+            AsyncButton(String(localized: "Contanti \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module), systemImage: method.systemImage) {
                 await takeCash(amount)
             }
         case .pos:
-            AsyncButton(String(localized: "Elettronico \(EMMoney.testo(cents: amount.cents))", bundle: .module), systemImage: method.systemImage) {
+            AsyncButton(String(localized: "Elettronico \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module), systemImage: method.systemImage) {
                 await takeElectronic(amount)
             }
         case .buonoPasto:

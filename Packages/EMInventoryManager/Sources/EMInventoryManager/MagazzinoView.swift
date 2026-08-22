@@ -2,6 +2,7 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMMoney
 
 /// Il magazzino: giacenze in lista, e in cima il gesto che conta — scansiona.
 /// Un codice noto apre il carico già puntato sul prodotto; un codice sconosciuto
@@ -167,7 +168,7 @@ public struct MagazzinoView: View {
     /// fotocamera continuerebbe a sparare lo stesso barcode finché è inquadrato.
     private func scanOne() async {
         guard let scanner else { return }
-        for await code in scanner.codes {
+        for await code in scanner.scan() {
             await handle(code: code)
             break
         }

@@ -2,6 +2,7 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMMoney
 
 /// L'anagrafica clienti con il saldo punti: si cerca, si scansiona una tessera,
 /// si crea un cliente nuovo. Alla cassa il riscatto avviene sul conto (Checkout);

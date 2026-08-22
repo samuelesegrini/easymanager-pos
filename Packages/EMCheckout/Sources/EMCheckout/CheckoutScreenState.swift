@@ -1,6 +1,8 @@
 internal import Foundation
 internal import EMCore
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 /// Tutto quello che serve a disegnare la cassa una volta sola.
 ///

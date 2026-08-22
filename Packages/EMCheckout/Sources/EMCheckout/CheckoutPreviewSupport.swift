@@ -3,7 +3,7 @@ internal import Foundation
 public import SwiftUI
 internal import EMDesignSystem
 public import EMCore
-public import EMHardwareKit
+public import EMMoney
 
 /// Dati deterministici per mostrare la cassa in preview e nella documentazione.
 public struct CheckoutPreviewFixture: Sendable, Equatable {

@@ -1,4 +1,6 @@
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 /// Snapshot operativo completo di una sessione di checkout.
 ///

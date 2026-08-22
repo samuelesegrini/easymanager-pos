@@ -24,32 +24,29 @@ let package = Package(
     name: "EMHardwareKit",
     defaultLocalization: "it",
     platforms: [.iOS("27.0"), .macOS("27.0")],
-    products: [.library(name: "EMHardwareKit", targets: ["EMHardwareKit"])],
-    traits: [
-        .trait(
-            name: "HardwareDiagnostics",
-            description: "Adds structured hardware diagnostic snapshots for admin surfaces and support builds."
-        ),
-        .trait(
-            name: "MockHardware",
-            description: "Adds deterministic print, fiscal, payment, and scanner test doubles."
-        ),
-        .trait(
-            name: "PreviewSupport",
-            description: "Adds deterministic hardware fixtures for previews and documentation.",
-            enabledTraits: ["MockHardware", "HardwareDiagnostics"]
-        ),
+    products: [
+        .library(name: "EMHardwareKit", targets: ["EMHardwareKit"]),
+        // I doppi deterministici sono un **prodotto**, non un trait. Chi non li
+        // dichiara nelle proprie dipendenze non se li ritrova nel binario.
+        .library(name: "EMHardwareKitTesting", targets: ["EMHardwareKitTesting"]),
     ],
+    dependencies: [.package(path: "../EMMoney")],
     targets: [
         .target(
             name: "EMHardwareKit",
+            dependencies: ["EMMoney"],
             exclude: ["EMHardwareKit.docc"],
             resources: [.process("Localizable.xcstrings")],
             swiftSettings: strictSwiftSettings
         ),
+        .target(
+            name: "EMHardwareKitTesting",
+            dependencies: ["EMHardwareKit", "EMMoney"],
+            swiftSettings: strictSwiftSettings
+        ),
         .testTarget(
             name: "EMHardwareKitTests",
-            dependencies: ["EMHardwareKit"],
+            dependencies: ["EMHardwareKit", "EMHardwareKitTesting"],
             swiftSettings: testSwiftSettings
         ),
     ]

@@ -1,4 +1,6 @@
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 extension CheckoutModel {
     func localCheckoutBlockedFailure() -> CheckoutFailure? {

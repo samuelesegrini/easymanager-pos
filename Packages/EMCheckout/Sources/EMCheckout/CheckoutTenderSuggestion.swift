@@ -1,5 +1,7 @@
 public import EMCore
-public import EMHardwareKit
+import EMHardwareKit
+import EMFiscalIT
+public import EMMoney
 
 /// Un importo suggerito da mostrare al cassiere per incassare rapidamente.
 ///

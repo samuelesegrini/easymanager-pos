@@ -1,4 +1,6 @@
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 /// Ripartisce uno sconto di conto fra più basi imponibili, in proporzione al peso
 /// di ciascuna, restituendo quote intere che sommano **esattamente** allo sconto.

@@ -2,6 +2,8 @@ import Testing
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMIntegrationsKit
 @testable import EasyManager
 
@@ -29,7 +31,21 @@ struct AppStatusMappingTests {
     }
 
     @Test func aBrokenDeviceIsUrgent() {
-        #expect(EMStatus(device: .failing("niente rete")).role == .urgenza)
-        #expect(EMStatus(device: .ok).role == .quiete)
+        #expect(EMStatus(device: .unavailable(.notReachable(endpoint: "192.168.1.51"))).role == .urgenza)
+        #expect(EMStatus(device: .ready).role == .quiete)
+    }
+
+    /// Degradato non è guasto, e la differenza è operativa.
+    ///
+    /// Con `DeviceHealth` esistevano due soli casi, e una stampante col
+    /// coperchio aperto finiva sotto «non risponde»: chi legge va a controllare
+    /// la rete invece del coperchio. Ora il terzo caso c'è, e ha un ruolo suo.
+    @Test func aDegradedDeviceIsNotTheSameAsABrokenOne() {
+        let degradato = EMStatus(device: .degraded(.coverOpen))
+        let guasto = EMStatus(device: .unavailable(.notReachable(endpoint: "192.168.1.51")))
+        #expect(degradato.role != guasto.role)
+        #expect(degradato.role != EMStatus(device: .ready).role)
+        // Il messaggio dice *cosa* non va, non solo che qualcosa non va.
+        #expect(degradato.label == HardwareIssue.coverOpen.displayMessage)
     }
 }

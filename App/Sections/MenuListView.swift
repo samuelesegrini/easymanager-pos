@@ -2,6 +2,8 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// Il listino: categorie e piatti col prezzo e lo stato esaurito, e da qui si
 /// modificano.

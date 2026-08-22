@@ -34,6 +34,16 @@ public enum HardwareIssue: Error, Sendable, Equatable {
     case unsupportedCapability(HardwareCapability)
     /// Nessun dispositivo configurato per ruolo e chiave richiesti.
     case missingDevice(role: HardwareRole, key: String?)
+    /// L'identificativo richiesto non risulta registrato nell'hub.
+    case deviceNotRegistered(HardwareDeviceID)
+    /// Due dispositivi diversi dichiarano lo stesso ``HardwareDeviceID``.
+    ///
+    /// Non è pedanteria: l'hub serializza i comandi **per identificativo**, e due
+    /// stampanti che si chiamano allo stesso modo finirebbero per aspettarsi a
+    /// vicenda — la cucina in coda dietro il bar. Meglio un errore a
+    /// composizione, dove c'è ancora qualcuno che può correggere la
+    /// configurazione.
+    case duplicateDeviceID(HardwareDeviceID)
     /// Errore non classificato ma mostrabile.
     case unknown(String)
 
@@ -62,6 +72,10 @@ public enum HardwareIssue: Error, Sendable, Equatable {
             } else {
                 String(localized: "Nessun dispositivo configurato per \(role.rawValue)", bundle: .module)
             }
+        case .deviceNotRegistered(let id):
+            String(localized: "Dispositivo non registrato: \(id.rawValue)", bundle: .module)
+        case .duplicateDeviceID(let id):
+            String(localized: "Due dispositivi dichiarano lo stesso identificativo: \(id.rawValue)", bundle: .module)
         case .unknown(let detail):
             detail
         }

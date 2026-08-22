@@ -1,6 +1,8 @@
 internal import Foundation
 internal import EMCore
 internal import EMHardwareKit
+internal import EMFiscalIT
+internal import EMMoney
 
 public extension CheckoutModel {
     /// Batte lo scontrino di tutto il conto, ne timbra il numero sull'incasso e

@@ -1,3 +1,5 @@
+import EMHardwareKit
+public import EMMoney
 import Foundation
 
 /// Documento fiscale da inviare a un ``FiscalDevice``.

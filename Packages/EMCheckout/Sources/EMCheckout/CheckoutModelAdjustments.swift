@@ -1,5 +1,7 @@
 internal import Foundation
-public import EMHardwareKit
+import EMHardwareKit
+import EMFiscalIT
+public import EMMoney
 
 public extension CheckoutModel {
     /// Indica se questa cassa può applicare sconti e registrare mance.

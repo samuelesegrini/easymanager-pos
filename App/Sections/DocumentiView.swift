@@ -2,6 +2,8 @@ import SwiftUI
 import EMCore
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// I documenti emessi dal registratore telematico: oggi, ultima settimana,
 /// ultimo mese — e com'è andato l'invio all'Agenzia delle Entrate.

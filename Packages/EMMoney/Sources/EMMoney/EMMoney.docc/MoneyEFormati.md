@@ -15,7 +15,7 @@ let xmlText = total.xmlValue
 
 ## Input utente
 
-``Money/init(euroText:locale:)`` accetta solo importi completi e localizzati. Testo extra, separatori multipli, notazione esponenziale, negativi e valori sopra ``Money/maxTypedCents`` vengono rifiutati.
+``Money/init(euroText:locale:)`` accetta solo importi completi e localizzati. Testo extra, separatori multipli, notazione esponenziale, negativi e valori sopra ``Money/handTypedCeiling`` vengono rifiutati.
 
 ## Output hardware
 
@@ -24,6 +24,6 @@ let xmlText = total.xmlValue
 ## Topics
 
 - ``Money``
-- ``Money/maxTypedCents``
+- ``Money/handTypedCeiling``
 - ``Money/formatted()``
 - ``Money/xmlValue``

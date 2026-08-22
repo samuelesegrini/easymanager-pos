@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import EMCore
 import EMHardwareKit
+import EMMoney
 
 /// Il modello dei clienti loyalty: elenco col saldo, ricerca per tessera
 /// (fotocamera o codice digitato), creazione, riscatto.
@@ -73,7 +74,7 @@ public final class LoyaltyModel {
     /// la vista offre l'inserimento a mano.
     public func scanCard() async {
         guard let scanner else { return }
-        for await code in scanner.codes {
+        for await code in scanner.scan() {
             await lookup(card: code)
             break                   // uno solo: la tessera è una, non un flusso
         }

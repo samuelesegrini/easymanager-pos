@@ -1,17 +1,12 @@
 public import Foundation
 
-/// Stato sintetico di un dispositivo, compatibile con le superfici admin esistenti.
-///
-/// Usa ``HardwareStatus`` quando serve distinguere fra degradato e indisponibile.
-/// `DeviceHealth` resta un adapter leggero per viste o API che espongono solo ok/failure.
-public enum DeviceHealth: Sendable, Equatable {
-    /// Il dispositivo ha risposto al controllo di salute.
-    case ok
-    /// Il dispositivo ha fallito il controllo con un messaggio gia' mostrabile.
-    case failing(String)
-}
-
 /// Riga diagnostica prodotta da ``HardwareHub`` per un singolo dispositivo registrato.
+///
+/// - Note: Qui c'era anche `DeviceHealth`, un ok/errore parallelo a
+///   ``HardwareStatus``. Se n'è andato con `checkHealth()`: due vocabolari per
+///   la stessa domanda erano due strade che potevano rispondere cose diverse, e
+///   infatti rispondevano — una interrogava il dispositivo, l'altra tornava
+///   sempre «pronto».
 public struct HardwareDiagnosticEntry: Sendable, Equatable {
     /// Identificativo stabile dichiarato dal driver.
     public var id: HardwareDeviceID

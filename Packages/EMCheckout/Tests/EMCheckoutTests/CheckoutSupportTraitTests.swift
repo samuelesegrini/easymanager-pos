@@ -2,6 +2,8 @@ import Testing
 
 #if MockHardware
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 @testable import EMCheckout
 
 @Suite("Trait MockHardware")

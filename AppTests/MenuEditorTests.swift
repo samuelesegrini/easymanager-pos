@@ -3,6 +3,8 @@ import Testing
 import EMCore
 import EMCheckout
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 @testable import EasyManager
 
 /// La logica dell'editor di menù senza montare la view: la validazione di un

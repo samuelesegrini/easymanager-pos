@@ -12,11 +12,15 @@ let package = Package(
     name: "EMEpsonEPOS",
     platforms: [.iOS("27.0"), .macOS("27.0")],
     products: [.library(name: "EMEpsonEPOS", targets: ["EMEpsonEPOS"])],
-    dependencies: [.package(path: "../EMHardwareKit")],
+    dependencies: [
+        .package(path: "../EMHardwareKit"),
+        .package(path: "../EMFiscalIT"),
+        .package(path: "../EMMoney"),
+    ],
     targets: [
         .target(
             name: "EMEpsonEPOS",
-            dependencies: ["EMHardwareKit"],
+            dependencies: ["EMHardwareKit", "EMFiscalIT", "EMMoney"],
             swiftSettings: strictSwiftSettings
         ),
         .testTarget(

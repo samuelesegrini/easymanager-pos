@@ -1,5 +1,7 @@
 import Foundation
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// Il lettore delle risposte Epson: le traduce in `HardwareIssue` tipizzati.
 ///
