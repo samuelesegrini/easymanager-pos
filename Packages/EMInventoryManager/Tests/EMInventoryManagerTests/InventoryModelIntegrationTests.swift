@@ -24,7 +24,11 @@ struct InventoryModelIntegrationTests {
     }
 
     @Test func scanThenCaricoRaisesGiacenza() async throws {
-        let model = InventoryModel(client: try await loggedAdmin(), staffId: nil)
+        let client = try await loggedAdmin()
+        let model = InventoryModel(
+            data: EMCoreInventoryData(inventory: client.inventory),
+            staffID: nil
+        )
         // Prodotto creato dal test, con un barcode suo: la farina del seed la
         // muovono anche le comande delle altre suite (scarico automatico per
         // ricetta), e un confronto esatto sulla sua giacenza dipenderebbe da
@@ -46,7 +50,11 @@ struct InventoryModelIntegrationTests {
     }
 
     @Test func unknownBarcodeKeepsTheCodeForCreation() async throws {
-        let model = InventoryModel(client: try await loggedAdmin(), staffId: nil)
+        let client = try await loggedAdmin()
+        let model = InventoryModel(
+            data: EMCoreInventoryData(inventory: client.inventory),
+            staffID: nil
+        )
         await model.lookup(barcode: "0000000000000")
         #expect(model.scanned == nil)                     // non censito
         #expect(model.lastScannedCode == "0000000000000") // ma il codice resta
@@ -70,7 +78,10 @@ struct InventoryModelIntegrationTests {
                                           expiry: Date().addingTimeInterval(5 * 86400),
                                           kind: .carico, staffId: nil)
 
-        let model = InventoryModel(client: client, staffId: nil)
+        let model = InventoryModel(
+            data: EMCoreInventoryData(inventory: client.inventory),
+            staffID: nil
+        )
         await model.load()
         #expect(model.shopping.contains { $0.name == "Pomodoro" })  // sotto soglia
         #expect(model.expiring.contains { $0.productId == prodotto })

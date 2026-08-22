@@ -43,12 +43,12 @@ public final class InventoryModel {
     public private(set) var lastError: String?
     public private(set) var isLoading = false
 
-    private let repo: Inventory
+    private let data: any InventoryData
     private let staffId: UUID?
 
-    public init(client: EMCoreClient, staffId: UUID?) {
-        self.repo = client.inventory
-        self.staffId = staffId
+    public init(data: any InventoryData, staffID: UUID?) {
+        self.data = data
+        self.staffId = staffID
     }
 
     /// Ricarica giacenze, scadenze e lista della spesa.
@@ -56,10 +56,12 @@ public final class InventoryModel {
         isLoading = true
         defer { isLoading = false }
         do {
-            stock = try await repo.stock()
-            expiring = try await repo.expiring()
-            shopping = try await repo.shoppingList()
-            costs = try await repo.costs()
+            let overview = try await data.overview()
+            stock = overview.stock
+            expiring = overview.expiring
+            shopping = overview.shopping
+            costs = overview.costs
+            lastError = nil
         } catch {
             lastError = String(describing: error)
         }
@@ -72,7 +74,7 @@ public final class InventoryModel {
     public func lookup(barcode: String) async {
         lastScannedCode = barcode
         do {
-            scanned = try await repo.productBy(barcode: barcode)
+            scanned = try await data.productBy(barcode: barcode)
         } catch {
             lastError = String(describing: error)
             scanned = nil
@@ -89,7 +91,7 @@ public final class InventoryModel {
                        unitCostCents: Int? = nil) async {
         guard quantity > 0 else { return }
         do {
-            _ = try await repo.recordMovement(productId: productId, quantity: quantity,
+            _ = try await data.recordMovement(productId: productId, quantity: quantity,
                                               lot: lot, expiry: expiry, kind: .carico,
                                               staffId: staffId,
                                               unitCostCents: unitCostCents)
@@ -104,9 +106,9 @@ public final class InventoryModel {
     public func movimento(productId: UUID, quantity: Double, kind: MovementKind) async {
         guard quantity != 0 else { return }
         do {
-            _ = try await repo.recordMovement(productId: productId, quantity: quantity,
+            _ = try await data.recordMovement(productId: productId, quantity: quantity,
                                               lot: nil, expiry: nil, kind: kind,
-                                              staffId: staffId)
+                                              staffId: staffId, unitCostCents: nil)
             await load()
             scanned = stock.first { $0.id == productId }
         } catch {
@@ -119,7 +121,7 @@ public final class InventoryModel {
     public func createAndLoad(barcode: String?, name: String,
                               unit: String, minStock: Double) async {
         do {
-            let id = try await repo.createProduct(barcode: barcode, name: name,
+            let id = try await data.createProduct(barcode: barcode, name: name,
                                                   unit: unit, minStock: minStock)
             await load()
             scanned = stock.first { $0.id == id }

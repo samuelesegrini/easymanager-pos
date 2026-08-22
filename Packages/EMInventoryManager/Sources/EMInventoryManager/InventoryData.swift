@@ -1,0 +1,94 @@
+public import Foundation
+public import EMCore
+
+public enum InventoryDataFailure: Error, Sendable, Equatable {
+    case cancelled
+    case mutationMayHaveCommitted(String?)
+    case unavailable(String)
+    case rejected(String)
+
+    public var mutationDisposition: MutationDisposition {
+        if case .mutationMayHaveCommitted = self { return .mayHaveCommitted }
+        return .notSent
+    }
+
+    init(_ error: EMCoreError) {
+        switch error {
+        case .cancelled(.mayHaveCommitted):
+            self = .mutationMayHaveCommitted("cancelled")
+        case .connectivity(let failure) where failure.disposition == .mayHaveCommitted:
+            self = .mutationMayHaveCommitted(failure.diagnosticCode)
+        case .cancelled:
+            self = .cancelled
+        case .validation(let failure):
+            self = .rejected(failure.diagnosticCode)
+        case .conflict(let failure):
+            self = .rejected(failure.diagnosticCode)
+        case .forbidden:
+            self = .rejected("forbidden")
+        default:
+            self = .unavailable(String(describing: error))
+        }
+    }
+}
+
+public protocol InventoryData: Sendable {
+    func overview() async throws(InventoryDataFailure) -> InventoryOverview
+    func productBy(barcode: String) async throws(InventoryDataFailure) -> ProductStock?
+    func createProduct(
+        barcode: String?, name: String, unit: String, minStock: Double
+    ) async throws(InventoryDataFailure) -> UUID
+    func recordMovement(
+        productId: UUID, quantity: Double, lot: String?, expiry: Date?,
+        kind: MovementKind, staffId: UUID?, unitCostCents: Int?
+    ) async throws(InventoryDataFailure) -> UUID
+}
+
+public struct EMCoreInventoryData: InventoryData {
+    private let inventory: Inventory
+
+    public init(inventory: Inventory) { self.inventory = inventory }
+
+    public func overview() async throws(InventoryDataFailure) -> InventoryOverview {
+        try await translate { try await inventory.overview() }
+    }
+
+    public func productBy(barcode: String) async throws(InventoryDataFailure) -> ProductStock? {
+        try await translate { try await inventory.productBy(barcode: barcode) }
+    }
+
+    public func createProduct(
+        barcode: String?, name: String, unit: String, minStock: Double
+    ) async throws(InventoryDataFailure) -> UUID {
+        try await translate {
+            try await inventory.createProduct(
+                barcode: barcode, name: name, unit: unit, minStock: minStock
+            )
+        }
+    }
+
+    public func recordMovement(
+        productId: UUID, quantity: Double, lot: String?, expiry: Date?,
+        kind: MovementKind, staffId: UUID?, unitCostCents: Int?
+    ) async throws(InventoryDataFailure) -> UUID {
+        try await translate {
+            try await inventory.recordMovement(
+                productId: productId, quantity: quantity, lot: lot,
+                expiry: expiry, kind: kind, staffId: staffId,
+                unitCostCents: unitCostCents
+            )
+        }
+    }
+
+    private func translate<Value: Sendable>(
+        _ operation: () async throws -> Value
+    ) async throws(InventoryDataFailure) -> Value {
+        do {
+            return try await operation()
+        } catch let error as EMCoreError {
+            throw InventoryDataFailure(error)
+        } catch {
+            throw .unavailable(String(describing: error))
+        }
+    }
+}

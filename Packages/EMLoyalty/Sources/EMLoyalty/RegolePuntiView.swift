@@ -10,7 +10,7 @@ import EMDesignSystem
 /// commento non era mantenuta, e per passare da un punto ogni euro a uno ogni
 /// due serviva comunque qualcuno con l'accesso al database.
 public struct RegolePuntiView: View {
-    let client: EMCoreClient
+    let data: any LoyaltyData
 
     @State private var centesimiPerPunto = 100
     @State private var valorePunto = 5
@@ -18,9 +18,7 @@ public struct RegolePuntiView: View {
     @State private var inCorso = false
     @State private var caricamento = false
 
-    public init(client: EMCoreClient) { self.client = client }
-
-    private var repo: Loyalty { client.loyalty }
+    public init(data: any LoyaltyData) { self.data = data }
 
     public var body: some View {
         Form {
@@ -86,7 +84,7 @@ public struct RegolePuntiView: View {
 
     private func carica() async {
         caricamento = true; defer { caricamento = false }
-        if let regole = try? await repo.settings() {
+        if let regole = try? await data.settings() {
             centesimiPerPunto = regole.centsPerPoint
             valorePunto = regole.pointValueCents
         }
@@ -95,7 +93,7 @@ public struct RegolePuntiView: View {
     private func salva() async {
         inCorso = true; defer { inCorso = false }
         do {
-            try await repo.saveSettings(centsPerPoint: centesimiPerPunto,
+            try await data.saveSettings(centsPerPoint: centesimiPerPunto,
                                         pointValueCents: valorePunto)
             avviso = EMNoticeState(.conferma,
                                    String(localized: "Regole salvate", bundle: .module))

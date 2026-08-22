@@ -45,15 +45,6 @@ public final class KitchenBoard {
         self.data = data
     }
 
-    /// Convenience composition using the library's live client.
-    public convenience init(
-        client: EMCoreClient,
-        department: String,
-        thresholds: WaitThresholds = .standard
-    ) {
-        self.init(data: client.kitchen, department: department, thresholds: thresholds)
-    }
-
     /// Prima lettura (o refresh manuale).
     ///
     /// Se la lettura fallisce si tiene la board attuale invece di svuotarla: un

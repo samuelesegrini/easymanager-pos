@@ -8,18 +8,16 @@ import EMMoney
 /// si crea un cliente nuovo. Alla cassa il riscatto avviene sul conto (Checkout);
 /// qui si gestiscono le persone.
 public struct ClientiView: View {
-    /// Conservato per le schermate figlie che hanno un proprio repository —
-    /// finora serviva solo a costruire il modello e si buttava via.
-    private let client: EMCoreClient
+    private let data: any LoyaltyData
     @State private var model: LoyaltyModel
     @State private var search = ""
     @State private var manualCode = ""
     @State private var showManual = false
     @State private var creating = false
 
-    public init(client: EMCoreClient, scanner: (any ScanDevice)? = nil) {
-        self.client = client
-        _model = State(initialValue: LoyaltyModel(client: client, scanner: scanner))
+    public init(data: any LoyaltyData, scanner: (any ScanDevice)? = nil) {
+        self.data = data
+        _model = State(initialValue: LoyaltyModel(data: data, scanner: scanner))
     }
 
     private var shown: [CustomerPoints] {
@@ -71,7 +69,7 @@ public struct ClientiView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink {
-                    RegolePuntiView(client: client)
+                    RegolePuntiView(data: data)
                 } label: {
                     Label("Regole punti", systemImage: "slider.horizontal.3")
                 }

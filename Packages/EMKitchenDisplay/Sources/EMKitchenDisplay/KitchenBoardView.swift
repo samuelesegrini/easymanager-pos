@@ -1,5 +1,4 @@
 public import SwiftUI
-public import EMCore
 internal import EMDesignSystem
 
 /// La schermata del passe per un reparto: barra di riepilogo sempre in cima,
@@ -16,9 +15,9 @@ public struct KitchenBoardView: View {
         var id: String { rawValue }
     }
 
-    public init(client: EMCoreClient, department: String,
+    public init(data: any KitchenData, department: String,
                 thresholds: WaitThresholds = .standard) {
-        _board = State(initialValue: KitchenBoard(client: client, department: department,
+        _board = State(initialValue: KitchenBoard(data: data, department: department,
                                                   thresholds: thresholds))
         self.thresholds = thresholds
     }

@@ -43,6 +43,22 @@ struct CheckoutModelIntegrationTests {
         return client
     }
 
+    func makeModel(
+        client: EMCoreClient,
+        orderID: UUID,
+        fiscal: any FiscalDevice
+    ) -> CheckoutModel {
+        CheckoutModel(
+            orderId: orderID,
+            staffId: nil,
+            orders: EMCoreCheckoutOrderData(orders: client.orders),
+            checkout: EMCoreCheckoutPaymentData(checkout: client.checkout),
+            loyalty: EMCoreCheckoutLoyaltyData(loyalty: client.loyalty),
+            fiscal: fiscal,
+            terminal: nil
+        )
+    }
+
     @Test func attachedCustomerAccruesPointsAndRedeemsAsDiscount() async throws {
         let client = try await loggedCassa()
         let loyalty = client.loyalty
@@ -59,8 +75,7 @@ struct CheckoutModelIntegrationTests {
             lines: [NewOrderLine(menuItemId: item.id, quantity: 2)])
         let orderId = try #require(lines.first).orderId
 
-        let model = CheckoutModel(client: client, orderId: orderId, staffId: nil,
-                                  fiscal: FakeFiscalDevice(), terminal: nil)
+        let model = makeModel(client: client, orderID: orderId, fiscal: FakeFiscalDevice())
         await model.load()
         let attached = await model.attachCard("TESSERA-DEV-1")
         #expect(attached)
@@ -96,8 +111,7 @@ struct CheckoutModelIntegrationTests {
         let orderId = try #require(lines.first).orderId
 
         let fake = FakeFiscalDevice()
-        let model = CheckoutModel(client: client, orderId: orderId, staffId: nil,
-                                  fiscal: fake, terminal: nil)
+        let model = makeModel(client: client, orderID: orderId, fiscal: fake)
         await model.load()
         let dovuto = model.outstanding
         model.attachCustomer(cliente)
@@ -119,8 +133,7 @@ struct CheckoutModelIntegrationTests {
             .contains { $0.id == orderId })
 
         // Giorni dopo: si riapre il conto e si incassa. Nessun secondo scontrino.
-        let saldatura = CheckoutModel(client: client, orderId: orderId, staffId: nil,
-                                      fiscal: fake, terminal: nil)
+        let saldatura = makeModel(client: client, orderID: orderId, fiscal: fake)
         await saldatura.load()
         #expect(saldatura.isSuspended)
         // Il cliente si e' riagganciato da se': l'incasso matura i suoi punti.
@@ -160,8 +173,7 @@ struct CheckoutModelIntegrationTests {
             lines: [NewOrderLine(menuItemId: item.id, quantity: 1)])
         let orderId = try #require(lines.first).orderId
 
-        let model = CheckoutModel(client: client, orderId: orderId, staffId: nil,
-                                  fiscal: FakeFiscalDevice(), terminal: nil)
+        let model = makeModel(client: client, orderID: orderId, fiscal: FakeFiscalDevice())
         await model.load()
         await model.takeCash(model.outstanding)
         try await model.settle()
@@ -191,8 +203,7 @@ struct CheckoutModelIntegrationTests {
         let orderId = try #require(lines.first).orderId
 
         let fake = FakeFiscalDevice()
-        let model = CheckoutModel(client: client, orderId: orderId, staffId: nil,
-                                  fiscal: fake, terminal: nil)
+        let model = makeModel(client: client, orderID: orderId, fiscal: fake)
         await model.load()
         #expect(model.outstanding > .zero)               // c'è da incassare
         await model.takeCash(model.outstanding)          // paga tutto (robusto a righe residue)

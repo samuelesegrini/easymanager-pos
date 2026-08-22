@@ -2,7 +2,6 @@ public import SwiftUI
 internal import EMDesignSystem
 public import EMCore
 public import EMHardwareKit
-public import EMFiscalIT
 public import EMMoney
 
 /// Il conto alla cassa: righe, quanto resta, e i modi per incassare. Il "resta" si
@@ -26,35 +25,6 @@ public struct CheckoutView: View {
     private let scanner: (any ScanDevice)?
     private let configuration: CheckoutConfiguration
     private let openCashDrawer: (() async throws -> Void)?
-
-    /// Costruisce la schermata di cassa per un ordine.
-    /// - Parameters:
-    ///   - client: Il client EMCore già configurato dall'app host.
-    ///   - orderId: L'ordine da incassare.
-    ///   - staffId: Chi sta alla cassa; timbrato su ogni pagamento e documento.
-    ///   - fiscal: Il registratore telematico che batte i documenti.
-    ///   - terminal: Il terminale di pagamento (POS), o `nil` per POS manuale.
-    ///   - scanner: Il lettore per la tessera fedeltà; senza, il codice si digita.
-    ///   - configuration: Le regole operative della postazione: scenario, profilo
-    ///     fiscale, metodi di pagamento abilitati e conferme richieste.
-    ///   - openCashDrawer: Come aprire il cassetto, se la postazione ne ha uno;
-    ///     `nil` nasconde del tutto la sezione.
-    public init(
-        client: EMCoreClient,
-        orderId: UUID,
-        staffId: UUID?,
-        fiscal: any FiscalDevice,
-        terminal: (any PaymentDevice)?,
-        scanner: (any ScanDevice)? = nil,
-        configuration: CheckoutConfiguration = .standard,
-        openCashDrawer: (() async throws -> Void)? = nil
-    ) {
-        _model = State(initialValue: CheckoutModel(client: client, orderId: orderId,
-            staffId: staffId, fiscal: fiscal, terminal: terminal, configuration: configuration))
-        self.scanner = scanner
-        self.configuration = configuration
-        self.openCashDrawer = openCashDrawer
-    }
 
     /// Costruisce la UI standard di checkout intorno a un modello posseduto dal chiamante.
     ///

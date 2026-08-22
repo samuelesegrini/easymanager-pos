@@ -25,11 +25,11 @@ public final class LoyaltyModel {
     /// `true` quando l'ultimo codice cercato non corrisponde a nessuna tessera.
     public private(set) var cardNotFound = false
 
-    private let repo: Loyalty
+    private let data: any LoyaltyData
     private let scanner: (any ScanDevice)?
 
-    public init(client: EMCoreClient, scanner: (any ScanDevice)? = nil) {
-        self.repo = client.loyalty
+    public init(data: any LoyaltyData, scanner: (any ScanDevice)? = nil) {
+        self.data = data
         self.scanner = scanner
     }
 
@@ -41,20 +41,18 @@ public final class LoyaltyModel {
         isLoading = true
         defer { isLoading = false }
         do {
-            customers = try await repo.customers()
-            settings = try await repo.settings()
+            let overview = try await data.overview()
+            customers = overview.customers
+            settings = overview.settings
+            openBalances = overview.openBalances
             lastError = nil
         } catch { lastError = String(describing: error) }
-        // I sospesi non fanno fallire l'anagrafica: contro un database non
-        // ancora migrato la vista non esiste, e i clienti si devono vedere
-        // comunque.
-        openBalances = (try? await repo.openBalances()) ?? []
     }
 
     /// I conti che un cliente ha lasciato in sospeso, dal più vecchio.
     /// - Parameter customerId: Il cliente di cui leggere i sospesi.
     public func suspendedOrders(of customerId: UUID) async -> [Order] {
-        (try? await repo.suspendedOrders(customerId: customerId)) ?? []
+        (try? await data.suspendedOrders(customerID: customerId)) ?? []
     }
 
     /// Cerca la tessera; aggiorna ``scanned`` e ``cardNotFound``.
@@ -62,7 +60,7 @@ public final class LoyaltyModel {
         let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         do {
-            scanned = try await repo.byCard(trimmed)
+            scanned = try await data.byCard(trimmed)
             cardNotFound = (scanned == nil)
         } catch {
             lastError = String(describing: error)
@@ -83,7 +81,7 @@ public final class LoyaltyModel {
     /// Crea un cliente e lo rende quello corrente.
     public func create(name: String, contact: String?, cardCode: String?) async {
         do {
-            let id = try await repo.createCustomer(name: name, contact: contact, cardCode: cardCode)
+            let id = try await data.createCustomer(name: name, contact: contact, cardCode: cardCode)
             await load()
             scanned = customers.first { $0.id == id }
             cardNotFound = false
@@ -95,8 +93,8 @@ public final class LoyaltyModel {
     public func redeem(points: Int) async -> Money? {
         guard let customer = scanned else { return nil }
         do {
-            let cents = try await repo.redeem(customerId: customer.id, points: points)
-            scanned = try await repo.byId(customer.id)
+            let cents = try await data.redeem(customerID: customer.id, points: points)
+            scanned = try await data.byID(customer.id)
             await load()
             return Money(cents: cents)
         } catch {

@@ -85,11 +85,6 @@ public struct EMCoreOrderCatalogData: OrderCatalogData {
     private let menu: MenuCatalog
     private let devices: Devices
 
-    public init(client: EMCoreClient) {
-        menu = client.menu
-        devices = client.devices
-    }
-
     public init(menu: MenuCatalog, devices: Devices) {
         self.menu = menu
         self.devices = devices
@@ -136,11 +131,6 @@ public struct EMCoreOrderCatalogData: OrderCatalogData {
 public struct EMCoreOrderSessionData: OrderSessionData {
     private let orders: Orders
     private let menu: MenuCatalog
-
-    public init(client: EMCoreClient) {
-        orders = client.orders
-        menu = client.menu
-    }
 
     public init(orders: Orders, menu: MenuCatalog) {
         self.orders = orders

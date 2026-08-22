@@ -90,37 +90,6 @@ public final class CheckoutModel {
     let terminal: (any PaymentDevice)?
     let configuration: CheckoutConfiguration
 
-    /// Costruisce il modello di un conto. Nulla viene letto qui: le righe, i
-    /// pagamenti e le regole punti arrivano con ``load()``, da chiamare in `.task`.
-    /// - Parameters:
-    ///   - client: Il client EMCore già configurato dall'app host.
-    ///   - orderId: L'ordine da incassare.
-    ///   - staffId: Chi sta alla cassa; timbrato su ogni pagamento e documento.
-    ///   - fiscal: Il registratore telematico che batte i documenti.
-    ///   - terminal: Il terminale di pagamento (POS), o `nil` per POS manuale —
-    ///     l'esito elettronico si registra a mano.
-    ///   - configuration: Le regole operative della postazione: scenario, profilo
-    ///     fiscale, metodi di pagamento abilitati e conferme richieste.
-    public convenience init(
-        client: EMCoreClient,
-        orderId: UUID,
-        staffId: UUID?,
-        fiscal: any FiscalDevice,
-        terminal: (any PaymentDevice)?,
-        configuration: CheckoutConfiguration = .standard
-    ) {
-        self.init(
-            orderId: orderId,
-            staffId: staffId,
-            orders: EMCoreCheckoutOrderData(orders: client.orders),
-            checkout: EMCoreCheckoutPaymentData(checkout: client.checkout),
-            loyalty: EMCoreCheckoutLoyaltyData(loyalty: client.loyalty),
-            fiscal: fiscal,
-            terminal: terminal,
-            configuration: configuration
-        )
-    }
-
     /// Costruisce un modello di checkout da dipendenze data-store esplicite.
     ///
     /// Usa questo inizializzatore quando l'app host richiede persistenza custom,

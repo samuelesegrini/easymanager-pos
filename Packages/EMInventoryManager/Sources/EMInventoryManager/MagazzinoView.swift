@@ -16,8 +16,8 @@ public struct MagazzinoView: View {
     @State private var showManual = false
     private let scanner: (any ScanDevice)?
 
-    public init(client: EMCoreClient, staffId: UUID?, scanner: (any ScanDevice)? = nil) {
-        _model = State(initialValue: InventoryModel(client: client, staffId: staffId))
+    public init(data: any InventoryData, staffID: UUID?, scanner: (any ScanDevice)? = nil) {
+        _model = State(initialValue: InventoryModel(data: data, staffID: staffID))
         self.scanner = scanner
     }
 

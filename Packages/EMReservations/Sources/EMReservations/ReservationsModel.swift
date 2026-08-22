@@ -23,14 +23,12 @@ public final class ReservationsModel {
     /// L'ultimo errore in forma leggibile (per esempio il tavolo già prenotato).
     public private(set) var lastError: String?
 
-    private let repo: Reservations
-    private let tableRepo: Tables
+    private let data: any ReservationsData
     private let staffId: UUID?
 
-    public init(client: EMCoreClient, staffId: UUID?, day: Date = Date()) {
-        self.repo = client.reservations
-        self.tableRepo = client.tables
-        self.staffId = staffId
+    public init(data: any ReservationsData, staffID: UUID?, day: Date = Date()) {
+        self.data = data
+        self.staffId = staffID
         self.day = day
     }
 
@@ -39,8 +37,9 @@ public final class ReservationsModel {
         isLoading = true
         defer { isLoading = false }
         do {
-            reservations = try await repo.day(day)
-            tables = (try? await tableRepo.tableStatus()) ?? tables
+            let agenda = try await data.agenda(day: day)
+            reservations = agenda.reservations
+            tables = agenda.tables
             lastError = nil
         } catch {
             lastError = String(describing: error)
@@ -70,7 +69,7 @@ public final class ReservationsModel {
                      startsAt: Date, endsAt: Date, covers: Int,
                      tableId: UUID?, note: String?, customerId: UUID?) async -> Bool {
         do {
-            _ = try await repo.save(id: id, customerName: customerName, phone: phone,
+            _ = try await data.save(id: id, customerName: customerName, phone: phone,
                                     startsAt: startsAt, endsAt: endsAt, covers: covers,
                                     tableId: tableId, note: note, customerId: customerId)
             await load()
@@ -84,7 +83,7 @@ public final class ReservationsModel {
     /// Cambia lo stato di una prenotazione (confermata, no show…).
     public func setStatus(_ id: UUID, _ status: ReservationStatus) async {
         do {
-            try await repo.setStatus(id, status)
+            try await data.setStatus(id: id, status: status)
             await load()
         } catch { lastError = Self.readable(error) }
     }
@@ -94,7 +93,7 @@ public final class ReservationsModel {
     @discardableResult
     public func seat(_ id: UUID) async -> UUID? {
         do {
-            let order = try await repo.seat(id, waiterId: staffId)
+            let order = try await data.seat(id: id, waiterID: staffId)
             await load()
             return order
         } catch {
