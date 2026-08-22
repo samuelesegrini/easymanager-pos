@@ -153,7 +153,7 @@ func checkoutRepairSuggestions(
         availableMethods.isEmpty
             ? [.manualReview(String(localized: "Chiudi la vendita con un pagamento immediato.", bundle: .module))]
             : [.useAvailablePaymentMethods(availableMethods)]
-    case .checkout(.pendingFiscalReconciliation(let emission)):
+    case .checkout(.needsReconciliation(let emission)):
         [.reconcileFiscalEmission(emission, actions: checkoutRecoveryActions(for: emission))]
     case .checkout(.alreadyFiscalized(let kind)):
         [.manualReview(String(localized: "Il documento \(kind.rawValue) e' gia' stato emesso: per rettificare serve un reso.", bundle: .module))]
@@ -204,19 +204,34 @@ func checkoutRepairSuggestions(
     }
 }
 
-/// Converte issue di readiness in suggerimenti di recupero.
+/// Converte i blocchi rilevati in suggerimenti di recupero.
+///
+/// Da quando capability e prontezza condividono un vocabolario solo, questo
+/// `switch` copre **ogni** blocco: prima ne vedeva otto su diciannove, e i motivi
+/// di capability — metodo disabilitato, POS manuale spento, punti insufficienti —
+/// non avevano un suggerimento perche' vivevano in un'altra enumerazione.
 func checkoutRepairSuggestions(
-    for issues: [CheckoutReadinessIssue]
+    for issues: [CheckoutBlocker]
 ) -> [CheckoutRepairSuggestion] {
     issues.flatMap { issue -> [CheckoutRepairSuggestion] in
         switch issue {
+        case .noOutstandingAmount:
+            [.manualReview(String(localized: "Non resta nulla da incassare: procedi al saldo.", bundle: .module))]
+        case .paymentMethodDisabled(let method):
+            [.updatePaymentPolicy(method)]
+        case .manualElectronicPaymentDisabled:
+            [.configureElectronicPayment]
+        case .alreadySuspended:
+            [.manualReview(String(localized: "Il conto e' gia' sospeso: da qui si salda, non si sospende di nuovo.", bundle: .module))]
+        case .noRedeemablePoints:
+            [.manualReview(String(localized: "Il cliente non ha punti riscattabili su questo conto.", bundle: .module))]
         case .invalidBill(let errors):
             [.fixBillData(errors)]
         case .emptyBill:
             [.manualReview(String(localized: "Aggiungi almeno una riga vendibile al conto.", bundle: .module))]
         case .notFullyPaid(let amount):
             [.collectOutstanding(amount)]
-        case .missingCustomerForSuspension:
+        case .missingCustomer:
             [.attachCustomer]
         case .suspendedBillsNotSupported:
             [.manualReview(String(localized: "Questo scenario non supporta conti sospesi: chiudi la vendita subito.", bundle: .module))]
@@ -224,7 +239,7 @@ func checkoutRepairSuggestions(
             [.manualReview(String(localized: "Non c'e residuo da sospendere.", bundle: .module))]
         case .alreadyFiscalized(let kind):
             [.manualReview(String(localized: "Il documento \(kind.rawValue) e' gia' stato emesso: per rettificare serve un reso.", bundle: .module))]
-        case .pendingFiscalReconciliation(let emission):
+        case .needsReconciliation(let emission):
             [.reconcileFiscalEmission(emission, actions: checkoutRecoveryActions(for: emission))]
         }
     }

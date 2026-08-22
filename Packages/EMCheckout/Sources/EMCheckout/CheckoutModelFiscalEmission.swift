@@ -26,7 +26,7 @@ public extension CheckoutModel {
                 throw failure
             }
             if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
-                throw CheckoutFailure.checkout(.pendingFiscalReconciliation(lastFiscalEmission))
+                throw CheckoutFailure.checkout(.needsReconciliation(lastFiscalEmission))
             }
             let documentKind = session.settlementFiscalKind
             // Un ordine non riceve due volte lo stesso documento: senza questa
@@ -105,7 +105,7 @@ public extension CheckoutModel {
                 throw failure
             }
             if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
-                throw CheckoutFailure.checkout(.pendingFiscalReconciliation(lastFiscalEmission))
+                throw CheckoutFailure.checkout(.needsReconciliation(lastFiscalEmission))
             }
             guard configuration.scenario.supportsSuspendedBills else {
                 throw CheckoutFailure.checkout(.suspendedBillsNotSupported(configuration.scenario))

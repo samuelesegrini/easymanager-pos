@@ -59,7 +59,7 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
             String(localized: "Non c'è niente da lasciare in sospeso.", bundle: .module)
         case .checkout(.suspendedBillsNotSupported(let scenario)):
             String(localized: "I sospesi non sono disponibili per \(scenario.displayName).", bundle: .module)
-        case .checkout(.pendingFiscalReconciliation(let emission)):
+        case .checkout(.needsReconciliation(let emission)):
             String(localized: "Riconcilia il documento \(emission.documentNumber) prima di continuare.", bundle: .module)
         case .checkout(.alreadyFiscalized(let kind)):
             String(localized: "Il conto ha già il documento \(kind.rawValue): per rettificare serve un reso.", bundle: .module)
@@ -156,7 +156,7 @@ public enum CheckoutError: Error, Equatable, Sendable {
     /// Il contesto operativo non supporta i conti sospesi.
     case suspendedBillsNotSupported(CheckoutScenario)
     /// C'è già un documento emesso dalla RT che deve essere riconciliato prima di proseguire.
-    case pendingFiscalReconciliation(FiscalEmissionResult)
+    case needsReconciliation(FiscalEmissionResult)
     /// L'ordine ha già ricevuto questo documento fiscale: ribatterlo conterebbe
     /// due volte lo stesso corrispettivo. Per rettificare serve un reso.
     case alreadyFiscalized(FiscalDocumentKind)

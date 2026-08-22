@@ -46,7 +46,7 @@ public struct CheckoutConfiguration: Sendable, Equatable {
         self.scenario = scenario
         self.fiscalProfile = fiscalProfile
         self.paymentPolicy = paymentPolicy
-        self.orchestrationPolicy = orchestrationPolicy ?? .standard(for: scenario)
+        self.orchestrationPolicy = orchestrationPolicy ?? .standard
         self.maximumVoucherCount = max(1, maximumVoucherCount)
         self.maximumDiscountPercentage = min(100, max(0, maximumDiscountPercentage))
         self.requiresFiscalActionConfirmation = requiresFiscalActionConfirmation

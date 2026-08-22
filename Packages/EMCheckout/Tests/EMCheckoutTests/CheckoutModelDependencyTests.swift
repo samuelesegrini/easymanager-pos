@@ -118,7 +118,7 @@ struct CheckoutModelDependencyTests {
         model.lastFiscalEmission = emission
         let result = await model.takeCash(Money(cents: 100))
 
-        #expect(result == .failed(.checkout(.pendingFiscalReconciliation(emission))))
+        #expect(result == .failed(.checkout(.needsReconciliation(emission))))
         #expect(model.payments.isEmpty)
         #expect(model.phase == .needsReconciliation(emission))
         #expect(model.eventLog.contains(.reconciliationRequired(emission)))
@@ -338,7 +338,7 @@ struct CheckoutModelDependencyTests {
 
         #expect(model.recoveryActions.contains(.retryFiscalDocumentRegistration(emission)))
         #expect(model.capabilities.disabledReasons.contains(.needsReconciliation(emission)))
-        await #expect(throws: CheckoutFailure.checkout(.pendingFiscalReconciliation(emission))) {
+        await #expect(throws: CheckoutFailure.checkout(.needsReconciliation(emission))) {
             try await model.settle()
         }
     }

@@ -74,16 +74,16 @@ riconcilia.
 
 ## Lo stato della sessione: **una** fase, **un** blocco
 
-Qui sta il nodo che il glossario esiste per sciogliere. Oggi ci sono cinque
-parole diverse per «cosa si può fare adesso e perché no». Sono **una cosa sola
-più tre viste su di essa**.
+Qui stava il nodo che il glossario esiste per sciogliere: cinque parole diverse
+per «cosa si può fare adesso e perché no», quando sono **una cosa sola più
+quattro viste su di essa**.
 
 **Fase** (`CheckoutPhase`) — dove si trova il conto nel suo ciclo: da caricare,
 pronto, parzialmente pagato, coperto, emissione in corso, saldato, sospeso, da
 riconciliare, fallito. È l'unica parola per la posizione nel ciclo, ed è
 derivata: la si calcola dalla sessione, non la si imposta.
 
-**Blocco** — il motivo per cui un'azione **non** si può fare adesso: manca il
+**Blocco** (`CheckoutBlocker`) — il motivo per cui un'azione **non** si può fare adesso: manca il
 cliente, il conto è vuoto, resta del residuo, il metodo è disabilitato, il
 documento è già stato emesso, c'è una riconciliazione aperta. È l'**atomo** di
 tutto ciò che segue.
@@ -97,12 +97,14 @@ Da un insieme di blocchi si derivano tre viste, e sono viste, non vocabolari:
 | **Azione consigliata** | «fra le azioni senza blocchi, questa conviene» |
 | **Riparazione** | «così si toglie questo blocco» |
 
-> **Decisione.** Capability, prontezza, azione consigliata e riparazione **non
-> sono quattro concetti**: sono quattro modi di leggere lo stesso insieme di
-> blocchi. Il pacchetto oggi li modella come quattro enumerazioni indipendenti ed
-> esaustive — `CheckoutCapabilityReason` e `CheckoutReadinessIssue` condividono
-> sei casi su otto — e questo è il motivo per cui una regola che cambia va
-> inseguita in cinque posti senza che il compilatore aiuti.
+> **Decisione, applicata.** Capability, prontezza, azione consigliata e
+> riparazione **non sono quattro concetti**: sono quattro modi di leggere lo
+> stesso insieme di blocchi. `CheckoutCapabilityReason` e
+> `CheckoutReadinessIssue` condividevano sei casi su otto e sono diventati un
+> vocabolario solo, `CheckoutBlocker`: da diciannove casi a tredici. Da allora
+> ogni blocco ha un suggerimento di recupero, cosa che prima valeva per otto su
+> diciannove — i motivi di capability non ne avevano, perché vivevano
+> nell'enumerazione sbagliata.
 
 ---
 

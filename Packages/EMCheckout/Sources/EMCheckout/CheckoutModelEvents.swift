@@ -9,7 +9,7 @@ extension CheckoutModel {
 
     func pendingFiscalReconciliationFailure() -> CheckoutFailure? {
         guard let lastFiscalEmission, lastFiscalEmission.needsReconciliation else { return nil }
-        return .checkout(.pendingFiscalReconciliation(lastFiscalEmission))
+        return .checkout(.needsReconciliation(lastFiscalEmission))
     }
 
     /// Prende il lock delle operazioni che muovono denaro.
@@ -39,7 +39,7 @@ extension CheckoutModel {
     func fail(_ operation: CheckoutOperation, with failure: CheckoutFailure) {
         lastFailure = failure
         lastChangeDue = .zero
-        if case .checkout(.pendingFiscalReconciliation(let emission)) = failure {
+        if case .checkout(.needsReconciliation(let emission)) = failure {
             publish(.reconciliationRequired(emission))
             updatePhase(.needsReconciliation(emission))
         } else {

@@ -3,8 +3,8 @@ internal import EMDesignSystem
 
 struct CheckoutReadinessSection: View {
     let scenario: CheckoutScenario
-    let settlementIssues: [CheckoutReadinessIssue]
-    let suspensionIssues: [CheckoutReadinessIssue]
+    let settlementIssues: [CheckoutBlocker]
+    let suspensionIssues: [CheckoutBlocker]
 
     var body: some View {
         if !settlementIssues.isEmpty || !suspensionIssues.isEmpty {
@@ -20,7 +20,7 @@ struct CheckoutReadinessSection: View {
 
 private struct CheckoutReadinessGroup: View {
     let title: String
-    let issues: [CheckoutReadinessIssue]
+    let issues: [CheckoutBlocker]
 
     var body: some View {
         DisclosureGroup {

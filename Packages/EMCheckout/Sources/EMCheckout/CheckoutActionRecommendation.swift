@@ -43,7 +43,7 @@ enum CheckoutActionRecommendation: Sendable, Equatable {
     case reconcile([CheckoutRecoveryAction])
 
     /// Nessuna azione è eseguibile; i motivi sono esposti per UI e diagnostica.
-    case blocked([CheckoutCapabilityReason])
+    case blocked([CheckoutBlocker])
 
 }
 

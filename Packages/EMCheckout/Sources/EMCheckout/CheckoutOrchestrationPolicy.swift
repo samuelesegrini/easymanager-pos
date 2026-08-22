@@ -20,16 +20,16 @@ public struct CheckoutOrchestrationPolicy: Sendable, Equatable {
         self.automaticallyAttemptsSafeRepairs = automaticallyAttemptsSafeRepairs
     }
 
-    /// Policy predefinita per lo scenario operativo.
-    public static func standard(for scenario: CheckoutScenario) -> CheckoutOrchestrationPolicy {
-        switch scenario {
-        case .restaurant, .quickService, .retail:
-            CheckoutOrchestrationPolicy(
-                completionPreference: .settleImmediately,
-                automaticallyAttemptsSafeRepairs: true
-            )
-        }
-    }
+    /// Policy predefinita, uguale per ogni scenario.
+    ///
+    /// Prendeva uno scenario e faceva uno `switch` a tre casi che restituiva lo
+    /// stesso valore per tutti e tre: non era un ramo, era la forma di un ramo.
+    /// Chi vuole proporre il sospeso invece del saldo immediato passa
+    /// ``suspensionPreferred``, che è il modo esplicito di dirlo.
+    public static let standard = CheckoutOrchestrationPolicy(
+        completionPreference: .settleImmediately,
+        automaticallyAttemptsSafeRepairs: true
+    )
 
     /// Policy per ristoranti che preferiscono proporre il sospeso quando possibile.
     public static let suspensionPreferred = CheckoutOrchestrationPolicy(

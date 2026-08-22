@@ -32,7 +32,7 @@ public struct CheckoutCapabilities: Sendable, Equatable {
     /// Indica se la sospensione è bloccata solo perché non c'è un cliente agganciato.
     public let requiresCustomerForSuspension: Bool
     /// Motivi di disabilitazione rilevati per le azioni non disponibili.
-    public let disabledReasons: [CheckoutCapabilityReason]
+    public let disabledReasons: [CheckoutBlocker]
     /// Importo non ancora incassato.
     public let outstanding: Money
     /// Numero massimo corrente di punti loyalty riscattabili.
@@ -50,7 +50,7 @@ public struct CheckoutCapabilities: Sendable, Equatable {
         canSuspend: Bool,
         canEmitFiscalDocument: Bool,
         requiresCustomerForSuspension: Bool,
-        disabledReasons: [CheckoutCapabilityReason] = [],
+        disabledReasons: [CheckoutBlocker] = [],
         outstanding: Money,
         redeemablePoints: Int
     ) {
@@ -109,7 +109,7 @@ func checkoutCapabilities(
     // emetterebbe un secondo documento e l'incasso risulterebbe due volte.
     let canSettle = !hasOutstanding && !session.bill.lines.isEmpty
         && !requiresReconciliation && !session.isSettlementFiscalized
-    var disabledReasons: [CheckoutCapabilityReason] = []
+    var disabledReasons: [CheckoutBlocker] = []
 
     if !hasOutstanding {
         disabledReasons.append(.noOutstandingAmount)

@@ -26,7 +26,9 @@ stanno in **§F**, separati e dichiarati tali.
 | C1 | La misura che non c'è | **Corretto.** Il commento distingue ora ciò che è verificabile da ciò che non è stato misurato |
 | C2 | Commento smentito dal commit successivo | **Già risolto**: se n'è andato col file cancellato in `e0f871e` |
 | B2 | «Codice morto» | **Rilievo sbagliato**, corretto sotto: mancia e sconto erano *pianificati*, non morti. **Ora implementati** — migrazione 00033, ripartizione IVA pro-quota, sezione di cassa, 15 test |
-| B1, B3, B4, B5 | Complessità, scenario, sezioni, superficie | **Aperti.** Dipendono dalla decisione su B1 |
+| B1 | Undici vocabolari per uno stato | **Deciso e in parte applicato.** Il glossario (`Packages/EMCheckout/CONTEXT.md`) stabilisce che capability, prontezza, azione consigliata e riparazione sono *viste* su un unico insieme di blocchi. `CheckoutCapabilityReason` + `CheckoutReadinessIssue` → `CheckoutBlocker`: **da 19 casi a 13**, e ogni blocco ha ora un suggerimento di recupero (prima 8 su 19). Restano da valutare `CheckoutActionRecommendation` e `CheckoutRepairSuggestion` come viste derivate |
+| B3 | Scenario a tre casi che non ramifica | **Corretto.** `CheckoutScenario` da `enum` chiuso a **dato**: due booleani e un nome, con i tre scenari storici come preset. Un locale che tiene i sospesi ma non il coperto ora è esprimibile senza ricompilare. `CheckoutOrchestrationPolicy.standard(for:)` — lo `switch` a tre rami identici — è diventato una costante |
+| B4, B5 | Sezioni e superficie pubblica | **Aperti.** Dipendono da quanti vocabolari sopravvivono al resto di B1 |
 
 Le tre migrazioni (00031, 00032, 00033) sono scritte e coperte da harness in
 `check_loyalty_db.sh`, `check_fiscal_db.sh` e `check_mancia_sconto_db.sh`, ma

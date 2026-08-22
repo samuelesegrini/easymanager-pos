@@ -5,8 +5,23 @@ public import EMFiscalIT
 public import EMMoney
 internal import EMDesignSystem
 
-/// Motivo per cui una capability non è disponibile nella sessione corrente.
-public enum CheckoutCapabilityReason: Sendable, Equatable {
+/// Il motivo per cui un'azione di cassa **non si può fare adesso**.
+///
+/// È l'atomo su cui si reggono tutte le viste dello stato: una capability è
+/// «questa azione non ha blocchi», la prontezza è «il saldo, o la sospensione,
+/// non ha blocchi», l'azione consigliata è «fra quelle senza blocchi, questa», e
+/// una riparazione è «così si toglie questo blocco».
+///
+/// Prima erano due enumerazioni — `CheckoutBlocker` e
+/// `CheckoutBlocker` — che condividevano sei casi su otto. Due vocabolari
+/// per la stessa cosa significano una regola che cambia in due posti e un
+/// compilatore che non aiuta, perché ciascuno è esaustivo per conto proprio.
+///
+/// Un blocco **non** è un errore: si conosce *prima* di provare e serve a
+/// spegnere un pulsante. Un errore (``CheckoutFailure``) si scopre *dopo* aver
+/// provato e serve a spiegare cosa è andato storto. Lo stesso fatto — «manca il
+/// cliente» — è l'uno o l'altro a seconda di quando lo si guarda.
+public enum CheckoutBlocker: Sendable, Equatable {
     /// Non c'è un importo residuo da incassare.
     case noOutstandingAmount
     /// Il metodo di pagamento è disabilitato dalla policy della cassa.
@@ -21,8 +36,12 @@ public enum CheckoutCapabilityReason: Sendable, Equatable {
     case suspendedBillsNotSupported(CheckoutScenario)
     /// Il conto non contiene righe vendibili.
     case emptyBill
+    /// Il conto non supera la validazione strutturale.
+    case invalidBill([BillValidationError])
     /// Il conto non è ancora completamente pagato.
     case notFullyPaid(Money)
+    /// Non c'è residuo da lasciare in sospeso.
+    case nothingToSuspend
     /// Non ci sono punti loyalty riscattabili.
     case noRedeemablePoints
     /// L'ordine ha già ricevuto questo documento fiscale.
@@ -47,56 +66,17 @@ public enum CheckoutCapabilityReason: Sendable, Equatable {
             String(localized: "I sospesi non sono abilitati per \(scenario.displayName).", bundle: .module)
         case .emptyBill:
             String(localized: "Il conto non contiene righe.", bundle: .module)
+        case .invalidBill:
+            String(localized: "Il conto contiene dati non validi.", bundle: .module)
         case .notFullyPaid(let amount):
             String(localized: "Mancano ancora \(EMMoneyFormat.testo(cents: amount.cents)).", bundle: .module)
+        case .nothingToSuspend:
+            String(localized: "Non c'è residuo da sospendere.", bundle: .module)
         case .noRedeemablePoints:
             String(localized: "Nessun punto riscattabile.", bundle: .module)
         case .alreadyFiscalized(let kind):
-            String(localized: "Il conto ha già il documento \(kind.rawValue).", bundle: .module)
-        case .needsReconciliation(let emission):
-            String(localized: "Documento \(emission.documentNumber) da riconciliare.", bundle: .module)
-        }
-    }
-
-}
-
-/// Problema che impedisce una chiusura fiscale immediata.
-public enum CheckoutReadinessIssue: Sendable, Equatable {
-    /// Il conto non supera la validazione di dominio.
-    case invalidBill([BillValidationError])
-    /// Il conto non contiene righe vendibili.
-    case emptyBill
-    /// Il residuo non è ancora coperto.
-    case notFullyPaid(Money)
-    /// La sospensione richiede un cliente agganciato.
-    case missingCustomerForSuspension
-    /// Il contesto operativo non supporta i sospesi.
-    case suspendedBillsNotSupported(CheckoutScenario)
-    /// Non c'è nulla da sospendere.
-    case nothingToSuspend
-    /// L'ordine ha già ricevuto il documento fiscale che chiuderebbe l'incasso.
-    case alreadyFiscalized(FiscalDocumentKind)
-    /// Un documento emesso richiede riconciliazione prima di proseguire.
-    case pendingFiscalReconciliation(FiscalEmissionResult)
-
-    /// Messaggio operativo adatto a UI e log.
-    public var displayMessage: String {
-        switch self {
-        case .invalidBill:
-            String(localized: "Il conto contiene dati non validi.", bundle: .module)
-        case .emptyBill:
-            String(localized: "Il conto non contiene righe.", bundle: .module)
-        case .notFullyPaid(let amount):
-            String(localized: "Mancano ancora \(EMMoneyFormat.testo(cents: amount.cents)).", bundle: .module)
-        case .missingCustomerForSuspension:
-            String(localized: "Aggancia un cliente prima di lasciare il conto in sospeso.", bundle: .module)
-        case .suspendedBillsNotSupported(let scenario):
-            String(localized: "I sospesi non sono disponibili per \(scenario.displayName).", bundle: .module)
-        case .nothingToSuspend:
-            String(localized: "Non c'è residuo da sospendere.", bundle: .module)
-        case .alreadyFiscalized(let kind):
             String(localized: "Il conto ha già il documento \(kind.rawValue): non si batte due volte.", bundle: .module)
-        case .pendingFiscalReconciliation(let emission):
+        case .needsReconciliation(let emission):
             String(localized: "Riconcilia il documento \(emission.documentNumber) prima di continuare.", bundle: .module)
         }
     }
@@ -106,9 +86,9 @@ public enum CheckoutReadinessIssue: Sendable, Equatable {
 /// Esito della checklist pre-operazione.
 public struct CheckoutReadiness: Sendable, Equatable {
     /// Problemi rilevati nella sessione corrente.
-    public let issues: [CheckoutReadinessIssue]
+    public let issues: [CheckoutBlocker]
 
-    public init(issues: [CheckoutReadinessIssue]) {
+    public init(issues: [CheckoutBlocker]) {
         self.issues = issues
     }
 
@@ -202,7 +182,7 @@ func checkoutReadinessForSuspension(
         lastFiscalEmission: lastFiscalEmission
     )
     if session.customer == nil {
-        issues.append(.missingCustomerForSuspension)
+        issues.append(.missingCustomer)
     }
     if !scenario.supportsSuspendedBills {
         issues.append(.suspendedBillsNotSupported(scenario))
@@ -279,8 +259,8 @@ func checkoutRecoveryActions(
 private func checkoutBaseReadinessIssues(
     session: CheckoutSession,
     lastFiscalEmission: FiscalEmissionResult?
-) -> [CheckoutReadinessIssue] {
-    var issues: [CheckoutReadinessIssue] = []
+) -> [CheckoutBlocker] {
+    var issues: [CheckoutBlocker] = []
     let validationErrors = session.bill.validationErrors
     if !validationErrors.isEmpty {
         issues.append(.invalidBill(validationErrors))
@@ -289,7 +269,7 @@ private func checkoutBaseReadinessIssues(
         issues.append(.emptyBill)
     }
     if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
-        issues.append(.pendingFiscalReconciliation(lastFiscalEmission))
+        issues.append(.needsReconciliation(lastFiscalEmission))
     }
     return issues
 }

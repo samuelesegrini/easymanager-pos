@@ -248,12 +248,11 @@ utente.
 - ``CheckoutOperation``
 - ``CheckoutEvent``
 - ``CheckoutCapabilities``
-- ``CheckoutCapabilityReason``
+- ``CheckoutBlocker``
 - ``CheckoutPaymentPolicy``
 - ``CheckoutPaymentQuote``
 - ``CheckoutOrchestrationPolicy``
 - ``CheckoutReadiness``
-- ``CheckoutReadinessIssue``
 - ``CheckoutFiscalPreview``
 - ``CheckoutRecoveryAction``
 - ``CheckoutRegisterSummary``

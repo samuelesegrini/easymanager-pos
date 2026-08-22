@@ -34,7 +34,7 @@ struct CheckoutReadinessTests {
         let readiness = checkoutReadinessForSuspension(session: session)
 
         #expect(!readiness.isReady)
-        #expect(readiness.issues == [.missingCustomerForSuspension, .nothingToSuspend])
+        #expect(readiness.issues == [.missingCustomer, .nothingToSuspend])
     }
 
     @Test func retailScenarioDisablesSuspendedBills() {
@@ -326,7 +326,7 @@ struct CheckoutReadinessTests {
         )
 
         #expect(snapshot.recommendedAction == .reconcile(checkoutRecoveryActions(for: emission)))
-        #expect(snapshot.settlementReadiness.issues == [.pendingFiscalReconciliation(emission)])
+        #expect(snapshot.settlementReadiness.issues == [.needsReconciliation(emission)])
         #expect(snapshot.capabilities.disabledReasons.contains(.needsReconciliation(emission)))
         #expect(!snapshot.recoveryActions.isEmpty)
     }

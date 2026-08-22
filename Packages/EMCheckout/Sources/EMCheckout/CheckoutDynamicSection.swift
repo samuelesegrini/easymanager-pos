@@ -168,7 +168,7 @@ private struct CheckoutRecoveryActionList: View {
 }
 
 private struct CheckoutBlockedReasonList: View {
-    let reasons: [CheckoutCapabilityReason]
+    let reasons: [CheckoutBlocker]
 
     var body: some View {
         ForEach(reasons.prefix(3), id: \.displayMessage) { reason in
