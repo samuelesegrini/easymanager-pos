@@ -10,12 +10,12 @@ import EMMoney
 /// Somma gli ordini chiusi via l'RPC `revenue_today`; se la lettura fallisce tiene
 /// l'ultimo valore invece di azzerarlo.
 struct IncassoView: View {
-    let client: EMCoreClient
+    let orders: Orders
     @State private var cents: Int?
     @State private var loading = false
 
-    init(client: EMCoreClient, cents: Int? = nil) {
-        self.client = client
+    init(orders: Orders, cents: Int? = nil) {
+        self.orders = orders
         _cents = State(initialValue: cents)
     }
 
@@ -39,7 +39,7 @@ struct IncassoView: View {
 
     private func load() async {
         loading = true; defer { loading = false }
-        if let value = try? await client.orders.todayRevenueCents() {
+        if let value = try? await orders.todayRevenueCents() {
             cents = value
         }
     }
@@ -48,7 +48,7 @@ struct IncassoView: View {
 #if DEBUG
 #Preview("Incasso") {
     NavigationStack {
-        IncassoView(client: AppModel.preview(.needsSetup).client, cents: 123450)
+        IncassoView(orders: AppData.preview.orders, cents: 123450)
     }
 }
 #endif

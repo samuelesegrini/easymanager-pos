@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMLoyalty
 import EMDesignSystem
 import EMHardwareKit
 import EMFiscalIT
@@ -16,7 +17,9 @@ import EMCheckout
 /// Il checkout che si apre **non batte un secondo scontrino**: quello è già
 /// uscito il giorno del pasto, con l'importo non riscosso.
 struct SospesiDiClienteView: View {
-    let client: EMCoreClient
+    let loyalty: any LoyaltyData
+    let devices: Devices
+    let checkout: CheckoutComposition
     let customerId: UUID
     let staff: Staff
 
@@ -29,8 +32,12 @@ struct SospesiDiClienteView: View {
         List(ordini) { ordine in
             NavigationLink {
                 if let fiscal {
-                    CheckoutView(client: client, orderId: ordine.id, staffId: staff.id,
-                                 fiscal: fiscal, terminal: terminal)
+                    CheckoutView(model: checkout.model(
+                        orderID: ordine.id,
+                        staffID: staff.id,
+                        fiscal: fiscal,
+                        terminal: terminal
+                    ))
                 } else {
                     ContentUnavailableView("Registratore fiscale non configurato",
                         systemImage: "printer.dotmatrix",
@@ -66,9 +73,9 @@ struct SospesiDiClienteView: View {
     private func carica() async {
         caricamento = true
         defer { caricamento = false }
-        ordini = (try? await client.loyalty
-            .suspendedOrders(customerId: customerId)) ?? []
-        if let rows = try? await client.devices.devices() {
+        ordini = (try? await loyalty
+            .suspendedOrders(customerID: customerId)) ?? []
+        if let rows = try? await devices.devices() {
             let registry = await HardwareComposer.buildRegistry(from: rows)
             fiscal = try? await registry.fiscal()
             terminal = try? await registry.payment()

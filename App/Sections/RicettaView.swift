@@ -14,7 +14,7 @@ import EMDesignSystem
 /// Sta nella scheda del piatto perché è lì che l'admin è già quando pensa a quel
 /// piatto, e perché la ricetta è del piatto, non del magazzino.
 struct RicettaView: View {
-    let client: EMCoreClient
+    let recipes: Inventory
     let item: MenuItem
 
     @State private var righe: [RecipeItem] = []
@@ -25,7 +25,7 @@ struct RicettaView: View {
     @State private var aggiungendo = false
     @State private var caricamento = false
 
-    private var repo: Inventory { client.inventory }
+    private var repo: Inventory { recipes }
 
     var body: some View {
         List {

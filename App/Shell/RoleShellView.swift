@@ -168,43 +168,52 @@ struct RoleShellView: View {
 
     @ViewBuilder
     private func content(for section: RoleSection) -> some View {
+        let data = model.data
         switch section {
         case .sala: SalaHomeView(
-            client: model.client,
+            floorPlan: data.floorPlan,
+            orderTaking: data.orderTaking,
             delivery: model.orderDelivery,
             staff: staff,
             repairDelivery: { await model.repairOrderDelivery() }
         )
-        case .comandeAperte: ComandeAperteView(client: model.client)
-        case .hardware: HardwareAdminView(client: model.client)
-        case .menu: MenuListView(client: model.client)
-        case .personale: PersonaleView(client: model.client)
+        case .comandeAperte: ComandeAperteView(tables: data.tables)
+        case .hardware: HardwareAdminView(devices: data.devices)
+        case .menu: MenuListView(menu: data.menu, tables: data.tables, recipes: data.recipes)
+        case .personale: PersonaleView(workforce: data.workforce)
         case .magazzino:
-            MagazzinoView(client: model.client, staffId: staff.id,
+            MagazzinoView(data: data.inventory, staffID: staff.id,
                           scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
-        case .incasso: IncassoView(client: model.client)
+        case .incasso: IncassoView(orders: data.orders)
         case .conti: ContiView(
-            client: model.client,
+            tables: data.tables,
+            devices: data.devices,
+            orders: data.orders,
+            checkout: data.checkout,
+            orderTaking: data.orderTaking,
             delivery: model.orderDelivery,
             staff: staff,
             repairDelivery: { await model.repairOrderDelivery() }
         )
-        case .agenda: AgendaView(client: model.client, staffId: staff.id)
+        case .agenda: AgendaView(data: data.reservations, staffID: staff.id)
         case .clienti:
-            ClientiView(client: model.client,
+            ClientiView(data: data.loyalty,
                         scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
                 // Un tap su un cliente con debito porta ai suoi conti sospesi, e
                 // da lì al checkout. Il legame fra EMLoyalty ed EMCheckout lo fa
                 // qui l'app, che è l'unico compositore (spec §4).
                 .navigationDestination(for: UUID.self) { customerId in
-                    SospesiDiClienteView(client: model.client, customerId: customerId,
-                                         staff: staff)
+                    SospesiDiClienteView(loyalty: data.loyalty, devices: data.devices,
+                                         checkout: data.checkout,
+                                         customerId: customerId, staff: staff)
                 }
-        case .documenti: DocumentiView(client: model.client, staff: staff)
-        case .integrazioni: IntegrazioniView(client: model.client)
+        case .documenti: DocumentiView(register: data.register, devices: data.devices,
+                                       orders: data.orders, staff: staff)
+        case .integrazioni: IntegrazioniView(integrations: data.integrations)
         case .cucina:
-            KitchenBoardView(client: model.client, department: station.department ?? "cucina")
-        case .cerca: MenuSearchView(client: model.client)
+            KitchenBoardView(data: data.kitchen,
+                             department: station.department ?? "cucina")
+        case .cerca: MenuSearchView(menu: data.menu)
         }
     } 
 

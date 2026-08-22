@@ -59,7 +59,9 @@ struct MenuEditorView: View {
         Decimal(centesimi) / 100
     }
 
-    let client: EMCoreClient
+    let menu: MenuCatalog
+    /// Il magazzino serve alla ricetta del piatto, non al piatto.
+    let recipes: Inventory
     let categories: [MenuCategory]
     /// Tutti i piatti, per scegliere le opzioni di un menù composto. Li ha già
     /// caricati la lista: rileggerli qui sarebbe una query in più per niente.
@@ -77,13 +79,16 @@ struct MenuEditorView: View {
 
     /// Apre la scheda di un piatto esistente, o quella di un piatto nuovo.
     /// - Parameters:
-    ///   - client: Il client Supabase della postazione.
+    ///   - menu: Il catalogo del menù su cui scrivere.
+    ///   - recipes: Il magazzino da cui la ricetta prende prodotti e costi.
     ///   - item: Il piatto da modificare; `nil` per crearne uno.
     ///   - categories: Le categorie fra cui scegliere.
     ///   - onSaved: Chiamata dopo un salvataggio riuscito, per ricaricare l'elenco.
-    init(client: EMCoreClient, item: MenuItem?, tuttiIPiatti: [MenuItem] = [],
+    init(menu: MenuCatalog, recipes: Inventory, item: MenuItem?,
+         tuttiIPiatti: [MenuItem] = [],
          categories: [MenuCategory], onSaved: @escaping () -> Void) {
-        self.client = client
+        self.menu = menu
+        self.recipes = recipes
         self.tuttiIPiatti = tuttiIPiatti
         self.categories = categories
         self.onSaved = onSaved
@@ -110,7 +115,7 @@ struct MenuEditorView: View {
                 Section {
                     NavigationLink {
                         ComboEditorView(
-                            client: client,
+                            menu: menu,
                             item: MenuItem(id: id, categoryId: draft.categoryId,
                                            name: draft.name, priceCents: draft.priceCents,
                                            vatRate: draft.vatRate, department: draft.department,
@@ -126,7 +131,7 @@ struct MenuEditorView: View {
                 Section {
                     NavigationLink {
                         RicettaView(
-                            client: client,
+                            recipes: recipes,
                             item: MenuItem(id: id, categoryId: draft.categoryId,
                                            name: draft.name, priceCents: draft.priceCents,
                                            vatRate: draft.vatRate, department: draft.department,
@@ -256,7 +261,7 @@ struct MenuEditorView: View {
         salvataggioInCorso = true
         defer { salvataggioInCorso = false }
         do {
-            _ = try await client.menu.save(draft)
+            _ = try await menu.save(draft)
             onSaved()
             dismiss()
         } catch {
@@ -271,7 +276,7 @@ struct MenuEditorView: View {
         salvataggioInCorso = true
         defer { salvataggioInCorso = false }
         do {
-            try await client.menu.delete(itemId: id)
+            try await menu.delete(itemId: id)
             onSaved()
             dismiss()
         } catch {
@@ -293,7 +298,8 @@ struct MenuEditorView: View {
 #if DEBUG
 #Preview("Piatto esistente") {
     NavigationStack {
-        MenuEditorView(client: AppModel.preview(.needsSetup).client,
+        MenuEditorView(menu: AppData.preview.menu,
+                       recipes: AppData.preview.recipes,
                        item: MenuItem.previewWithVariants,
                        tuttiIPiatti: MenuItem.previewList,
                        categories: MenuCategory.previewList,
@@ -303,7 +309,8 @@ struct MenuEditorView: View {
 
 #Preview("Piatto nuovo") {
     NavigationStack {
-        MenuEditorView(client: AppModel.preview(.needsSetup).client,
+        MenuEditorView(menu: AppData.preview.menu,
+                       recipes: AppData.preview.recipes,
                        item: nil,
                        tuttiIPiatti: MenuItem.previewList,
                        categories: MenuCategory.previewList,

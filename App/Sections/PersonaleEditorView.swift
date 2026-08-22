@@ -9,7 +9,7 @@ import EMDesignSystem
 /// era che **assumere un cameriere richiedeva una query SQL**, e licenziarlo —
 /// cioè togliergli il PIN con cui entra in cassa — pure.
 struct PersonaleEditorView: View {
-    let client: EMCoreClient
+    let workforce: Workforce
     /// `nil` per assumere qualcuno di nuovo.
     let persona: Staff?
 
@@ -32,11 +32,11 @@ struct PersonaleEditorView: View {
         "titolare", "cassiere", "cameriere", "cuoco", "prezzo_libero",
     ]
 
-    private var repo: Workforce { client.workforce }
+    private var repo: Workforce { workforce }
     private var nuova: Bool { persona == nil }
 
-    init(client: EMCoreClient, persona: Staff?) {
-        self.client = client
+    init(workforce: Workforce, persona: Staff?) {
+        self.workforce = workforce
         self.persona = persona
         _nome = State(initialValue: persona?.name ?? "")
         _permessi = State(initialValue: Set(persona?.permissions ?? []))

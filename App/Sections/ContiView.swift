@@ -13,22 +13,26 @@ import EMOrderTaking
 /// Registratore fiscale e POS si risolvono dai dispositivi della postazione (la
 /// RT batte lo scontrino; il POS, se configurato, incassa senza ridigitare).
 struct ContiView: View {
-    let client: EMCoreClient
+    let tables: Tables
+    let devices: Devices
+    let orders: Orders
+    let checkout: CheckoutComposition
+    let orderTaking: OrderTakingComposition
     let delivery: OrderDelivery
     let staff: Staff
     let repairDelivery: @MainActor @Sendable () async -> Void
 
-    @State private var tables: [TableStatus] = []
+    @State private var statuses: [TableStatus] = []
     @State private var fiscal: (any FiscalDevice)?
     @State private var terminal: (any PaymentDevice)?
     @State private var loading = false
     @State private var daSvuotare: TableStatus?
     @State private var errore: String?
 
-    private var occupied: [TableStatus] { tables.filter { $0.occupied && !$0.isCounter } }
-    private var parcheggiati: [TableStatus] { tables.filter { $0.occupied && $0.isCounter } }
-    private var slotLiberi: [TableStatus] { tables.filter { !$0.occupied && $0.isCounter } }
-    private var haBanco: Bool { tables.contains(where: \.isCounter) }
+    private var occupied: [TableStatus] { statuses.filter { $0.occupied && !$0.isCounter } }
+    private var parcheggiati: [TableStatus] { statuses.filter { $0.occupied && $0.isCounter } }
+    private var slotLiberi: [TableStatus] { statuses.filter { !$0.occupied && $0.isCounter } }
+    private var haBanco: Bool { statuses.contains(where: \.isCounter) }
 
     var body: some View {
         List {
@@ -93,7 +97,8 @@ struct ContiView: View {
         }
         .navigationDestination(for: TableStatus.self) { slot in
             VenditaBancoView(
-                client: client,
+                orderTaking: orderTaking,
+                checkout: checkout,
                 delivery: delivery,
                 staff: staff,
                 slot: slot,
@@ -104,8 +109,12 @@ struct ContiView: View {
         }
         .navigationDestination(for: UUID.self) { orderId in
             if let fiscal {
-                CheckoutView(client: client, orderId: orderId, staffId: staff.id,
-                             fiscal: fiscal, terminal: terminal)
+                CheckoutView(model: checkout.model(
+                    orderID: orderId,
+                    staffID: staff.id,
+                    fiscal: fiscal,
+                    terminal: terminal
+                ))
             } else {
                 ContentUnavailableView("Registratore fiscale non configurato",
                     systemImage: "printer.dotmatrix",
@@ -132,8 +141,8 @@ struct ContiView: View {
 
     private func load() async {
         loading = true; defer { loading = false }
-        if let s = try? await client.tables.tableStatus() { tables = s }
-        if let rows = try? await client.devices.devices() {
+        if let s = try? await tables.tableStatus() { statuses = s }
+        if let rows = try? await devices.devices() {
             let registry = await HardwareComposer.buildRegistry(from: rows)
             fiscal = try? await registry.fiscal()
             terminal = try? await registry.payment()
@@ -146,7 +155,7 @@ struct ContiView: View {
     private func svuota(_ slot: TableStatus) async {
         guard let orderId = slot.orderId else { return }
         do {
-            try await client.orders.cancelOrder(orderId)
+            try await orders.cancelOrder(orderId)
             errore = nil
             await load()
         } catch {

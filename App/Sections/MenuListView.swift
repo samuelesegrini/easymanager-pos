@@ -13,14 +13,19 @@ import EMMoney
 /// scrittura passa dalla policy admin, quindi la sezione vive nel ruolo admin:
 /// da un'altra postazione il server rifiuta e la scheda lo dice.
 struct MenuListView: View {
-    let client: EMCoreClient
+    let menu: MenuCatalog
+    let tables: Tables
+    let recipes: Inventory
     @State private var categories: [MenuCategory] = []
     @State private var items: [MenuItem] = []
     @State private var loading = false
     @State private var showOnlySoldOut = false
 
-    init(client: EMCoreClient, categories: [MenuCategory] = [], items: [MenuItem] = []) {
-        self.client = client
+    init(menu: MenuCatalog, tables: Tables, recipes: Inventory,
+         categories: [MenuCategory] = [], items: [MenuItem] = []) {
+        self.menu = menu
+        self.tables = tables
+        self.recipes = recipes
         _categories = State(initialValue: categories)
         _items = State(initialValue: items)
     }
@@ -31,7 +36,7 @@ struct MenuListView: View {
                 Section(category.name) {
                     ForEach(items(in: category)) { item in
                         NavigationLink {
-                            MenuEditorView(client: client, item: item, tuttiIPiatti: items,
+                            MenuEditorView(menu: menu, recipes: recipes, item: item, tuttiIPiatti: items,
                                            categories: categories) {
                                 Task { await load() }
                             }
@@ -67,7 +72,7 @@ struct MenuListView: View {
             ToolbarItem(id: "coperto", placement: .secondaryAction) {
                 // Il coperto è un prezzo, e si tocca da dove si toccano i prezzi.
                 NavigationLink {
-                    CopertoSaleView(client: client)
+                    CopertoSaleView(tables: tables, menu: menu)
                 } label: {
                     Label(String(localized: "Coperto", bundle: .main),
                           systemImage: "person.2.badge.gearshape")
@@ -78,14 +83,14 @@ struct MenuListView: View {
             // configura com'e' fatto il posto in cui lavora.
             ToolbarItem(id: "sale", placement: .secondaryAction) {
                 NavigationLink {
-                    SalaEditorView(client: client)
+                    SalaEditorView(tables: tables)
                 } label: {
                     Label("Sale e tavoli", systemImage: "square.grid.2x2")
                 }
             }
             ToolbarItem(id: "categorie", placement: .secondaryAction) {
                 NavigationLink {
-                    CategorieView(client: client)
+                    CategorieView(menu: menu)
                 } label: {
                     Label("Categorie", systemImage: "square.stack")
                 }
@@ -94,7 +99,7 @@ struct MenuListView: View {
                 // Stessa ragione del coperto: un listino è un prezzo, e i prezzi
                 // si toccano da qui.
                 NavigationLink {
-                    ListiniView(client: client)
+                    ListiniView(menu: menu)
                 } label: {
                     Label(String(localized: "Listini", bundle: .main),
                           systemImage: "eurosign.arrow.circlepath")
@@ -103,7 +108,7 @@ struct MenuListView: View {
             ToolbarItem(id: "new", placement: .primaryAction) {
                 // Senza categorie non c'è dove metterlo: prima si crea la categoria.
                 NavigationLink {
-                    MenuEditorView(client: client, item: nil, tuttiIPiatti: items,
+                    MenuEditorView(menu: menu, recipes: recipes, item: nil, tuttiIPiatti: items,
                                    categories: categories) {
                         Task { await load() }
                     }
@@ -149,13 +154,13 @@ struct MenuListView: View {
     }
 
     private func toggleSoldOut(_ item: MenuItem) async {
-        try? await client.menu.setSoldOut(itemId: item.id, !item.isSoldOut)
+        try? await menu.setSoldOut(itemId: item.id, !item.isSoldOut)
         await load()
     }
 
     private func load() async {
         loading = true; defer { loading = false }
-        let repo = client.menu
+        let repo = menu
         async let loadedCategories = repo.categories()
         async let loadedItems = repo.items()
         categories = (try? await loadedCategories) ?? categories
@@ -166,7 +171,8 @@ struct MenuListView: View {
 #if DEBUG
 #Preview("Menù") {
     NavigationStack {
-        MenuListView(client: AppModel.preview(.needsSetup).client,
+        MenuListView(menu: AppData.preview.menu, tables: AppData.preview.tables,
+                     recipes: AppData.preview.recipes,
                      categories: MenuCategory.previewList,
                      items: MenuItem.previewList)
     }

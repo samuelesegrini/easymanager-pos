@@ -8,13 +8,13 @@ import EMDesignSystem
 /// doc comment. Il risultato è che assumere un cameriere richiedeva una query
 /// SQL — e licenziarlo, cioè togliergli il PIN con cui entra in cassa, pure.
 struct PersonaleView: View {
-    let client: EMCoreClient
+    let workforce: Workforce
     @State private var staff: [Staff] = []
     @State private var loading = false
     @State private var nuova = false
 
-    init(client: EMCoreClient, staff: [Staff] = []) {
-        self.client = client
+    init(workforce: Workforce, staff: [Staff] = []) {
+        self.workforce = workforce
         _staff = State(initialValue: staff)
     }
 
@@ -53,10 +53,10 @@ struct PersonaleView: View {
             }
         }
         .navigationDestination(for: Staff.self) { persona in
-            PersonaleEditorView(client: client, persona: persona)
+            PersonaleEditorView(workforce: workforce, persona: persona)
         }
         .sheet(isPresented: $nuova) {
-            NavigationStack { PersonaleEditorView(client: client, persona: nil) }
+            NavigationStack { PersonaleEditorView(workforce: workforce, persona: nil) }
         }
         .task { await load() }
         // Al rientro dalla scheda o dal foglio l'elenco si rilegge: senza,
@@ -83,7 +83,7 @@ struct PersonaleView: View {
 
     private func load() async {
         loading = true; defer { loading = false }
-        if let tutti = try? await client.workforce.allStaff() {
+        if let tutti = try? await workforce.allStaff() {
             staff = tutti
         }
     }
@@ -92,7 +92,7 @@ struct PersonaleView: View {
 #if DEBUG
 #Preview("Personale") {
     NavigationStack {
-        PersonaleView(client: AppModel.preview(.needsSetup).client, staff: Staff.previewList)
+        PersonaleView(workforce: AppData.preview.workforce, staff: Staff.previewList)
     }
 }
 #endif

@@ -61,13 +61,13 @@ final class SalaFlowModel {
         }
 
         static func live(
-            client: EMCoreClient,
+            orderTaking: OrderTakingComposition,
             delivery: any OrderDelivering,
             buildRegistry: @escaping @Sendable ([DeviceConfiguration]) async -> HardwareHub
         ) -> Self {
             Self(
-                catalog: EMCoreOrderCatalogData(client: client),
-                session: EMCoreOrderSessionData(client: client),
+                catalog: orderTaking.catalog,
+                session: orderTaking.session,
                 submission: LiveSubmissionBuilder(
                     delivery: delivery,
                     buildRegistry: buildRegistry

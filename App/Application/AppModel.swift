@@ -38,8 +38,10 @@ final class AppModel {
     /// L'ultimo errore da mostrare, `nil` se l'ultima operazione è riuscita.
     var lastError: String?
 
-    /// The single EMCore composition root shared by every feature.
-    let client: EMCoreClient
+    /// La sessione di postazione: l'unica cosa che questo modello autentica.
+    let session: any AppSession
+    /// Le dipendenze strette che lo shell distribuisce alle sezioni.
+    let data: AppData
     /// One durable submission pipeline shared by Sala and counter sales.
     let orderDelivery: OrderDelivery
     /// Host-owned replay health, visible regardless of the current role/screen.
@@ -47,19 +49,34 @@ final class AppModel {
     private(set) var orderDeliveryIncidents: [OrderOutboxIncident] = []
     private(set) var orderDeliveryOutcomes: [DeliveryOutcome] = []
 
-    /// Creates the model with an explicit composition root.
+    /// Creates the model from dependencies the host has already composed.
     init(
-        client: EMCoreClient = AppServices.client,
-        orderDelivery: OrderDelivery? = nil
+        session: any AppSession,
+        orderDelivery: OrderDelivery,
+        data: AppData
     ) {
-        self.client = client
-        self.orderDelivery = orderDelivery ?? OrderDelivery(
-            outbox: FileOrderOutbox(
-                directory: URL.applicationSupportDirectory
-                    .appending(path: "EasyManager", directoryHint: .isDirectory)
-                    .appending(path: "pending-orders", directoryHint: .isDirectory)
-            ),
-            transport: client.orders
+        self.session = session
+        self.orderDelivery = orderDelivery
+        self.data = data
+    }
+
+    /// Compone il modello vivo: un solo client per processo, costruito qui.
+    ///
+    /// La configurazione non valida resta un errore del processo ospite —
+    /// EMCore la riporta, l'app decide che è fatale.
+    static func live(
+        configuration: EMCoreConfiguration = EMCoreHostConfiguration.resolve()
+    ) -> AppModel {
+        let client: EMCoreClient
+        do {
+            client = try EMCoreClient.live(configuration: configuration)
+        } catch {
+            preconditionFailure("Configurazione EMCore non valida: \(error)")
+        }
+        return AppModel(
+            session: client.station,
+            orderDelivery: .live(orders: client.orders),
+            data: AppData(client: client)
         )
     }
 
@@ -70,7 +87,7 @@ final class AppModel {
         // decisa (login, PIN, o una preview che la inietta) non la sovrascrive.
         guard phase == .loading else { return }
         do {
-            let station = try await client.station.restore()
+            let station = try await session.restore()
             phase = .locked(station)
             await repairOrderDelivery()
         } catch {
@@ -84,7 +101,7 @@ final class AppModel {
     ///   - password: La password della postazione.
     func configure(email: String, password: String) async {
         do {
-            let station = try await client.station.configure(
+            let station = try await session.configure(
                 StationCredentials(email: email, password: password)
             )
             lastError = nil
@@ -96,7 +113,7 @@ final class AppModel {
     }
 
     /// L'accesso alle postazioni, per chi deve scriverne le impostazioni.
-    var stationRepository: StationSession { client.station }
+    var stationRepository: any AppSession { session }
 
     /// Rilegge la postazione dal server e la rimette nella fase corrente.
     ///
@@ -105,7 +122,7 @@ final class AppModel {
     /// nell'ambiente i valori di prima.
     func reloadStation() async {
         do {
-            let station = try await client.station.restore()
+            let station = try await session.restore()
             switch phase {
             case .locked: phase = .locked(station)
             case .ready(_, let staff): phase = .ready(station, staff)
@@ -126,7 +143,7 @@ final class AppModel {
     func unlock(staff: Staff, pin: String) async {
         guard case .locked(let station) = phase else { return }
         do {
-            if try await client.station.verifyPIN(staffID: staff.id, pin: pin) {
+            if try await session.verifyPIN(staffID: staff.id, pin: pin) {
                 lastError = nil
                 phase = .ready(station, staff)
             } else {
@@ -196,7 +213,11 @@ extension AppModel {
     /// Modello fermo in una fase precisa per le preview. Sta in questo file
     /// perché il setter di `phase` è privato al file.
     static func preview(_ phase: Phase, error: String? = nil) -> AppModel {
-        let m = AppModel()
+        let m = AppModel(
+            session: PreviewStationSession(),
+            orderDelivery: .preview,
+            data: .preview
+        )
         m.phase = phase
         m.lastError = error
         return m

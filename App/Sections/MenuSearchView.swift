@@ -21,7 +21,7 @@ struct MenuSearchView: View {
     /// numero, e qui non c'è un numero da formattare.
     private static let esempioRicerca = String(localized: "Primi senza glutine sotto 12 €")  // prosa, non un importo
 
-    let client: EMCoreClient
+    let menu: MenuCatalog
 
     @State private var query = ""
     @State private var categories: [MenuCategory] = []
@@ -30,8 +30,8 @@ struct MenuSearchView: View {
     @State private var searching = false
     @State private var didSearch = false
 
-    init(client: EMCoreClient, categories: [MenuCategory] = [], items: [MenuItem] = []) {
-        self.client = client
+    init(menu: MenuCatalog, categories: [MenuCategory] = [], items: [MenuItem] = []) {
+        self.menu = menu
         _categories = State(initialValue: categories)
         _items = State(initialValue: items)
     }
@@ -78,7 +78,7 @@ struct MenuSearchView: View {
     }
 
     private func loadMenu() async {
-        let repo = client.menu
+        let repo = menu
         async let loadedCategories = repo.categories()
         async let loadedItems = repo.items()
         categories = (try? await loadedCategories) ?? categories
@@ -97,7 +97,7 @@ struct MenuSearchView: View {
 // quello che il cameriere trova aprendo la sezione.
 #Preview("Cerca — iniziale") {
     NavigationStack {
-        MenuSearchView(client: AppModel.preview(.needsSetup).client,
+        MenuSearchView(menu: AppData.preview.menu,
                        categories: MenuCategory.previewList,
                        items: MenuItem.previewList)
     }

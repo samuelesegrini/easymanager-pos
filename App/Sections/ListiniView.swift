@@ -55,7 +55,7 @@ struct ListiniView: View {
         return pezzi.isEmpty ? String(localized: "sempre") : pezzi.joined(separator: " · ")
     }
 
-    let client: EMCoreClient
+    let menu: MenuCatalog
 
     @State private var listini: [PriceList] = []
     @State private var piatti: [MenuItem] = []
@@ -95,7 +95,7 @@ struct ListiniView: View {
         }
         .navigationTitle("Listini")
         .navigationDestination(for: PriceList.self) { listino in
-            PrezziListinoView(client: client, listino: listino, piatti: piatti)
+            PrezziListinoView(menu: menu, listino: listino, piatti: piatti)
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -108,7 +108,7 @@ struct ListiniView: View {
     private func carica() async {
         caricamento = true
         defer { caricamento = false }
-        let menu = client.menu
+        let menu = menu
         listini = (try? await menu.priceLists()) ?? []
         piatti = (try? await menu.items()) ?? []
     }
@@ -123,7 +123,7 @@ struct ListiniView: View {
             return
         }
         do {
-            _ = try await client.menu.savePriceList(listino)
+            _ = try await menu.savePriceList(listino)
             avviso = nil
             await carica()
         } catch {
@@ -134,7 +134,7 @@ struct ListiniView: View {
     private func elimina(_ ids: [UUID]) async {
         do {
             for id in ids {
-                try await client.menu.deletePriceList(id: id)
+                try await menu.deletePriceList(id: id)
             }
             avviso = nil
             await carica()
@@ -162,7 +162,7 @@ struct ListiniView: View {
 /// riferimento e un campo per l'override. Svuotare il campo toglie l'override e
 /// il piatto torna al prezzo di menù.
 struct PrezziListinoView: View {
-    let client: EMCoreClient
+    let menu: MenuCatalog
     let listino: PriceList
     let piatti: [MenuItem]
 
@@ -194,7 +194,7 @@ struct PrezziListinoView: View {
         }
         .navigationTitle(listino.name)
         .task {
-            prezzi = (try? await client.menu
+            prezzi = (try? await menu
                 .priceOverrides(listId: listino.id)) ?? [:]
         }
     }
@@ -205,7 +205,7 @@ struct PrezziListinoView: View {
     /// non salva niente e lo dice — `Money(euroText:)` conosce i separatori
     /// della lingua e rifiuta il resto, perché un prezzo non si indovina.
     private func conferma(_ piatto: MenuItem) async {
-        let repo = client.menu
+        let repo = menu
         let testo = (digitato[piatto.id] ?? "").trimmingCharacters(in: .whitespaces)
         do {
             if testo.isEmpty {

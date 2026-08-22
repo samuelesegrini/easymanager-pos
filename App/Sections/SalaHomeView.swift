@@ -11,7 +11,8 @@ enum SalaHomeNavigation {
 }
 
 struct SalaHomeView: View {
-    let client: EMCoreClient
+    let floorPlan: any FloorPlanData
+    let orderTaking: OrderTakingComposition
     let delivery: OrderDelivery
     let staff: Staff
     let repairDelivery: @MainActor @Sendable () async -> Void
@@ -23,17 +24,19 @@ struct SalaHomeView: View {
     /// Le comande che aspettano la rete: se ce ne sono, la sala lo deve vedere.
     @State private var pendingOrders = 0
     init(
-        client: EMCoreClient,
+        floorPlan: any FloorPlanData,
+        orderTaking: OrderTakingComposition,
         delivery: OrderDelivery,
         staff: Staff,
         repairDelivery: @escaping @MainActor @Sendable () async -> Void
     ) {
-        self.client = client
+        self.floorPlan = floorPlan
+        self.orderTaking = orderTaking
         self.delivery = delivery
         self.staff = staff
         self.repairDelivery = repairDelivery
         let dependencies = SalaFlowModel.Dependencies.live(
-            client: client,
+            orderTaking: orderTaking,
             delivery: delivery,
             buildRegistry: { rows in
                 await HardwareComposer.buildRegistry(from: rows)
@@ -123,7 +126,7 @@ struct SalaHomeView: View {
         .emFeedback(.confermato, trigger: flow.lastMessage)
         .emFeedback(.errore, trigger: flow.lastError)
         .task {
-            await floor.start(using: client.tables)
+            await floor.start(using: floorPlan)
             await flow.load()
             await repairDelivery()
             pendingOrders = (try? await delivery.pendingCount()) ?? pendingOrders
@@ -218,7 +221,7 @@ struct OrderStatusBanner: View {
     OrderStatusBanner(text: "Comanda inviata.", isError: false)
 }
 
-// SalaHomeView è un coordinatore: costruisce da sé i modelli dal client e li
+// SalaHomeView è un coordinatore: costruisce da sé i modelli dalle interfacce e li
 // carica via rete. In preview la rete non risponde, quindi si vede lo stato
 // "senza dati / offline" — quello reale quando il backend non c'è. Gli stati
 // pieni (griglia, comanda) hanno le loro preview in FloorPlanView e
@@ -227,7 +230,8 @@ struct OrderStatusBanner: View {
     let model = AppModel.preview(.needsSetup)
     NavigationStack {
         SalaHomeView(
-            client: model.client,
+            floorPlan: model.data.floorPlan,
+            orderTaking: model.data.orderTaking,
             delivery: model.orderDelivery,
             staff: .previewMario,
             repairDelivery: {}

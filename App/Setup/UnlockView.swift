@@ -33,7 +33,7 @@ struct UnlockView: View {
         .task {
             // Se la lettura fallisce teniamo la lista che già abbiamo: azzerarla
             // toglierebbe dallo schermo l'unico modo di sbloccare la postazione.
-            if let list = try? await model.client.workforce.activeStaff() {
+            if let list = try? await model.data.workforce.activeStaff() {
                 staffList = list
             }
         }

@@ -9,7 +9,7 @@ import EMDesignSystem
 /// righe di `seed.sql`: il locale non poteva aggiungere il dehors a maggio,
 /// spostare un tavolo, o cambiare i posti di una sala.
 struct SalaEditorView: View {
-    let client: EMCoreClient
+    let tables: Tables
 
     @State private var sale: [Room] = []
     @State private var tavoli: [TableStatus] = []
@@ -18,7 +18,7 @@ struct SalaEditorView: View {
     @State private var salaInModifica: Room?
     @State private var nuovaSala = false
 
-    private var repo: Tables { client.tables }
+    private var repo: Tables { tables }
 
     var body: some View {
         List {
@@ -26,7 +26,7 @@ struct SalaEditorView: View {
                 Section {
                     ForEach(tavoli.filter { $0.roomId == sala.id }) { tavolo in
                         NavigationLink {
-                            TavoloEditorView(client: client, sala: sala, tavolo: tavolo)
+                            TavoloEditorView(tables: tables, sala: sala, tavolo: tavolo)
                         } label: {
                             LabeledContent(tavolo.name) {
                                 Text("\(tavolo.seats) posti")
@@ -36,7 +36,7 @@ struct SalaEditorView: View {
                         .emTapTarget(.riga, allargaInLarghezza: true)
                     }
                     NavigationLink {
-                        TavoloEditorView(client: client, sala: sala, tavolo: nil)
+                        TavoloEditorView(tables: tables, sala: sala, tavolo: nil)
                     } label: {
                         Label("Aggiungi tavolo", systemImage: "plus")
                     }
@@ -67,10 +67,10 @@ struct SalaEditorView: View {
             }
         }
         .sheet(isPresented: $nuovaSala) {
-            NavigationStack { SalaSchedaView(client: client, sala: nil) }
+            NavigationStack { SalaSchedaView(tables: tables, sala: nil) }
         }
         .sheet(item: $salaInModifica) { sala in
-            NavigationStack { SalaSchedaView(client: client, sala: sala) }
+            NavigationStack { SalaSchedaView(tables: tables, sala: sala) }
         }
         .onChange(of: nuovaSala) { _, aperto in if !aperto { Task { await carica() } } }
         .onChange(of: salaInModifica == nil) { _, chiuso in
@@ -93,7 +93,7 @@ struct SalaEditorView: View {
 
 /// La scheda di una sala: nome, ordine, e il coperto che le appartiene.
 private struct SalaSchedaView: View {
-    let client: EMCoreClient
+    let tables: Tables
     let sala: Room?
 
     @State private var nome: String
@@ -102,8 +102,8 @@ private struct SalaSchedaView: View {
     @State private var inCorso = false
     @Environment(\.dismiss) private var dismiss
 
-    init(client: EMCoreClient, sala: Room?) {
-        self.client = client
+    init(tables: Tables, sala: Room?) {
+        self.tables = tables
         self.sala = sala
         _nome = State(initialValue: sala?.name ?? "")
         _ordine = State(initialValue: sala?.sort ?? 0)
@@ -139,7 +139,7 @@ private struct SalaSchedaView: View {
     private func salva() async {
         inCorso = true; defer { inCorso = false }
         do {
-            try await client.tables.saveRoom(
+            try await tables.saveRoom(
                 id: sala?.id ?? UUID(),
                 name: nome.trimmingCharacters(in: .whitespaces), sort: ordine)
             dismiss()
@@ -152,7 +152,7 @@ private struct SalaSchedaView: View {
         guard let sala else { return }
         inCorso = true; defer { inCorso = false }
         do {
-            try await client.tables.deleteRoom(id: sala.id)
+            try await tables.deleteRoom(id: sala.id)
             dismiss()
         } catch {
             avviso = EMNoticeState(.errore, String(
@@ -163,7 +163,7 @@ private struct SalaSchedaView: View {
 
 /// La scheda di un tavolo: nome, posti, forma e dove sta sulla mappa.
 private struct TavoloEditorView: View {
-    let client: EMCoreClient
+    let tables: Tables
     let sala: Room
     let tavolo: TableStatus?
 
@@ -179,8 +179,8 @@ private struct TavoloEditorView: View {
     /// Le forme che lo schema accetta (`tables.shape`, migrazione `00003`).
     private static let forme = ["square", "round", "rect"]
 
-    init(client: EMCoreClient, sala: Room, tavolo: TableStatus?) {
-        self.client = client
+    init(tables: Tables, sala: Room, tavolo: TableStatus?) {
+        self.tables = tables
         self.sala = sala
         self.tavolo = tavolo
         _nome = State(initialValue: tavolo?.name ?? "")
@@ -246,7 +246,7 @@ private struct TavoloEditorView: View {
     private func salva() async {
         inCorso = true; defer { inCorso = false }
         do {
-            try await client.tables.saveTable(
+            try await tables.saveTable(
                 id: tavolo?.tableId ?? UUID(), roomId: sala.id,
                 name: nome.trimmingCharacters(in: .whitespaces),
                 seats: posti, posX: x, posY: y, shape: forma)
@@ -261,7 +261,7 @@ private struct TavoloEditorView: View {
         guard let tavolo else { return }
         inCorso = true; defer { inCorso = false }
         do {
-            try await client.tables.deleteTable(id: tavolo.tableId)
+            try await tables.deleteTable(id: tavolo.tableId)
             dismiss()
         } catch {
             avviso = EMNoticeState(.errore, String(

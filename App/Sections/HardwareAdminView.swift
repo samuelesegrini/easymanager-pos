@@ -6,7 +6,7 @@ import EMFiscalIT
 import EMMoney
 
 struct HardwareAdminView: View {
-    let client: EMCoreClient
+    let devices: Devices
 
     @State private var rows: [DeviceConfiguration]
     @State private var health: [String: HardwareStatus]
@@ -14,9 +14,9 @@ struct HardwareAdminView: View {
     @State private var busy = false
     @State private var nuovo = false
 
-    init(client: EMCoreClient, rows: [DeviceConfiguration] = [],
+    init(devices: Devices, rows: [DeviceConfiguration] = [],
          health: [String: HardwareStatus] = [:], message: String? = nil) {
-        self.client = client
+        self.devices = devices
         _rows = State(initialValue: rows)
         _health = State(initialValue: health)
         _message = State(initialValue: message)
@@ -27,7 +27,7 @@ struct HardwareAdminView: View {
             Section("Dispositivi") {
                 ForEach(rows) { row in
                     NavigationLink {
-                        DispositivoEditorView(client: client, dispositivo: row)
+                        DispositivoEditorView(devices: devices, dispositivo: row)
                     } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(row.name).font(.headline)
@@ -65,7 +65,7 @@ struct HardwareAdminView: View {
             if rows.contains(where: { $0.kind == "fiscal_register" }) {
                 Section {
                     NavigationLink {
-                        DiagnosticaFiscaleView(client: client)
+                        DiagnosticaFiscaleView(devices: devices)
                     } label: {
                         Label("Diagnostica RT", systemImage: "stethoscope")
                     }
@@ -84,7 +84,7 @@ struct HardwareAdminView: View {
             }
         }
         .sheet(isPresented: $nuovo) {
-            NavigationStack { DispositivoEditorView(client: client, dispositivo: nil) }
+            NavigationStack { DispositivoEditorView(devices: devices, dispositivo: nil) }
         }
         // Al rientro dalla scheda l'elenco si rilegge: senza, un dispositivo
         // appena aggiunto non comparirebbe finche' non si riapre la sezione.
@@ -102,7 +102,7 @@ struct HardwareAdminView: View {
     /// Se la lettura fallisce si tiene la lista attuale: azzerarla a ogni errore
     /// di rete toglierebbe dallo schermo i dispositivi già noti.
     private func ricarica() async {
-        if let devices = try? await client.devices.allDevices() {
+        if let devices = try? await devices.allDevices() {
             rows = devices
         }
     }
@@ -142,12 +142,12 @@ struct HardwareAdminView: View {
 }
 
 #if DEBUG
-// Il client finto viene dall'AppModel di preview: la `.task` fallisce in
+// I moduli di preview puntano a un endpoint irraggiungibile: la `.task` fallisce in
 // silenzio e non sovrascrive le righe iniettate qui.
 #Preview("Dispositivi + salute") {
     NavigationStack {
         HardwareAdminView(
-            client: AppModel.preview(.needsSetup).client,
+            devices: AppData.preview.devices,
             rows: DeviceConfiguration.previewList,
             health: ["cucina": .ready, "bar": .unavailable(.notReachable(endpoint: "192.168.1.51"))])
     }
@@ -156,14 +156,14 @@ struct HardwareAdminView: View {
 // Nessun dispositivo configurato: la lista resta vuota, non deve sembrare rotta.
 #Preview("Nessun dispositivo") {
     NavigationStack {
-        HardwareAdminView(client: AppModel.preview(.needsSetup).client)
+        HardwareAdminView(devices: AppData.preview.devices)
     }
 }
 
 #Preview("Esito stampa di prova") {
     NavigationStack {
         HardwareAdminView(
-            client: AppModel.preview(.needsSetup).client,
+            devices: AppData.preview.devices,
             rows: DeviceConfiguration.previewList,
             message: "Stampa inviata a Stampante Cucina.")
     }

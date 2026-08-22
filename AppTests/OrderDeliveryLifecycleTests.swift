@@ -58,12 +58,13 @@ private func lifecycleIntent() -> OrderSubmissionIntent {
 @MainActor
 private func lifecycleModel(delivery: OrderDelivery) throws -> AppModel {
     AppModel(
-        client: try EMCoreClient.live(configuration: EMCoreConfiguration(
+        session: PreviewStationSession(),
+        orderDelivery: delivery,
+        data: try AppData.live(configuration: EMCoreConfiguration(
             endpoint: URL(string: "https://example.invalid")!,
             publicKey: "public-key",
             sessionPersistence: .memory
-        )),
-        orderDelivery: delivery
+        ))
     )
 }
 

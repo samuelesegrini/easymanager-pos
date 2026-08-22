@@ -21,7 +21,8 @@ import EMOrderTaking
 /// differenza fra «vendita rapida» e «scontrino parcheggiato» è solo quando ci
 /// si ferma.
 struct VenditaBancoView: View {
-    let client: EMCoreClient
+    let orderTaking: OrderTakingComposition
+    let checkout: CheckoutComposition
     let delivery: OrderDelivery
     let staff: Staff
     let slot: TableStatus
@@ -35,10 +36,12 @@ struct VenditaBancoView: View {
     /// essere una presa comanda e diventa il conto.
     @State private var daIncassare: UUID?
     @State private var errore: String?
-    init(client: EMCoreClient, delivery: OrderDelivery, staff: Staff, slot: TableStatus,
+    init(orderTaking: OrderTakingComposition, checkout: CheckoutComposition,
+         delivery: OrderDelivery, staff: Staff, slot: TableStatus,
          fiscal: (any FiscalDevice)?, terminal: (any PaymentDevice)?,
          repairDelivery: @escaping @MainActor @Sendable () async -> Void) {
-        self.client = client
+        self.orderTaking = orderTaking
+        self.checkout = checkout
         self.delivery = delivery
         self.staff = staff
         self.slot = slot
@@ -48,7 +51,7 @@ struct VenditaBancoView: View {
         _flow = State(initialValue: SalaFlowModel(
             staff: staff,
             dependencies: .live(
-                client: client,
+                orderTaking: orderTaking,
                 delivery: delivery,
                 buildRegistry: { rows in await HardwareComposer.buildRegistry(from: rows) })))
     }
@@ -57,8 +60,12 @@ struct VenditaBancoView: View {
         Group {
             if let daIncassare {
                 if let fiscal {
-                    CheckoutView(client: client, orderId: daIncassare, staffId: staff.id,
-                                 fiscal: fiscal, terminal: terminal)
+                    CheckoutView(model: checkout.model(
+                        orderID: daIncassare,
+                        staffID: staff.id,
+                        fiscal: fiscal,
+                        terminal: terminal
+                    ))
                 } else {
                     ContentUnavailableView("Registratore fiscale non configurato",
                         systemImage: "printer.dotmatrix",
@@ -114,8 +121,8 @@ struct VenditaBancoView: View {
             return
         }
         do {
-            daIncassare = try await client.orders
-                .openOrder(tableId: slot.tableId, covers: 1, waiterId: staff.id)
+            daIncassare = try await orderTaking.session
+                .openOrder(tableID: slot.tableId, covers: 1, waiterID: staff.id)
         } catch {
             // La vendita è salva: il conto si riprende da Conti, dove lo slot
             // adesso risulta occupato.

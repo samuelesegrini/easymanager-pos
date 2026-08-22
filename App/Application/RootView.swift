@@ -5,7 +5,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: AppModel
 
-    init(model: AppModel = AppModel()) {
+    init(model: AppModel = .live()) {
         _model = State(initialValue: model)
     }
 
