@@ -1,15 +1,7 @@
 public import EMCore
 
-/// A coherent feature snapshot; consumers never coordinate rooms and tables.
-public struct FloorPlanSnapshot: Sendable, Equatable {
-    public let rooms: [Room]
-    public let tables: [TableStatus]
-
-    public init(rooms: [Room], tables: [TableStatus]) {
-        self.rooms = rooms
-        self.tables = tables
-    }
-}
+/// The coherent floor snapshot shared with EMCore's Tables module.
+public typealias FloorPlanSnapshot = TableSnapshot
 
 /// Stable floor-plan failures owned and presented by this feature.
 public enum FloorPlanDataFailure: Error, Sendable, Equatable {
@@ -35,11 +27,11 @@ public enum FloorPlanDataFailure: Error, Sendable, Equatable {
     }
 }
 
-/// Freshness-aware floor-plan updates.
-public enum FloorPlanUpdate: Sendable, Equatable {
-    case current(FloorPlanSnapshot)
-    case stale(FloorPlanSnapshot?, FloorPlanDataFailure)
-}
+/// Freshness-aware floor-plan updates with feature-owned failures.
+public typealias FloorPlanUpdate = ResourceUpdate<
+    FloorPlanSnapshot,
+    FloorPlanDataFailure
+>
 
 /// Persistence seam owned by the floor-plan feature.
 public protocol FloorPlanData: Sendable {
@@ -48,30 +40,10 @@ public protocol FloorPlanData: Sendable {
 
 extension Tables: FloorPlanData {
     public func updates() -> AsyncStream<FloorPlanUpdate> {
-        let upstream = floorUpdates()
-        let (stream, continuation) = AsyncStream.makeStream(
-            of: FloorPlanUpdate.self,
-            bufferingPolicy: .bufferingNewest(1)
+        floorUpdates().mapResourceUpdates(
+            value: { $0 },
+            failure: FloorPlanDataFailure.init
         )
-        let pump = Task {
-            for await update in upstream {
-                switch update {
-                case .current(let snapshot):
-                    continuation.yield(.current(FloorPlanSnapshot(
-                        rooms: snapshot.rooms,
-                        tables: snapshot.tables
-                    )))
-                case .stale(let snapshot, let failure):
-                    continuation.yield(.stale(
-                        snapshot.map { FloorPlanSnapshot(rooms: $0.rooms, tables: $0.tables) },
-                        FloorPlanDataFailure(failure)
-                    ))
-                }
-            }
-            continuation.finish()
-        }
-        continuation.onTermination = { @Sendable _ in pump.cancel() }
-        return stream
     }
 }
 

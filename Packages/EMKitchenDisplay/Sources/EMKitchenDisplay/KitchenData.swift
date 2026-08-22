@@ -37,11 +37,8 @@ public enum KitchenDataFailure: Error, Sendable, Equatable {
     }
 }
 
-/// Freshness-aware kitchen updates.
-public enum KitchenUpdate: Sendable, Equatable {
-    case current(KitchenSnapshot)
-    case stale(KitchenSnapshot?, KitchenDataFailure)
-}
+/// Freshness-aware kitchen updates with feature-owned failures.
+public typealias KitchenUpdate = ResourceUpdate<KitchenSnapshot, KitchenDataFailure>
 
 /// Persistence seam owned by Kitchen Display.
 public protocol KitchenData: Sendable {
@@ -51,27 +48,10 @@ public protocol KitchenData: Sendable {
 
 extension Kitchen: KitchenData {
     public func updates(department: String) -> AsyncStream<KitchenUpdate> {
-        let upstream = lineUpdates(department: department)
-        let (stream, continuation) = AsyncStream.makeStream(
-            of: KitchenUpdate.self,
-            bufferingPolicy: .bufferingNewest(1)
+        lineUpdates(department: department).mapResourceUpdates(
+            value: KitchenSnapshot.init(lines:),
+            failure: KitchenDataFailure.init
         )
-        let pump = Task {
-            for await update in upstream {
-                switch update {
-                case .current(let lines):
-                    continuation.yield(.current(KitchenSnapshot(lines: lines)))
-                case .stale(let lines, let failure):
-                    continuation.yield(.stale(
-                        lines.map(KitchenSnapshot.init(lines:)),
-                        KitchenDataFailure(failure)
-                    ))
-                }
-            }
-            continuation.finish()
-        }
-        continuation.onTermination = { @Sendable _ in pump.cancel() }
-        return stream
     }
 
     public func advance(

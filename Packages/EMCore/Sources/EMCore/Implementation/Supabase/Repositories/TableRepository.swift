@@ -30,7 +30,7 @@ public struct Tables: Sendable {
     }
 
     /// Authoritative floor snapshots followed by newest-value-buffered updates.
-    public func floorUpdates() -> AsyncStream<ResourceUpdate<TableSnapshot>> {
+    public func floorUpdates() -> AsyncStream<ResourceUpdate<TableSnapshot, EMCoreError>> {
         SupabaseSnapshotObservation.updates(
             client: client,
             tables: ["rooms", "tables", "orders", "order_lines", "reservations"]

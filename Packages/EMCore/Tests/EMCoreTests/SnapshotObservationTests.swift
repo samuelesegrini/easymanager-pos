@@ -1,6 +1,74 @@
 import Testing
 @testable import EMCore
 
+private enum MappedObservationFailure: Error, Sendable, Equatable {
+    case missing
+
+    init(_ error: EMCoreError) {
+        switch error {
+        case .notFound:
+            self = .missing
+        default:
+            self = .missing
+        }
+    }
+}
+
+private actor StreamTerminationProbe {
+    private var count = 0
+
+    func cancelled() {
+        count += 1
+    }
+
+    func cancellationCount() -> Int {
+        count
+    }
+}
+
+@Test func resourceUpdateMapsCurrentValueAndStaleFailure() {
+    let current = ResourceUpdate<Int, EMCoreError>.current(2)
+    let stale = ResourceUpdate<Int, EMCoreError>.stale(
+        nil,
+        .notFound(ResourceReference(kind: "order"))
+    )
+
+    #expect(
+        current.map(value: String.init, failure: MappedObservationFailure.init)
+            == .current("2")
+    )
+    #expect(
+        stale.map(value: String.init, failure: MappedObservationFailure.init)
+            == .stale(nil, .missing)
+    )
+}
+
+@Test func mappedResourceUpdateStreamCancelsUpstream() async {
+    let probe = StreamTerminationProbe()
+    let (upstream, continuation) = AsyncStream.makeStream(
+        of: ResourceUpdate<Int, EMCoreError>.self
+    )
+    continuation.onTermination = { @Sendable _ in
+        Task { await probe.cancelled() }
+    }
+    let mapped = upstream.mapResourceUpdates(
+        value: String.init,
+        failure: MappedObservationFailure.init
+    )
+    let consumer = Task {
+        for await _ in mapped {}
+    }
+
+    continuation.yield(.current(1))
+    consumer.cancel()
+    _ = await consumer.value
+    for _ in 0 ..< 100 where await probe.cancellationCount() == 0 {
+        await Task.yield()
+    }
+
+    #expect(await probe.cancellationCount() == 1)
+}
+
 private actor SnapshotLoadScript {
     private var results: [Result<Int, EMCoreError>]
     private(set) var calls = 0
@@ -58,7 +126,7 @@ private actor ObservationGate {
         bufferingPolicy: .bufferingNewest(1)
     )
 
-    let values = await Task { () -> [ResourceUpdate<Int>] in
+    let values = await Task { () -> [ResourceUpdate<Int, EMCoreError>] in
         let stream = SnapshotObservation.updates(
             policy: AutoRepairPolicy(
                 maximumImmediateAttempts: 2,
@@ -94,7 +162,7 @@ private actor ObservationGate {
             jitter: { $0 }
         )
         var iterator = stream.makeAsyncIterator()
-        var values: [ResourceUpdate<Int>] = []
+        var values: [ResourceUpdate<Int, EMCoreError>] = []
         if let initial = await iterator.next() { values.append(initial) }
         firstContinuation.yield(())
         if let stale = await iterator.next() { values.append(stale) }
@@ -113,7 +181,7 @@ private actor ObservationGate {
 @Test func burstInvalidationsAreCoalescedToOneBufferedReload() async {
     let loads = SnapshotLoadScript([.success(1), .success(2)])
     let reloadGate = ObservationGate()
-    let values = await Task { () -> [ResourceUpdate<Int>] in
+    let values = await Task { () -> [ResourceUpdate<Int, EMCoreError>] in
         let stream = SnapshotObservation.updates(
             policy: AutoRepairPolicy(maximumImmediateAttempts: 0),
             subscribe: {
@@ -137,7 +205,7 @@ private actor ObservationGate {
             jitter: { $0 }
         )
         var iterator = stream.makeAsyncIterator()
-        var values: [ResourceUpdate<Int>] = []
+        var values: [ResourceUpdate<Int, EMCoreError>] = []
         if let initial = await iterator.next() { values.append(initial) }
         await reloadGate.open()
         if let reloaded = await iterator.next() { values.append(reloaded) }

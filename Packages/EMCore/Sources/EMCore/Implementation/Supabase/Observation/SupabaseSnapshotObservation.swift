@@ -8,7 +8,7 @@ enum SupabaseSnapshotObservation {
         tables: [String],
         policy: AutoRepairPolicy = .standard,
         load: @escaping @Sendable () async throws(EMCoreError) -> Value
-    ) -> AsyncStream<ResourceUpdate<Value>> {
+    ) -> AsyncStream<ResourceUpdate<Value, EMCoreError>> {
         SnapshotObservation.updates(
             policy: policy,
             subscribe: {

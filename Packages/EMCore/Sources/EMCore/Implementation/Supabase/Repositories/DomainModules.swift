@@ -14,7 +14,7 @@ public struct Kitchen: Sendable {
     /// Authoritative department snapshots followed by typed freshness updates.
     public func lineUpdates(
         department: String
-    ) -> AsyncStream<ResourceUpdate<[KitchenLine]>> {
+    ) -> AsyncStream<ResourceUpdate<[KitchenLine], EMCoreError>> {
         SupabaseSnapshotObservation.updates(
             client: client,
             tables: ["orders", "order_lines"]

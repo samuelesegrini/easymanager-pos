@@ -21,9 +21,9 @@ enum SnapshotObservation {
             try await Task.sleep(for: $0)
         },
         jitter: @escaping @Sendable (Duration) -> Duration = RepairBackoff.jitter
-    ) -> AsyncStream<ResourceUpdate<Value>> {
+    ) -> AsyncStream<ResourceUpdate<Value, EMCoreError>> {
         let (stream, continuation) = AsyncStream.makeStream(
-            of: ResourceUpdate<Value>.self,
+            of: ResourceUpdate<Value, EMCoreError>.self,
             bufferingPolicy: .bufferingNewest(1)
         )
 
