@@ -8,6 +8,9 @@ nonisolated let checkoutIntegrationEnabled = ProcessInfo.processInfo.environment
 
 /// Una RT finta: registra i documenti battuti e assegna numeri progressivi.
 final class FakeFiscalDevice: FiscalDevice, @unchecked Sendable {
+    let id = HardwareDeviceID("test-fake-fiscal")
+    func status() async -> HardwareStatus { .ready }
+
     private(set) var receipts: [FiscalReceipt] = []
     func receipt(_ r: FiscalReceipt) async throws -> FiscalOutcome {
         receipts.append(r); return FiscalOutcome(documentNumber: "DOC-\(receipts.count)")

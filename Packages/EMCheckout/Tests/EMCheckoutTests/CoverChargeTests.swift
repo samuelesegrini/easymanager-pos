@@ -68,10 +68,10 @@ struct CoverChargeTests {
     /// è nel dovuto ma non fra le righe del documento, la RT batte un totale più
     /// basso dei pagamenti.
     @Test("Lo scontrino porta il coperto come sua riga")
-    func fiscalReceiptCarriesTheCoverCharge() {
+    func fiscalReceiptCarriesTheCoverCharge() throws {
         let bill = Bill(lines: [line("Margherita", cents: 800, qty: 2)],
                         covers: 2, coverChargeCents: 150, discountCents: 0)
-        let receipt = buildFiscalReceipt(bill: bill, payments: [])
+        let receipt = try buildFiscalReceipt(bill: bill, payments: [])
         #expect(receipt.total == Money(cents: 1900))
         #expect(receipt.lines.count == 2)
         #expect(receipt.lines.last?.quantity == 2)
@@ -79,9 +79,9 @@ struct CoverChargeTests {
     }
 
     @Test("Senza coperto lo scontrino non ha righe in più")
-    func fiscalReceiptStaysTheSameWithoutCoverCharge() {
+    func fiscalReceiptStaysTheSameWithoutCoverCharge() throws {
         let bill = Bill(lines: [line("Margherita", cents: 800, qty: 2)],
                         covers: 2, coverChargeCents: 0, discountCents: 0)
-        #expect(buildFiscalReceipt(bill: bill, payments: []).lines.count == 1)
+        #expect(try buildFiscalReceipt(bill: bill, payments: []).lines.count == 1)
     }
 }

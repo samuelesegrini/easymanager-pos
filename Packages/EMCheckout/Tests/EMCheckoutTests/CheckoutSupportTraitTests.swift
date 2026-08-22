@@ -11,7 +11,7 @@ struct MockHardwareTraitTests {
         let register = MockCheckoutFiscalDevice(documentPrefix: "TEST")
         let receipt = FiscalReceipt(
             lines: [
-                FiscalReceipt.Line(
+                try FiscalReceipt.Line(
                     description: "Margherita",
                     quantity: 1,
                     unitPrice: Money(cents: 800),

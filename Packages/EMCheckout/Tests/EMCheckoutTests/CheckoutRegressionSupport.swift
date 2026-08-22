@@ -104,6 +104,9 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
 /// RT che conta i documenti battuti, per dimostrare che non ne escono due.
 @MainActor
 final class CountingFiscalDevice: FiscalDevice {
+    let id = HardwareDeviceID("test-counting-fiscal")
+    func status() async -> HardwareStatus { .ready }
+
     private(set) var receipts: [FiscalReceipt] = []
 
     func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
@@ -119,6 +122,9 @@ final class CountingFiscalDevice: FiscalDevice {
 /// POS lento: tiene occupata la cassa quanto basta perche' un secondo incasso
 /// possa provare a passare.
 struct SlowPaymentDevice: PaymentDevice {
+    let id = HardwareDeviceID("test-slow-pos")
+    func status() async -> HardwareStatus { .ready }
+
     func pay(_ amount: Money) async throws -> PaymentOutcome {
         try await Task.sleep(for: .milliseconds(30))
         return .approved(reference: "POS-SLOW")

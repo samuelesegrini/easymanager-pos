@@ -193,27 +193,21 @@ public extension CheckoutModel {
     /// nemmeno il documento vero.
     func previewSettlementReceipt() throws(CheckoutFailure) -> CheckoutFiscalPreview {
         let original = try originalDocumentForSettlement()
-        do {
-            return try previewSettlementFiscalReceipt(
-                session: session,
-                originalDocument: original,
-                fiscalProfile: configuration.fiscalProfile
-            )
-        } catch {
-            throw .fiscal(error)
-        }
+        // Nessun rimpacchettamento: `previewSettlementFiscalReceipt` parla gia'
+        // la lingua degli errori di questo modulo.
+        return try previewSettlementFiscalReceipt(
+            session: session,
+            originalDocument: original,
+            fiscalProfile: configuration.fiscalProfile
+        )
     }
 
     /// Costruisce la preview del documento che verrebbe emesso lasciando il conto in sospeso.
     func previewSuspensionReceipt() throws(CheckoutFailure) -> CheckoutFiscalPreview {
-        do {
-            return try previewSuspensionFiscalReceipt(
-                session: session,
-                fiscalProfile: configuration.fiscalProfile
-            )
-        } catch {
-            throw .fiscal(error)
-        }
+        return try previewSuspensionFiscalReceipt(
+            session: session,
+            fiscalProfile: configuration.fiscalProfile
+        )
     }
 
     /// Costruisce un preconto non fiscale per sala, cortesia o customer display.

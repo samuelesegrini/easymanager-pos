@@ -25,8 +25,8 @@ struct SuspendedBillTests {
     }
 
     @Test("Il documento di un sospeso porta l'importo come non riscosso")
-    func unpaidBecomesNonRiscosso() {
-        let receipt = buildFiscalReceipt(bill: bill(cents: 1000), payments: [],
+    func unpaidBecomesNonRiscosso() throws {
+        let receipt = try buildFiscalReceipt(bill: bill(cents: 1000), payments: [],
                                          unpaid: Money(cents: 1000))
         #expect(receipt.payments.count == 1)
         #expect(receipt.payments.first?.method == .nonRiscosso)
@@ -36,8 +36,8 @@ struct SuspendedBillTests {
     }
 
     @Test("Un acconto e il resto in sospeso stanno sullo stesso documento")
-    func partialPaymentPlusUnpaid() {
-        let receipt = buildFiscalReceipt(bill: bill(cents: 1000),
+    func partialPaymentPlusUnpaid() throws {
+        let receipt = try buildFiscalReceipt(bill: bill(cents: 1000),
                                          payments: [pagamento(400)],
                                          unpaid: Money(cents: 600))
         #expect(receipt.payments.map(\.method) == [.contanti, .nonRiscosso])
@@ -46,9 +46,9 @@ struct SuspendedBillTests {
     }
 
     @Test("Il coperto entra nel sospeso come in ogni altro conto")
-    func coverChargeIsPartOfTheSuspendedAmount() {
+    func coverChargeIsPartOfTheSuspendedAmount() throws {
         let conto = bill(cents: 1000, covers: 2, coperto: 250)
-        let receipt = buildFiscalReceipt(bill: conto, payments: [],
+        let receipt = try buildFiscalReceipt(bill: conto, payments: [],
                                          unpaid: conto.total)
         #expect(conto.total == Money(cents: 1500))
         #expect(receipt.payments.first?.amount == Money(cents: 1500))
@@ -56,19 +56,19 @@ struct SuspendedBillTests {
     }
 
     @Test("Senza sospeso il documento è identico a prima")
-    func noUnpaidChangesNothing() {
-        let receipt = buildFiscalReceipt(bill: bill(cents: 1000),
+    func noUnpaidChangesNothing() throws {
+        let receipt = try buildFiscalReceipt(bill: bill(cents: 1000),
                                          payments: [pagamento(1000)])
         #expect(receipt.payments.map(\.method) == [.contanti])
     }
 
     @Test("Un importo sospeso nullo o negativo non aggiunge righe di pagamento")
-    func zeroUnpaidAddsNothing() {
-        let receipt = buildFiscalReceipt(bill: bill(cents: 1000),
+    func zeroUnpaidAddsNothing() throws {
+        let receipt = try buildFiscalReceipt(bill: bill(cents: 1000),
                                          payments: [pagamento(1000)],
                                          unpaid: .zero)
         #expect(receipt.payments.count == 1)
-        let sovrapagato = buildFiscalReceipt(bill: bill(cents: 1000),
+        let sovrapagato = try buildFiscalReceipt(bill: bill(cents: 1000),
                                              payments: [pagamento(1200)],
                                              unpaid: Money(cents: -200))
         #expect(sovrapagato.payments.count == 1)

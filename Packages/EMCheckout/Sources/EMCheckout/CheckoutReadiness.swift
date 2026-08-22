@@ -219,7 +219,7 @@ func previewSettlementFiscalReceipt(
     session: CheckoutSession,
     originalDocument: FiscalDocument? = nil,
     fiscalProfile: FiscalProfile = .italianRestaurant
-) throws(FiscalReceiptValidationError) -> CheckoutFiscalPreview {
+) throws(CheckoutFailure) -> CheckoutFiscalPreview {
     let reference = originalDocument.map {
         FiscalReceipt.Reference(documentNumber: $0.docNumber ?? "", date: $0.docDate)
     }
@@ -241,7 +241,7 @@ func previewSettlementFiscalReceipt(
 func previewSuspensionFiscalReceipt(
     session: CheckoutSession,
     fiscalProfile: FiscalProfile = .italianRestaurant
-) throws(FiscalReceiptValidationError) -> CheckoutFiscalPreview {
+) throws(CheckoutFailure) -> CheckoutFiscalPreview {
     let receipt = try buildBalancedFiscalReceipt(
         bill: session.bill,
         payments: session.payments,

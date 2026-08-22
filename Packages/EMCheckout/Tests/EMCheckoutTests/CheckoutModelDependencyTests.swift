@@ -719,6 +719,9 @@ private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPayme
 }
 
 private struct ApprovingPaymentDevice: PaymentDevice {
+    let id = HardwareDeviceID("test-approving-pos")
+    func status() async -> HardwareStatus { .ready }
+
     func pay(_ amount: Money) async throws -> PaymentOutcome {
         .approved(reference: "POS-OK")
     }
@@ -726,6 +729,9 @@ private struct ApprovingPaymentDevice: PaymentDevice {
 
 @MainActor
 private final class SlowFiscalDevice: FiscalDevice {
+    let id = HardwareDeviceID("test-slow-fiscal")
+    func status() async -> HardwareStatus { .ready }
+
     private(set) var receipts: [FiscalReceipt] = []
 
     func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {

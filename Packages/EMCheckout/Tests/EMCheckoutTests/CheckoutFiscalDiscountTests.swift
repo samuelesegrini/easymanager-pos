@@ -22,8 +22,8 @@ struct CheckoutFiscalDiscountTests {
     }
 
     @Test("Lo sconto si ripartisce fra i reparti in proporzione all'imponibile")
-    func discountSplitsAcrossDepartmentsProRata() {
-        let receipt = buildFiscalReceipt(bill: contoMisto(scontoCents: 400), payments: [])
+    func discountSplitsAcrossDepartmentsProRata() throws {
+        let receipt = try buildFiscalReceipt(bill: contoMisto(scontoCents: 400), payments: [])
         let scontoPerReparto = Dictionary(
             grouping: receipt.lines.filter { $0.unitPrice < .zero },
             by: \.department
@@ -64,13 +64,13 @@ struct CheckoutFiscalDiscountTests {
                 ],
                 covers: 0, coverChargeCents: 0, discountCents: sconto
             )
-            let receipt = buildFiscalReceipt(bill: bill, payments: [])
+            let receipt = try buildFiscalReceipt(bill: bill, payments: [])
             #expect(receipt.total == bill.total, "sconto \(sconto): documento \(receipt.total.cents), dovuto \(bill.total.cents)")
         }
     }
 
     @Test("Lo sconto entra anche nel coperto, che è imponibile come le righe")
-    func discountAlsoReducesTheCoverCharge() {
+    func discountAlsoReducesTheCoverCharge() throws {
         let bill = Bill(
             lines: [CheckoutFixtures.orderLine("Pizza", cents: 800, quantity: 1, vatRate: 10.00)],
             covers: 2, coverChargeCents: 100, discountCents: 500
@@ -78,21 +78,21 @@ struct CheckoutFiscalDiscountTests {
         // 8,00 + 2,00 di coperto = 10,00 imponibile, tutto al 10% -> stesso reparto.
         #expect(bill.grossTotal == Money(cents: 1_000))
         #expect(bill.total == Money(cents: 500))
-        #expect(buildFiscalReceipt(bill: bill, payments: []).total == Money(cents: 500))
+        #expect(try buildFiscalReceipt(bill: bill, payments: []).total == Money(cents: 500))
     }
 
     @Test("Senza sconto il documento non cambia di una riga")
-    func withoutDiscountTheReceiptIsUnchanged() {
-        let receipt = buildFiscalReceipt(bill: contoMisto(scontoCents: 0), payments: [])
+    func withoutDiscountTheReceiptIsUnchanged() throws {
+        let receipt = try buildFiscalReceipt(bill: contoMisto(scontoCents: 0), payments: [])
         #expect(receipt.lines.allSatisfy { $0.unitPrice > .zero })
         #expect(receipt.total == Money(cents: 4_000))
     }
 
     @Test("Uno sconto oltre il conto azzera il dovuto, non lo fa negativo")
-    func discountBeyondTheBillFloorsAtZero() {
+    func discountBeyondTheBillFloorsAtZero() throws {
         let bill = contoMisto(scontoCents: 999_999)
         #expect(bill.total == .zero)
-        #expect(buildFiscalReceipt(bill: bill, payments: []).total == .zero)
+        #expect(try buildFiscalReceipt(bill: bill, payments: []).total == .zero)
     }
 
     @Test("Uno sconto negativo è un errore strutturale del conto")

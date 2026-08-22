@@ -196,7 +196,9 @@ public struct CheckoutView: View {
     /// Legge un codice dal lettore e lo aggancia al conto.
     private func scanCard() async {
         guard let scanner else { return }
-        for await code in scanner.codes {
+        // `scan()` apre una sessione: e' un metodo proprio perche' chiamarlo
+        // accende il lettore. Qui ne serve una sola, e si chiude al primo codice.
+        for await code in scanner.scan() {
             _ = await model.attachCard(code)
             break
         }
