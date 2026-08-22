@@ -214,6 +214,11 @@ select s.id as staff_id, s.name,
 from tip_allocations a join staff s on s.id = a.staff_id
 group by s.id, s.name, (a.created_at at time zone 'Europe/Rome')::date;
 grant select on tip_totals_by_staff to authenticated;
+-- E si toglie ad `anon`, che qui la default privilege di Supabase la concede da
+-- sola. Non e' una vista qualunque: dice quanto ha guadagnato di mance ogni
+-- persona, giorno per giorno. E' reddito, e non lo legge chi non ha fatto
+-- accesso. Stessa cura che la 00030 ha per `daily_sales`.
+revoke all on table tip_totals_by_staff from anon;
 
 -- ---------------------------------------------------------------------------
 -- Il dovuto, ora, e' al netto dello sconto

@@ -128,7 +128,7 @@ declare
 begin
   select id into v_cust from customers where card_code='TESSERA-DEV-1';
   if v_cust is null then raise exception 'seed: manca il cliente di sviluppo'; end if;
-  select id into v_table from tables where name='5';
+  select id into v_table from tables where name='4';
   select id into v_staff from staff where name='Mario';
   select id into v_item from menu_items where name='Margherita';
 
@@ -141,6 +141,8 @@ begin
   select order_id into v_ieri from order_lines where submission_id=v_sub limit 1;
   select coalesce(sum(unit_price_cents::bigint*quantity),0) into v_totale
     from order_lines where order_id=v_ieri;
+  select v_totale + coalesce(covers::bigint*cover_charge_cents,0) into v_totale
+    from orders where id=v_ieri;
   perform record_payment(v_ieri,'contanti',v_totale::int,null,null,v_staff,v_cust);
 
   select punti into v_prima from customer_points where customer_id=v_cust;
@@ -179,9 +181,11 @@ begin
   -- Si chiude il conto pagandolo (record_payment chiude da solo a saldo
   -- raggiunto: niente UPDATE diretta, niente dipendenza dalle policy RLS), poi
   -- si riscatta su un ordine non piu' aperto. Deve fallire PER INTERO.
-  select coalesce(sum(unit_price_cents::bigint*quantity),0)
+  select coalesce(sum(unit_price_cents::bigint*quantity),0) into v_totale
+    from order_lines where order_id=v_oggi;
+  select v_totale + coalesce(covers::bigint*cover_charge_cents,0)
        - coalesce((select sum(amount_cents::bigint) from payments where order_id=v_oggi),0)
-    into v_totale from order_lines where order_id=v_oggi;
+    into v_totale from orders where id=v_oggi;
   perform record_payment(v_oggi,'contanti',v_totale::int,null,null,v_staff,null);
   if (select status from orders where id=v_oggi) <> 'chiuso' then
     raise exception 'l''ordine doveva chiudersi a saldo raggiunto';

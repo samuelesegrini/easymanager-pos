@@ -234,21 +234,28 @@ declare
   v_sub uuid := gen_random_uuid(); v_totale bigint;
   v_timbrati int; v_distinti int;
 begin
-  select id into v_table from tables where name='6';
+  select id into v_table from tables where name='1';
   select id into v_staff from staff where name='Mario';
   select id into v_item from menu_items where name='Margherita';
   perform submit_order(v_sub, v_table, 2, v_staff,
     jsonb_build_array(jsonb_build_object('menu_item_id',v_item,'quantity',2,
                       'variants','[]'::jsonb,'course',1)));
   select order_id into v_order from order_lines where submission_id=v_sub limit 1;
+  -- Il dovuto e' righe piu' coperto: senza il coperto lo stato aperto/chiuso
+  -- dell'ordine dipenderebbe dal caso, e i due timbri qui sotto non sarebbero
+  -- ripetibili.
   select coalesce(sum(unit_price_cents::bigint*quantity),0) into v_totale
     from order_lines where order_id=v_order;
+  select v_totale + coalesce(covers::bigint*cover_charge_cents,0) into v_totale
+    from orders where id=v_order;
 
   -- Conto in split: tre incassi, come un tavolo che divide. E' il caso normale,
-  -- ed e' quello su cui il vecchio 'limit 1' timbrava una riga sola.
+  -- ed e' quello su cui il vecchio 'limit 1' timbrava una riga sola. Restano 50
+  -- centesimi scoperti di proposito: il conto deve restare aperto per il
+  -- secondo timbro.
   perform record_payment(v_order,'contanti',100,null,null,v_staff,null);
   perform record_payment(v_order,'pos',100,null,null,v_staff,null);
-  perform record_payment(v_order,'contanti',(v_totale-200)::int,null,null,v_staff,null);
+  perform record_payment(v_order,'contanti',(v_totale-250)::int,null,null,v_staff,null);
 
   perform stamp_fiscal_document(v_order,'DOC-1');
 

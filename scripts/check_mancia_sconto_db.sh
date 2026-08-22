@@ -37,26 +37,30 @@ set local role authenticated;
 do \$\$
 declare
   v_table uuid; v_staff uuid; v_item uuid;
-  v_order uuid; v_sub uuid := gen_random_uuid(); v_status text;
+  v_order uuid; v_sub uuid := gen_random_uuid(); v_status text; v_prezzo bigint;
 begin
   select id into v_table from tables where name='3';
   select id into v_staff from staff where name='Mario';
   select id into v_item from menu_items where name='Margherita';
 
-  insert into orders (table_id, channel, covers, cover_charge_cents, waiter_id, status)
-    values (v_table, 'sala', 2, 0, v_staff, 'aperto') returning id into v_order;
-  insert into order_submissions (id, order_id) values (v_sub, v_order);
-  insert into order_lines (submission_id, order_id, menu_item_id, item_name,
-                           unit_price_cents, department, vat_rate, quantity, course, status)
-    values (v_sub, v_order, v_item, 'Margherita', 1000, 'cucina', 10.00, 1, 1, 'inviata');
+  perform submit_order(v_sub, v_table, 2, v_staff,
+    jsonb_build_array(jsonb_build_object('menu_item_id',v_item,'quantity',1,
+                      'variants','[]'::jsonb,'course',1)));
+  select order_id into v_order from order_lines where submission_id=v_sub limit 1;
+  -- Il dovuto e' righe piu' coperto, come lo calcola record_payment: il
+  -- coperto arriva dalla sala e non si azzera da qui.
+  select coalesce(sum(unit_price_cents::bigint*quantity),0) into v_prezzo
+    from order_lines where order_id=v_order;
+  select v_prezzo + coalesce(covers::bigint*cover_charge_cents,0) into v_prezzo
+    from orders where id=v_order;
 
-  -- Conto da 10,00, sconto di 2,00: il dovuto è 8,00.
+  -- Sconto di 2,00 sul prezzo di riga: il dovuto scende di altrettanto.
   perform apply_order_discount(v_order, 200, v_staff, 'prova');
 
-  perform record_payment(v_order, 'contanti', 800, null, null, v_staff, null);
+  perform record_payment(v_order, 'contanti', (v_prezzo - 200)::int, null, null, v_staff, null);
   select status into v_status from orders where id = v_order;
   if v_status <> 'chiuso' then
-    raise exception 'con lo sconto il conto doveva chiudersi a 8,00 (stato: %)', v_status;
+    raise exception 'con lo sconto il conto doveva chiudersi a % (stato: %)', v_prezzo - 200, v_status;
   end if;
 end \$\$;
 rollback;"
@@ -68,21 +72,26 @@ set local role authenticated;
 do \$\$
 declare
   v_table uuid; v_staff uuid; v_item uuid;
-  v_order uuid; v_sub uuid := gen_random_uuid();
+  v_order uuid; v_sub uuid := gen_random_uuid(); v_prezzo bigint;
 begin
   select id into v_table from tables where name='3';
   select id into v_staff from staff where name='Mario';
   select id into v_item from menu_items where name='Margherita';
 
-  insert into orders (table_id, channel, covers, cover_charge_cents, waiter_id, status)
-    values (v_table, 'sala', 2, 0, v_staff, 'aperto') returning id into v_order;
-  insert into order_submissions (id, order_id) values (v_sub, v_order);
-  insert into order_lines (submission_id, order_id, menu_item_id, item_name,
-                           unit_price_cents, department, vat_rate, quantity, course, status)
-    values (v_sub, v_order, v_item, 'Margherita', 1000, 'cucina', 10.00, 1, 1, 'inviata');
+  perform submit_order(v_sub, v_table, 2, v_staff,
+    jsonb_build_array(jsonb_build_object('menu_item_id',v_item,'quantity',1,
+                      'variants','[]'::jsonb,'course',1)));
+  select order_id into v_order from order_lines where submission_id=v_sub limit 1;
+  -- Il dovuto e' righe piu' coperto, come lo calcola record_payment: il
+  -- coperto arriva dalla sala e non si azzera da qui.
+  select coalesce(sum(unit_price_cents::bigint*quantity),0) into v_prezzo
+    from order_lines where order_id=v_order;
+  select v_prezzo + coalesce(covers::bigint*cover_charge_cents,0) into v_prezzo
+    from orders where id=v_order;
 
-  perform record_payment(v_order, 'contanti', 900, null, null, v_staff, null);
+  perform record_payment(v_order, 'contanti', (v_prezzo - 100)::int, null, null, v_staff, null);
   begin
+    -- Uno sconto che porterebbe il dovuto sotto quanto gia' incassato.
     perform apply_order_discount(v_order, 500, v_staff, null);
     raise exception 'uno sconto sotto l''incassato doveva essere rifiutato';
   exception when sqlstate '23514' then
@@ -103,7 +112,7 @@ do \$\$
 declare
   v_table uuid; v_staff uuid; v_item uuid;
   v_order uuid; v_sub uuid := gen_random_uuid();
-  v_pagamenti int; v_mancia int; v_quote int; v_al_cameriere int;
+  v_pagamenti int; v_mancia int; v_quote int; v_al_cameriere int; v_prezzo bigint;
 begin
   select id into v_table from tables where name='3';
   select id into v_staff from staff where name='Mario';
@@ -111,12 +120,16 @@ begin
 
   update tip_settings set distribution = 'cameriere';
 
-  insert into orders (table_id, channel, covers, cover_charge_cents, waiter_id, status)
-    values (v_table, 'sala', 2, 0, v_staff, 'aperto') returning id into v_order;
-  insert into order_submissions (id, order_id) values (v_sub, v_order);
-  insert into order_lines (submission_id, order_id, menu_item_id, item_name,
-                           unit_price_cents, department, vat_rate, quantity, course, status)
-    values (v_sub, v_order, v_item, 'Margherita', 1000, 'cucina', 10.00, 1, 1, 'inviata');
+  perform submit_order(v_sub, v_table, 2, v_staff,
+    jsonb_build_array(jsonb_build_object('menu_item_id',v_item,'quantity',1,
+                      'variants','[]'::jsonb,'course',1)));
+  select order_id into v_order from order_lines where submission_id=v_sub limit 1;
+  -- Il dovuto e' righe piu' coperto, come lo calcola record_payment: il
+  -- coperto arriva dalla sala e non si azzera da qui.
+  select coalesce(sum(unit_price_cents::bigint*quantity),0) into v_prezzo
+    from order_lines where order_id=v_order;
+  select v_prezzo + coalesce(covers::bigint*cover_charge_cents,0) into v_prezzo
+    from orders where id=v_order;
 
   perform record_tip(v_order, 500, v_staff);
 
@@ -144,7 +157,7 @@ do \$\$
 declare
   v_table uuid; v_staff uuid; v_item uuid;
   v_order uuid; v_sub uuid := gen_random_uuid();
-  v_attivi int; v_somma int; v_quote int;
+  v_attivi int; v_somma int; v_quote int; v_prezzo bigint;
 begin
   select id into v_table from tables where name='3';
   select id into v_staff from staff where name='Mario';
@@ -153,12 +166,16 @@ begin
   update tip_settings set distribution = 'equa';
   select count(*) into v_attivi from staff where active;
 
-  insert into orders (table_id, channel, covers, cover_charge_cents, waiter_id, status)
-    values (v_table, 'sala', 2, 0, v_staff, 'aperto') returning id into v_order;
-  insert into order_submissions (id, order_id) values (v_sub, v_order);
-  insert into order_lines (submission_id, order_id, menu_item_id, item_name,
-                           unit_price_cents, department, vat_rate, quantity, course, status)
-    values (v_sub, v_order, v_item, 'Margherita', 1000, 'cucina', 10.00, 1, 1, 'inviata');
+  perform submit_order(v_sub, v_table, 2, v_staff,
+    jsonb_build_array(jsonb_build_object('menu_item_id',v_item,'quantity',1,
+                      'variants','[]'::jsonb,'course',1)));
+  select order_id into v_order from order_lines where submission_id=v_sub limit 1;
+  -- Il dovuto e' righe piu' coperto, come lo calcola record_payment: il
+  -- coperto arriva dalla sala e non si azzera da qui.
+  select coalesce(sum(unit_price_cents::bigint*quantity),0) into v_prezzo
+    from order_lines where order_id=v_order;
+  select v_prezzo + coalesce(covers::bigint*cover_charge_cents,0) into v_prezzo
+    from orders where id=v_order;
 
   -- 100 centesimi fra N persone: un importo che quasi mai divide esatto.
   perform record_tip(v_order, 100, v_staff);
