@@ -1,5 +1,12 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.3
 import PackageDescription
+
+let strictSwiftSettings: [SwiftSetting] = [
+    .swiftLanguageMode(.version("6.3")),
+    .strictMemorySafety(),
+    .enableUpcomingFeature("InternalImportsByDefault"),
+    .treatAllWarnings(as: .error),
+]
 
 let package = Package(
     name: "EMOrderTaking",
@@ -13,8 +20,19 @@ let package = Package(
         .package(path: "../EMMoney"),
     ],
     targets: [
-        .target(name: "EMOrderTaking",
-                dependencies: ["EMCore", "EMDesignSystem", "EMHardwareKit", "EMMoney"]),
-        .testTarget(name: "EMOrderTakingTests", dependencies: ["EMOrderTaking"]),
+        .target(
+            name: "EMOrderTaking",
+            dependencies: ["EMCore", "EMDesignSystem", "EMHardwareKit", "EMMoney"],
+            resources: [
+                .process("Localizable.xcstrings"),
+                .copy("EMOrderTaking.docc"),
+            ],
+            swiftSettings: strictSwiftSettings
+        ),
+        .testTarget(
+            name: "EMOrderTakingTests",
+            dependencies: ["EMOrderTaking"],
+            swiftSettings: strictSwiftSettings
+        ),
     ]
 )

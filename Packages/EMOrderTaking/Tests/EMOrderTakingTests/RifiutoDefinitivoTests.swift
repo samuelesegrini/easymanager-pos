@@ -24,20 +24,18 @@ struct RifiutoDefinitivoTests {
     @Test("Un permesso mancante è definitivo, la rete che cade no")
     func classifiesRejections() {
         #expect(OrderSubmissionService.isDefinitiveRejection(
-            PostgrestError(detail: nil, hint: nil, code: "42501",
-                           message: "permesso mancante per il prezzo libero")))
+            EMCoreError.forbidden))
         #expect(OrderSubmissionService.isDefinitiveRejection(
-            PostgrestError(detail: nil, hint: nil, code: "22003",
-                           message: "valore fuori intervallo")))
+            EMCoreError.validation(ValidationFailure(diagnosticCode: "numeric-range"))))
         #expect(OrderSubmissionService.isDefinitiveRejection(
-            PostgrestError(detail: nil, hint: nil, code: "23514",
-                           message: "vincolo violato")))
-        // Un errore di rete non porta codice Postgres: si ritenta.
-        #expect(!OrderSubmissionService.isDefinitiveRejection(URLError(.timedOut)))
-        // Un errore del server che potrebbe passare al retry non è definitivo.
+            EMCoreError.notFound(ResourceReference(kind: "menu-item"))))
         #expect(!OrderSubmissionService.isDefinitiveRejection(
-            PostgrestError(detail: nil, hint: nil, code: "40001",
-                           message: "serialization failure")))
+            EMCoreError.connectivity(ConnectivityFailure(
+                disposition: .mayHaveCommitted,
+                diagnosticCode: "timed-out"
+            ))))
+        #expect(!OrderSubmissionService.isDefinitiveRejection(
+            EMCoreError.backend(BackendFailure(operation: "submit"))))
     }
 
     @Test("Dopo un rifiuto definitivo il tavolo può inviare di nuovo")

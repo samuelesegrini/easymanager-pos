@@ -1,8 +1,9 @@
-import SwiftUI
-import EMCore
-import EMDesignSystem
-import EMHardwareKit
-import EMMoney
+public import Foundation
+public import SwiftUI
+public import EMCore
+internal import EMDesignSystem
+internal import EMHardwareKit
+internal import EMMoney
 
 enum OrderTakingViewState {
     static let sendingAnnouncement = "Invio comanda in corso"

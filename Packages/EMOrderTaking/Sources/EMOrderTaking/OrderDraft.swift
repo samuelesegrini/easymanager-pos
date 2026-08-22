@@ -1,8 +1,8 @@
-import Foundation
-import Observation
-import EMCore
-import EMHardwareKit
-import EMMoney
+public import Foundation
+public import Observation
+public import EMCore
+internal import EMHardwareKit
+public import EMMoney
 
 /// La bozza di comanda in sala: le righe scelte prima dell'invio.
 ///
@@ -28,7 +28,7 @@ public final class OrderDraft {
     /// sappiamo se la comanda è stata salvata, e riusare la stessa identità è
     /// l'unica cosa che impedisce al server di crearne una seconda.
     /// ponytail: dizionario in memoria, sparisce col processo. Se servisse
-    /// sopravvivere a un crash dell'app, va su disco come PendingWriteQueue.
+    /// sopravvivere a un crash dell'app, viene persistita da ``OrderDelivery``.
     private var pendingBatches: [UUID: SubmissionBatch] = [:]
 
     /// Crea una bozza vuota.
