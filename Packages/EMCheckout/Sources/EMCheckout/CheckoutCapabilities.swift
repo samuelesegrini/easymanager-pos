@@ -100,15 +100,22 @@ func checkoutCapabilities(
     let hasOutstanding = session.outstanding > .zero
     let hasCustomer = session.customer != nil
     let requiresReconciliation = lastFiscalEmission?.needsReconciliation == true
+    // Un conto che non supera la validazione strutturale non emette documenti.
+    // La prontezza lo diceva già; qui non veniva guardato, e il cassiere si
+    // trovava «Salda» acceso su un conto che `settle()` avrebbe poi rifiutato.
+    let validationErrors = session.bill.validationErrors
+    let isStructurallyValid = validationErrors.isEmpty
     let canTakeCash = hasOutstanding && !requiresReconciliation && paymentPolicy.enables(.contanti)
     let canTakeElectronic = hasOutstanding && !requiresReconciliation && paymentPolicy.enables(.pos)
     let canTakeVoucher = hasOutstanding && !requiresReconciliation && paymentPolicy.enables(.buonoPasto)
     let canSuspend = hasOutstanding && hasCustomer && !requiresReconciliation
         && scenario.supportsSuspendedBills && !session.isSaleFiscalized
+        && isStructurallyValid
     // Un conto già chiuso da un documento fiscale non si ribatte: la RT
     // emetterebbe un secondo documento e l'incasso risulterebbe due volte.
     let canSettle = !hasOutstanding && !session.bill.lines.isEmpty
         && !requiresReconciliation && !session.isSettlementFiscalized
+        && isStructurallyValid
     var disabledReasons: [CheckoutBlocker] = []
 
     if !hasOutstanding {
@@ -140,6 +147,9 @@ func checkoutCapabilities(
     }
     if session.bill.lines.isEmpty {
         disabledReasons.append(.emptyBill)
+    }
+    if !isStructurallyValid {
+        disabledReasons.append(.invalidBill(validationErrors))
     }
     if hasOutstanding {
         disabledReasons.append(.notFullyPaid(session.outstanding))
