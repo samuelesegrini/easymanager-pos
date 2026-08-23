@@ -56,13 +56,14 @@ public extension CheckoutModel {
                 originalDocument: richiamato,
                 fiscalProfile: configuration.fiscalProfile
             ).receipt
-            let out = try await emitFiscalReceipt(receipt)
-            let emission = try await persistFiscalEmission(
+            let emission = try await fiscalEmitter.emit(
+                receipt,
                 kind: documentKind,
-                orderId: orderId, parentDocumentId: richiamato?.id,
-                outcome: out,
+                orderID: orderId,
+                parentDocumentID: richiamato?.id,
                 total: bill.total
             )
+            lastFiscalEmission = emission
             await finishFiscalEmission(emission, finalPhase: .settled(emission))
             return emission
         }
@@ -107,14 +108,13 @@ public extension CheckoutModel {
                 session: session,
                 fiscalProfile: configuration.fiscalProfile
             ).receipt
-            let out = try await emitFiscalReceipt(receipt)
-            let emission = try await persistFiscalEmission(
+            let emission = try await fiscalEmitter.emit(
+                receipt,
                 kind: .scontrino,
-                orderId: orderId,
-                parentDocumentId: nil,
-                outcome: out,
+                orderID: orderId,
                 total: bill.total
             )
+            lastFiscalEmission = emission
             do {
                 try await checkout.suspendOrder(orderId: orderId, customerId: customer.id)
             } catch {
@@ -131,6 +131,16 @@ public extension CheckoutModel {
 }
 
 extension CheckoutModel {
+    /// L'emissione fiscale della cassa: batte sul dispositivo che le è stato
+    /// dato, e registra sullo stesso store dei pagamenti.
+    var fiscalEmitter: CheckoutFiscalEmitter {
+        CheckoutFiscalEmitter(
+            issuer: CheckoutDeviceIssuer(device: fiscal),
+            registry: checkout,
+            staffID: staffId
+        )
+    }
+
     /// Il documento da richiamare nel saldo di un sospeso: lo `scontrino` di
     /// questo ordine, quello battuto col non riscosso il giorno del pasto.
     ///
@@ -148,18 +158,6 @@ extension CheckoutModel {
         return original
     }
 
-    /// Manda il documento alla RT traducendo i guasti hardware in un errore tipizzato.
-    func emitFiscalReceipt(_ receipt: FiscalReceipt) async throws(CheckoutFailure) -> FiscalOutcome {
-        do {
-            return try await fiscal.receipt(receipt)
-        } catch let issue as HardwareIssue {
-            throw .hardware(issue.displayMessage)
-        } catch {
-            // `.hardware` si mostra al cassiere: qui non ci va `String(describing:)`,
-            // che stamperebbe il nome di un tipo Swift sullo schermo di cassa.
-            throw .hardware(String(localized: "Il registratore telematico non ha risposto.", bundle: .module))
-        }
-    }
 
     /// Rilegge la sessione dopo un'emissione riuscita e pubblica l'esito.
     ///
@@ -177,61 +175,6 @@ extension CheckoutModel {
         publishFiscalCompletion(emission, finalPhase: finalPhase)
     }
 
-    func persistFiscalEmission(
-        kind: FiscalDocumentKind,
-        orderId: UUID?,
-        parentDocumentId: UUID?,
-        outcome: FiscalOutcome,
-        total: Money
-    ) async throws -> FiscalEmissionResult {
-        var emission = FiscalEmissionResult(
-            kind: kind,
-            orderId: orderId,
-            parentDocumentId: parentDocumentId,
-            documentNumber: outcome.documentNumber,
-            total: total,
-            transmissionStatus: TransmissionStatus(rawValue: outcome.transmission.rawValue) ?? .sconosciuto,
-            transmissionDetail: outcome.transmissionDetail,
-            rawResponse: outcome.rawResponse
-        )
-        lastFiscalEmission = emission
-
-        if let orderId {
-            do {
-                try await checkout.stampFiscalDocument(orderId: orderId, document: outcome.documentNumber)
-                emission.stampedOrder = true
-                lastFiscalEmission = emission
-            } catch {
-                lastFiscalEmission = emission
-                throw error
-            }
-        } else {
-            emission.stampedOrder = true
-            lastFiscalEmission = emission
-        }
-
-        do {
-            emission.recordedDocumentId = try await checkout.recordFiscalDocument(
-                CheckoutFiscalRecord(
-                    kind: kind,
-                    orderID: orderId,
-                    parentDocumentID: parentDocumentId,
-                    docNumber: outcome.documentNumber,
-                    total: total,
-                    transmission: CheckoutTransmissionOutcome(
-                        status: emission.transmissionStatus,
-                        detail: outcome.transmissionDetail,
-                        rawResponse: outcome.rawResponse
-                    ),
-                    staffID: staffId
-                )
-            )
-        } catch {
-            emission.registryFailureMessage = String(describing: error)
-        }
-        lastFiscalEmission = emission
-        return emission
-    }
 
     func beginFiscalEmission(kind: FiscalDocumentKind) throws {
         if let fiscalEmissionInProgress {

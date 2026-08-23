@@ -13,7 +13,8 @@ import EMCheckout
 /// trasmesso, e il reso è un secondo documento che lo rettifica. È il motivo per
 /// cui in tutta l'app non esiste un bottone «annulla scontrino».
 struct ResoView: View {
-    let fiscalLedger: any FiscalDocumentData
+    /// Le superfici della cassa: il reso registra dove registra il conto.
+    let checkout: CheckoutStores
     let devices: any HardwareAdminData
     let register: any RegisterData
     let documento: FiscalDocument
@@ -124,24 +125,31 @@ struct ResoView: View {
         let reso = FiscalRefund(lines: daRendere,
                                 originalDocumentNumber: documento.docNumber ?? "",
                                 originalDate: documento.docDate)
+        // Battere, timbrare, registrare e classificare e' un modulo della
+        // cassa: qui si chiama, non si riscrive. La versione scritta a mano
+        // mappava lo stato di trasmissione per conto proprio, non timbrava
+        // l'ordine, e su un registro muto mostrava il nome di un tipo Swift
+        // mentre la RT aveva gia' stampato.
+        let emitter = CheckoutFiscalEmitter(
+            issuer: HubFiscalIssuer(hub: hub),
+            registry: checkout.payments,
+            staffID: staffId
+        )
         do {
-            // Prima si batte, poi si registra: se l'ordine fosse inverso il
-            // registro conterrebbe resi mai usciti dalla stampante.
-            // Attraverso l'hub, non prendendo il driver: l'accessore lo
-            // restituisce *fuori* dalla corsia seriale, e un reso battuto mentre
-            // la cassa emette uno scontrino si intreccerebbe sulla stessa RT.
-            let esito = try await hub.refund(reso)
-            _ = try await fiscalLedger.record(
-                kind: .reso, orderID: documento.orderId, parentDocumentID: documento.id,
-                docNumber: esito.documentNumber, totalCents: reso.total.cents,
-                transmissionStatus: TransmissionStatus(rawValue: esito.transmission.rawValue) ?? .sconosciuto,
-                transmissionDetail: esito.transmissionDetail, rawResponse: esito.rawResponse,
-                staffID: staffId)
+            let esito = try await emitter.refund(
+                reso,
+                orderID: documento.orderId,
+                parentDocumentID: documento.id
+            )
+            // Il documento e' uscito. Se il registro non l'ha preso, quello che
+            // resta da fare e' riconciliare, non riprovare: ribattere
+            // stamperebbe un secondo reso.
+            if esito.needsReconciliation {
+                avviso = String(localized: "Reso battuto, ma il registro non l'ha preso: va riconciliato a mano prima di ribattere.")
+            }
             fatto = true
-        } catch let e as HardwareIssue {
-            avviso = e.displayMessage
         } catch {
-            avviso = String(describing: error)
+            avviso = error.displayMessage
         }
     }
 }

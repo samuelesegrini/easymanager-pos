@@ -279,6 +279,9 @@ una persona e congelata al momento dell'incasso.
 
 - ``CheckoutBillData``
 - ``CheckoutDataFailure``
+- ``CheckoutFiscalEmitter``
+- ``CheckoutFiscalIssuer``
+- ``CheckoutDeviceIssuer``
 - ``CheckoutStoreCapabilities``
 - ``CheckoutPaymentIntake``
 - ``CheckoutFiscalRecord``

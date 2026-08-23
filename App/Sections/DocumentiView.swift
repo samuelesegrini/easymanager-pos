@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCheckout
 import EMDesignSystem
 import EMHardwareKit
 import EMFiscalIT
@@ -48,6 +49,7 @@ struct DocumentiView: View {
     /// Il simbolo di un esito. Tre simboli diversi di proposito: «non lo so» non
     /// deve somigliare a «è andata bene».
     let fiscalLedger: any FiscalDocumentData
+    let checkout: CheckoutStores
     let devices: any HardwareAdminData
     let register: any RegisterData
     let staff: Staff
@@ -95,7 +97,7 @@ struct DocumentiView: View {
         }
         .navigationTitle("Documenti")
         .navigationDestination(for: FiscalDocument.self) { doc in
-            ResoView(fiscalLedger: fiscalLedger, devices: devices, register: register,
+            ResoView(checkout: checkout, devices: devices, register: register,
                      documento: doc, staffId: staff.id)
         }
         .toolbar {

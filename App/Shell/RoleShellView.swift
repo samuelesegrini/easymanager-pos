@@ -208,6 +208,7 @@ struct RoleShellView: View {
                                          customerId: customerId, staff: staff)
                 }
         case .documenti: DocumentiView(fiscalLedger: data.fiscalDocuments,
+                                       checkout: data.checkout,
                                        devices: data.hardware,
                                        register: data.register, staff: staff)
         case .integrazioni: IntegrazioniView(integrations: data.integrationLog)

@@ -1,5 +1,8 @@
 import Foundation
 import EMCore
+import EMHardwareKit
+import EMFiscalIT
+import EMCheckout
 
 /// I fallimenti che le schermate di amministrazione sanno mostrare.
 ///
@@ -90,5 +93,24 @@ func admin<Value: Sendable>(
         throw AdminDataFailure(failure)
     } catch {
         throw .invalidResponse("non-emcore-failure")
+    }
+}
+
+// MARK: - Emissione fiscale
+
+/// L'emissione fiscale che passa dall'hub dei dispositivi.
+///
+/// Non prende il driver: l'accessore lo restituisce **fuori** dalla corsia
+/// seriale, e un reso battuto mentre la cassa emette uno scontrino si
+/// intreccerebbe sulla stessa RT.
+struct HubFiscalIssuer: CheckoutFiscalIssuer {
+    let hub: HardwareHub
+
+    func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
+        try await hub.receipt(receipt)
+    }
+
+    func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome {
+        try await hub.refund(refund)
     }
 }
