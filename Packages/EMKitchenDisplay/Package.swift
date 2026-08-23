@@ -12,7 +12,10 @@ let package = Package(
     name: "EMKitchenDisplay",
     defaultLocalization: "it",
     platforms: [.iOS("27.0"), .macOS("27.0")],
-    products: [.library(name: "EMKitchenDisplay", targets: ["EMKitchenDisplay"])],
+    products: [.library(name: "EMKitchenDisplay", targets: ["EMKitchenDisplay"]),
+        // I doppi sono un prodotto: chi li vuole li linka, e la libreria che
+        // si pubblica non se li porta dietro.
+        .library(name: "EMKitchenDisplayTesting", targets: ["EMKitchenDisplayTesting"])],
     dependencies: [
         .package(path: "../EMCore"),
         .package(path: "../EMDesignSystem"),
@@ -23,9 +26,18 @@ let package = Package(
             dependencies: [.product(name: "EMCoreDomain", package: "EMCore"), "EMDesignSystem"],
             swiftSettings: strictSwiftSettings
         ),
+        .target(
+            name: "EMKitchenDisplayTesting",
+            dependencies: [
+                "EMKitchenDisplay",
+                .product(name: "EMCoreDomain", package: "EMCore"),
+            ],
+            swiftSettings: strictSwiftSettings
+        ),
         .testTarget(
             name: "EMKitchenDisplayTests",
             dependencies: [
+                "EMKitchenDisplayTesting",
                 // Il client vive qui, non nella libreria: i doppi lo costruiscono.
                 .product(name: "EMCore", package: "EMCore"),"EMKitchenDisplay"],
             swiftSettings: strictSwiftSettings
