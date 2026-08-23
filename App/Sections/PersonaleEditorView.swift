@@ -9,7 +9,7 @@ import EMDesignSystem
 /// era che **assumere un cameriere richiedeva una query SQL**, e licenziarlo —
 /// cioè togliergli il PIN con cui entra in cassa — pure.
 struct PersonaleEditorView: View {
-    let workforce: Workforce
+    let workforce: any WorkforceAdminData
     /// `nil` per assumere qualcuno di nuovo.
     let persona: Staff?
 
@@ -34,7 +34,7 @@ struct PersonaleEditorView: View {
 
     private var nuova: Bool { persona == nil }
 
-    init(workforce: Workforce, persona: Staff?) {
+    init(workforce: any WorkforceAdminData, persona: Staff?) {
         self.workforce = workforce
         self.persona = persona
         _nome = State(initialValue: persona?.name ?? "")
@@ -125,17 +125,15 @@ struct PersonaleEditorView: View {
     private func salva() async {
         inCorso = true; defer { inCorso = false }
         do {
-            if let persona {
-                try await workforce.updateStaff(id: persona.id,
-                                           name: nome.trimmingCharacters(in: .whitespaces),
-                                           permissions: Array(permessi).sorted(),
-                                           active: attivo)
-                if !pin.isEmpty { try await workforce.setPin(staffId: persona.id, pin: pin) }
-            } else {
-                try await workforce.createStaff(name: nome.trimmingCharacters(in: .whitespaces),
-                                           pin: pin,
-                                           permissions: Array(permessi).sorted())
-            }
+            // Anagrafica e PIN in un gesto solo: separati, una caduta di rete
+            // fra i due lascia la persona aggiornata e il PIN quello di prima.
+            try await workforce.save(StaffEdit(
+                id: persona?.id,
+                name: nome.trimmingCharacters(in: .whitespaces),
+                permissions: Array(permessi).sorted(),
+                active: attivo,
+                pin: pin
+            ))
             dismiss()
         } catch {
             avviso = EMNoticeState(.errore, error.localizedDescription)

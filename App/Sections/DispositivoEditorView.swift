@@ -9,7 +9,7 @@ import EMDesignSystem
 /// nuova, un cambio di IP dopo un riavvio del router, una RT tornata
 /// dall'assistenza — tutto passava da una query SQL.
 struct DispositivoEditorView: View {
-    let devices: Devices
+    let devices: any HardwareAdminData
     /// `nil` per aggiungere un dispositivo nuovo.
     let dispositivo: DeviceConfiguration?
 
@@ -32,7 +32,7 @@ struct DispositivoEditorView: View {
     /// comanda alla macchina giusta. Una RT e un POS servono tutto il locale.
     private var vuoleReparto: Bool { genere == "receipt_printer" }
 
-    init(devices: Devices, dispositivo: DeviceConfiguration?) {
+    init(devices: any HardwareAdminData, dispositivo: DeviceConfiguration?) {
         self.devices = devices
         self.dispositivo = dispositivo
         _nome = State(initialValue: dispositivo?.name ?? "")

@@ -47,9 +47,9 @@ struct DocumentiView: View {
 
     /// Il simbolo di un esito. Tre simboli diversi di proposito: «non lo so» non
     /// deve somigliare a «è andata bene».
-    let fiscalLedger: CheckoutLedger
-    let devices: Devices
-    let orders: Orders
+    let fiscalLedger: any FiscalDocumentData
+    let devices: any HardwareAdminData
+    let register: any RegisterData
     let staff: Staff
 
     @State private var periodo: Periodo = .oggi
@@ -95,7 +95,7 @@ struct DocumentiView: View {
         }
         .navigationTitle("Documenti")
         .navigationDestination(for: FiscalDocument.self) { doc in
-            ResoView(fiscalLedger: fiscalLedger, devices: devices, orders: orders,
+            ResoView(fiscalLedger: fiscalLedger, devices: devices, register: register,
                      documento: doc, staffId: staff.id)
         }
         .toolbar {
@@ -119,7 +119,7 @@ struct DocumentiView: View {
         loading = true; defer { loading = false }
         let (da, a) = Self.intervallo(periodo, from: Date())
         documenti = (try? await fiscalLedger
-            .fiscalDocuments(from: da, to: a)) ?? []
+            .documents(from: da, to: a)) ?? []
     }
 
     /// Chiede alla RT com'è andato l'ultimo invio e lo timbra sui documenti di
@@ -130,7 +130,7 @@ struct DocumentiView: View {
     /// che si timbra un giorno intero e non un documento solo.
     private func verificaInvio() async {
         loading = true; defer { loading = false }
-        guard let rows = try? await devices.devices() else {
+        guard let rows = try? await devices.active() else {
             avviso = String(localized: "Dispositivi non raggiungibili.")
             return
         }
@@ -142,8 +142,8 @@ struct DocumentiView: View {
         do {
             let esito = try await rt.transmissionReport()
             let stato = TransmissionStatus(rawValue: esito.transmission.rawValue) ?? .sconosciuto
-            let quanti = try await fiscalLedger.setTransmissionStatus(
-                date: Date(), status: stato, detail: esito.transmissionDetail,
+            let quanti = try await fiscalLedger.setTransmission(
+                day: Date(), status: stato, detail: esito.transmissionDetail,
                 raw: esito.rawResponse)
             avviso = stato == .sconosciuto
                 ? String(localized: "La RT non ha riportato un esito interpretabile: \(quanti) documenti restano da verificare.")

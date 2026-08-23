@@ -13,15 +13,15 @@ import EMMoney
 /// scrittura passa dalla policy admin, quindi la sezione vive nel ruolo admin:
 /// da un'altra postazione il server rifiuta e la scheda lo dice.
 struct MenuListView: View {
-    let menu: MenuCatalog
-    let tables: Tables
-    let recipes: Inventory
+    let menu: any MenuAdminData
+    let tables: any FloorAdminData
+    let recipes: any RecipeData
     @State private var categories: [MenuCategory] = []
     @State private var items: [MenuItem] = []
     @State private var loading = false
     @State private var showOnlySoldOut = false
 
-    init(menu: MenuCatalog, tables: Tables, recipes: Inventory,
+    init(menu: any MenuAdminData, tables: any FloorAdminData, recipes: any RecipeData,
          categories: [MenuCategory] = [], items: [MenuItem] = []) {
         self.menu = menu
         self.tables = tables
@@ -72,7 +72,7 @@ struct MenuListView: View {
             ToolbarItem(id: "coperto", placement: .secondaryAction) {
                 // Il coperto è un prezzo, e si tocca da dove si toccano i prezzi.
                 NavigationLink {
-                    CopertoSaleView(tables: tables, menu: menu)
+                    CopertoSaleView(floor: tables)
                 } label: {
                     Label(String(localized: "Coperto", bundle: .main),
                           systemImage: "person.2.badge.gearshape")
@@ -154,23 +154,24 @@ struct MenuListView: View {
     }
 
     private func toggleSoldOut(_ item: MenuItem) async {
-        try? await menu.setSoldOut(itemId: item.id, !item.isSoldOut)
+        try? await menu.setSoldOut(itemID: item.id, !item.isSoldOut)
         await load()
     }
 
     private func load() async {
         loading = true; defer { loading = false }
-        async let loadedCategories = menu.categories()
-        async let loadedItems = menu.items()
-        categories = (try? await loadedCategories) ?? categories
-        items = (try? await loadedItems) ?? items
+        // Una lettura sola: categorie e piatti arrivano coerenti fra loro,
+        // e una rete che cade non lascia mezzo menù a schermo.
+        guard let catalog = try? await menu.catalog() else { return }
+        categories = catalog.categories
+        items = catalog.items
     }
 }
 
 #if DEBUG
 #Preview("Menù") {
     NavigationStack {
-        MenuListView(menu: AppData.preview.menu, tables: AppData.preview.tables,
+        MenuListView(menu: AppData.preview.menuAdmin, tables: AppData.preview.floor,
                      recipes: AppData.preview.recipes,
                      categories: MenuCategory.previewList,
                      items: MenuItem.previewList)

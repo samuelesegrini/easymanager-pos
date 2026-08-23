@@ -4,11 +4,14 @@ internal import Supabase
 /// Kitchen-display operations composed from the shared live client.
 struct SupabaseKitchen: KitchenBackend {
     let client: SupabaseClient
-    let orders: Orders
+    /// L'adapter degli ordini, non la sua facade pubblica: la cucina legge e
+    /// muove righe d'ordine, e quelle due operazioni non sono di nessuno
+    /// all'infuori di qui.
+    let orders: SupabaseOrders
 
     init(client: SupabaseClient) {
         self.client = client
-        orders = Orders(client: client)
+        orders = SupabaseOrders(client: client)
     }
 
     /// Authoritative department snapshots followed by typed freshness updates.

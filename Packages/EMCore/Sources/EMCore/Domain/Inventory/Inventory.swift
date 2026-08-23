@@ -21,7 +21,6 @@ public struct InventoryOverview: Sendable, Equatable {
 
 protocol InventoryBackend: Sendable {
     func overview() async throws(EMCoreError) -> InventoryOverview
-    func stock() async throws(EMCoreError) -> [ProductStock]
     func productBy(barcode: String) async throws(EMCoreError) -> ProductStock?
     func createProduct(
         barcode: String?,
@@ -38,7 +37,6 @@ protocol InventoryBackend: Sendable {
         staffId: UUID?,
         unitCostCents: Int?
     ) async throws(EMCoreError) -> UUID
-    func costs() async throws(EMCoreError) -> [ProductCost]
     func dishCosts() async throws(EMCoreError) -> [DishCost]
     func recipe(menuItemId: UUID) async throws(EMCoreError) -> [RecipeItem]
     func saveRecipeItem(
@@ -47,8 +45,6 @@ protocol InventoryBackend: Sendable {
         quantity: Double
     ) async throws(EMCoreError)
     func deleteRecipeItem(id: UUID) async throws(EMCoreError)
-    func expiring() async throws(EMCoreError) -> [ExpiringLot]
-    func shoppingList() async throws(EMCoreError) -> [ShoppingItem]
 }
 
 /// Inventory overview, product lookup, movements, and recipe administration.
@@ -63,9 +59,6 @@ public struct Inventory: Sendable {
         try await backend.overview()
     }
 
-    public func stock() async throws(EMCoreError) -> [ProductStock] {
-        try await backend.stock()
-    }
 
     public func productBy(barcode: String) async throws(EMCoreError) -> ProductStock? {
         try await backend.productBy(barcode: barcode)
@@ -107,9 +100,6 @@ public struct Inventory: Sendable {
         )
     }
 
-    public func costs() async throws(EMCoreError) -> [ProductCost] {
-        try await backend.costs()
-    }
 
     public func dishCosts() async throws(EMCoreError) -> [DishCost] {
         try await backend.dishCosts()
@@ -133,13 +123,5 @@ public struct Inventory: Sendable {
 
     public func deleteRecipeItem(id: UUID) async throws(EMCoreError) {
         try await backend.deleteRecipeItem(id: id)
-    }
-
-    public func expiring() async throws(EMCoreError) -> [ExpiringLot] {
-        try await backend.expiring()
-    }
-
-    public func shoppingList() async throws(EMCoreError) -> [ShoppingItem] {
-        try await backend.shoppingList()
     }
 }

@@ -13,11 +13,11 @@ import EMOrderTaking
 /// Registratore fiscale e POS si risolvono dai dispositivi della postazione (la
 /// RT batte lo scontrino; il POS, se configurato, incassa senza ridigitare).
 struct ContiView: View {
-    let tables: Tables
-    let devices: Devices
-    let orders: Orders
-    let checkout: CheckoutComposition
-    let orderTaking: OrderTakingComposition
+    let floor: any FloorAdminData
+    let devices: any HardwareAdminData
+    let register: any RegisterData
+    let checkout: CheckoutStores
+    let orderTaking: OrderTakingStores
     let delivery: OrderDelivery
     let staff: Staff
     let repairDelivery: @MainActor @Sendable () async -> Void
@@ -141,8 +141,8 @@ struct ContiView: View {
 
     private func load() async {
         loading = true; defer { loading = false }
-        if let s = try? await tables.tableStatus() { statuses = s }
-        if let rows = try? await devices.devices() {
+        if let s = try? await floor.openTables() { statuses = s }
+        if let rows = try? await devices.active() {
             let registry = await HardwareComposer.buildRegistry(from: rows)
             fiscal = try? await registry.fiscal()
             terminal = try? await registry.payment()
@@ -155,7 +155,7 @@ struct ContiView: View {
     private func svuota(_ slot: TableStatus) async {
         guard let orderId = slot.orderId else { return }
         do {
-            try await orders.cancelOrder(orderId)
+            try await register.cancelOrder(orderId)
             errore = nil
             await load()
         } catch {

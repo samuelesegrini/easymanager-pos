@@ -9,7 +9,7 @@ import EMDesignSystem
 /// righe di `seed.sql`: il locale non poteva aggiungere il dehors a maggio,
 /// spostare un tavolo, o cambiare i posti di una sala.
 struct SalaEditorView: View {
-    let tables: Tables
+    let tables: any FloorAdminData
 
     @State private var sale: [Room] = []
     @State private var tavoli: [TableStatus] = []
@@ -81,8 +81,9 @@ struct SalaEditorView: View {
     private func carica() async {
         caricamento = true; defer { caricamento = false }
         do {
-            sale = try await tables.rooms()
-            tavoli = try await tables.tableStatus()
+            let layout = try await tables.layout()
+            sale = layout.rooms
+            tavoli = layout.tables
             avviso = nil
         } catch {
             avviso = EMNoticeState(.errore, error.localizedDescription)
@@ -92,7 +93,7 @@ struct SalaEditorView: View {
 
 /// La scheda di una sala: nome, ordine, e il coperto che le appartiene.
 private struct SalaSchedaView: View {
-    let tables: Tables
+    let tables: any FloorAdminData
     let sala: Room?
 
     @State private var nome: String
@@ -101,7 +102,7 @@ private struct SalaSchedaView: View {
     @State private var inCorso = false
     @Environment(\.dismiss) private var dismiss
 
-    init(tables: Tables, sala: Room?) {
+    init(tables: any FloorAdminData, sala: Room?) {
         self.tables = tables
         self.sala = sala
         _nome = State(initialValue: sala?.name ?? "")
@@ -162,7 +163,7 @@ private struct SalaSchedaView: View {
 
 /// La scheda di un tavolo: nome, posti, forma e dove sta sulla mappa.
 private struct TavoloEditorView: View {
-    let tables: Tables
+    let tables: any FloorAdminData
     let sala: Room
     let tavolo: TableStatus?
 
@@ -178,7 +179,7 @@ private struct TavoloEditorView: View {
     /// Le forme che lo schema accetta (`tables.shape`, migrazione `00003`).
     private static let forme = ["square", "round", "rect"]
 
-    init(tables: Tables, sala: Room, tavolo: TableStatus?) {
+    init(tables: any FloorAdminData, sala: Room, tavolo: TableStatus?) {
         self.tables = tables
         self.sala = sala
         self.tavolo = tavolo
@@ -246,7 +247,7 @@ private struct TavoloEditorView: View {
         inCorso = true; defer { inCorso = false }
         do {
             try await tables.saveTable(
-                id: tavolo?.tableId ?? UUID(), roomId: sala.id,
+                id: tavolo?.tableId ?? UUID(), roomID: sala.id,
                 name: nome.trimmingCharacters(in: .whitespaces),
                 seats: posti, posX: x, posY: y, shape: forma)
             dismiss()

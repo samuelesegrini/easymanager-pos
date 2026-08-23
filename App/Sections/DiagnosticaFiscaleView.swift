@@ -26,7 +26,7 @@ import EMMoney
 /// Provarle per davvero è una decisione del titolare, e si fa con una
 /// transazione vera.
 struct DiagnosticaFiscaleView: View {
-    let devices: Devices
+    let devices: any HardwareAdminData
 
     @State private var rows: [DeviceConfiguration] = []
     @State private var esito: FiscalOutcome?
@@ -104,7 +104,7 @@ struct DiagnosticaFiscaleView: View {
         }
         .navigationTitle("Diagnostica RT")
         .task {
-            if let configurations = try? await devices.devices() {
+            if let configurations = try? await devices.active() {
                 rows = configurations
             }
         }

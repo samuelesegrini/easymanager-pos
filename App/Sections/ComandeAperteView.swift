@@ -8,12 +8,12 @@ import EMFloorPlanManager
 /// Sola lettura sulla vista `table_status` (la stessa della sala), filtrata sugli
 /// occupati. Se la rete non risponde tiene la lista attuale, non la azzera.
 struct ComandeAperteView: View {
-    let tables: Tables
+    let tables: any FloorAdminData
     @State private var statuses: [TableStatus] = []
     @State private var loading = false
     @State private var newestFirst = true
 
-    init(tables: Tables, statuses: [TableStatus] = []) {
+    init(tables: any FloorAdminData, statuses: [TableStatus] = []) {
         self.tables = tables
         _statuses = State(initialValue: statuses)
     }
@@ -72,7 +72,7 @@ struct ComandeAperteView: View {
 
     private func load() async {
         loading = true; defer { loading = false }
-        if let all = try? await tables.tableStatus() {
+        if let all = try? await tables.openTables() {
             statuses = all.filter(\.occupied)
         }
     }
@@ -82,7 +82,7 @@ struct ComandeAperteView: View {
 #Preview("Comande aperte") {
     NavigationStack {
         ComandeAperteView(
-            tables: AppData.preview.tables,
+            tables: AppData.preview.floor,
             statuses: [
                 TableStatus(tableId: UUID(), roomId: UUID(), name: "12", seats: 4,
                             posX: 0, posY: 0, shape: "square", orderId: UUID(),
@@ -96,7 +96,7 @@ struct ComandeAperteView: View {
 
 #Preview("Comande — nessuna") {
     NavigationStack {
-        ComandeAperteView(tables: AppData.preview.tables)
+        ComandeAperteView(tables: AppData.preview.floor)
     }
 }
 #endif

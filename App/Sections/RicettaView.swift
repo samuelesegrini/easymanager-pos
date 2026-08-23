@@ -14,7 +14,7 @@ import EMDesignSystem
 /// Sta nella scheda del piatto perché è lì che l'admin è già quando pensa a quel
 /// piatto, e perché la ricetta è del piatto, non del magazzino.
 struct RicettaView: View {
-    let recipes: Inventory
+    let recipes: any RecipeData
     let item: MenuItem
 
     @State private var righe: [RecipeItem] = []
@@ -73,10 +73,13 @@ struct RicettaView: View {
     private func carica() async {
         caricamento = true; defer { caricamento = false }
         do {
-            righe = try await recipes.recipe(menuItemId: item.id)
-            prodotti = try await recipes.stock()
-            costi = try await recipes.costs()
-            costoPiatto = try await recipes.dishCosts().first { $0.menuItemId == item.id }
+            // Una lettura sola: righe, prodotti, costi e costo del piatto
+            // devono raccontare la stessa ricetta, non quattro istanti diversi.
+            let scheda = try await recipes.sheet(menuItemID: item.id)
+            righe = scheda.items
+            prodotti = scheda.products
+            costi = scheda.costs
+            costoPiatto = scheda.dishCost
             avviso = nil
         } catch {
             avviso = EMNoticeState(.errore, error.localizedDescription)
@@ -85,8 +88,8 @@ struct RicettaView: View {
 
     private func salva(productId: UUID, quantity: Double) async {
         do {
-            try await recipes.saveRecipeItem(menuItemId: item.id, productId: productId,
-                                          quantity: quantity)
+            try await recipes.saveItem(menuItemID: item.id, productID: productId,
+                                       quantity: quantity)
             await carica()
         } catch {
             avviso = EMNoticeState(.errore, error.localizedDescription)
@@ -95,7 +98,7 @@ struct RicettaView: View {
 
     private func elimina(_ indici: IndexSet) async {
         do {
-            for indice in indici { try await recipes.deleteRecipeItem(id: righe[indice].id) }
+            for indice in indici { try await recipes.deleteItem(id: righe[indice].id) }
             await carica()
         } catch {
             avviso = EMNoticeState(.errore, error.localizedDescription)

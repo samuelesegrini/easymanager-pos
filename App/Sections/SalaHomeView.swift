@@ -12,7 +12,7 @@ enum SalaHomeNavigation {
 
 struct SalaHomeView: View {
     let floorPlan: any FloorPlanData
-    let orderTaking: OrderTakingComposition
+    let orderTaking: OrderTakingStores
     let delivery: OrderDelivery
     let staff: Staff
     let repairDelivery: @MainActor @Sendable () async -> Void
@@ -25,7 +25,7 @@ struct SalaHomeView: View {
     @State private var pendingOrders = 0
     init(
         floorPlan: any FloorPlanData,
-        orderTaking: OrderTakingComposition,
+        orderTaking: OrderTakingStores,
         delivery: OrderDelivery,
         staff: Staff,
         repairDelivery: @escaping @MainActor @Sendable () async -> Void

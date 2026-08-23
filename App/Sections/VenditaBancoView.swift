@@ -21,8 +21,8 @@ import EMOrderTaking
 /// differenza fra «vendita rapida» e «scontrino parcheggiato» è solo quando ci
 /// si ferma.
 struct VenditaBancoView: View {
-    let orderTaking: OrderTakingComposition
-    let checkout: CheckoutComposition
+    let orderTaking: OrderTakingStores
+    let checkout: CheckoutStores
     let delivery: OrderDelivery
     let staff: Staff
     let slot: TableStatus
@@ -36,7 +36,7 @@ struct VenditaBancoView: View {
     /// essere una presa comanda e diventa il conto.
     @State private var daIncassare: UUID?
     @State private var errore: String?
-    init(orderTaking: OrderTakingComposition, checkout: CheckoutComposition,
+    init(orderTaking: OrderTakingStores, checkout: CheckoutStores,
          delivery: OrderDelivery, staff: Staff, slot: TableStatus,
          fiscal: (any FiscalDevice)?, terminal: (any PaymentDevice)?,
          repairDelivery: @escaping @MainActor @Sendable () async -> Void) {

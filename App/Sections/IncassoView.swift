@@ -10,11 +10,11 @@ import EMMoney
 /// Somma gli ordini chiusi via l'RPC `revenue_today`; se la lettura fallisce tiene
 /// l'ultimo valore invece di azzerarlo.
 struct IncassoView: View {
-    let orders: Orders
+    let orders: any RegisterData
     @State private var cents: Int?
     @State private var loading = false
 
-    init(orders: Orders, cents: Int? = nil) {
+    init(orders: any RegisterData, cents: Int? = nil) {
         self.orders = orders
         _cents = State(initialValue: cents)
     }
@@ -48,7 +48,7 @@ struct IncassoView: View {
 #if DEBUG
 #Preview("Incasso") {
     NavigationStack {
-        IncassoView(orders: AppData.preview.orders, cents: 123450)
+        IncassoView(orders: AppData.preview.register, cents: 123450)
     }
 }
 #endif

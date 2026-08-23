@@ -367,13 +367,24 @@ public actor FileOrderOutbox: OrderOutbox {
     }
 }
 
-extension Orders: OrderSubmissionTransport {
+/// EMCore adapter for the feature-owned submission transport.
+///
+/// Written out rather than conformed retroactively: `Orders` belongs to EMCore,
+/// and a conformance declared here would make an EMCore type mean something in
+/// a package it has never heard of.
+public struct EMCoreOrderTransport: OrderSubmissionTransport {
+    private let orders: Orders
+
+    public init(orders: Orders) {
+        self.orders = orders
+    }
+
     public func submit(
         _ intent: OrderSubmissionIntent
     ) async throws(OrderTransportFailure) -> OrderSubmissionReceipt {
         let lines: [OrderLine]
         do {
-            lines = try await submitOrder(
+            lines = try await orders.submitOrder(
                 submissionId: intent.id,
                 tableId: intent.tableID,
                 covers: intent.covers,

@@ -6,7 +6,7 @@ import EMFiscalIT
 import EMMoney
 
 struct HardwareAdminView: View {
-    let devices: Devices
+    let devices: any HardwareAdminData
 
     @State private var rows: [DeviceConfiguration]
     @State private var health: [String: HardwareStatus]
@@ -14,7 +14,7 @@ struct HardwareAdminView: View {
     @State private var busy = false
     @State private var nuovo = false
 
-    init(devices: Devices, rows: [DeviceConfiguration] = [],
+    init(devices: any HardwareAdminData, rows: [DeviceConfiguration] = [],
          health: [String: HardwareStatus] = [:], message: String? = nil) {
         self.devices = devices
         _rows = State(initialValue: rows)
@@ -102,7 +102,7 @@ struct HardwareAdminView: View {
     /// Se la lettura fallisce si tiene la lista attuale: azzerarla a ogni errore
     /// di rete toglierebbe dallo schermo i dispositivi già noti.
     private func ricarica() async {
-        if let configurations = try? await devices.allDevices() {
+        if let configurations = try? await devices.all() {
             rows = configurations
         }
     }
@@ -147,7 +147,7 @@ struct HardwareAdminView: View {
 #Preview("Dispositivi + salute") {
     NavigationStack {
         HardwareAdminView(
-            devices: AppData.preview.devices,
+            devices: AppData.preview.hardware,
             rows: DeviceConfiguration.previewList,
             health: ["cucina": .ready, "bar": .unavailable(.notReachable(endpoint: "192.168.1.51"))])
     }
@@ -156,14 +156,14 @@ struct HardwareAdminView: View {
 // Nessun dispositivo configurato: la lista resta vuota, non deve sembrare rotta.
 #Preview("Nessun dispositivo") {
     NavigationStack {
-        HardwareAdminView(devices: AppData.preview.devices)
+        HardwareAdminView(devices: AppData.preview.hardware)
     }
 }
 
 #Preview("Esito stampa di prova") {
     NavigationStack {
         HardwareAdminView(
-            devices: AppData.preview.devices,
+            devices: AppData.preview.hardware,
             rows: DeviceConfiguration.previewList,
             message: "Stampa inviata a Stampante Cucina.")
     }

@@ -13,9 +13,9 @@ import EMCheckout
 /// trasmesso, e il reso è un secondo documento che lo rettifica. È il motivo per
 /// cui in tutta l'app non esiste un bottone «annulla scontrino».
 struct ResoView: View {
-    let fiscalLedger: CheckoutLedger
-    let devices: Devices
-    let orders: Orders
+    let fiscalLedger: any FiscalDocumentData
+    let devices: any HardwareAdminData
+    let register: any RegisterData
     let documento: FiscalDocument
     let staffId: UUID?
 
@@ -91,7 +91,7 @@ struct ResoView: View {
             avviso = String(localized: "Questo documento non è legato a un ordine: il reso va fatto a mano sulla RT.")
             return
         }
-        righe = (try? await orders.lines(orderId: orderId)) ?? []
+        righe = (try? await register.lines(orderID: orderId)) ?? []
     }
 
     private func emetti() async {
@@ -116,7 +116,7 @@ struct ResoView: View {
         }
         guard !daRendere.isEmpty else { return }
 
-        guard let rows = try? await devices.devices() else {
+        guard let rows = try? await devices.active() else {
             avviso = String(localized: "Nessun registratore fiscale configurato in Hardware.")
             return
         }
@@ -131,12 +131,12 @@ struct ResoView: View {
             // restituisce *fuori* dalla corsia seriale, e un reso battuto mentre
             // la cassa emette uno scontrino si intreccerebbe sulla stessa RT.
             let esito = try await hub.refund(reso)
-            _ = try await fiscalLedger.recordFiscalDocument(
-                kind: .reso, orderId: documento.orderId, parentDocumentId: documento.id,
+            _ = try await fiscalLedger.record(
+                kind: .reso, orderID: documento.orderId, parentDocumentID: documento.id,
                 docNumber: esito.documentNumber, totalCents: reso.total.cents,
                 transmissionStatus: TransmissionStatus(rawValue: esito.transmission.rawValue) ?? .sconosciuto,
                 transmissionDetail: esito.transmissionDetail, rawResponse: esito.rawResponse,
-                staffId: staffId)
+                staffID: staffId)
             fatto = true
         } catch let e as HardwareIssue {
             avviso = e.displayMessage

@@ -10,7 +10,7 @@ import EMDesignSystem
 /// categorie, quindi **su un'installazione vuota non si poteva creare niente**.
 /// La prima categoria arrivava da `seed.sql`.
 struct CategorieView: View {
-    let menu: MenuCatalog
+    let menu: any MenuAdminData
 
     @State private var categorie: [MenuCategory] = []
     @State private var piatti: [MenuItem] = []
@@ -74,8 +74,9 @@ struct CategorieView: View {
     private func carica() async {
         caricamento = true; defer { caricamento = false }
         do {
-            categorie = try await menu.categories()
-            piatti = try await menu.items()
+            let catalog = try await menu.catalog()
+            categorie = catalog.categories
+            piatti = catalog.items
             avviso = nil
         } catch {
             avviso = EMNoticeState(.errore, error.localizedDescription)
@@ -84,7 +85,7 @@ struct CategorieView: View {
 }
 
 private struct CategoriaSchedaView: View {
-    let menu: MenuCatalog
+    let menu: any MenuAdminData
     let categoria: MenuCategory?
     /// Quanti piatti la citano: decide se si può cancellare.
     let piattiDentro: Int
@@ -95,7 +96,7 @@ private struct CategoriaSchedaView: View {
     @State private var inCorso = false
     @Environment(\.dismiss) private var dismiss
 
-    init(menu: MenuCatalog, categoria: MenuCategory?, piattiDentro: Int) {
+    init(menu: any MenuAdminData, categoria: MenuCategory?, piattiDentro: Int) {
         self.menu = menu
         self.categoria = categoria
         self.piattiDentro = piattiDentro

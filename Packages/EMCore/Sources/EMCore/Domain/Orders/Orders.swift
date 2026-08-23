@@ -27,13 +27,6 @@ protocol OrdersBackend: Sendable {
     func order(id: UUID) async throws(EMCoreError) -> Order
     func lines(orderId: UUID) async throws(EMCoreError) -> [OrderLine]
     func bill(orderID: UUID) async throws(EMCoreError) -> OrderBill
-    func activeKitchenLines(
-        department: String
-    ) async throws(EMCoreError) -> [KitchenLine]
-    func advanceLine(
-        _ id: UUID,
-        to status: OrderLineStatus
-    ) async throws(EMCoreError)
     func closeOrder(_ orderId: UUID) async throws(EMCoreError)
     func todayRevenueCents(timeZone: String) async throws(EMCoreError) -> Int
     func cancelOrder(_ orderId: UUID) async throws(EMCoreError)
@@ -96,18 +89,7 @@ public struct Orders: Sendable {
         try await backend.bill(orderID: orderID)
     }
 
-    public func activeKitchenLines(
-        department: String
-    ) async throws(EMCoreError) -> [KitchenLine] {
-        try await backend.activeKitchenLines(department: department)
-    }
 
-    public func advanceLine(
-        _ id: UUID,
-        to status: OrderLineStatus
-    ) async throws(EMCoreError) {
-        try await backend.advanceLine(id, to: status)
-    }
 
     public func closeOrder(_ orderId: UUID) async throws(EMCoreError) {
         try await backend.closeOrder(orderId)

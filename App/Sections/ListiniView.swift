@@ -55,7 +55,7 @@ struct ListiniView: View {
         return pezzi.isEmpty ? String(localized: "sempre") : pezzi.joined(separator: " · ")
     }
 
-    let menu: MenuCatalog
+    let menu: any MenuAdminData
 
     @State private var listini: [PriceList] = []
     @State private var piatti: [MenuItem] = []
@@ -108,8 +108,9 @@ struct ListiniView: View {
     private func carica() async {
         caricamento = true
         defer { caricamento = false }
-        listini = (try? await menu.priceLists()) ?? []
-        piatti = (try? await menu.items()) ?? []
+        let catalog = (try? await menu.catalog()) ?? MenuAdminCatalog()
+        listini = catalog.priceLists
+        piatti = catalog.items
     }
 
     private func crea() async {
@@ -161,7 +162,7 @@ struct ListiniView: View {
 /// riferimento e un campo per l'override. Svuotare il campo toglie l'override e
 /// il piatto torna al prezzo di menù.
 struct PrezziListinoView: View {
-    let menu: MenuCatalog
+    let menu: any MenuAdminData
     let listino: PriceList
     let piatti: [MenuItem]
 
@@ -193,8 +194,7 @@ struct PrezziListinoView: View {
         }
         .navigationTitle(listino.name)
         .task {
-            prezzi = (try? await menu
-                .priceOverrides(listId: listino.id)) ?? [:]
+            prezzi = (try? await menu.listPrices(listID: listino.id)) ?? [:]
         }
     }
 
@@ -207,10 +207,10 @@ struct PrezziListinoView: View {
         let testo = (digitato[piatto.id] ?? "").trimmingCharacters(in: .whitespaces)
         do {
             if testo.isEmpty {
-                try await menu.removeListPrice(listId: listino.id, itemId: piatto.id)
+                try await menu.removeListPrice(listID: listino.id, itemID: piatto.id)
                 prezzi[piatto.id] = nil
             } else if let importo = Money(euroText: testo) {
-                try await menu.setListPrice(listId: listino.id, itemId: piatto.id,
+                try await menu.setListPrice(listID: listino.id, itemID: piatto.id,
                                             cents: importo.cents)
                 prezzi[piatto.id] = importo.cents
             } else {

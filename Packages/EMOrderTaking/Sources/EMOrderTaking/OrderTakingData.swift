@@ -209,3 +209,27 @@ extension EMCoreError {
         }
     }
 }
+
+/// Le due letture che la presa comanda pretende insieme: cosa si può ordinare,
+/// e su quale ordine lo si sta scrivendo.
+///
+/// Stanno insieme perché il listino in vigore lega le due cose — un catalogo
+/// prezzato senza l'ordine che ne congela il listino mostrerebbe al cameriere
+/// una cifra diversa da quella che il cliente pagherà.
+public struct OrderTakingStores: Sendable {
+    public let catalog: any OrderCatalogData
+    public let session: any OrderSessionData
+
+    public init(catalog: any OrderCatalogData, session: any OrderSessionData) {
+        self.catalog = catalog
+        self.session = session
+    }
+
+    /// Le due superfici sopra i moduli di dominio di EMCore.
+    public static func emCore(menu: MenuCatalog, orders: Orders) -> OrderTakingStores {
+        OrderTakingStores(
+            catalog: EMCoreOrderCatalogData(menu: menu),
+            session: EMCoreOrderSessionData(orders: orders, menu: menu)
+        )
+    }
+}

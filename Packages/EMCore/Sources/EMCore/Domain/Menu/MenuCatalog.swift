@@ -36,16 +36,12 @@ protocol MenuCatalogBackend: Sendable {
     func saveCategory(_ category: MenuCategory) async throws(EMCoreError) -> MenuCategory
     func deleteCategory(id: UUID) async throws(EMCoreError)
     func setCoverCharge(roomId: UUID, cents: Int) async throws(EMCoreError)
-    func priceLists() async throws(EMCoreError) -> [PriceList]
     func setCounterRoom(roomId: UUID, isCounter: Bool) async throws(EMCoreError)
-    func comboGroups() async throws(EMCoreError) -> [ComboGroup]
-    func comboOptions() async throws(EMCoreError) -> [ComboOption]
     func saveComboGroup(_ group: ComboGroup) async throws(EMCoreError) -> ComboGroup
     func deleteComboGroup(id: UUID) async throws(EMCoreError)
     func saveComboOption(_ option: ComboOption) async throws(EMCoreError) -> ComboOption
     func deleteComboOption(id: UUID) async throws(EMCoreError)
     func resolvePriceList(channel: OrderChannel) async throws(EMCoreError) -> UUID?
-    func priceListItems(listId: UUID) async throws(EMCoreError) -> [PriceListItem]
     func priceOverrides(listId: UUID) async throws(EMCoreError) -> [UUID: Int]
     func savePriceList(_ list: PriceList) async throws(EMCoreError) -> PriceList
     func deletePriceList(id: UUID) async throws(EMCoreError)
@@ -97,21 +93,12 @@ public struct MenuCatalog: Sendable {
         try await backend.setCoverCharge(roomId: roomId, cents: cents)
     }
 
-    public func priceLists() async throws(EMCoreError) -> [PriceList] {
-        try await backend.priceLists()
-    }
 
     public func setCounterRoom(roomId: UUID, isCounter: Bool) async throws(EMCoreError) {
         try await backend.setCounterRoom(roomId: roomId, isCounter: isCounter)
     }
 
-    public func comboGroups() async throws(EMCoreError) -> [ComboGroup] {
-        try await backend.comboGroups()
-    }
 
-    public func comboOptions() async throws(EMCoreError) -> [ComboOption] {
-        try await backend.comboOptions()
-    }
 
     public func saveComboGroup(_ group: ComboGroup) async throws(EMCoreError) -> ComboGroup {
         try await backend.saveComboGroup(group)
@@ -131,10 +118,6 @@ public struct MenuCatalog: Sendable {
 
     public func resolvePriceList(channel: OrderChannel) async throws(EMCoreError) -> UUID? {
         try await backend.resolvePriceList(channel: channel)
-    }
-
-    public func priceListItems(listId: UUID) async throws(EMCoreError) -> [PriceListItem] {
-        try await backend.priceListItems(listId: listId)
     }
 
     public func priceOverrides(listId: UUID) async throws(EMCoreError) -> [UUID: Int] {

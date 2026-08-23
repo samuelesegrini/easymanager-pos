@@ -71,17 +71,13 @@ extension UnavailableBackend: IntegrationsBackend {
 
 extension UnavailableBackend: InventoryBackend {
     func overview() async throws(EMCoreError) -> InventoryOverview { throw Self.failure }
-    func stock() async throws(EMCoreError) -> [ProductStock] { throw Self.failure }
     func productBy(barcode: String) async throws(EMCoreError) -> ProductStock? { throw Self.failure }
     func createProduct( barcode: String?, name: String, unit: String, minStock: Double ) async throws(EMCoreError) -> UUID { throw Self.failure }
     func recordMovement( productId: UUID, quantity: Double, lot: String?, expiry: Date?, kind: MovementKind, staffId: UUID?, unitCostCents: Int? ) async throws(EMCoreError) -> UUID { throw Self.failure }
-    func costs() async throws(EMCoreError) -> [ProductCost] { throw Self.failure }
     func dishCosts() async throws(EMCoreError) -> [DishCost] { throw Self.failure }
     func recipe(menuItemId: UUID) async throws(EMCoreError) -> [RecipeItem] { throw Self.failure }
     func saveRecipeItem( menuItemId: UUID, productId: UUID, quantity: Double ) async throws(EMCoreError) { throw Self.failure }
     func deleteRecipeItem(id: UUID) async throws(EMCoreError) { throw Self.failure }
-    func expiring() async throws(EMCoreError) -> [ExpiringLot] { throw Self.failure }
-    func shoppingList() async throws(EMCoreError) -> [ShoppingItem] { throw Self.failure }
 }
 
 extension UnavailableBackend: KitchenBackend {
@@ -92,7 +88,6 @@ extension UnavailableBackend: KitchenBackend {
 
 extension UnavailableBackend: LoyaltyBackend {
     func overview() async throws(EMCoreError) -> LoyaltyOverview { throw Self.failure }
-    func customers() async throws(EMCoreError) -> [CustomerPoints] { throw Self.failure }
     func byCard(_ code: String) async throws(EMCoreError) -> CustomerPoints? { throw Self.failure }
     func byId(_ id: UUID) async throws(EMCoreError) -> CustomerPoints? { throw Self.failure }
     func saveSettings(centsPerPoint: Int, pointValueCents: Int) async throws(EMCoreError) { throw Self.failure }
@@ -114,16 +109,12 @@ extension UnavailableBackend: MenuCatalogBackend {
     func saveCategory(_ category: MenuCategory) async throws(EMCoreError) -> MenuCategory { throw Self.failure }
     func deleteCategory(id: UUID) async throws(EMCoreError) { throw Self.failure }
     func setCoverCharge(roomId: UUID, cents: Int) async throws(EMCoreError) { throw Self.failure }
-    func priceLists() async throws(EMCoreError) -> [PriceList] { throw Self.failure }
     func setCounterRoom(roomId: UUID, isCounter: Bool) async throws(EMCoreError) { throw Self.failure }
-    func comboGroups() async throws(EMCoreError) -> [ComboGroup] { throw Self.failure }
-    func comboOptions() async throws(EMCoreError) -> [ComboOption] { throw Self.failure }
     func saveComboGroup(_ group: ComboGroup) async throws(EMCoreError) -> ComboGroup { throw Self.failure }
     func deleteComboGroup(id: UUID) async throws(EMCoreError) { throw Self.failure }
     func saveComboOption(_ option: ComboOption) async throws(EMCoreError) -> ComboOption { throw Self.failure }
     func deleteComboOption(id: UUID) async throws(EMCoreError) { throw Self.failure }
     func resolvePriceList(channel: OrderChannel) async throws(EMCoreError) -> UUID? { throw Self.failure }
-    func priceListItems(listId: UUID) async throws(EMCoreError) -> [PriceListItem] { throw Self.failure }
     func priceOverrides(listId: UUID) async throws(EMCoreError) -> [UUID: Int] { throw Self.failure }
     func savePriceList(_ list: PriceList) async throws(EMCoreError) -> PriceList { throw Self.failure }
     func deletePriceList(id: UUID) async throws(EMCoreError) { throw Self.failure }
@@ -137,8 +128,6 @@ extension UnavailableBackend: OrdersBackend {
     func order(id: UUID) async throws(EMCoreError) -> Order { throw Self.failure }
     func lines(orderId: UUID) async throws(EMCoreError) -> [OrderLine] { throw Self.failure }
     func bill(orderID: UUID) async throws(EMCoreError) -> OrderBill { throw Self.failure }
-    func activeKitchenLines( department: String ) async throws(EMCoreError) -> [KitchenLine] { throw Self.failure }
-    func advanceLine( _ id: UUID, to status: OrderLineStatus ) async throws(EMCoreError) { throw Self.failure }
     func closeOrder(_ orderId: UUID) async throws(EMCoreError) { throw Self.failure }
     func todayRevenueCents(timeZone: String) async throws(EMCoreError) -> Int { throw Self.failure }
     func cancelOrder(_ orderId: UUID) async throws(EMCoreError) { throw Self.failure }

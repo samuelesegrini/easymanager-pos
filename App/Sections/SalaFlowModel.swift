@@ -61,7 +61,7 @@ final class SalaFlowModel {
         }
 
         static func live(
-            orderTaking: OrderTakingComposition,
+            orderTaking: OrderTakingStores,
             delivery: any OrderDelivering,
             buildRegistry: @escaping @Sendable ([DeviceConfiguration]) async -> HardwareHub
         ) -> Self {

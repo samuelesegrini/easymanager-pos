@@ -18,8 +18,8 @@ import EMCheckout
 /// uscito il giorno del pasto, con l'importo non riscosso.
 struct SospesiDiClienteView: View {
     let loyalty: any LoyaltyData
-    let devices: Devices
-    let checkout: CheckoutComposition
+    let devices: any HardwareAdminData
+    let checkout: CheckoutStores
     let customerId: UUID
     let staff: Staff
 
@@ -75,7 +75,7 @@ struct SospesiDiClienteView: View {
         defer { caricamento = false }
         ordini = (try? await loyalty
             .suspendedOrders(customerID: customerId)) ?? []
-        if let rows = try? await devices.devices() {
+        if let rows = try? await devices.active() {
             let registry = await HardwareComposer.buildRegistry(from: rows)
             fiscal = try? await registry.fiscal()
             terminal = try? await registry.payment()

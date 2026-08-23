@@ -33,14 +33,6 @@ private struct ScriptedOrders: OrdersBackend {
         try billResult.get().lines
     }
 
-    func activeKitchenLines(department: String) async throws(EMCoreError) -> [KitchenLine] {
-        try unavailable()
-    }
-
-    func advanceLine(_ id: UUID, to status: OrderLineStatus) async throws(EMCoreError) {
-        try unavailableVoid()
-    }
-
     func closeOrder(_ orderId: UUID) async throws(EMCoreError) {
         try unavailableVoid()
     }

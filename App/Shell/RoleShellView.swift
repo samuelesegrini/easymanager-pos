@@ -177,18 +177,18 @@ struct RoleShellView: View {
             staff: staff,
             repairDelivery: { await model.repairOrderDelivery() }
         )
-        case .comandeAperte: ComandeAperteView(tables: data.tables)
-        case .hardware: HardwareAdminView(devices: data.devices)
-        case .menu: MenuListView(menu: data.menu, tables: data.tables, recipes: data.recipes)
-        case .personale: PersonaleView(workforce: data.workforce)
+        case .comandeAperte: ComandeAperteView(tables: data.floor)
+        case .hardware: HardwareAdminView(devices: data.hardware)
+        case .menu: MenuListView(menu: data.menuAdmin, tables: data.floor, recipes: data.recipes)
+        case .personale: PersonaleView(workforce: data.staff)
         case .magazzino:
             MagazzinoView(data: data.inventory, staffID: staff.id,
                           scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
-        case .incasso: IncassoView(orders: data.orders)
+        case .incasso: IncassoView(orders: data.register)
         case .conti: ContiView(
-            tables: data.tables,
-            devices: data.devices,
-            orders: data.orders,
+            floor: data.floor,
+            devices: data.hardware,
+            register: data.register,
             checkout: data.checkout,
             orderTaking: data.orderTaking,
             delivery: model.orderDelivery,
@@ -203,17 +203,18 @@ struct RoleShellView: View {
                 // da lì al checkout. Il legame fra EMLoyalty ed EMCheckout lo fa
                 // qui l'app, che è l'unico compositore (spec §4).
                 .navigationDestination(for: UUID.self) { customerId in
-                    SospesiDiClienteView(loyalty: data.loyalty, devices: data.devices,
+                    SospesiDiClienteView(loyalty: data.loyalty, devices: data.hardware,
                                          checkout: data.checkout,
                                          customerId: customerId, staff: staff)
                 }
-        case .documenti: DocumentiView(fiscalLedger: data.fiscalLedger, devices: data.devices,
-                                       orders: data.orders, staff: staff)
-        case .integrazioni: IntegrazioniView(integrations: data.integrations)
+        case .documenti: DocumentiView(fiscalLedger: data.fiscalDocuments,
+                                       devices: data.hardware,
+                                       register: data.register, staff: staff)
+        case .integrazioni: IntegrazioniView(integrations: data.integrationLog)
         case .cucina:
             KitchenBoardView(data: data.kitchen,
                              department: station.department ?? "cucina")
-        case .cerca: MenuSearchView(menu: data.menu)
+        case .cerca: MenuSearchView(menu: data.menuAdmin)
         }
     } 
 

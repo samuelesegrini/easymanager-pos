@@ -29,42 +29,6 @@ protocol AppSession: Sendable {
 
 extension StationSession: AppSession {}
 
-/// Le tre superfici di persistenza che EMCheckout pretende insieme.
-///
-/// Viaggiano sempre in trio — un conto senza i suoi incassi non è un conto — e
-/// ogni schermata che incassa dovrebbe altrimenti ripetere lo stesso
-/// costruttore a otto argomenti.
-struct CheckoutComposition: Sendable {
-    let bills: any CheckoutOrderDataStore
-    let payments: any CheckoutCashierAdjustmentDataStore
-    let loyalty: any CheckoutLoyaltyDataStore
-
-    @MainActor
-    func model(
-        orderID: UUID,
-        staffID: UUID?,
-        fiscal: any FiscalDevice,
-        terminal: (any PaymentDevice)?
-    ) -> CheckoutModel {
-        CheckoutModel(
-            orderId: orderID,
-            staffId: staffID,
-            orders: bills,
-            checkout: payments,
-            loyalty: loyalty,
-            fiscal: fiscal,
-            terminal: terminal
-        )
-    }
-}
-
-/// Le due letture che la presa comanda pretende insieme: cosa si può ordinare e
-/// su quale ordine lo si sta scrivendo.
-struct OrderTakingComposition: Sendable {
-    let catalog: any OrderCatalogData
-    let session: any OrderSessionData
-}
-
 /// Le dipendenze strette che l'app consegna alla presentazione.
 ///
 /// È l'unico posto del target applicazione che vede un ``EMCoreClient``: da qui
@@ -72,28 +36,22 @@ struct OrderTakingComposition: Sendable {
 /// del pacchetto — che usa davvero. Una vista che tiene l'intero client non si
 /// può disegnare in una preview né guidare da un test.
 struct AppData: Sendable {
-    // Moduli di dominio EMCore, per le schermate che l'app possiede da sé:
-    // menù, sale, hardware, personale, incasso, documenti fiscali, integrazioni
-    // e la ricetta di un piatto. Non hanno un pacchetto proprio, quindi non
-    // hanno nemmeno un'interfaccia propria da possedere.
-    let menu: MenuCatalog
-    let tables: Tables
-    let devices: Devices
-    let workforce: Workforce
-    let orders: Orders
-    let fiscalLedger: CheckoutLedger
-    let integrations: Integrations
-    /// Il magazzino visto dalla scheda del piatto: prodotti, costi, ricetta.
-    ///
-    /// Convive con ``inventory`` senza duplicarlo: la ricetta è una schermata
-    /// dell'app, dentro la scheda del piatto; il magazzino è di
-    /// `EMInventoryManager`, che possiede la propria interfaccia. Stesso modulo
-    /// EMCore sotto, due proprietari sopra.
-    let recipes: Inventory
+    // Superfici possedute dall'app, per le schermate che l'app possiede da sé.
+    // Non hanno un pacchetto proprio, quindi il proprietario dell'interfaccia
+    // è l'app: è ciò che permette a una preview di mostrarle piene e a un test
+    // di guidarne il flusso senza un backend.
+    let menuAdmin: any MenuAdminData
+    let floor: any FloorAdminData
+    let hardware: any HardwareAdminData
+    let staff: any WorkforceAdminData
+    let fiscalDocuments: any FiscalDocumentData
+    let register: any RegisterData
+    let recipes: any RecipeData
+    let integrationLog: any IntegrationLogData
 
     // Interfacce possedute dai pacchetti, già adattate su EMCore.
-    let checkout: CheckoutComposition
-    let orderTaking: OrderTakingComposition
+    let checkout: CheckoutStores
+    let orderTaking: OrderTakingStores
     let floorPlan: any FloorPlanData
     let kitchen: any KitchenData
     let inventory: any InventoryData
@@ -102,24 +60,34 @@ struct AppData: Sendable {
 
     /// Costruisce le dipendenze da un client vivo. Resta interno al target:
     /// il client non attraversa questa funzione.
-    init(client: EMCoreClient) {
-        menu = client.menu
-        tables = client.tables
-        devices = client.devices
-        workforce = client.workforce
-        orders = client.orders
-        fiscalLedger = client.checkout
-        integrations = client.integrations
-        recipes = client.inventory
-        checkout = CheckoutComposition(
-            bills: EMCoreCheckoutOrderData(orders: client.orders),
-            payments: EMCoreCheckoutPaymentData(checkout: client.checkout),
-            loyalty: EMCoreCheckoutLoyaltyData(loyalty: client.loyalty)
+    ///
+    /// Le superfici dell'app hanno un default vivo e restano sostituibili: è ciò
+    /// che permette a una preview di mostrarle piene senza toccare la rete.
+    init(
+        client: EMCoreClient,
+        menuAdmin: (any MenuAdminData)? = nil,
+        floor: (any FloorAdminData)? = nil,
+        hardware: (any HardwareAdminData)? = nil,
+        staff: (any WorkforceAdminData)? = nil,
+        fiscalDocuments: (any FiscalDocumentData)? = nil,
+        register: (any RegisterData)? = nil,
+        recipes: (any RecipeData)? = nil,
+        integrationLog: (any IntegrationLogData)? = nil
+    ) {
+        self.menuAdmin = menuAdmin ?? EMCoreMenuAdminData(menu: client.menu)
+        self.floor = floor ?? EMCoreFloorAdminData(tables: client.tables, menu: client.menu)
+        self.hardware = hardware ?? EMCoreHardwareAdminData(devices: client.devices)
+        self.staff = staff ?? EMCoreWorkforceAdminData(workforce: client.workforce)
+        self.fiscalDocuments = fiscalDocuments ?? EMCoreFiscalDocumentData(ledger: client.checkout)
+        self.register = register ?? EMCoreRegisterData(orders: client.orders)
+        self.recipes = recipes ?? EMCoreRecipeData(inventory: client.inventory)
+        self.integrationLog = integrationLog ?? EMCoreIntegrationLogData(integrations: client.integrations)
+        checkout = .emCore(
+            orders: client.orders,
+            ledger: client.checkout,
+            loyalty: client.loyalty
         )
-        orderTaking = OrderTakingComposition(
-            catalog: EMCoreOrderCatalogData(menu: client.menu),
-            session: EMCoreOrderSessionData(orders: client.orders, menu: client.menu)
-        )
+        orderTaking = .emCore(menu: client.menu, orders: client.orders)
         floorPlan = EMCoreFloorPlanData(tables: client.tables)
         kitchen = EMCoreKitchenData(kitchen: client.kitchen)
         inventory = EMCoreInventoryData(inventory: client.inventory)
@@ -165,7 +133,7 @@ extension OrderDelivery {
                     .appending(path: "EasyManager", directoryHint: .isDirectory)
                     .appending(path: "pending-orders", directoryHint: .isDirectory)
             ),
-            transport: orders
+            transport: EMCoreOrderTransport(orders: orders)
         )
     }
 }
@@ -184,10 +152,38 @@ struct PreviewStationSession: AppSession {
 extension AppData {
     /// Dipendenze deterministiche: nessuna configurazione, nessuna connessione.
     ///
-    /// Le schermate mostrano lo stato «dati non disponibili», che è quello vero
-    /// quando il backend non c'è — non dati inventati che in produzione non
-    /// esistono.
-    static var preview: AppData { AppData(client: .unavailable) }
+    /// Le superfici che l'app possiede rispondono con le fixture di EMCore, così
+    /// le schermate di amministrazione si disegnano piene. Il resto passa dal
+    /// client non raggiungibile, che è lo stato vero quando il backend non c'è.
+    static var preview: AppData {
+        AppData(
+            client: .unavailable,
+            menuAdmin: PreviewMenuAdminData(),
+            floor: PreviewFloorAdminData(),
+            hardware: PreviewHardwareAdminData(),
+            staff: PreviewWorkforceAdminData(),
+            fiscalDocuments: PreviewFiscalDocumentData(),
+            register: PreviewRegisterData(),
+            recipes: PreviewRecipeData(),
+            integrationLog: PreviewIntegrationLogData()
+        )
+    }
+
+    /// Le stesse dipendenze, ma con le superfici dell'app che falliscono: serve
+    /// a disegnare — e a provare — come una schermata dice che non ha i dati.
+    static func preview(failing failure: AdminDataFailure) -> AppData {
+        AppData(
+            client: .unavailable,
+            menuAdmin: PreviewMenuAdminData(failure: failure),
+            floor: PreviewFloorAdminData(failure: failure),
+            hardware: PreviewHardwareAdminData(failure: failure),
+            staff: PreviewWorkforceAdminData(failure: failure),
+            fiscalDocuments: PreviewFiscalDocumentData(failure: failure),
+            register: PreviewRegisterData(failure: failure),
+            recipes: PreviewRecipeData(failure: failure),
+            integrationLog: PreviewIntegrationLogData(failure: failure)
+        )
+    }
 }
 
 /// Coda in memoria: le preview e i test non toccano il disco dell'utente.

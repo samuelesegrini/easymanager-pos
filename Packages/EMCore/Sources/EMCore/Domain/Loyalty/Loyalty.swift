@@ -18,7 +18,6 @@ public struct LoyaltyOverview: Sendable, Equatable {
 
 protocol LoyaltyBackend: Sendable {
     func overview() async throws(EMCoreError) -> LoyaltyOverview
-    func customers() async throws(EMCoreError) -> [CustomerPoints]
     func byCard(_ code: String) async throws(EMCoreError) -> CustomerPoints?
     func byId(_ id: UUID) async throws(EMCoreError) -> CustomerPoints?
     func saveSettings(centsPerPoint: Int, pointValueCents: Int) async throws(EMCoreError)
@@ -49,10 +48,6 @@ public struct Loyalty: Sendable {
 
     public func overview() async throws(EMCoreError) -> LoyaltyOverview {
         try await backend.overview()
-    }
-
-    public func customers() async throws(EMCoreError) -> [CustomerPoints] {
-        try await backend.customers()
     }
 
     public func byCard(_ code: String) async throws(EMCoreError) -> CustomerPoints? {

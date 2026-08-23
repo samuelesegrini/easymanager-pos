@@ -1,5 +1,7 @@
 public import Foundation
 public import EMCore
+public import EMHardwareKit
+public import EMFiscalIT
 
 /// A coherent checkout read of one order and its authoritative lines.
 public struct CheckoutBillData: Sendable, Equatable {
@@ -345,5 +347,63 @@ private func translate<Value: Sendable>(
         throw CheckoutDataFailure(error)
     } catch {
         throw .backend(String(describing: error))
+    }
+}
+
+/// Le tre superfici di persistenza che la cassa pretende insieme.
+///
+/// Viaggiano in trio perché un conto senza i suoi incassi non è un conto: la
+/// regola è della cassa, non dell'host, e stava scritta nell'app — dove un
+/// secondo host avrebbe dovuto riscoprirla.
+public struct CheckoutStores: Sendable {
+    public let bills: any CheckoutOrderDataStore
+    public let payments: any CheckoutCashierAdjustmentDataStore
+    public let loyalty: any CheckoutLoyaltyDataStore
+
+    public init(
+        bills: any CheckoutOrderDataStore,
+        payments: any CheckoutCashierAdjustmentDataStore,
+        loyalty: any CheckoutLoyaltyDataStore
+    ) {
+        self.bills = bills
+        self.payments = payments
+        self.loyalty = loyalty
+    }
+
+    /// Le tre superfici sopra i moduli di dominio di EMCore.
+    public static func emCore(
+        orders: Orders,
+        ledger: CheckoutLedger,
+        loyalty: Loyalty
+    ) -> CheckoutStores {
+        CheckoutStores(
+            bills: EMCoreCheckoutOrderData(orders: orders),
+            payments: EMCoreCheckoutPaymentData(checkout: ledger),
+            loyalty: EMCoreCheckoutLoyaltyData(loyalty: loyalty)
+        )
+    }
+
+    /// Costruisce il modello di cassa per un conto.
+    ///
+    /// È qui perché il costruttore a otto argomenti è un dettaglio della cassa:
+    /// ogni schermata che incassa lo ripeteva identico.
+    @MainActor
+    public func model(
+        orderID: UUID,
+        staffID: UUID?,
+        fiscal: any FiscalDevice,
+        terminal: (any PaymentDevice)?,
+        configuration: CheckoutConfiguration = .standard
+    ) -> CheckoutModel {
+        CheckoutModel(
+            orderId: orderID,
+            staffId: staffID,
+            orders: bills,
+            checkout: payments,
+            loyalty: loyalty,
+            fiscal: fiscal,
+            terminal: terminal,
+            configuration: configuration
+        )
     }
 }

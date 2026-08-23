@@ -279,6 +279,9 @@ una persona e congelata al momento dell'incasso.
 - ``EMCoreCheckoutOrderData``
 - ``EMCoreCheckoutPaymentData``
 - ``EMCoreCheckoutLoyaltyData``
+- ``CheckoutStores``
+- ``CheckoutStores/emCore(orders:ledger:loyalty:)``
+- ``CheckoutStores/model(orderID:staffID:fiscal:terminal:configuration:)``
 
 ### Il conto
 

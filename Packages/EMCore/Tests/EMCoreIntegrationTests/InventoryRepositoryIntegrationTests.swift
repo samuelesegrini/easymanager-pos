@@ -24,7 +24,7 @@ struct InventoryRepositoryIntegrationTests {
 
         _ = try await repo.recordMovement(productId: id, quantity: 3, lot: "L1",
                                           expiry: nil, kind: .carico, staffId: nil)
-        let after = try #require(try await repo.stock().first { $0.id == id })
+        let after = try #require(try await repo.overview().stock.first { $0.id == id })
         #expect(after.giacenza == 3)
     }
 
@@ -47,7 +47,7 @@ struct InventoryRepositoryIntegrationTests {
         _ = try await repo.recordMovement(productId: sopra, quantity: 10, lot: nil,
                                           expiry: nil, kind: .carico, staffId: nil)
 
-        let list = try await repo.shoppingList()
+        let list = try await repo.overview().shopping
         let mancante = try #require(list.first { $0.id == sotto })
         #expect(mancante.manca == 5)                  // giacenza 0, soglia 5
         #expect(!list.contains { $0.id == sopra })    // 10 > 1: non serve comprarlo
@@ -70,7 +70,7 @@ struct InventoryRepositoryIntegrationTests {
         _ = try await repo.recordMovement(productId: prodotto, quantity: 10, lot: "L1",
                                           expiry: scadenza, kind: .carico, staffId: nil)
 
-        let lotto = try #require(try await repo.expiring().first { $0.productId == prodotto })
+        let lotto = try #require(try await repo.overview().expiring.first { $0.productId == prodotto })
         #expect(lotto.quantity == 10)
         #expect(lotto.lot == "L1")
     }
@@ -90,6 +90,6 @@ struct InventoryRepositoryIntegrationTests {
         _ = try await repo.recordMovement(productId: prodotto, quantity: -4, lot: nil,
                                           expiry: nil, kind: .scarico, staffId: nil)
 
-        #expect(!(try await repo.expiring()).contains { $0.productId == prodotto })
+        #expect(!(try await repo.overview().expiring).contains { $0.productId == prodotto })
     }
 }

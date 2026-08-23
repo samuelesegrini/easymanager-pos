@@ -31,7 +31,7 @@ struct ComboEditorView: View {
         return nil
     }
 
-    let menu: MenuCatalog
+    let menu: any MenuAdminData
     let item: MenuItem
     let piatti: [MenuItem]
 
@@ -123,10 +123,11 @@ struct ComboEditorView: View {
     private func carica() async {
         caricamento = true
         defer { caricamento = false }
-        gruppi = ((try? await menu.comboGroups()) ?? [])
+        let catalog = (try? await menu.catalog()) ?? MenuAdminCatalog()
+        gruppi = catalog.comboGroups
             .filter { $0.menuItemId == item.id }
         let idGruppi = Set(gruppi.map(\.id))
-        opzioni = ((try? await menu.comboOptions()) ?? [])
+        opzioni = catalog.comboOptions
             .filter { idGruppi.contains($0.groupId) }
     }
 

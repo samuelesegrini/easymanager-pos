@@ -59,9 +59,9 @@ struct MenuEditorView: View {
         Decimal(centesimi) / 100
     }
 
-    let menu: MenuCatalog
+    let menu: any MenuAdminData
     /// Il magazzino serve alla ricetta del piatto, non al piatto.
-    let recipes: Inventory
+    let recipes: any RecipeData
     let categories: [MenuCategory]
     /// Tutti i piatti, per scegliere le opzioni di un menù composto. Li ha già
     /// caricati la lista: rileggerli qui sarebbe una query in più per niente.
@@ -84,7 +84,7 @@ struct MenuEditorView: View {
     ///   - item: Il piatto da modificare; `nil` per crearne uno.
     ///   - categories: Le categorie fra cui scegliere.
     ///   - onSaved: Chiamata dopo un salvataggio riuscito, per ricaricare l'elenco.
-    init(menu: MenuCatalog, recipes: Inventory, item: MenuItem?,
+    init(menu: any MenuAdminData, recipes: any RecipeData, item: MenuItem?,
          tuttiIPiatti: [MenuItem] = [],
          categories: [MenuCategory], onSaved: @escaping () -> Void) {
         self.menu = menu
@@ -276,7 +276,7 @@ struct MenuEditorView: View {
         salvataggioInCorso = true
         defer { salvataggioInCorso = false }
         do {
-            try await menu.delete(itemId: id)
+            try await menu.deleteItem(id: id)
             onSaved()
             dismiss()
         } catch {
@@ -298,7 +298,7 @@ struct MenuEditorView: View {
 #if DEBUG
 #Preview("Piatto esistente") {
     NavigationStack {
-        MenuEditorView(menu: AppData.preview.menu,
+        MenuEditorView(menu: AppData.preview.menuAdmin,
                        recipes: AppData.preview.recipes,
                        item: MenuItem.previewWithVariants,
                        tuttiIPiatti: MenuItem.previewList,
@@ -309,7 +309,7 @@ struct MenuEditorView: View {
 
 #Preview("Piatto nuovo") {
     NavigationStack {
-        MenuEditorView(menu: AppData.preview.menu,
+        MenuEditorView(menu: AppData.preview.menuAdmin,
                        recipes: AppData.preview.recipes,
                        item: nil,
                        tuttiIPiatti: MenuItem.previewList,
