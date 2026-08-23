@@ -16,14 +16,14 @@ struct MenuEditorTests {
     func rejectsEmptyName() {
         var draft = MenuItemInput.sample
         draft.name = "   "
-        #expect(MenuEditorView.validate(draft) == .nomeMancante)
+        #expect(MenuEditorModel.validate(draft) == .nomeMancante)
     }
 
     @Test("Un prezzo negativo non è salvabile")
     func rejectsNegativePrice() {
         var draft = MenuItemInput.sample
         draft.priceCents = -1
-        #expect(MenuEditorView.validate(draft) == .prezzoNonValido)
+        #expect(MenuEditorModel.validate(draft) == .prezzoNonValido)
     }
 
     @Test("Una variante che porta il prezzo sotto zero non è salvabile")
@@ -31,7 +31,7 @@ struct MenuEditorTests {
         var draft = MenuItemInput.sample
         draft.priceCents = 100
         draft.variants = [.init(name: "Sconto", priceDeltaCents: -200)]
-        #expect(MenuEditorView.validate(draft) == .variantePortaSottoZero)
+        #expect(MenuEditorModel.validate(draft) == .variantePortaSottoZero)
     }
 
     @Test("Una variante senza nome non è salvabile")
@@ -40,12 +40,12 @@ struct MenuEditorTests {
         // «Aggiungi variante» ne crea una vuota: salvarla così stamperebbe una
         // riga cieca sulla comanda di cucina.
         draft.variants = [.init(name: " ", priceDeltaCents: 0)]
-        #expect(MenuEditorView.validate(draft) == .varianteSenzaNome)
+        #expect(MenuEditorModel.validate(draft) == .varianteSenzaNome)
     }
 
     @Test("Un piatto completo passa")
     func acceptsValid() {
-        #expect(MenuEditorView.validate(.sample) == nil)
+        #expect(MenuEditorModel.validate(.sample) == nil)
     }
 
     // MARK: IVA
@@ -93,5 +93,81 @@ extension MenuItemInput {
         MenuItemInput(id: nil, categoryId: UUID(), name: "Piatto",
                       priceCents: 1000, vatRate: 10.0, department: "cucina",
                       variants: [], allergens: [], sort: 0)
+    }
+}
+
+/// Il salvataggio di un piatto, guidato senza schermata.
+///
+/// La validazione era già pura e testata; quel che le sta intorno — non chiamare
+/// il server per una bozza già rifiutata, non chiudere la scheda quando il
+/// piatto non è stato scritto — viveva dentro `MenuEditorView`.
+@MainActor
+@Suite("Flusso scheda piatto")
+struct MenuEditorModelTests {
+    private func bozza(nome: String = "Margherita", id: UUID? = nil) -> MenuItemInput {
+        MenuItemInput(
+            id: id, categoryId: UUID(), name: nome, priceCents: 800, vatRate: 10,
+            department: "cucina", variants: [], allergens: [], sort: 0
+        )
+    }
+
+    @Test("Una bozza invalida non arriva al server e la scheda resta aperta")
+    func anInvalidDraftNeverReachesTheServer() async {
+        let store = MenuDoppio()
+        let model = MenuEditorModel(menu: store, draft: bozza(nome: " "))
+
+        await model.salva()
+
+        #expect(store.piattiSalvati.isEmpty)
+        #expect(!model.chiusa)
+        #expect(model.avviso?.contains("nome") == true)
+    }
+
+    @Test("Un piatto valido si scrive e la scheda si chiude")
+    func aValidItemIsWrittenAndTheSheetCloses() async {
+        let store = MenuDoppio()
+        let model = MenuEditorModel(menu: store, draft: bozza())
+
+        await model.salva()
+
+        #expect(store.piattiSalvati.count == 1)
+        #expect(model.chiusa)
+        #expect(!model.inCorso)
+    }
+
+    @Test("Un rifiuto del server non è «prezzo non valido», ed è il permesso")
+    func aServerRefusalIsAboutPermission() async {
+        let store = MenuDoppio()
+        store.scritturaRifiutata = .rejected("42501")
+        let model = MenuEditorModel(menu: store, draft: bozza())
+
+        await model.salva()
+
+        #expect(!model.chiusa)
+        #expect(model.avviso?.contains("admin") == true)
+    }
+
+    @Test("Un piatto mai salvato non si cancella")
+    func anUnsavedItemIsNotDeleted() async {
+        let store = MenuDoppio()
+        let model = MenuEditorModel(menu: store, draft: bozza())
+
+        await model.elimina()
+
+        #expect(store.piattiEliminati.isEmpty)
+        #expect(!model.chiusa)
+    }
+
+    @Test("Un piatto già battuto non si cancella: si segnala esaurito")
+    func anItemAlreadySoldIsMarkedSoldOutInstead() async {
+        let id = UUID()
+        let store = MenuDoppio()
+        store.scritturaRifiutata = .rejected("23503")
+        let model = MenuEditorModel(menu: store, draft: bozza(id: id))
+
+        await model.elimina()
+
+        #expect(!model.chiusa)
+        #expect(model.avviso?.contains("esaurito") == true)
     }
 }
