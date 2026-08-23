@@ -59,8 +59,8 @@ private struct CheckoutAttachedCustomerSection: View {
                 try await actions.suspend()
             }
         }
-        Button(String(localized: "Togli cliente", bundle: .module), role: .destructive) {
-            actions.attachCustomer(nil)
+        AsyncButton(String(localized: "Togli cliente", bundle: .module), role: .destructive) {
+            await actions.attachCustomer(nil)
         }
         .disabled(isSuspended)
     }

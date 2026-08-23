@@ -78,35 +78,47 @@ extension CheckoutModel {
 public extension CheckoutModel {
 
     /// Aggancia (o stacca, con `nil`) il cliente loyalty al conto.
-    func attachCustomer(_ customer: CustomerPoints?) {
-        publish(.operationStarted(.attachCustomer))
-        if let failure = pendingFiscalReconciliationFailure() {
-            fail(.attachCustomer, with: failure)
-            return
+    ///
+    /// Non prende il lock del denaro: agganciare un nominativo non tocca il
+    /// residuo, e farlo aspettare dietro un incasso in corso non protegge nulla.
+    func attachCustomer(_ customer: CustomerPoints?) async {
+        let result = await perform(
+            .attachCustomer,
+            intent: .attachCustomer,
+            exclusive: false,
+            rereadsSession: false
+        ) {
+            self.customer = customer
         }
-        self.customer = customer
-        publish(.customerAttached(customer))
+        if case .success = result { publish(.customerAttached(customer)) }
     }
 
     /// Cerca la tessera e la aggancia al conto; `false` se non è censita.
+    ///
+    /// Prende il lock: la lettura della tessera è un'attesa di rete, e in quella
+    /// finestra il cliente agganciato è quello che un riscatto punti userebbe.
+    /// Era l'unica operazione che non lo faceva, e non per una ragione.
     @discardableResult
     func attachCard(_ code: String) async -> Bool {
-        publish(.operationStarted(.attachCard))
-        if let failure = pendingFiscalReconciliationFailure() {
-            fail(.attachCard, with: failure)
-            return false
+        var found: CustomerPoints?
+        let result = await perform(
+            .attachCard,
+            intent: .attachCustomer,
+            rereadsSession: false,
+            fallback: CheckoutFailure.loyalty
+        ) {
+            found = try await loyalty.byCard(code)
+            if let found { customer = found }
         }
-        do {
-            guard let found = try await loyalty.byCard(code) else {
+        switch result {
+        case .success:
+            guard let found else {
                 publish(.cardNotFound)
                 return false
             }
-            customer = found
-            lastFailure = nil
             publish(.customerAttached(found))
             return true
-        } catch {
-            fail(.attachCard, with: mapFailure(error, fallback: CheckoutFailure.loyalty))
+        case .failure:
             return false
         }
     }

@@ -107,7 +107,7 @@ extension CheckoutModel {
 @MainActor
 struct CheckoutActions {
     var load: () async -> Void = {}
-    var attachCustomer: (CustomerPoints?) -> Void = { _ in }
+    var attachCustomer: (CustomerPoints?) async -> Void = { _ in }
     var scanCard: () async -> Void = {}
     var redeem: (Int) async -> Void = { _ in }
     var takeCash: (Money) async -> Void = { _ in }
@@ -128,7 +128,7 @@ struct CheckoutActions {
                      suspend: @escaping () async throws -> Void) -> CheckoutActions {
         CheckoutActions(
             load: { await model.load() },
-            attachCustomer: { model.attachCustomer($0) },
+            attachCustomer: { await model.attachCustomer($0) },
             scanCard: scanCard,
             redeem: { await model.redeem(points: $0) },
             takeCash: { await model.takeCash($0) },

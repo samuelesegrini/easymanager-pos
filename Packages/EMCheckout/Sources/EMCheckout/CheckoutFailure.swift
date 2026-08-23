@@ -57,6 +57,10 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
             String(localized: "Mancano ancora \(EMMoneyFormat.testo(cents: missing.cents)).", bundle: .module)
         case .checkout(.noCustomer):
             String(localized: "Aggancia prima un cliente.", bundle: .module)
+        case .checkout(.emptyBill):
+            String(localized: "Il conto non ha righe da battere.", bundle: .module)
+        case .checkout(.alreadySuspended):
+            String(localized: "Il conto è già in sospeso.", bundle: .module)
         case .checkout(.nothingToSuspend):
             String(localized: "Non c'è niente da lasciare in sospeso.", bundle: .module)
         case .checkout(.suspendedBillsNotSupported(let scenario)):
@@ -158,4 +162,9 @@ public enum CheckoutError: Error, Equatable, Sendable {
     /// Il saldo di un sospeso deve richiamare gli estremi del documento battuto
     /// il giorno del pasto, e quel documento non si trova.
     case missingOriginalFiscalDocument
+    /// Il conto non ha righe: non c'è niente da emettere.
+    case emptyBill
+    /// Il conto è già in sospeso: sospenderlo di nuovo emetterebbe un secondo
+    /// documento per lo stesso corrispettivo non riscosso.
+    case alreadySuspended
 }

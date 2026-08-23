@@ -83,21 +83,25 @@ func checkoutBlockers(
             blockers.append(.manualElectronicPaymentDisabled)
         }
 
+    // L'ordine è quello in cui il cassiere deve sentirseli dire: prima ciò che
+    // la cassa non sa fare, poi ciò che manca al conto. Dire «aggancia un
+    // cliente» a una postazione che i sospesi non li fa affatto manda a cercare
+    // la causa sbagliata.
     case .settle:
         blockers.append(contentsOf: structuralBlockers(context))
-        if context.hasOutstanding {
-            blockers.append(.notFullyPaid(context.session.outstanding))
-        }
         if context.session.isSettlementFiscalized {
             blockers.append(.alreadyFiscalized(context.session.settlementFiscalKind))
+        }
+        if context.hasOutstanding {
+            blockers.append(.notFullyPaid(context.session.outstanding))
         }
 
     case .suspend:
         blockers.append(contentsOf: structuralBlockers(context))
-        if !context.hasCustomer { blockers.append(.missingCustomer) }
         if !context.scenario.supportsSuspendedBills {
             blockers.append(.suspendedBillsNotSupported(context.scenario))
         }
+        if !context.hasCustomer { blockers.append(.missingCustomer) }
         if context.session.isSuspended { blockers.append(.alreadySuspended) }
         if context.session.isSaleFiscalized {
             blockers.append(.alreadyFiscalized(.scontrino))
@@ -131,4 +135,43 @@ func checkoutIntents(paymentPolicy: CheckoutPaymentPolicy) -> [CheckoutIntent] {
         .settle,
         .suspend,
     ]
+}
+
+extension CheckoutBlocker {
+    /// Lo stesso fatto, detto a operazione tentata.
+    ///
+    /// Un blocco che si vede prima — il pulsante spento, il motivo elencato — e
+    /// che sopravvive al tentativo dev'essere lo **stesso** valore, altrimenti la
+    /// cassa spiega il rifiuto con parole diverse da quelle con cui aveva
+    /// spiegato l'impedimento.
+    var checkoutFailure: CheckoutFailure {
+        switch self {
+        case .noOutstandingAmount:
+            .checkout(.nothingToSuspend)
+        case .paymentMethodDisabled(let method):
+            .paymentMethodDisabled(method)
+        case .manualElectronicPaymentDisabled:
+            .manualElectronicPaymentDisabled
+        case .missingCustomer:
+            .checkout(.noCustomer)
+        case .alreadySuspended:
+            .checkout(.alreadySuspended)
+        case .suspendedBillsNotSupported(let scenario):
+            .checkout(.suspendedBillsNotSupported(scenario))
+        case .emptyBill:
+            .checkout(.emptyBill)
+        case .invalidBill(let errors):
+            .validation(.invalidBill(errors))
+        case .notFullyPaid(let missing):
+            .checkout(.notFullyPaid(missing: missing))
+        case .nothingToSuspend:
+            .checkout(.nothingToSuspend)
+        case .noRedeemablePoints:
+            .loyalty("no-redeemable-points")
+        case .alreadyFiscalized(let kind):
+            .checkout(.alreadyFiscalized(kind))
+        case .needsReconciliation(let emission):
+            .checkout(.needsReconciliation(emission))
+        }
+    }
 }

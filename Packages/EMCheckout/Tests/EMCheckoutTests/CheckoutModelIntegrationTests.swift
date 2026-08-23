@@ -114,7 +114,7 @@ struct CheckoutModelIntegrationTests {
         let model = makeModel(client: client, orderID: orderId, fiscal: fake)
         await model.load()
         let dovuto = model.outstanding
-        model.attachCustomer(cliente)
+        await model.attachCustomer(cliente)
         try await model.suspend()
 
         // Lo scontrino e' uscito, e porta il dovuto come NON RISCOSSO.

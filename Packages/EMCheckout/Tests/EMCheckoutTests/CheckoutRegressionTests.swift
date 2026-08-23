@@ -131,7 +131,7 @@ struct RiscattoPuntiRegressionTests {
         store.accreditaPuntiIniziali(100)
         let model = store.makeModel()
         await model.load()
-        model.attachCustomer(try await store.byId(store.clienteId))
+        await model.attachCustomer(try await store.byId(store.clienteId))
 
         let residuoPrima = model.outstanding
         store.laTransazioneFallisce = true
@@ -162,7 +162,7 @@ struct RiscattoPuntiRegressionTests {
         store.accreditaPuntiIniziali(100)
         let model = store.makeModel()
         await model.load()
-        model.attachCustomer(try await store.byId(store.clienteId))
+        await model.attachCustomer(try await store.byId(store.clienteId))
 
         let residuoPrima = model.outstanding
         let esito = await model.redeem(points: 50)

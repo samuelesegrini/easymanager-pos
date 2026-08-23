@@ -19,22 +19,17 @@ public extension CheckoutModel {
     /// RT e già saldato. L'incoerenza resta visibile in ``FiscalEmissionResult``.
     @discardableResult
     func settle() async throws(CheckoutFailure) -> FiscalEmissionResult {
-        publish(.operationStarted(.settle))
-        do {
-            try bill.validate()
-            if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
-                throw CheckoutFailure.checkout(.needsReconciliation(lastFiscalEmission))
-            }
+        // I blocchi del saldo — conto invalido, conto vuoto, residuo scoperto,
+        // documento già emesso, riconciliazione pendente — sono gli stessi che
+        // spengono il pulsante. Erano riscritti qui a mano, e le due liste si
+        // erano allontanate.
+        let result = await perform(
+            .settle,
+            intent: .settle,
+            exclusive: false,
+            rereadsSession: false
+        ) {
             let documentKind = session.settlementFiscalKind
-            // Un ordine non riceve due volte lo stesso documento: senza questa
-            // guardia un secondo tap sul pulsante di saldo batte un secondo
-            // scontrino e l'incasso risulta doppio all'Agenzia.
-            guard !session.isSettlementFiscalized else {
-                throw CheckoutFailure.checkout(.alreadyFiscalized(documentKind))
-            }
-            guard outstanding <= .zero else {
-                throw CheckoutFailure.checkout(.notFullyPaid(missing: outstanding))
-            }
             try beginFiscalEmission(kind: documentKind)
             defer { fiscalEmissionInProgress = nil }
             try beginExclusiveOperation(.settle)
@@ -70,12 +65,10 @@ public extension CheckoutModel {
             )
             await finishFiscalEmission(emission, finalPhase: .settled(emission))
             return emission
-        } catch {
-            let failure = mapFailure(error, fallback: CheckoutFailure.repository)
-            if !publishReconciliationFailureIfNeeded(operation: .settle, failure: failure) {
-                fail(.settle, with: failure)
-            }
-            throw failure
+        }
+        switch result {
+        case .success(let emission): return emission
+        case .failure(let failure): throw failure
         }
     }
 
@@ -95,22 +88,15 @@ public extension CheckoutModel {
     ///   battuta, o l'errore della RT.
     @discardableResult
     func suspend() async throws(CheckoutFailure) -> FiscalEmissionResult {
-        publish(.operationStarted(.suspend))
-        do {
-            try bill.validate()
-            if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
-                throw CheckoutFailure.checkout(.needsReconciliation(lastFiscalEmission))
-            }
-            guard configuration.scenario.supportsSuspendedBills else {
-                throw CheckoutFailure.checkout(.suspendedBillsNotSupported(configuration.scenario))
-            }
+        // Gli stessi blocchi che spengono il pulsante: cliente, scenario,
+        // vendita già battuta, residuo da lasciare, riconciliazione pendente.
+        let result = await perform(
+            .suspend,
+            intent: .suspend,
+            exclusive: false,
+            rereadsSession: false
+        ) {
             guard let customer else { throw CheckoutFailure.checkout(.noCustomer) }
-            // La vendita si registra una volta sola: un secondo scontrino col non
-            // riscosso conterebbe due volte lo stesso corrispettivo.
-            guard !session.isSaleFiscalized else {
-                throw CheckoutFailure.checkout(.alreadyFiscalized(.scontrino))
-            }
-            guard outstanding > .zero else { throw CheckoutFailure.checkout(.nothingToSuspend) }
             try beginFiscalEmission(kind: .scontrino)
             defer { fiscalEmissionInProgress = nil }
             try beginExclusiveOperation(.suspend)
@@ -136,12 +122,10 @@ public extension CheckoutModel {
             }
             await finishFiscalEmission(emission, finalPhase: .suspended(emission))
             return emission
-        } catch {
-            let failure = mapFailure(error, fallback: CheckoutFailure.repository)
-            if !publishReconciliationFailureIfNeeded(operation: .suspend, failure: failure) {
-                fail(.suspend, with: failure)
-            }
-            throw failure
+        }
+        switch result {
+        case .success(let emission): return emission
+        case .failure(let failure): throw failure
         }
     }
 }

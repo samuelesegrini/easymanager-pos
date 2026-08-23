@@ -16,41 +16,32 @@ public extension CheckoutModel {
     @discardableResult
     func redeem(points: Int) async -> CheckoutActionResult {
         guard points > 0 else { return .succeeded(session) }
-        publish(.operationStarted(.redeemPoints))
         // Il lock copre l'intera transazione remota, così un incasso parallelo
         // non consuma il residuo che il riscatto sta per quotare.
-        do {
-            try beginExclusiveOperation(.redeemPoints)
-        } catch {
-            fail(.redeemPoints, with: error)
-            return .failed(error)
-        }
-        defer { operationInProgress = nil }
-        if let failure = pendingFiscalReconciliationFailure() {
-            fail(.redeemPoints, with: failure)
-            return .failed(failure)
-        }
-        guard let customer else {
-            let failure = CheckoutFailure.checkout(.noCustomer)
-            fail(.redeemPoints, with: failure)
-            return .failed(failure)
-        }
-        guard points <= redeemablePoints else {
-            let requested = multiplyMoney(Money(cents: loyaltySettings.pointValueCents), by: points)
-            let failure = CheckoutFailure.overpayment(method: .altro, amount: requested, outstanding: outstanding)
-            fail(.redeemPoints, with: failure)
-            return .failed(failure)
-        }
-        do {
+        var recorded = 0
+        let result = await perform(
+            .redeemPoints,
+            rereadsSession: false,
+            fallback: CheckoutFailure.loyalty
+        ) {
+            guard let customer else { throw CheckoutFailure.checkout(.noCustomer) }
+            guard points <= redeemablePoints else {
+                let requested = multiplyMoney(
+                    Money(cents: loyaltySettings.pointValueCents), by: points
+                )
+                throw CheckoutFailure.overpayment(
+                    method: .altro, amount: requested, outstanding: outstanding
+                )
+            }
             // Una chiamata sola: o scala i punti *e* registra lo sconto, o non
             // fa niente. Non c'e' uno stato intermedio da compensare a mano.
-            let cents = try await loyalty.redeemAsPayment(
+            recorded = try await loyalty.redeemAsPayment(
                 customerId: customer.id,
                 orderId: orderId,
                 points: points,
                 staffId: staffId
             )
-            guard cents > 0 else { return .succeeded(session) }
+            guard recorded > 0 else { return }
             // Rileggo entrambi i lati di cio' che e' cambiato: i pagamenti del
             // conto e il saldo punti del cliente. Una rilettura fallita non
             // annulla il riscatto — quello e' gia' committato — quindi non
@@ -65,12 +56,15 @@ public extension CheckoutModel {
                 ))
             }
             lastChangeDue = .zero
-            lastFailure = nil
-            publish(.paymentRecorded(method: .altro, amount: Money(cents: cents), session: session))
+        }
+        switch result {
+        case .success:
+            guard recorded > 0 else { return .succeeded(session) }
+            publish(.paymentRecorded(
+                method: .altro, amount: Money(cents: recorded), session: session
+            ))
             return .succeeded(session)
-        } catch {
-            let failure = mapFailure(error, fallback: CheckoutFailure.loyalty)
-            fail(.redeemPoints, with: failure)
+        case .failure(let failure):
             return .failed(failure)
         }
     }
@@ -182,44 +176,27 @@ public extension CheckoutModel {
     /// pagamento non è ancora collegato a un documento fiscale.
     @discardableResult
     func voidLastPayment() async -> CheckoutActionResult {
-        publish(.operationStarted(.voidLastPayment))
-        do {
-            try beginExclusiveOperation(.voidLastPayment)
-        } catch {
-            fail(.voidLastPayment, with: error)
-            return .failed(error)
-        }
-        defer { operationInProgress = nil }
-        if let failure = pendingFiscalReconciliationFailure() {
-            fail(.voidLastPayment, with: failure)
-            return .failed(failure)
-        }
-        guard let reversible = checkout as? any CheckoutPaymentReversalDataStore else {
-            let failure = CheckoutFailure.paymentReversalUnsupported
-            fail(.voidLastPayment, with: failure)
-            return .failed(failure)
-        }
-        guard let payment = payments.last else {
-            let failure = CheckoutFailure.noPaymentToVoid
-            fail(.voidLastPayment, with: failure)
-            return .failed(failure)
-        }
-        guard lastFiscalEmission == nil, payment.fiscalDocument == nil else {
-            let failure = CheckoutFailure.paymentAlreadyFiscalized
-            fail(.voidLastPayment, with: failure)
-            return .failed(failure)
-        }
-
-        do {
+        var voided: Payment?
+        let result = await perform(.voidLastPayment, rereadsSession: false) {
+            guard let reversible = checkout as? any CheckoutPaymentReversalDataStore else {
+                throw CheckoutFailure.paymentReversalUnsupported
+            }
+            guard let payment = payments.last else {
+                throw CheckoutFailure.noPaymentToVoid
+            }
+            guard lastFiscalEmission == nil, payment.fiscalDocument == nil else {
+                throw CheckoutFailure.paymentAlreadyFiscalized
+            }
             try await reversible.voidPayment(id: payment.id, orderId: orderId, staffId: staffId)
             payments = try await checkout.payments(orderId: orderId)
             lastChangeDue = .zero
-            lastFailure = nil
-            publish(.paymentVoided(payment, session: session))
+            voided = payment
+        }
+        switch result {
+        case .success:
+            if let voided { publish(.paymentVoided(voided, session: session)) }
             return .succeeded(session)
-        } catch {
-            let failure = mapFailure(error, fallback: CheckoutFailure.repository)
-            fail(.voidLastPayment, with: failure)
+        case .failure(let failure):
             return .failed(failure)
         }
     }
@@ -228,14 +205,14 @@ public extension CheckoutModel {
 extension CheckoutModel {
     /// Registra un pagamento prendendo il lock delle operazioni di cassa.
     func record(method: PaymentMethodDB, amount: Money, posReference: String?) async -> CheckoutActionResult {
-        do {
-            try beginExclusiveOperation(.recordPayment(method))
-        } catch {
-            fail(.recordPayment(method), with: error)
-            return .failed(error)
+        let result = await perform(
+            .recordPayment(method),
+            exclusive: true,
+            rereadsSession: false
+        ) {
+            try await recordPaymentEffect(method: method, amount: amount, posReference: posReference)
         }
-        defer { operationInProgress = nil }
-        return await recordLocked(method: method, amount: amount, posReference: posReference)
+        return finishRecording(result, method: method)
     }
 
     /// Registra un pagamento assumendo che il lock sia già stato preso.
@@ -245,41 +222,50 @@ extension CheckoutModel {
     /// riscatto punti attraverso la scalata del saldo — perché rilasciarlo e
     /// riprenderlo riaprirebbe la finestra che il lock serve a chiudere.
     func recordLocked(method: PaymentMethodDB, amount: Money, posReference: String?) async -> CheckoutActionResult {
-        publish(.operationStarted(.recordPayment(method)))
-        if let failure = pendingFiscalReconciliationFailure() {
-            fail(.recordPayment(method), with: failure)
-            return .failed(failure)
+        let result = await perform(
+            .recordPayment(method),
+            exclusive: false,
+            rereadsSession: false
+        ) {
+            try await recordPaymentEffect(method: method, amount: amount, posReference: posReference)
         }
-        let quote: CheckoutPaymentQuote
-        do {
-            quote = try quotePayment(
-                method: method,
-                tendered: amount,
-                outstanding: outstanding,
-                policy: configuration.paymentPolicy
-            )
-        } catch {
-            fail(.recordPayment(method), with: error)
-            return .failed(error)
-        }
+        return finishRecording(result, method: method)
+    }
 
-        do {
-            _ = try await checkout.recordPayment(
-                orderId: orderId, method: method, amountCents: quote.amountToRecord.cents,
-                posReference: posReference, fiscalDocument: nil,
-                staffId: staffId, customerId: customer?.id
-            )
-            payments = try await checkout.payments(orderId: orderId)
-            lastChangeDue = quote.changeDue
-            lastFailure = nil
+    /// Ciò che registrare un pagamento fa davvero: quota, scrive, rilegge.
+    private func recordPaymentEffect(
+        method: PaymentMethodDB,
+        amount: Money,
+        posReference: String?
+    ) async throws -> CheckoutPaymentQuote {
+        let quote = try quotePayment(
+            method: method,
+            tendered: amount,
+            outstanding: outstanding,
+            policy: configuration.paymentPolicy
+        )
+        _ = try await checkout.recordPayment(
+            orderId: orderId, method: method, amountCents: quote.amountToRecord.cents,
+            posReference: posReference, fiscalDocument: nil,
+            staffId: staffId, customerId: customer?.id
+        )
+        payments = try await checkout.payments(orderId: orderId)
+        lastChangeDue = quote.changeDue
+        return quote
+    }
+
+    private func finishRecording(
+        _ result: Result<CheckoutPaymentQuote, CheckoutFailure>,
+        method: PaymentMethodDB
+    ) -> CheckoutActionResult {
+        switch result {
+        case .success(let quote):
             if quote.changeDue > .zero {
                 publish(.changeDue(quote.changeDue))
             }
             publish(.paymentRecorded(method: method, amount: quote.amountToRecord, session: session))
             return .succeeded(session)
-        } catch {
-            let failure = mapFailure(error, fallback: CheckoutFailure.repository)
-            fail(.recordPayment(method), with: failure)
+        case .failure(let failure):
             return .failed(failure)
         }
     }

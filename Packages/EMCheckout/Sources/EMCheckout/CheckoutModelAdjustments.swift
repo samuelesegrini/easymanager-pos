@@ -37,64 +37,37 @@ public extension CheckoutModel {
     ///   - reason: La motivazione da conservare accanto al conto.
     @discardableResult
     func applyDiscount(_ amount: Money, reason: String? = nil) async -> CheckoutActionResult {
-        publish(.operationStarted(.applyDiscount))
-        guard let adjustments = checkout as? any CheckoutCashierAdjustmentDataStore else {
-            let failure = CheckoutFailure.cashierAdjustmentsUnsupported
-            fail(.applyDiscount, with: failure)
-            return .failed(failure)
-        }
-        do {
-            try beginExclusiveOperation(.applyDiscount)
-        } catch {
-            fail(.applyDiscount, with: error)
-            return .failed(error)
-        }
-        defer { operationInProgress = nil }
-
-        if let failure = pendingFiscalReconciliationFailure() {
-            fail(.applyDiscount, with: failure)
-            return .failed(failure)
-        }
-        // Dopo l'emissione l'imponibile è quello di un documento già battuto.
-        guard !session.isSettlementFiscalized, !session.isSaleFiscalized else {
-            let failure = CheckoutFailure.checkout(.alreadyFiscalized(session.settlementFiscalKind))
-            fail(.applyDiscount, with: failure)
-            return .failed(failure)
-        }
-        guard amount >= .zero else {
-            let failure = CheckoutFailure.invalidDiscount(amount: amount, maximum: maximumApplicableDiscount)
-            fail(.applyDiscount, with: failure)
-            return .failed(failure)
-        }
-        let massimo = maximumApplicableDiscount
-        guard amount <= massimo else {
-            let failure = CheckoutFailure.invalidDiscount(amount: amount, maximum: massimo)
-            fail(.applyDiscount, with: failure)
-            return .failed(failure)
-        }
-        // Scontare sotto l'incassato lascerebbe un credito verso il cliente che
-        // nessuna schermata sa mostrare e nessun documento sa rappresentare.
-        let incassato = subtractMoney(bill.grossTotal, outstanding)
-        guard subtractMoney(bill.grossTotal, amount) >= incassato else {
-            let failure = CheckoutFailure.discountBelowAmountPaid(paid: incassato)
-            fail(.applyDiscount, with: failure)
-            return .failed(failure)
-        }
-
-        do {
+        let result = await perform(.applyDiscount) {
+            guard let adjustments = checkout as? any CheckoutCashierAdjustmentDataStore else {
+                throw CheckoutFailure.cashierAdjustmentsUnsupported
+            }
+            // Dopo l'emissione l'imponibile è quello di un documento già battuto.
+            guard !session.isSettlementFiscalized, !session.isSaleFiscalized else {
+                throw CheckoutFailure.checkout(.alreadyFiscalized(session.settlementFiscalKind))
+            }
+            let massimo = maximumApplicableDiscount
+            guard amount >= .zero, amount <= massimo else {
+                throw CheckoutFailure.invalidDiscount(amount: amount, maximum: massimo)
+            }
+            // Scontare sotto l'incassato lascerebbe un credito verso il cliente
+            // che nessuna schermata sa mostrare e nessun documento sa
+            // rappresentare.
+            let incassato = subtractMoney(bill.grossTotal, outstanding)
+            guard subtractMoney(bill.grossTotal, amount) >= incassato else {
+                throw CheckoutFailure.discountBelowAmountPaid(paid: incassato)
+            }
             try await adjustments.applyDiscount(
                 orderId: orderId,
                 discountCents: amount.cents,
                 staffId: staffId,
                 reason: reason
             )
-            try await readSessionState()
-            lastFailure = nil
+        }
+        switch result {
+        case .success:
             publish(.discountApplied(amount, session: session))
             return .succeeded(session)
-        } catch {
-            let failure = mapFailure(error, fallback: CheckoutFailure.repository)
-            fail(.applyDiscount, with: failure)
+        case .failure(let failure):
             return .failed(failure)
         }
     }
@@ -117,39 +90,24 @@ public extension CheckoutModel {
     /// - Parameter amount: La mancia lasciata dal cliente.
     @discardableResult
     func recordTip(_ amount: Money) async -> CheckoutActionResult {
-        publish(.operationStarted(.recordTip))
-        guard let adjustments = checkout as? any CheckoutCashierAdjustmentDataStore else {
-            let failure = CheckoutFailure.cashierAdjustmentsUnsupported
-            fail(.recordTip, with: failure)
-            return .failed(failure)
-        }
-        guard amount > .zero else {
-            let failure = CheckoutFailure.invalidTip(amount: amount)
-            fail(.recordTip, with: failure)
-            return .failed(failure)
-        }
-        do {
-            try beginExclusiveOperation(.recordTip)
-        } catch {
-            fail(.recordTip, with: error)
-            return .failed(error)
-        }
-        defer { operationInProgress = nil }
-
-
-        do {
+        let result = await perform(.recordTip) {
+            guard let adjustments = checkout as? any CheckoutCashierAdjustmentDataStore else {
+                throw CheckoutFailure.cashierAdjustmentsUnsupported
+            }
+            guard amount > .zero else {
+                throw CheckoutFailure.invalidTip(amount: amount)
+            }
             try await adjustments.recordTip(
                 orderId: orderId,
                 amountCents: amount.cents,
                 staffId: staffId
             )
-            try await readSessionState()
-            lastFailure = nil
+        }
+        switch result {
+        case .success:
             publish(.tipRecorded(amount, session: session))
             return .succeeded(session)
-        } catch {
-            let failure = mapFailure(error, fallback: CheckoutFailure.repository)
-            fail(.recordTip, with: failure)
+        case .failure(let failure):
             return .failed(failure)
         }
     }
