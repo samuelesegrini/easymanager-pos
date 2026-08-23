@@ -16,7 +16,17 @@ public struct CustomerPoints: Codable, Sendable, Identifiable, Equatable {
     /// Il saldo punti disponibile.
     public let punti: Int
 
-    init(customerId: UUID, name: String, cardCode: String?, contact: String?, punti: Int) {
+    /// Costruisce un cliente da valori espliciti.
+    ///
+    /// Come ``Order`` e ``FiscalDocument``: un valore di dominio si costruisce.
+    /// Senza, un doppio deterministico non può nemmeno scalare un saldo punti.
+    public init(
+        customerId: UUID,
+        name: String,
+        cardCode: String? = nil,
+        contact: String? = nil,
+        punti: Int
+    ) {
         self.customerId = customerId
         self.name = name
         self.cardCode = cardCode

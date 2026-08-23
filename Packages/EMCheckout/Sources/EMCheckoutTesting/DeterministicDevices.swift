@@ -1,4 +1,4 @@
-#if MockHardware
+internal import EMCheckout
 public import EMHardwareKit
 public import EMFiscalIT
 public import EMMoney
@@ -94,4 +94,3 @@ public struct MockCheckoutScanDevice: ScanDevice {
 
     public func status() async -> HardwareStatus { .ready }
 }
-#endif

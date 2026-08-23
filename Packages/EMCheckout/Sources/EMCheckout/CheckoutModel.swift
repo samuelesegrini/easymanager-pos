@@ -132,40 +132,5 @@ public final class CheckoutModel {
         self.configuration = configuration
     }
 
-    #if PreviewSupport
-    /// Costruisce un modello da fixture immutabili, così le preview possono
-    /// renderizzare sezioni che normalmente dipendono da repository Supabase e
-    /// hardware.
-    init(
-        preview fixture: CheckoutPreviewFixture,
-        customer: CustomerPoints? = nil,
-        isSuspended: Bool = false,
-        failure: CheckoutFailure? = nil
-    ) {
-        let store = CheckoutPreviewStore()
-        self.orderId = UUID(uuidString: "00000000-0000-0000-0000-00000000CA55") ?? UUID()
-        self.staffId = nil
-        self.orders = store
-        self.checkout = store
-        self.loyalty = store
-        self.adjustments = store.resolvedAdjustments
-        self.reversals = store.resolvedReversals
-        // I doppi del pacchetto, non quelli del kit hardware: i mock di
-        // `EMHardwareKit` sono usciti dal target principale e vivono nel
-        // prodotto `EMHardwareKitTesting`, che una preview non deve linkare.
-        self.fiscal = MockCheckoutFiscalDevice()
-        self.terminal = MockCheckoutPaymentDevice()
-        self.configuration = .standard
-        self.bill = fixture.bill
-        self.payments = fixture.payments
-        self.customer = customer
-        self.isSuspended = isSuspended
-        self.lastFailure = failure
-        // Le preview partono da uno stato già deciso: la fase transitoria è
-        // l'errore da disegnare, oppure niente e la fase segue il conto.
-        self.transientPhase = failure.map { .failed($0) }
-        self.announcedPhase = self.phase
-    }
-    #endif
 
 }

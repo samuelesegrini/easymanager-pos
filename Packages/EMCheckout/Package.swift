@@ -20,20 +20,17 @@ let package = Package(
     name: "EMCheckout",
     defaultLocalization: "it",
     platforms: [.iOS("27.0"), .macOS("27.0")],
-    products: [.library(name: "EMCheckout", targets: ["EMCheckout"])],
+    products: [
+        .library(name: "EMCheckout", targets: ["EMCheckout"]),
+        // I doppi deterministici sono un prodotto, non un trait: chi integra la
+        // cassa li linka esplicitamente, e il target che spedisce non porta
+        // dentro `#if` che cambiano cosa esiste.
+        .library(name: "EMCheckoutTesting", targets: ["EMCheckoutTesting"]),
+    ],
     traits: [
         .trait(
             name: "FiscalDiagnostics",
             description: "Adds fiscal receipt inspection APIs for package consumers and diagnostics builds."
-        ),
-        .trait(
-            name: "MockHardware",
-            description: "Adds deterministic fiscal register, POS, and barcode-source test doubles."
-        ),
-        .trait(
-            name: "PreviewSupport",
-            description: "Adds deterministic checkout fixtures and a SwiftUI demo screen for previews and docs.",
-            enabledTraits: ["MockHardware"]
         ),
     ],
     dependencies: [
@@ -57,10 +54,15 @@ let package = Package(
             ],
             swiftSettings: strictSwiftSettings
         ),
+        .target(
+            name: "EMCheckoutTesting",
+            dependencies: ["EMCheckout", "EMCore", "EMHardwareKit", "EMFiscalIT", "EMMoney"],
+            swiftSettings: strictSwiftSettings
+        ),
         .testTarget(
             name: "EMCheckoutTests",
             dependencies: [
-                "EMCheckout", "EMDesignSystem",
+                "EMCheckout", "EMCheckoutTesting", "EMDesignSystem",
                 .product(name: "EMHardwareKitTesting", package: "EMHardwareKit"),
                 .product(name: "EMFiscalITTesting", package: "EMFiscalIT"),
             ],

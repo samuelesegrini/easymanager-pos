@@ -77,10 +77,11 @@ struct DocCCoverageTests {
 
     /// L'API dietro trait va citata, ma **non** come link simbolo.
     ///
-    /// Nella build predefinita i trait sono spenti e quei simboli non esistono:
-    /// un ``link`` non si risolve e DocC emette un warning. Vanno scritti come
+    /// Nella build predefinita il trait è spento e quei simboli non esistono; i
+    /// tipi di `EMCheckoutTesting` vivono in un altro modulo. In entrambi i casi
+    /// un ``link`` non si risolve e DocC emette un warning: vanno scritti come
     /// codice, nella sezione in prosa che spiega la superficie opzionale.
-    @Test("L'API dietro trait e' citata come codice, non come link simbolo")
+    @Test("L'API opzionale e' citata come codice, non come link simbolo")
     func traitGatedSymbolsAreMentionedWithoutSymbolLinks() throws {
         let landing = try String(contentsOf: doccURL.appending(path: "EMCheckout.md"), encoding: .utf8)
         let traitGated = [
@@ -90,7 +91,7 @@ struct DocCCoverageTests {
             "MockCheckoutPaymentDevice",
             "MockCheckoutScanDevice",
             "CheckoutPreviewFixture",
-            "CheckoutPreviewView",
+            "InMemoryCheckoutStore",
         ]
 
         for symbol in traitGated {

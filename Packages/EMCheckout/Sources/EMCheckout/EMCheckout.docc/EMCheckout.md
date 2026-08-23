@@ -90,15 +90,24 @@ try await model.settle()
 > utile arriva dopo ``CheckoutModel/load()``; questo rende il modello costruibile
 > anche da preview, test e flussi personalizzati.
 
-## Anteprime e supporto locale
+## Provare la cassa senza niente di vero
 
-`CheckoutPreviewSupport.swift` contiene fixture deterministiche e una schermata
-dimostrativa che non contatta Supabase, POS o RT reali. Apri quel file in Xcode e
-usa la canvas per verificare gli stati principali della cassa.
+Il prodotto `EMCheckoutTesting` porta i doppi deterministici: una cassa in
+memoria che risponde davvero — `InMemoryCheckoutStore` — le fixture di conto, e
+registratore fiscale, POS e lettore che non contattano nulla.
 
-> Tip: In Debug le preview della canvas sono disponibili senza configurare trait
-> SwiftPM. Il trait `PreviewSupport` resta utile quando vuoi anche i supporti mock
-> per test o documentazione generata.
+Non è un trait: si linka, come qualunque libreria. Con quello, ``CheckoutView``
+e ``CheckoutModel`` girano interi in una preview o in un test, invece di una
+schermata dimostrativa che gli somiglia.
+
+```swift, nocopy
+let store = InMemoryCheckoutStore(fixture: .openTable, orderID: id)
+let model = CheckoutModel(
+    orderId: id, staffId: nil,
+    orders: store, checkout: store, loyalty: store,
+    fiscal: MockCheckoutFiscalDevice(), terminal: MockCheckoutPaymentDevice()
+)
+```
 
 > Warning: Le fixture sono esempi di UI e documentazione. Non usarle come fonte
 > per seed di produzione o test di persistenza: gli identificativi e le date sono
@@ -112,20 +121,25 @@ fiscali. Se preferisci l'inglese, inizia da <doc:EMCheckoutEnglish>.
 
 ## Superficie opzionale
 
-Tre trait SwiftPM aggiungono API che il pacchetto **non** espone di default. I
+Un solo trait SwiftPM aggiunge API che il pacchetto **non** espone di default. I
 tipi qui sotto sono scritti come codice e non come link: dietro `#if` non
 esistono nella build predefinita, e un link simbolo non si risolverebbe.
 
 - `FiscalDiagnostics`: aggiunge `FiscalReceiptDiagnostics` e `diagnostics(for:)`
   per controllare i documenti fiscali.
-- `MockHardware`: aggiunge `MockCheckoutFiscalDevice`, `MockCheckoutPaymentDevice`
-  e `MockCheckoutScanDevice` per test e preview.
-- `PreviewSupport`: aggiunge `CheckoutPreviewFixture` e `CheckoutPreviewView` per
-  screenshot e canvas senza Supabase. Abilita a sua volta `MockHardware`.
 
-Swift 6.3 rende i trait scopribili da riga di comando. Prima di pubblicare una
-versione o aggiornare la documentazione del pacchetto, verifica che la superficie
-opzionale dichiarata nel manifesto resti quella attesa:
+I doppi deterministici erano due trait — `MockHardware` e `PreviewSupport` — e
+adesso sono il prodotto `EMCheckoutTesting`. La differenza non è di forma: un
+trait spento fa **sparire** il codice, quindi una suite che lo verifica non
+fallisce, si volatilizza. Un prodotto o lo si linka o non compila.
+
+I suoi tipi — `InMemoryCheckoutStore`, `CheckoutPreviewFixture`,
+`MockCheckoutFiscalDevice`, `MockCheckoutPaymentDevice`, `MockCheckoutScanDevice`
+— vivono in un altro modulo, quindi anche loro si citano come codice: un link
+simbolo fra moduli DocC non lo risolve.
+
+Prima di pubblicare una versione, verifica che la superficie opzionale dichiarata
+nel manifesto resti quella attesa:
 
 ```sh, nocopy
 swift package show-traits --package-path Packages/EMCheckout
