@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import EMCore
+import EMCoreTesting
 @testable import EMLoyalty
 
 private struct AlternateLoyaltyData: LoyaltyData {
@@ -57,5 +58,43 @@ struct EMCoreLoyaltyDataFailureTests {
         } catch {
             #expect(error.mutationDisposition == .notSent)
         }
+    }
+}
+
+/// Prima di `EMCoreTesting` questo adapter si poteva provare **solo** sul
+/// fallimento: le facade di EMCore non si costruiscono da fuori, e l'unico
+/// client disponibile diceva di no a tutto. La lettura coerente — clienti,
+/// impostazioni e saldi insieme — restava verificabile solo contro un server.
+@Suite("EMCoreLoyaltyData: la lettura coerente")
+struct EMCoreLoyaltyDataSuccessTests {
+    @Test("La panoramica arriva intera dal client scritto")
+    func theOverviewArrivesWholeFromAScriptedClient() async throws {
+        let expected = LoyaltyOverview(
+            customers: CustomerPoints.previewList,
+            settings: .standard,
+            openBalances: []
+        )
+        let client = EMCoreClient.scripted(EMCoreScript(loyaltyOverview: expected))
+        let data = EMCoreLoyaltyData(loyalty: client.loyalty)
+
+        let loaded = try await data.overview()
+
+        #expect(loaded.customers == expected.customers)
+        #expect(loaded.settings == expected.settings)
+    }
+
+    /// E il modello della feature, sopra lo stesso client, mostra quei clienti.
+    @Test("Il modello clienti si riempie senza un backend")
+    func theCustomerModelFillsWithoutABackend() async {
+        let client = EMCoreClient.scripted(EMCoreScript(loyaltyOverview: LoyaltyOverview(
+            customers: CustomerPoints.previewList,
+            settings: .standard,
+            openBalances: []
+        )))
+        let model = await LoyaltyModel(data: EMCoreLoyaltyData(loyalty: client.loyalty))
+
+        await model.load()
+
+        #expect(await !model.customers.isEmpty)
     }
 }

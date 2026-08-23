@@ -12,7 +12,13 @@ let package = Package(
     name: "EMCore",
     defaultLocalization: "it",
     platforms: [.iOS("27.0"), .macOS("27.0")],
-    products: [.library(name: "EMCore", targets: ["EMCore"])],
+    products: [
+        .library(name: "EMCore", targets: ["EMCore"]),
+        // I doppi sono un prodotto, come in EMHardwareKit, EMFiscalIT e
+        // EMCheckout: chi li vuole li linka, e la libreria che si pubblica non
+        // se li porta dietro.
+        .library(name: "EMCoreTesting", targets: ["EMCoreTesting"]),
+    ],
     dependencies: [
         .package(url: "https://github.com/supabase/supabase-swift.git", from: "2.0.0"),
     ],
@@ -30,6 +36,11 @@ let package = Package(
                 .process("Localizable.xcstrings"),
                 .copy("EMCore.docc"),
             ],
+            swiftSettings: strictSwiftSettings
+        ),
+        .target(
+            name: "EMCoreTesting",
+            dependencies: ["EMCore"],
             swiftSettings: strictSwiftSettings
         ),
         .testTarget(

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import EMCore
+import EMCoreTesting
 @testable import EMReservations
 
 private struct AlternateReservationsData: ReservationsData {
@@ -57,5 +58,19 @@ struct EMCoreReservationsDataFailureTests {
         } catch {
             #expect(error.mutationDisposition == .notSent)
         }
+    }
+}
+
+/// La stessa capability, sull'agenda: prima l'adapter si poteva provare solo
+/// sul fallimento.
+@Suite("EMCoreReservationsData: la lettura coerente")
+struct EMCoreReservationsDataSuccessTests {
+    @Test("L'agenda arriva intera dal client scritto")
+    func theAgendaArrivesWholeFromAScriptedClient() async throws {
+        let expected = ReservationAgenda(reservations: [], tables: TableStatus.previewMix)
+        let client = EMCoreClient.scripted(EMCoreScript(agenda: expected))
+        let data = EMCoreReservationsData(reservations: client.reservations)
+
+        #expect(try await data.agenda(day: Date(timeIntervalSince1970: 0)) == expected)
     }
 }

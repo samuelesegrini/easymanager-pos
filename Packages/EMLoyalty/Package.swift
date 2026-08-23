@@ -15,6 +15,12 @@ let package = Package(
     targets: [
         .target(name: "EMLoyalty",
                 dependencies: ["EMCore", "EMHardwareKit", "EMMoney", "EMDesignSystem"]),
-        .testTarget(name: "EMLoyaltyTests", dependencies: ["EMLoyalty"]),
+        .testTarget(
+            name: "EMLoyaltyTests",
+            dependencies: [
+                "EMLoyalty",
+                .product(name: "EMCoreTesting", package: "EMCore"),
+            ]
+        ),
     ]
 )

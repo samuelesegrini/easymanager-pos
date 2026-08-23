@@ -9,7 +9,7 @@ import Testing
 @Suite("Letture coerenti")
 struct CoherentReadTests {
     private let unavailable = EMCoreError.connectivity(
-        ConnectivityFailure(disposition: .notSent, diagnosticCode: "stub")
+        ConnectivityFailure(disposition: .notSent, diagnosticCode: "unavailable")
     )
 
     // MARK: - Menù
@@ -29,7 +29,7 @@ struct CoherentReadTests {
     @Test("Il catalogo d'ordinazione arriva intero da una chiamata sola")
     func orderingCatalogArrivesWhole() async throws {
         let expected = catalog
-        let menu = MenuCatalog(backend: StubBackend(orderingCatalogValue: expected))
+        let menu = MenuCatalog(backend: ScriptedBackend(orderingCatalog: expected))
 
         let loaded = try await menu.orderingCatalog()
 
@@ -42,7 +42,7 @@ struct CoherentReadTests {
 
     @Test("Senza backend il catalogo fallisce tipizzato, non a metà")
     func orderingCatalogFailsWholeOrNotAtAll() async {
-        let menu = MenuCatalog(backend: StubBackend())
+        let menu = MenuCatalog(backend: ScriptedBackend())
         do {
             _ = try await menu.orderingCatalog()
             Issue.record("la lettura doveva fallire")
@@ -56,7 +56,7 @@ struct CoherentReadTests {
     @Test("L'inventario risponde con giacenze, scadenze, spesa e costi insieme")
     func inventoryOverviewCarriesEveryPart() async throws {
         let expected = InventoryOverview(stock: [], expiring: [], shopping: [], costs: [])
-        let inventory = Inventory(backend: StubBackend(inventoryOverviewValue: expected))
+        let inventory = Inventory(backend: ScriptedBackend(inventoryOverview: expected))
 
         #expect(try await inventory.overview() == expected)
     }
@@ -73,7 +73,7 @@ struct CoherentReadTests {
             settings: LoyaltySettings(centsPerPoint: 100, pointValueCents: 5),
             openBalances: []
         )
-        let loyalty = Loyalty(backend: StubBackend(loyaltyOverviewValue: expected))
+        let loyalty = Loyalty(backend: ScriptedBackend(loyaltyOverview: expected))
 
         let loaded = try await loyalty.overview()
         #expect(loaded.customers == expected.customers)
@@ -85,7 +85,7 @@ struct CoherentReadTests {
     @Test("L'agenda risponde con prenotazioni e stato dei tavoli insieme")
     func reservationAgendaCarriesEveryPart() async throws {
         let expected = ReservationAgenda(reservations: [], tables: TableStatus.previewMix)
-        let reservations = Reservations(backend: StubBackend(agendaValue: expected))
+        let reservations = Reservations(backend: ScriptedBackend(agenda: expected))
 
         #expect(try await reservations.agenda(day: Date(timeIntervalSince1970: 0)) == expected)
     }
@@ -105,7 +105,7 @@ struct CoherentReadTests {
         }
         """.utf8))
         let expected = OrderBill(order: order, lines: [])
-        let orders = Orders(backend: StubBackend(billValue: expected))
+        let orders = Orders(backend: ScriptedBackend(bill: expected))
 
         #expect(try await orders.bill(orderID: order.id) == expected)
     }
@@ -115,7 +115,7 @@ struct CoherentReadTests {
     @Test("La sala emette lo snapshot autorevole come aggiornamento corrente")
     func floorUpdatesEmitTheAuthoritativeSnapshot() async {
         let expected = TableSnapshot(rooms: [.previewSala], tables: TableStatus.previewMix)
-        let tables = Tables(backend: StubBackend(floorSnapshotValue: expected))
+        let tables = Tables(backend: ScriptedBackend(floorSnapshot: expected))
 
         var updates: [ResourceUpdate<TableSnapshot, EMCoreError>] = []
         for await update in tables.floorUpdates() { updates.append(update) }
