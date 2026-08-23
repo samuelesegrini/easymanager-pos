@@ -136,20 +136,8 @@ extension CheckoutModel {
 /// cui queste closure vengono create e chiamate, sempre.
 @MainActor
 struct CheckoutActions {
-    var load: () async -> Void = {}
-    var attachCustomer: (CustomerPoints?) async -> Void = { _ in }
-    var scanCard: () async -> Void = {}
-    var redeem: (Int) async -> Void = { _ in }
-    var takeCash: (Money) async -> Void = { _ in }
-    var takeElectronic: (Money, String?) async -> Void = { _, _ in }
-    var takeRemainingCash: (Money?) async -> Void = { _ in }
-    var takeRemainingElectronic: (String?) async -> Void = { _ in }
-    var takeVoucher: (Money, Int) async -> Void = { _, _ in }
-    var voidLastPayment: () async -> Void = {}
-    var applyDiscount: (Money, String?) async -> Void = { _, _ in }
-    var recordTip: (Money) async -> Void = { _ in }
-    var settle: () async throws -> Void = {}
-    var suspend: () async throws -> Void = {}
+    /// L'unico ingresso: un comando, e chi lo esegue.
+    var run: (CheckoutCommand) async throws -> Void = { _ in }
     var settlementPreview: () throws -> CheckoutFiscalPreview? = { nil }
     var suspensionPreview: () throws -> CheckoutFiscalPreview? = { nil }
 
@@ -157,20 +145,29 @@ struct CheckoutActions {
                      settle: @escaping () async throws -> Void,
                      suspend: @escaping () async throws -> Void) -> CheckoutActions {
         CheckoutActions(
-            load: { await model.load() },
-            attachCustomer: { await model.attachCustomer($0) },
-            scanCard: scanCard,
-            redeem: { await model.redeem(points: $0) },
-            takeCash: { await model.takeCash($0) },
-            takeElectronic: { await model.takeElectronic($0, manualReference: $1) },
-            takeRemainingCash: { await model.takeRemainingCash(tendered: $0) },
-            takeRemainingElectronic: { await model.takeRemainingElectronic(manualReference: $0) },
-            takeVoucher: { await model.takeVoucher(value: $0, count: $1) },
-            voidLastPayment: { await model.voidLastPayment() },
-            applyDiscount: { await model.applyDiscount($0, reason: $1) },
-            recordTip: { await model.recordTip($0) },
-            settle: settle,
-            suspend: suspend,
+            run: { command in
+                switch command {
+                case .load: await model.load()
+                case .attachCustomer(let customer): await model.attachCustomer(customer)
+                case .scanCard: await scanCard()
+                case .redeem(let points): await model.redeem(points: points)
+                case .takeCash(let amount): await model.takeCash(amount)
+                case .takeRemainingCash(let tendered):
+                    await model.takeRemainingCash(tendered: tendered)
+                case .takeElectronic(let amount, let reference):
+                    await model.takeElectronic(amount, manualReference: reference)
+                case .takeRemainingElectronic(let reference):
+                    await model.takeRemainingElectronic(manualReference: reference)
+                case .takeVoucher(let value, let count):
+                    await model.takeVoucher(value: value, count: count)
+                case .voidLastPayment: await model.voidLastPayment()
+                case .applyDiscount(let amount, let reason):
+                    await model.applyDiscount(amount, reason: reason)
+                case .recordTip(let amount): await model.recordTip(amount)
+                case .settle: try await settle()
+                case .suspend: try await suspend()
+                }
+            },
             settlementPreview: { try model.previewSettlementReceipt() },
             suspensionPreview: { try model.previewSuspensionReceipt() }
         )

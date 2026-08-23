@@ -34,9 +34,9 @@ struct CheckoutPaymentSection: View {
                 CheckoutTenderSuggestionControls(suggestions: state.cashTenderSuggestions, actions: actions)
                 SplitControls(bill: state.bill, outstanding: state.outstanding, capabilities: capabilities, ways: $splitWays) { quota, method in
                     if method == .contanti {
-                        await actions.takeCash(quota)
+                        try? await actions.run(.takeCash(quota))
                     } else {
-                        await actions.takeElectronic(quota, nil)
+                        try? await actions.run(.takeElectronic(quota, manualReference: nil))
                     }
                 }
                 if capabilities.canTakeVoucher {
@@ -125,13 +125,13 @@ private struct CheckoutManualPaymentSubmitButton: View {
         AsyncButton(String(localized: "Registra \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module), systemImage: method.systemImage) {
             switch method {
             case .contanti:
-                await actions.takeCash(amount)
+                try? await actions.run(.takeCash(amount))
             case .pos:
-                await actions.takeElectronic(amount, cleanReference)
+                try? await actions.run(.takeElectronic(amount, manualReference: cleanReference))
             case .buonoPasto:
-                await actions.takeVoucher(amount, 1)
+                try? await actions.run(.takeVoucher(value: amount, count: 1))
             case .altro:
-                await actions.redeem(0)
+                try? await actions.run(.redeem(points: 0))
             }
             reset()
         }
@@ -158,7 +158,7 @@ private struct CheckoutTenderSuggestionControls: View {
         if !cashSuggestions.isEmpty {
             DisclosureGroup(String(localized: "Importi rapidi", bundle: .module)) {
                 CheckoutTenderSuggestionGroup(title: "Contanti", suggestions: cashSuggestions) { suggestion in
-                    await actions.takeRemainingCash(suggestion.tendered)
+                    try? await actions.run(.takeRemainingCash(tendered: suggestion.tendered))
                 }
             }
         }
@@ -197,12 +197,12 @@ private struct CheckoutFullPaymentButtons: View {
     var body: some View {
         if capabilities.canTakeCash {
             AsyncButton(String(localized: "Contanti — tutto (\(EMMoneyFormat.testo(cents: outstanding.cents)))", bundle: .module)) {
-                await actions.takeRemainingCash(nil)
+                try? await actions.run(.takeRemainingCash(tendered: nil))
             }
         }
         if capabilities.canTakeElectronic {
             AsyncButton(String(localized: "Elettronico — tutto (\(EMMoneyFormat.testo(cents: outstanding.cents)))", bundle: .module)) {
-                await actions.takeRemainingElectronic(nil)
+                try? await actions.run(.takeRemainingElectronic(manualReference: nil))
             }
         }
     }
@@ -292,7 +292,7 @@ private struct CheckoutVoucherSubmitButton: View {
         )
         let quota = quote?.amountToRecord ?? .zero
         AsyncButton(String(localized: "Incassa \(EMMoneyFormat.testo(cents: quota.cents))", bundle: .module)) {
-            await actions.takeVoucher(value, count)
+            try? await actions.run(.takeVoucher(value: value, count: count))
             reset()
         }
         .disabled(quote == nil || quota <= .zero)

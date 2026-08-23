@@ -20,12 +20,14 @@ struct CheckoutGuidanceSection: View {
                 recommendation: recommendation,
                 scannerAvailable: scannerAvailable,
                 showCardEntry: $showCardEntry,
-                scanCard: actions.scanCard,
-                settle: actions.settle,
-                suspend: actions.suspend,
-                takeCash: { await actions.takeRemainingCash($0) },
-                takeElectronic: { await actions.takeElectronic($0, nil) },
-                redeemPoints: actions.redeem
+                scanCard: { try? await actions.run(.scanCard) },
+                settle: { try await actions.run(.settle) },
+                suspend: { try await actions.run(.suspend) },
+                takeCash: { try? await actions.run(.takeRemainingCash(tendered: $0)) },
+                takeElectronic: {
+                    try? await actions.run(.takeElectronic($0, manualReference: nil))
+                },
+                redeemPoints: { try? await actions.run(.redeem(points: $0)) }
             )
         }
     }

@@ -57,6 +57,30 @@ public enum CheckoutOperation: Sendable, Equatable {
     case suspend
 }
 
+/// Un comando della cassa, con i suoi argomenti.
+///
+/// ``CheckoutOperation`` era già mezza questa cosa: nominava i gesti ma non
+/// quello che portano con sé, quindi accanto le serviva una matrice di sedici
+/// closure che li trasportavano una per una — la forma che la specifica di
+/// EMCore condanna in `SalaFlowModel.Dependencies`.
+public enum CheckoutCommand: Sendable, Equatable {
+    case load
+    case attachCustomer(CustomerPoints?)
+    /// Legge una tessera col lettore della schermata, non del modello.
+    case scanCard
+    case redeem(points: Int)
+    case takeCash(Money)
+    case takeRemainingCash(tendered: Money?)
+    case takeElectronic(Money, manualReference: String?)
+    case takeRemainingElectronic(manualReference: String?)
+    case takeVoucher(value: Money, count: Int)
+    case voidLastPayment
+    case applyDiscount(Money, reason: String?)
+    case recordTip(Money)
+    case settle
+    case suspend
+}
+
 /// Un evento di audit compatto emesso da ``CheckoutModel``.
 ///
 /// Il log eventi resta volutamente a livello di dominio: espone segnali utili

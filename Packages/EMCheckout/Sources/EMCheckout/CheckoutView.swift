@@ -66,7 +66,7 @@ public struct CheckoutView: View {
             CheckoutVoidLastPaymentSection(
                 hasPayments: state.hasPayments,
                 canVoid: state.canVoidLastPayment,
-                voidLastPayment: actions.voidLastPayment
+                voidLastPayment: { try? await actions.run(.voidLastPayment) }
             )
             CheckoutAdjustmentSection(
                 discount: state.discount,
@@ -75,8 +75,8 @@ public struct CheckoutView: View {
                 grossTotal: state.bill.grossTotal,
                 outstanding: state.outstanding,
                 isEnabled: state.supportsAdjustments,
-                applyDiscount: { await actions.applyDiscount($0, $1) },
-                recordTip: { await actions.recordTip($0) }
+                applyDiscount: { try? await actions.run(.applyDiscount($0, reason: $1)) },
+                recordTip: { try? await actions.run(.recordTip($0)) }
             )
             CheckoutCustomerSection(
                 customer: state.customer,
@@ -107,7 +107,7 @@ public struct CheckoutView: View {
             )
             CheckoutCashDrawerSection(openCashDrawer: openCashDrawer, errorMessage: $cashDrawerError)
             CheckoutFailureSection(message: state.errorMessage)
-            CheckoutRepairSection(suggestions: state.repairSuggestions, reload: actions.load)
+            CheckoutRepairSection(suggestions: state.repairSuggestions, reload: { try? await actions.run(.load) })
             CheckoutReadinessSection(
                 scenario: state.scenario,
                 settlementIssues: state.settlementReadiness.issues,

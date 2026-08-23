@@ -25,7 +25,7 @@ struct CheckoutCustomerSection: View {
             } else {
                 if scannerAvailable {
                     AsyncButton(String(localized: "Tessera cliente", bundle: .module), systemImage: "qrcode.viewfinder") {
-                        await actions.scanCard()
+                        try? await actions.run(.scanCard)
                     }
                 } else {
                     Button(String(localized: "Tessera cliente", bundle: .module), systemImage: "qrcode.viewfinder") {
@@ -50,17 +50,17 @@ private struct CheckoutAttachedCustomerSection: View {
         if capabilities.canRedeemPoints {
             CheckoutRedeemPointsControls(
                 redeemablePoints: redeemablePoints,
-                redeem: actions.redeem,
+                redeem: { try? await actions.run(.redeem(points: $0)) },
                 pointsToRedeem: $pointsToRedeem
             )
         }
         if capabilities.canSuspend && !isSuspended {
             AsyncButton(String(localized: "Lascia in sospeso su \(customer.name)", bundle: .module), systemImage: "clock.arrow.circlepath") {
-                try await actions.suspend()
+                try await actions.run(.suspend)
             }
         }
         AsyncButton(String(localized: "Togli cliente", bundle: .module), role: .destructive) {
-            await actions.attachCustomer(nil)
+            try? await actions.run(.attachCustomer(nil))
         }
         .disabled(isSuspended)
     }

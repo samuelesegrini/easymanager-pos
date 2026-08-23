@@ -185,6 +185,7 @@ swift package show-traits --package-path Packages/EMCheckout
 - ``CheckoutScenario``
 - ``CheckoutPhase``
 - ``CheckoutOperation``
+- ``CheckoutCommand``
 - ``CheckoutEvent``
 - ``CheckoutCapabilities``
 - ``CheckoutBlocker``
