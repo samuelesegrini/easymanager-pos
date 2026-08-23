@@ -11,7 +11,7 @@ import EMDesignSystem
 struct PersonaleView: View {
     let workforce: any WorkforceAdminData
     @State private var staff: [Staff] = []
-    @State private var loading = false
+    @State private var caricamento = false
     @State private var nuova = false
 
     init(workforce: any WorkforceAdminData, staff: [Staff] = []) {
@@ -37,14 +37,14 @@ struct PersonaleView: View {
             }
         }
         .overlay {
-            if staff.isEmpty && !loading {
+            if staff.isEmpty && !caricamento {
                 ContentUnavailableView("Nessuna persona", systemImage: "person.2",
                                        description: Text("Aggiungi chi lavora qui: senza, nessuno può entrare in turno."))
             }
         }
         .navigationTitle("Personale")
         .toolbar {
-            RefreshButton(isLoading: loading) { Task { await load() } }
+            RefreshButton(isLoading: caricamento) { Task { await carica() } }
             ToolbarItem(placement: .primaryAction) {
                 Button("Assumi", systemImage: "person.badge.plus") { nuova = true }
             }
@@ -59,12 +59,12 @@ struct PersonaleView: View {
         .sheet(isPresented: $nuova) {
             NavigationStack { PersonaleEditorView(workforce: workforce, persona: nil) }
         }
-        .task { await load() }
+        .task { await carica() }
         // Al rientro dalla scheda o dal foglio l'elenco si rilegge: senza,
         // un'assunzione appena fatta non comparirebbe finché non si tocca
         // «Aggiorna».
         .onChange(of: nuova) { _, aperto in
-            if !aperto { Task { await load() } }
+            if !aperto { Task { await carica() } }
         }
     }
 
@@ -82,8 +82,8 @@ struct PersonaleView: View {
         .emTapTarget(.riga, allargaInLarghezza: true)
     }
 
-    private func load() async {
-        loading = true; defer { loading = false }
+    private func carica() async {
+        caricamento = true; defer { caricamento = false }
         if let tutti = try? await workforce.all() {
             staff = tutti
         }

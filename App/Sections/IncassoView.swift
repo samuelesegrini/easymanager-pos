@@ -13,7 +13,7 @@ import EMMoney
 struct IncassoView: View {
     let orders: any RegisterData
     @State private var cents: Int?
-    @State private var loading = false
+    @State private var caricamento = false
 
     init(orders: any RegisterData, cents: Int? = nil) {
         self.orders = orders
@@ -34,12 +34,12 @@ struct IncassoView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Incasso")
-        .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
-        .task { await load() }
+        .toolbar { RefreshButton(isLoading: caricamento) { Task { await carica() } } }
+        .task { await carica() }
     }
 
-    private func load() async {
-        loading = true; defer { loading = false }
+    private func carica() async {
+        caricamento = true; defer { caricamento = false }
         if let value = try? await orders.todayRevenueCents() {
             cents = value
         }

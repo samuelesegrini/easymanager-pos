@@ -11,7 +11,7 @@ import EMFloorPlanManager
 struct ComandeAperteView: View {
     let tables: any FloorAdminData
     @State private var statuses: [TableStatus] = []
-    @State private var loading = false
+    @State private var caricamento = false
     @State private var newestFirst = true
 
     init(tables: any FloorAdminData, statuses: [TableStatus] = []) {
@@ -55,7 +55,7 @@ struct ComandeAperteView: View {
         }
         .navigationTitle("Comande")
         .toolbar {
-            RefreshButton(isLoading: loading) { Task { await load() } }
+            RefreshButton(isLoading: caricamento) { Task { await carica() } }
             // Un gruppo Liquid Glass separato dal refresh: lo split lo fa il ToolbarSpacer.
             ToolbarSpacer(.fixed, placement: .topBarLeading)
             ToolbarItem(placement: .topBarLeading) {
@@ -68,11 +68,11 @@ struct ComandeAperteView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .task { await load() }
+        .task { await carica() }
     }
 
-    private func load() async {
-        loading = true; defer { loading = false }
+    private func carica() async {
+        caricamento = true; defer { caricamento = false }
         if let all = try? await tables.openTables() {
             statuses = all.filter(\.occupied)
         }

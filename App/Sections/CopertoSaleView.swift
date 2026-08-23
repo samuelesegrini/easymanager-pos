@@ -16,18 +16,22 @@ import EMMoney
 /// non tocca i tavoli già seduti, solo quelli che si apriranno dopo.
 struct CopertoSaleView: View {
     let floor: any FloorAdminData
-    @State private var rooms: [Room] = []
-    @State private var loading = false
-    @State private var errore: String?
+
+    @State private var model: CopertoSaleModel
+
+    init(floor: any FloorAdminData) {
+        self.floor = floor
+        _model = State(wrappedValue: CopertoSaleModel(floor: floor))
+    }
 
     var body: some View {
         List {
             Section {
-                ForEach($rooms) { $room in
-                    RigaCoperto(room: $room) { nuovo in
-                        await salva(room: room, cents: nuovo)
+                ForEach(model.sale) { sala in
+                    RigaCoperto(room: sala) { nuovo in
+                        await model.salva(sala: sala, centesimi: nuovo)
                     } onCounterChange: { banco in
-                        await salvaBanco(room: room, isCounter: banco)
+                        await model.salvaBanco(sala: sala, isBanco: banco)
                     }
                 }
             } header: {
@@ -37,68 +41,28 @@ struct CopertoSaleView: View {
                      bundle: .main)
             }
 
-            if let errore {
+            if let errore = model.avviso {
                 Section {
                     EMNotice(EMNoticeState(.errore, errore))
                 }
             }
         }
         .navigationTitle(Text("Coperto", bundle: .main))
-        .task { await load() }
-        .overlay { if loading && rooms.isEmpty { ProgressView() } }
+        .task { await model.carica() }
+        .overlay { if model.caricamento && model.sale.isEmpty { ProgressView() } }
         .overlay {
-            if !loading && rooms.isEmpty {
+            if !model.caricamento && model.sale.isEmpty {
                 ContentUnavailableView(
                     String(localized: "Nessuna sala configurata", bundle: .main),
                     systemImage: "square.grid.2x2")
             }
         }
     }
-
-    private func load() async {
-        loading = true
-        defer { loading = false }
-        do {
-            rooms = try await floor.rooms()
-        } catch {
-            errore = "Sale non caricate: \(error.displayMessage)"
-        }
-    }
-
-    private func salva(room: Room, cents: Int) async {
-        do {
-            try await floor.setCoverCharge(roomID: room.id, cents: cents)
-            errore = nil
-            // Si rilegge dal server invece di fidarsi: così a schermo c'è quello
-            // che è stato salvato davvero, non quello che si è digitato.
-            await load()
-        } catch {
-            // La policy consente l'update del coperto, ma un trigger fail-closed
-            // blocca qualunque altra colonna: se l'errore arriva qui, è meglio
-            // dirlo che lasciare a schermo un valore che il server non ha preso.
-            errore = "Coperto non salvato: \(error.displayMessage)"
-            await load()
-        }
-    }
-
-    private func salvaBanco(room: Room, isCounter: Bool) async {
-        do {
-            try await floor.setCounterRoom(roomID: room.id, isCounter: isCounter)
-            errore = nil
-            await load()
-        } catch {
-            // Il guardiano `prevent_room_config_change` è fail-closed: fuori
-            // dall'admin questa colonna non si tocca, e va detto invece di
-            // lasciare a schermo un interruttore che sembra acceso.
-            errore = "Banco non impostato: \(error.displayMessage)"
-            await load()
-        }
-    }
 }
 
 /// Una riga di sala col suo coperto in euro.
 private struct RigaCoperto: View {
-    @Binding var room: Room
+    let room: Room
     let onCommit: (Int) async -> Void
     let onCounterChange: (Bool) async -> Void
     @State private var euro: Decimal = 0

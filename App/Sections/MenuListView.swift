@@ -17,36 +17,32 @@ struct MenuListView: View {
     let menu: any MenuAdminData
     let tables: any FloorAdminData
     let recipes: any RecipeData
-    @State private var categories: [MenuCategory] = []
-    @State private var items: [MenuItem] = []
-    @State private var loading = false
-    @State private var showOnlySoldOut = false
+    @State private var model: MenuListModel
 
     init(menu: any MenuAdminData, tables: any FloorAdminData, recipes: any RecipeData,
          categories: [MenuCategory] = [], items: [MenuItem] = []) {
         self.menu = menu
         self.tables = tables
         self.recipes = recipes
-        _categories = State(initialValue: categories)
-        _items = State(initialValue: items)
+        _model = State(wrappedValue: MenuListModel(menu: menu))
     }
 
     var body: some View {
         List {
-            ForEach(categories) { category in
+            ForEach(model.categorie) { category in
                 Section(category.name) {
-                    ForEach(items(in: category)) { item in
+                    ForEach(model.piatti(di: category)) { item in
                         NavigationLink {
-                            MenuEditorView(menu: menu, recipes: recipes, item: item, tuttiIPiatti: items,
-                                           categories: categories) {
-                                Task { await load() }
+                            MenuEditorView(menu: menu, recipes: recipes, item: item, tuttiIPiatti: model.piatti,
+                                           categories: model.categorie) {
+                                Task { await model.carica() }
                             }
                         } label: {
                             riga(item)
                         }
                         .swipeActions(edge: .leading) {
                             Button {
-                                Task { await toggleSoldOut(item) }
+                                Task { await model.inverti(esaurito: item) }
                             } label: {
                                 item.isSoldOut
                                     ? Label("Disponibile", systemImage: "checkmark.circle")
@@ -61,7 +57,7 @@ struct MenuListView: View {
             }
         }
         .overlay {
-            if categories.isEmpty {
+            if model.categorie.isEmpty {
                 ContentUnavailableView("Menù vuoto", systemImage: "fork.knife")
             }
         }
@@ -109,28 +105,28 @@ struct MenuListView: View {
             ToolbarItem(id: "new", placement: .primaryAction) {
                 // Senza categorie non c'è dove metterlo: prima si crea la categoria.
                 NavigationLink {
-                    MenuEditorView(menu: menu, recipes: recipes, item: nil, tuttiIPiatti: items,
-                                   categories: categories) {
-                        Task { await load() }
+                    MenuEditorView(menu: menu, recipes: recipes, item: nil, tuttiIPiatti: model.piatti,
+                                   categories: model.categorie) {
+                        Task { await model.carica() }
                     }
                 } label: {
                     Label("Nuovo piatto", systemImage: "plus")
                 }
-                .disabled(categories.isEmpty)
+                .disabled(model.categorie.isEmpty)
             }
             ToolbarItem(id: "refresh", placement: .primaryAction) {
-                Button("Aggiorna", systemImage: "arrow.clockwise") { Task { await load() } }
-                    .disabled(loading)
+                Button("Aggiorna", systemImage: "arrow.clockwise") { Task { await model.carica() } }
+                    .disabled(model.caricamento)
             }
             ToolbarItem(id: "sold-out", placement: .primaryAction) {
                 Button("Solo esauriti",
-                       systemImage: showOnlySoldOut ? "line.3.horizontal.decrease.circle.fill"
-                                                    : "line.3.horizontal.decrease.circle") {
-                    showOnlySoldOut.toggle()
+                       systemImage: model.soloEsauriti ? "line.3.horizontal.decrease.circle.fill"
+                                                       : "line.3.horizontal.decrease.circle") {
+                    model.soloEsauriti.toggle()
                 }
             }
         }
-        .task { await load() }
+        .task { await model.carica() }
     }
 
     private func riga(_ item: MenuItem) -> some View {
@@ -146,26 +142,6 @@ struct MenuListView: View {
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
         }
-    }
-
-    // L'esaurito è di giornata: si guarda `isSoldOut`, mai `soldOut` grezzo,
-    // così un piatto finito ieri non resta filtrato via stamattina.
-    private func items(in category: MenuCategory) -> [MenuItem] {
-        items.filter { $0.categoryId == category.id && (!showOnlySoldOut || $0.isSoldOut) }
-    }
-
-    private func toggleSoldOut(_ item: MenuItem) async {
-        try? await menu.setSoldOut(itemID: item.id, !item.isSoldOut)
-        await load()
-    }
-
-    private func load() async {
-        loading = true; defer { loading = false }
-        // Una lettura sola: categorie e piatti arrivano coerenti fra loro,
-        // e una rete che cade non lascia mezzo menù a schermo.
-        guard let catalog = try? await menu.catalog() else { return }
-        categories = catalog.categories
-        items = catalog.items
     }
 }
 

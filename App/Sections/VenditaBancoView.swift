@@ -36,7 +36,7 @@ struct VenditaBancoView: View {
     /// L'ordine da incassare: appena valorizzato, questa schermata smette di
     /// essere una presa comanda e diventa il conto.
     @State private var daIncassare: UUID?
-    @State private var errore: String?
+    @State private var avviso: String?
     init(orderTaking: OrderTakingStores, checkout: CheckoutStores,
          delivery: OrderDelivery, staff: Staff, slot: TableStatus,
          fiscal: (any FiscalDevice)?, terminal: (any PaymentDevice)?,
@@ -102,7 +102,7 @@ struct VenditaBancoView: View {
 
     @ViewBuilder
     private var banner: some View {
-        if let messaggio = errore ?? flow.lastError {
+        if let messaggio = avviso ?? flow.lastError {
             EMNotice(EMNoticeState(.errore, messaggio)).padding()
         }
     }
@@ -118,7 +118,7 @@ struct VenditaBancoView: View {
         await repairDelivery()
         guard salvata else { return }
         guard flow.lastDelivery?.isAuthoritativelyDelivered == true else {
-            errore = String(localized: "Comanda in attesa della rete: il conto si potrà incassare dopo la conferma.")
+            avviso = String(localized: "Comanda in attesa della rete: il conto si potrà incassare dopo la conferma.")
             return
         }
         do {
@@ -127,7 +127,7 @@ struct VenditaBancoView: View {
         } catch {
             // La vendita è salva: il conto si riprende da Conti, dove lo slot
             // adesso risulta occupato.
-            errore = String(localized: "Comanda salvata, ma il conto non si è aperto: riprendilo da Conti.")
+            avviso = String(localized: "Comanda salvata, ma il conto non si è aperto: riprendilo da Conti.")
         }
     }
 }

@@ -11,7 +11,7 @@ import EMDesignSystem
 struct IntegrazioniView: View {
     let integrations: any IntegrationLogData
     @State private var events: [IntegrationEvent] = []
-    @State private var loading = false
+    @State private var caricamento = false
 
     private var failed: [IntegrationEvent] { events.filter(\.isFailed) }
 
@@ -30,15 +30,15 @@ struct IntegrazioniView: View {
             }
         }
         .overlay {
-            if events.isEmpty && !loading {
+            if events.isEmpty && !caricamento {
                 ContentUnavailableView("Nessun evento",
                     systemImage: "antenna.radiowaves.left.and.right",
                     description: Text("Quando i portali inizieranno a mandare ordini o prenotazioni, li vedrai qui."))
             }
         }
         .navigationTitle("Integrazioni")
-        .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
-        .task { await load() }
+        .toolbar { RefreshButton(isLoading: caricamento) { Task { await carica() } } }
+        .task { await carica() }
     }
 
     @ViewBuilder
@@ -60,9 +60,9 @@ struct IntegrazioniView: View {
         }
     }
 
-    private func load() async {
-        loading = true; defer { loading = false }
-        // Se la lettura fallisce si tiene l'elenco attuale: azzerarlo a ogni errore
+    private func carica() async {
+        caricamento = true; defer { caricamento = false }
+        // Se la lettura fallisce si tiene l'elenco attuale: azzerarlo a ogni avviso
         // di rete toglierebbe dagli occhi gli errori che si stanno guardando.
         if let recent = try? await integrations.recent(limit: 50) {
             events = recent

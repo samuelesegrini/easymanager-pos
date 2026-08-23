@@ -17,27 +17,27 @@ struct DocumentiViewTests {
 
     @Test("Oggi è un giorno solo")
     func todayIsOneDay() {
-        let (da, a) = DocumentiView.intervallo(.oggi, from: riferimento)
+        let (da, a) = DocumentiModel.intervallo(.oggi, from: riferimento)
         #expect(Calendar.current.isDate(da, inSameDayAs: riferimento))
         #expect(Calendar.current.isDate(a, inSameDayAs: riferimento))
     }
 
     @Test("L'ultima settimana copre sette giorni contando oggi")
     func lastWeekIsSevenDays() {
-        let (da, a) = DocumentiView.intervallo(.settimana, from: riferimento)
+        let (da, a) = DocumentiModel.intervallo(.settimana, from: riferimento)
         #expect(Calendar.current.dateComponents([.day], from: da, to: a).day == 6)
     }
 
     @Test("L'ultimo mese arriva a trenta giorni indietro")
     func lastMonthIsThirtyDays() {
-        let (da, a) = DocumentiView.intervallo(.mese, from: riferimento)
+        let (da, a) = DocumentiModel.intervallo(.mese, from: riferimento)
         #expect(Calendar.current.dateComponents([.day], from: da, to: a).day == 29)
     }
 
     @Test("L'intervallo non guarda mai avanti")
     func neverLooksAhead() {
-        for periodo in DocumentiView.Periodo.allCases {
-            let (da, a) = DocumentiView.intervallo(periodo, from: riferimento)
+        for periodo in DocumentiModel.Periodo.allCases {
+            let (da, a) = DocumentiModel.intervallo(periodo, from: riferimento)
             #expect(da <= a)
             #expect(a <= riferimento)
         }

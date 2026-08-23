@@ -12,19 +12,21 @@ import EMDesignSystem
 struct SalaEditorView: View {
     let tables: any FloorAdminData
 
-    @State private var sale: [Room] = []
-    @State private var tavoli: [TableStatus] = []
-    @State private var avviso: EMNoticeState?
-    @State private var caricamento = false
+    @State private var model: SalaEditorModel
     @State private var salaInModifica: Room?
     @State private var nuovaSala = false
+
+    init(tables: any FloorAdminData) {
+        self.tables = tables
+        _model = State(wrappedValue: SalaEditorModel(tables: tables))
+    }
 
 
     var body: some View {
         List {
-            ForEach(sale) { sala in
+            ForEach(model.sale) { sala in
                 Section {
-                    ForEach(tavoli.filter { $0.roomId == sala.id }) { tavolo in
+                    ForEach(model.tavoli(di: sala)) { tavolo in
                         NavigationLink {
                             TavoloEditorView(tables: tables, sala: sala, tavolo: tavolo)
                         } label: {
@@ -52,16 +54,16 @@ struct SalaEditorView: View {
             }
         }
         .overlay {
-            if sale.isEmpty && !caricamento {
+            if model.sale.isEmpty && !model.caricamento {
                 ContentUnavailableView(
                     "Nessuna sala", systemImage: "square.grid.2x2",
                     description: Text("Una sala e i suoi tavoli sono la prima cosa che serve: senza, non si apre un conto."))
             }
         }
-        .emNotice($avviso)
+        .emNotice($model.avviso)
         .navigationTitle("Sale e tavoli")
         .toolbar {
-            RefreshButton(isLoading: caricamento) { Task { await carica() } }
+            RefreshButton(isLoading: model.caricamento) { Task { await model.carica() } }
             ToolbarItem(placement: .primaryAction) {
                 Button("Nuova sala", systemImage: "plus") { nuovaSala = true }
             }
@@ -72,132 +74,70 @@ struct SalaEditorView: View {
         .sheet(item: $salaInModifica) { sala in
             NavigationStack { SalaSchedaView(tables: tables, sala: sala) }
         }
-        .onChange(of: nuovaSala) { _, aperto in if !aperto { Task { await carica() } } }
+        .onChange(of: nuovaSala) { _, aperto in if !aperto { Task { await model.carica() } } }
         .onChange(of: salaInModifica == nil) { _, chiuso in
-            if chiuso { Task { await carica() } }
+            if chiuso { Task { await model.carica() } }
         }
-        .task { await carica() }
-    }
-
-    private func carica() async {
-        caricamento = true; defer { caricamento = false }
-        do {
-            let layout = try await tables.layout()
-            sale = layout.rooms
-            tavoli = layout.tables
-            avviso = nil
-        } catch {
-            avviso = EMNoticeState(.errore, error)
-        }
+        .task { await model.carica() }
     }
 }
 
 /// La scheda di una sala: nome, ordine, e il coperto che le appartiene.
 private struct SalaSchedaView: View {
-    let tables: any FloorAdminData
-    let sala: Room?
-
-    @State private var nome: String
-    @State private var ordine: Int
-    @State private var avviso: EMNoticeState?
-    @State private var inCorso = false
+    @State private var model: SalaSchedaModel
     @Environment(\.dismiss) private var dismiss
 
     init(tables: any FloorAdminData, sala: Room?) {
-        self.tables = tables
-        self.sala = sala
-        _nome = State(initialValue: sala?.name ?? "")
-        _ordine = State(initialValue: sala?.sort ?? 0)
+        _model = State(wrappedValue: SalaSchedaModel(tables: tables, sala: sala))
     }
 
     var body: some View {
         Form {
             Section {
-                TextField("Nome", text: $nome)
-                Stepper("Ordine \(ordine)", value: $ordine, in: 0...99)
+                TextField("Nome", text: $model.nome)
+                Stepper("Ordine \(model.ordine)", value: $model.ordine, in: 0...99)
             } footer: {
                 Text("L'ordine decide come le sale si susseguono nel selettore, in sala e in cassa.")
             }
-            if sala != nil {
+            if model.esistente {
                 Section {
-                    Button(role: .destructive) { Task { await elimina() } } label: {
+                    Button(role: .destructive) { Task { await model.elimina() } } label: {
                         Label("Elimina sala", systemImage: "trash")
                     }
-                    .disabled(inCorso)
+                    .disabled(model.inCorso)
                 } footer: {
                     Text("Se ne vanno anche i suoi tavoli. Non si può se un tavolo ha dei conti nello storico: quelli devono continuare a dire su che tavolo sono stati.")
                 }
             }
-            if let avviso { Section { EMNotice(avviso) } }
+            if let avviso = model.avviso { Section { EMNotice(avviso) } }
             Section {
-                EMButton(inCorso ? "Attendere…" : "Salva") { Task { await salva() } }
-                    .disabled(inCorso || nome.trimmingCharacters(in: .whitespaces).isEmpty)
+                EMButton(model.inCorso ? "Attendere…" : "Salva") { Task { await model.salva() } }
+                    .disabled(!model.puoSalvare)
             }
         }
-        .navigationTitle(sala == nil ? "Nuova sala" : "Sala")
-    }
-
-    private func salva() async {
-        inCorso = true; defer { inCorso = false }
-        do {
-            try await tables.saveRoom(
-                id: sala?.id ?? UUID(),
-                name: nome.trimmingCharacters(in: .whitespaces), sort: ordine)
-            dismiss()
-        } catch {
-            avviso = EMNoticeState(.errore, error)
-        }
-    }
-
-    private func elimina() async {
-        guard let sala else { return }
-        inCorso = true; defer { inCorso = false }
-        do {
-            try await tables.deleteRoom(id: sala.id)
-            dismiss()
-        } catch {
-            avviso = EMNoticeState(.errore, String(
-                localized: "Questa sala non si può eliminare: un suo tavolo ha dei conti nello storico."))
-        }
+        .navigationTitle(model.esistente ? "Sala" : "Nuova sala")
+        .onChange(of: model.chiusa) { _, chiusa in if chiusa { dismiss() } }
     }
 }
 
 /// La scheda di un tavolo: nome, posti, forma e dove sta sulla mappa.
 private struct TavoloEditorView: View {
-    let tables: any FloorAdminData
-    let sala: Room
-    let tavolo: TableStatus?
-
-    @State private var nome: String
-    @State private var posti: Int
-    @State private var forma: String
-    @State private var x: Double
-    @State private var y: Double
-    @State private var avviso: EMNoticeState?
-    @State private var inCorso = false
+    @State private var model: TavoloEditorModel
     @Environment(\.dismiss) private var dismiss
 
-    /// Le forme che lo schema accetta (`tables.shape`, migrazione `00003`).
-    private static let forme = ["square", "round", "rect"]
-
     init(tables: any FloorAdminData, sala: Room, tavolo: TableStatus?) {
-        self.tables = tables
-        self.sala = sala
-        self.tavolo = tavolo
-        _nome = State(initialValue: tavolo?.name ?? "")
-        _posti = State(initialValue: tavolo?.seats ?? 4)
-        _forma = State(initialValue: tavolo?.shape ?? "square")
-        _x = State(initialValue: tavolo?.posX ?? 100)
-        _y = State(initialValue: tavolo?.posY ?? 100)
+        _model = State(wrappedValue: TavoloEditorModel(
+            tables: tables, sala: sala, tavolo: tavolo
+        ))
     }
 
     var body: some View {
         Form {
             Section {
-                TextField("Nome", text: $nome)
-                Stepper("\(posti) posti", value: $posti, in: 1...30)
-                Picker("Forma", selection: $forma) {
-                    ForEach(Self.forme, id: \.self) { Text(etichetta($0)).tag($0) }
+                TextField("Nome", text: $model.nome)
+                Stepper("\(model.posti) posti", value: $model.posti, in: 1...30)
+                Picker("Forma", selection: $model.forma) {
+                    ForEach(TavoloEditorModel.forme, id: \.self) { Text(etichetta($0)).tag($0) }
                 }
             } header: {
                 Text("Tavolo")
@@ -206,33 +146,34 @@ private struct TavoloEditorView: View {
             }
 
             Section {
-                Stepper("Sinistra \(Int(x))", value: $x, in: 0...2000, step: 10)
-                Stepper("Alto \(Int(y))", value: $y, in: 0...2000, step: 10)
+                Stepper("Sinistra \(Int(model.x))", value: $model.x, in: 0...2000, step: 10)
+                Stepper("Alto \(Int(model.y))", value: $model.y, in: 0...2000, step: 10)
             } header: {
                 Text("Posizione sulla mappa")
             } footer: {
                 Text("Dove il tavolo si disegna. Non deve somigliare alla pianta vera al centimetro: basta che chi guarda riconosca la sala.")
             }
 
-            if tavolo != nil {
+            if model.esistente {
                 Section {
-                    Button(role: .destructive) { Task { await elimina() } } label: {
+                    Button(role: .destructive) { Task { await model.elimina() } } label: {
                         Label("Elimina tavolo", systemImage: "trash")
                     }
-                    .disabled(inCorso)
+                    .disabled(model.inCorso)
                 } footer: {
                     Text("Non si può se ha dei conti nello storico. In quel caso conviene rinominarlo o spostarlo fuori dalla mappa.")
                 }
             }
 
-            if let avviso { Section { EMNotice(avviso) } }
+            if let avviso = model.avviso { Section { EMNotice(avviso) } }
 
             Section {
-                EMButton(inCorso ? "Attendere…" : "Salva") { Task { await salva() } }
-                    .disabled(inCorso || nome.trimmingCharacters(in: .whitespaces).isEmpty)
+                EMButton(model.inCorso ? "Attendere…" : "Salva") { Task { await model.salva() } }
+                    .disabled(!model.puoSalvare)
             }
         }
-        .navigationTitle(tavolo == nil ? "Nuovo tavolo" : (tavolo?.name ?? ""))
+        .navigationTitle(model.esistente ? model.nome : String(localized: "Nuovo tavolo"))
+        .onChange(of: model.chiusa) { _, chiusa in if chiusa { dismiss() } }
     }
 
     private func etichetta(_ forma: String) -> String {
@@ -241,32 +182,6 @@ private struct TavoloEditorView: View {
         case "round": String(localized: "Rotondo")
         case "rect": String(localized: "Rettangolare")
         default: forma
-        }
-    }
-
-    private func salva() async {
-        inCorso = true; defer { inCorso = false }
-        do {
-            try await tables.saveTable(
-                id: tavolo?.tableId ?? UUID(), roomID: sala.id,
-                name: nome.trimmingCharacters(in: .whitespaces),
-                seats: posti, posX: x, posY: y, shape: forma)
-            dismiss()
-        } catch {
-            avviso = EMNoticeState(.errore, String(
-                localized: "Non salvato: in questa sala c'è già un tavolo con questo nome."))
-        }
-    }
-
-    private func elimina() async {
-        guard let tavolo else { return }
-        inCorso = true; defer { inCorso = false }
-        do {
-            try await tables.deleteTable(id: tavolo.tableId)
-            dismiss()
-        } catch {
-            avviso = EMNoticeState(.errore, String(
-                localized: "Questo tavolo non si può eliminare: ha dei conti nello storico."))
         }
     }
 }

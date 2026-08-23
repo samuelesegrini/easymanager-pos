@@ -14,32 +14,32 @@ struct ComboEditorViewTests {
 
     @Test("Un gruppo senza nome non si salva")
     func rejectsEmptyName() {
-        #expect(ComboEditorView.validate(gruppo(name: " ")) == .nomeMancante)
+        #expect(ComboEditorModel.validate(gruppo(name: " ")) == .nomeMancante)
     }
 
     @Test("Un massimo sotto il minimo non si salva: non sarebbe sceglibile")
     func rejectsImpossibleCardinality() {
-        #expect(ComboEditorView.validate(gruppo(min: 3, max: 1)) == .cardinalitaImpossibile)
+        #expect(ComboEditorModel.validate(gruppo(min: 3, max: 1)) == .cardinalitaImpossibile)
     }
 
     @Test("Un massimo di zero non si salva")
     func rejectsZeroMax() {
-        #expect(ComboEditorView.validate(gruppo(min: 0, max: 0)) == .cardinalitaImpossibile)
+        #expect(ComboEditorModel.validate(gruppo(min: 0, max: 0)) == .cardinalitaImpossibile)
     }
 
     @Test("Il menù fisso — una scelta obbligatoria — è valido")
     func acceptsFixedMenu() {
-        #expect(ComboEditorView.validate(gruppo(min: 1, max: 1)) == nil)
+        #expect(ComboEditorModel.validate(gruppo(min: 1, max: 1)) == nil)
     }
 
     @Test("Il poke — da uno a cinque ingredienti — è valido")
     func acceptsPoke() {
-        #expect(ComboEditorView.validate(gruppo(name: "Ingredienti", min: 1, max: 5)) == nil)
+        #expect(ComboEditorModel.validate(gruppo(name: "Ingredienti", min: 1, max: 5)) == nil)
     }
 
     @Test("Un gruppo facoltativo, minimo zero, è valido")
     func acceptsOptionalGroup() {
-        #expect(ComboEditorView.validate(gruppo(name: "Extra", min: 0, max: 3)) == nil)
+        #expect(ComboEditorModel.validate(gruppo(name: "Extra", min: 0, max: 3)) == nil)
     }
 
     @Test("La validazione dice le stesse cose del vincolo sul database")
@@ -49,7 +49,7 @@ struct ComboEditorViewTests {
         for min in 0...3 {
             for max in 0...3 {
                 let ammesso = max >= min && max > 0
-                #expect((ComboEditorView.validate(gruppo(min: min, max: max)) == nil) == ammesso)
+                #expect((ComboEditorModel.validate(gruppo(min: min, max: max)) == nil) == ammesso)
             }
         }
     }
