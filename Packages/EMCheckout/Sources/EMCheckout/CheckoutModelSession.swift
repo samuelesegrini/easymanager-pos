@@ -18,7 +18,6 @@ public extension CheckoutModel {
         do {
             try await readSessionState()
             lastFailure = nil
-            updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
             publish(.loadSucceeded(session))
         } catch {
             fail(.load, with: error)
@@ -62,6 +61,17 @@ extension CheckoutModel {
         } catch {
             throw .repository(String(describing: error))
         }
+
+        // La fase segue lo stato appena letto, invece di essere ricalcolata a
+        // mano da ogni operazione riuscita. Era la cosa che otto chiamanti
+        // dovevano ricordarsi di fare — e `recordTip` non la faceva, quindi una
+        // mancia dopo un errore lasciava la cassa in `.failed` per sempre.
+        //
+        // Un'emissione in corso ha la sua fase transitoria, e quella comanda:
+        // la RT sta stampando, e non è lo stato del conto a dirlo.
+        if fiscalEmissionInProgress == nil {
+            clearTransientPhase()
+        }
     }
 }
 
@@ -76,7 +86,6 @@ public extension CheckoutModel {
         }
         self.customer = customer
         publish(.customerAttached(customer))
-        updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
     }
 
     /// Cerca la tessera e la aggancia al conto; `false` se non è censita.
@@ -95,7 +104,6 @@ public extension CheckoutModel {
             customer = found
             lastFailure = nil
             publish(.customerAttached(found))
-            updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
             return true
         } catch {
             fail(.attachCard, with: mapFailure(error, fallback: CheckoutFailure.loyalty))

@@ -66,7 +66,6 @@ public extension CheckoutModel {
             }
             lastChangeDue = .zero
             lastFailure = nil
-            updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
             publish(.paymentRecorded(method: .altro, amount: Money(cents: cents), session: session))
             return .succeeded(session)
         } catch {
@@ -216,7 +215,6 @@ public extension CheckoutModel {
             payments = try await checkout.payments(orderId: orderId)
             lastChangeDue = .zero
             lastFailure = nil
-            updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
             publish(.paymentVoided(payment, session: session))
             return .succeeded(session)
         } catch {
@@ -274,7 +272,6 @@ extension CheckoutModel {
             payments = try await checkout.payments(orderId: orderId)
             lastChangeDue = quote.changeDue
             lastFailure = nil
-            updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
             if quote.changeDue > .zero {
                 publish(.changeDue(quote.changeDue))
             }

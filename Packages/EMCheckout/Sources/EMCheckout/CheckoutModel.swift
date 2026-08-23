@@ -32,7 +32,23 @@ public final class CheckoutModel {
     ///
     /// Usalo invece di derivare stato UI o recovery da `payments`, `outstanding`,
     /// `lastFailure` e `lastFiscalEmission` separatamente.
-    public internal(set) var phase: CheckoutPhase = .idle
+    ///
+    /// **Si deriva dal conto**, tranne quando qualcosa è in corso: caricamento,
+    /// emissione sulla RT, o l'errore dell'ultima operazione. Era una proprietà
+    /// che ogni operazione riuscita doveva ricordarsi di riscrivere, e `recordTip`
+    /// non lo faceva — una mancia dopo un errore lasciava la cassa in `.failed`
+    /// per sempre.
+    public var phase: CheckoutPhase {
+        transientPhase ?? checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission)
+    }
+
+    /// La fase di ciò che sta succedendo adesso, se sta succedendo qualcosa.
+    ///
+    /// Si azzera all'inizio di ogni operazione: è ciò che rende impossibile
+    /// dimenticarsene, perché nessuna operazione comincia senza annunciarsi.
+    var transientPhase: CheckoutPhase? = .idle
+    /// L'ultima fase annunciata nel log, per non ripetere `phaseChanged`.
+    var announcedPhase: CheckoutPhase = .idle
     /// Audit trail limitato degli eventi di dominio del checkout.
     ///
     /// Il log conserva gli eventi più recenti ed è tagliato secondo
@@ -136,11 +152,10 @@ public final class CheckoutModel {
         self.customer = customer
         self.isSuspended = isSuspended
         self.lastFailure = failure
-        if let failure {
-            self.phase = .failed(failure)
-        } else {
-            self.phase = checkoutPhase(for: self.session)
-        }
+        // Le preview partono da uno stato già deciso: la fase transitoria è
+        // l'errore da disegnare, oppure niente e la fase segue il conto.
+        self.transientPhase = failure.map { .failed($0) }
+        self.announcedPhase = self.phase
     }
     #endif
 

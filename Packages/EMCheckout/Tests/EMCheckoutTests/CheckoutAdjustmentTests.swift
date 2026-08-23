@@ -236,3 +236,46 @@ struct CheckoutAdjustmentTests {
         #expect(failure == .checkout(.alreadyFiscalized(.scontrino)))
     }
 }
+
+/// La fase si deriva dal conto, e nessuna operazione può dimenticarsi di
+/// aggiornarla: era una proprietà memorizzata che otto chiamanti riscrivevano a
+/// mano, e `recordTip` non era fra loro.
+@MainActor
+@Suite("Fase derivata")
+struct DerivedPhaseTests {
+    @Test("Una mancia riuscita non lascia la cassa nella fase di errore")
+    func aSuccessfulTipLeavesTheFailedPhaseBehind() async throws {
+        let store = StoreConRettifiche()
+        let model = store.makeModel()
+        await model.load()
+
+        // Un rifiuto qualunque porta la cassa in `.failed`.
+        guard case .failed = await model.recordTip(.zero) else {
+            Issue.record("una mancia a zero non si registra")
+            return
+        }
+        #expect(model.phase == .failed(.invalidTip(amount: .zero)))
+
+        // La mancia buona che segue racconta di nuovo lo stato del conto.
+        guard case .succeeded = await model.recordTip(Money(cents: 500)) else {
+            Issue.record("la mancia doveva passare")
+            return
+        }
+        #expect(model.phase != .failed(.invalidTip(amount: .zero)))
+        #expect(model.phase == checkoutPhase(for: model.session))
+    }
+
+    @Test("Ogni operazione riuscita riporta la fase sul conto")
+    func everySuccessfulOperationRestoresTheBillPhase() async throws {
+        let store = StoreConRettifiche()
+        let model = store.makeModel()
+        await model.load()
+
+        _ = await model.recordTip(.zero)
+        #expect(model.phase == .failed(.invalidTip(amount: .zero)))
+
+        _ = await model.takeCash(Money(cents: 100))
+        #expect(model.phase == checkoutPhase(for: model.session))
+        #expect(model.phase == .partiallyPaid(outstanding: model.outstanding))
+    }
+}

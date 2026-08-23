@@ -90,7 +90,6 @@ public extension CheckoutModel {
             )
             try await readSessionState()
             lastFailure = nil
-            updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
             publish(.discountApplied(amount, session: session))
             return .succeeded(session)
         } catch {
