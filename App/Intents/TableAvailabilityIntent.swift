@@ -2,6 +2,7 @@ import Foundation
 import AppIntents
 import WidgetKit
 import EMCore
+import EMCoreDomain
 
 /// Riassume in una frase quanti tavoli sono liberi, per la risposta vocale di Siri
 /// e per lo snippet delle Scorciatoie. Estratto qui, puro e sincrono, perché è la

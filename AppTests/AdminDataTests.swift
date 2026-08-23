@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import EMCore
+import EMCoreDomain
 @testable import EasyManager
 
 /// L'app è un consumatore di EMCore come i pacchetti: traduce al confine, e la

@@ -1,4 +1,4 @@
-public import EMCore
+public import EMCoreDomain
 
 /// Regole di orchestrazione per raccomandazioni e recuperi automatici.
 ///

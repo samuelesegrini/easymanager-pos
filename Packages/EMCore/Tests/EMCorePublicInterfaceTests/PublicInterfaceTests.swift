@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import EMCore
+@testable import EMCoreDomain
 
 @Test("A consumer composes EMCore without importing its live vendor")
 func composesWithoutVendorDependency() throws {

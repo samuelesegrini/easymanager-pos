@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import EMCheckout
 import EMCore
+import EMCoreDomain
 import EMFiscalIT
 import EMHardwareKit
 @testable import EasyManager

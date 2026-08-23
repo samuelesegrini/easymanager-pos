@@ -1,5 +1,6 @@
 import Foundation
 import EMCore
+import EMCoreDomain
 
 // MARK: - Documenti fiscali
 
@@ -100,7 +101,7 @@ struct EMCoreRegisterData: RegisterData {
 /// È il valore di EMCore, non una sua copia: aveva gli stessi quattro campi, e
 /// un secondo tipo identico è solo un posto in più dove possono divergere. La
 /// sala ha già fatto questa scelta con `FloorPlanSnapshot`.
-typealias RecipeSheet = EMCore.RecipeSheet
+typealias RecipeSheet = EMCoreDomain.RecipeSheet
 
 /// La superficie della ricetta posseduta dall'app.
 protocol RecipeData: Sendable {

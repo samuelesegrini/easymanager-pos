@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import EMCore
+import EMCoreDomain
 @testable import EasyManager
 
 /// La validazione dell'editor dei menù composti, senza montare la view.

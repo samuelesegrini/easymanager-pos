@@ -1,6 +1,6 @@
 import WidgetKit
 import SwiftUI
-import EMCore
+import EMCoreDomain
 
 /// Una voce della timeline: la data e l'ultima istantanea di sala (se presente).
 struct SalaEntry: TimelineEntry {

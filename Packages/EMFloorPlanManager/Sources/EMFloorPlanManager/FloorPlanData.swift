@@ -1,5 +1,5 @@
 public import EMDesignSystem
-public import EMCore
+public import EMCoreDomain
 
 /// The coherent floor snapshot shared with EMCore's Tables module.
 public typealias FloorPlanSnapshot = TableSnapshot

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMCore
+@testable import EMCoreDomain
 
 /// I formati di data che PostgREST manda davvero, catturati dal Supabase
 /// locale il 2026-08-06. `EMJSON` deve accettarli tutti: è il contratto che

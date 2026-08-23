@@ -1,3 +1,4 @@
+internal import EMCoreDomain
 import Foundation
 import Supabase
 

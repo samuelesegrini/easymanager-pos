@@ -1,4 +1,5 @@
 public import EMCore
+public import EMCoreDomain
 internal import Foundation
 
 /// Un client EMCore che risponde con ciò che gli si scrive.

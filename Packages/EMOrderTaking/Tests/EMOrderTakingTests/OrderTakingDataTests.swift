@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import EMCore
+import EMCoreDomain
 @testable import EMOrderTaking
 
 private struct AlternateCatalog: OrderCatalogData {

@@ -1,4 +1,4 @@
-import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 public extension EMStatus {

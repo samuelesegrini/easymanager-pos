@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// La scheda di un dispositivo: che cos'è, dove sta in rete, che reparto serve.

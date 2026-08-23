@@ -1,4 +1,4 @@
-public import EMCore
+public import EMCoreDomain
 
 public extension OrderLineStatus {
     /// Lo stato successivo con un tap al passe: `inviata → in preparazione → pronta

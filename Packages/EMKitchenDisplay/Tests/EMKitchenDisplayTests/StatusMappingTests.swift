@@ -1,5 +1,5 @@
 import Testing
-import EMCore
+import EMCoreDomain
 import EMDesignSystem
 @testable import EMKitchenDisplay
 

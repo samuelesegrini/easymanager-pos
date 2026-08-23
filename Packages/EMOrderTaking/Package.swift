@@ -22,7 +22,7 @@ let package = Package(
     targets: [
         .target(
             name: "EMOrderTaking",
-            dependencies: ["EMCore", "EMDesignSystem", "EMHardwareKit", "EMMoney"],
+            dependencies: [.product(name: "EMCoreDomain", package: "EMCore"), "EMDesignSystem", "EMHardwareKit", "EMMoney"],
             resources: [
                 .process("Localizable.xcstrings"),
                 .copy("EMOrderTaking.docc"),
@@ -31,7 +31,9 @@ let package = Package(
         ),
         .testTarget(
             name: "EMOrderTakingTests",
-            dependencies: ["EMOrderTaking"],
+            dependencies: [
+                // Il client vive qui, non nella libreria: i doppi lo costruiscono.
+                .product(name: "EMCore", package: "EMCore"),"EMOrderTaking"],
             swiftSettings: strictSwiftSettings
         ),
     ]

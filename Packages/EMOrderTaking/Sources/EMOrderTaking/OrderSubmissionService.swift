@@ -1,6 +1,6 @@
 public import Foundation
 public import EMDesignSystem
-internal import EMCore
+internal import EMCoreDomain
 public import EMHardwareKit
 internal import EMMoney
 import os

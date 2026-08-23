@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMFloorPlanManager
 import EMOrderTaking

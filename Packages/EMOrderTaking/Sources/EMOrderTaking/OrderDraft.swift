@@ -1,6 +1,6 @@
 public import Foundation
 public import Observation
-public import EMCore
+public import EMCoreDomain
 internal import EMHardwareKit
 public import EMMoney
 

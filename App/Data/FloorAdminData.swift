@@ -1,5 +1,6 @@
 import Foundation
 import EMCore
+import EMCoreDomain
 
 /// Sale e tavoli insieme: un tavolo senza la sua sala non si sa dove disegnarlo.
 struct FloorLayout: Sendable, Equatable {

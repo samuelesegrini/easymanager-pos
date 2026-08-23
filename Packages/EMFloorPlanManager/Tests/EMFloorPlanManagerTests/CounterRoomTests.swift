@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import EMCore
+import EMCoreDomain
 @testable import EMFloorPlanManager
 
 /// La mappa di sala non disegna il banco: i suoi "tavoli" sono gli slot dove la

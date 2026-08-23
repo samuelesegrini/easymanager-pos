@@ -1,6 +1,6 @@
 public import EMDesignSystem
 public import Foundation
-public import EMCore
+public import EMCoreDomain
 
 public enum LoyaltyDataFailure: FallimentoLeggibile, Sendable, Equatable {
     case cancelled

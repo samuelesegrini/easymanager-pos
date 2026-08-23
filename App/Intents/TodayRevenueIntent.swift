@@ -1,6 +1,7 @@
 import Foundation
 import AppIntents
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
 import EMFiscalIT

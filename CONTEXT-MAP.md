@@ -13,7 +13,8 @@ vocabolario non ancora scritto.
 | Pacchetto | Di cosa parla | Glossario |
 | --- | --- | --- |
 | `EMCheckout` | conto, incassi, sconto, mancia, sospesi, documenti fiscali | [`Packages/EMCheckout/CONTEXT.md`](Packages/EMCheckout/CONTEXT.md) |
-| `EMCore` | valori di dominio condivisi, moduli di dominio, osservazione tipata, riparazione | — |
+| `EMCoreDomain` | valori di dominio condivisi, moduli di dominio, osservazione tipata, riparazione | — |
+| `EMCore` | il client live e gli adapter Supabase | — |
 | `EMMoney` | importi in centesimi interi e loro formati | — |
 | `EMFiscalIT` | documento commerciale, resi, trasmissione all'AdE | — |
 | `EMHardwareKit` | driver, hub dei dispositivi, diagnostica | — |

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import EMCore
+import EMCoreDomain
 @testable import EMKitchenDisplay
 
 /// Il passe non deve mai fallire in silenzio (spec §10).

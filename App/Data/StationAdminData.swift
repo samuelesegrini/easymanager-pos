@@ -1,5 +1,6 @@
 import Foundation
 import EMCore
+import EMCoreDomain
 
 // MARK: - Hardware
 

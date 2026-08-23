@@ -1,3 +1,4 @@
+public import EMCoreDomain
 /// The live composition root for EMCore's domain modules.
 ///
 /// A client owns one shared live connection and exposes only domain-focused

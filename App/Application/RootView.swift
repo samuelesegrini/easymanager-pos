@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase

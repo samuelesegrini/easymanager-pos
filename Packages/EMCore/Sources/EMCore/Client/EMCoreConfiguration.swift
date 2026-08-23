@@ -1,3 +1,4 @@
+internal import EMCoreDomain
 public import Foundation
 
 /// How the live client persists its authentication session.

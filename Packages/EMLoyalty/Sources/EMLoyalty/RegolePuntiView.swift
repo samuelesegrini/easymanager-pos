@@ -1,5 +1,5 @@
 import SwiftUI
-import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// Le regole punti del locale: quanto si spende per un punto, quanto vale un

@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// Come questa postazione vuole essere avvisata.

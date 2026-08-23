@@ -1,5 +1,6 @@
 import Foundation
 import EMCore
+import EMCoreDomain
 
 /// Resolves process and bundle configuration at the executable boundary.
 /// EMCore itself receives only explicit, already-resolved values.

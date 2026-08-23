@@ -1,4 +1,4 @@
-internal import EMCore
+internal import EMCoreDomain
 public import EMHardwareKit
 import EMFiscalIT
 public import EMMoney

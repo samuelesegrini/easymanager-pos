@@ -1,6 +1,7 @@
 #if DEBUG
 import Foundation
 import EMCore
+import EMCoreDomain
 
 /// Adapter deterministici per le superfici che l'app possiede.
 ///

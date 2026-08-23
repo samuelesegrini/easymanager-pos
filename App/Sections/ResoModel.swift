@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import EMCheckout
 import EMCore
+import EMCoreDomain
 import EMFiscalIT
 import EMHardwareKit
 import EMMoney

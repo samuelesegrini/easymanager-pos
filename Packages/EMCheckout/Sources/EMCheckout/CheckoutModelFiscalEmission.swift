@@ -1,5 +1,5 @@
 internal import Foundation
-internal import EMCore
+internal import EMCoreDomain
 internal import EMHardwareKit
 internal import EMFiscalIT
 internal import EMMoney

@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import EMCore
+import EMCoreDomain
 
 /// Il modello dell'agenda: le prenotazioni di un giorno, e le azioni su di esse.
 ///

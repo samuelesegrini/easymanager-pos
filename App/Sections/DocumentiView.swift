@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMCheckout
 import EMDesignSystem
 import EMHardwareKit

@@ -1,3 +1,4 @@
+internal import EMCoreDomain
 internal import Foundation
 
 /// L'unico encoder e l'unico decoder del pacchetto: quelli che il

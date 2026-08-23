@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import EMCore
+import EMCoreDomain
 @testable import EMFloorPlanManager
 
 func table(_ name: String, room: UUID, occupied: Bool) -> TableStatus {

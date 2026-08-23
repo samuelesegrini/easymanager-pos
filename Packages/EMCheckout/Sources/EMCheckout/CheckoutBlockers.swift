@@ -1,4 +1,4 @@
-public import EMCore
+public import EMCoreDomain
 internal import EMMoney
 
 /// Cosa la cassa sta per fare.

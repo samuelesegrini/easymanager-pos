@@ -1,5 +1,5 @@
 import SwiftUI
-import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// "3m 05s" o "45s": l'attesa in forma compatta.

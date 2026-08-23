@@ -1,3 +1,4 @@
+internal import EMCoreDomain
 import os
 
 /// Osservabilità condivisa di EMCore.

@@ -1,4 +1,5 @@
 import EMCore
+import EMCoreDomain
 import EMEpsonEPOS
 import EMFiscalIT
 import EMHardwareKit

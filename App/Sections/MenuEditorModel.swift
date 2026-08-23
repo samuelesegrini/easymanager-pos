@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import EMCore
+import EMCoreDomain
 
 /// La scheda di un piatto, come stato che si può guidare.
 ///

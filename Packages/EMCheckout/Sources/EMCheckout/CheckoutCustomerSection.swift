@@ -1,5 +1,5 @@
 internal import SwiftUI
-internal import EMCore
+internal import EMCoreDomain
 
 struct CheckoutCustomerSection: View {
     let customer: CustomerPoints?

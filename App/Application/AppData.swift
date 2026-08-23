@@ -1,6 +1,7 @@
 import Foundation
 import EMCheckout
 import EMCore
+import EMCoreDomain
 import EMFiscalIT
 import EMFloorPlanManager
 import EMHardwareKit

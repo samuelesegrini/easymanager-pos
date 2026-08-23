@@ -1,6 +1,7 @@
 import Foundation
 import AppIntents
 import EMCore
+import EMCoreDomain
 
 /// Riassume i risultati della ricerca per la risposta vocale. Puro e testabile.
 func menuSearchSummary(query: String, results: [MenuItem], locale: Locale = .current) -> String {

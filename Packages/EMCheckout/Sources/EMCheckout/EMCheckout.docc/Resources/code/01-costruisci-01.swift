@@ -1,6 +1,6 @@
 import SwiftUI
 import EMCheckout
-import EMCore
+import EMCoreDomain
 import EMHardwareKit
 import EMFiscalIT
 import EMMoney

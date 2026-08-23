@@ -1,5 +1,5 @@
 public import Foundation
-public import EMCore
+public import EMCoreDomain
 public import EMDesignSystem
 
 /// The durable, idempotent intent stored before any remote dispatch.

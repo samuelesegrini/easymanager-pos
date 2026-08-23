@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import EMCore
+import EMCoreDomain
 @testable import EasyManager
 
 /// La validazione dell'editor di listini senza montare la view.

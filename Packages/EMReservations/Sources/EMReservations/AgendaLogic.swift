@@ -1,5 +1,5 @@
 import Foundation
-import EMCore
+import EMCoreDomain
 
 /// Gli slot orari in cui si divide la giornata dell'agenda.
 /// - Parameters:

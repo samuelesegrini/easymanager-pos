@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMCore
+@testable import EMCoreDomain
 
 /// Il food cost dice quanto **sa**, non una percentuale su dati parziali.
 ///

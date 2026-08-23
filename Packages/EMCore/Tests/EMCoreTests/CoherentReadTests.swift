@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMCore
+@testable import EMCoreDomain
 
 /// Le letture coerenti sono le uniche operazioni delle facade che fanno
 /// qualcosa oltre a inoltrare: assemblano un valore che il chiamante non deve

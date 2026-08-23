@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import EMCore
+import EMCoreDomain
 
 /// Il modello del magazzino: giacenze, scadenze, lista della spesa, e lo scan-first
 /// — scansiona un barcode, trova il prodotto (o crealo), poi carico in due tap.

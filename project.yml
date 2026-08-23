@@ -58,7 +58,12 @@ targets:
     deploymentTarget: "27.0"
     sources: [App]
     dependencies:
+      # Il vocabolario e il client sono due prodotti: qui servono entrambi,
+      # perche' l'app e' l'unica che costruisce EMCoreClient.
       - package: EMCore
+        product: EMCoreDomain
+      - package: EMCore
+        product: EMCore
       - package: EMDesignSystem
       - package: EMMoney
       - package: EMHardwareKit
@@ -126,6 +131,7 @@ targets:
       - App/Shared/SalaSnapshot.swift
     dependencies:
       - package: EMCore
+        product: EMCoreDomain
     info:
       path: Widgets/Info.plist
       properties:

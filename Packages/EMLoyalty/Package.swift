@@ -14,10 +14,12 @@ let package = Package(
     ],
     targets: [
         .target(name: "EMLoyalty",
-                dependencies: ["EMCore", "EMHardwareKit", "EMMoney", "EMDesignSystem"]),
+                dependencies: [.product(name: "EMCoreDomain", package: "EMCore"), "EMHardwareKit", "EMMoney", "EMDesignSystem"]),
         .testTarget(
             name: "EMLoyaltyTests",
             dependencies: [
+                // Il client vive qui, non nella libreria: i doppi lo costruiscono.
+                .product(name: "EMCore", package: "EMCore"),
                 "EMLoyalty",
                 .product(name: "EMCoreTesting", package: "EMCore"),
             ]

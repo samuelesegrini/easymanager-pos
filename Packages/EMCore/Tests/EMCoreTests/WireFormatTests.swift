@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMCore
+@testable import EMCoreDomain
 
 // I payload di questo file sono stati **catturati dal Supabase locale** il
 // 2026-08-06, non scritti a memoria:

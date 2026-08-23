@@ -1,3 +1,4 @@
+internal import EMCoreDomain
 internal import Foundation
 
 /// I parametri di una chiamata RPC a PostgREST.

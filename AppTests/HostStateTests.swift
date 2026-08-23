@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import EMCore
+import EMCoreDomain
 @testable import EasyManager
 
 @MainActor @Test func pinCodeIsPublishedOnlyAtItsFixedLength() {

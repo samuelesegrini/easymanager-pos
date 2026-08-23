@@ -1,6 +1,7 @@
 import Foundation
 import AppIntents
 import EMCore
+import EMCoreDomain
 
 /// La conferma vocale dopo aver aggiornato la disponibilità di un piatto.
 /// Pura e sincrona perché è l'unica logica che vale la pena testare.

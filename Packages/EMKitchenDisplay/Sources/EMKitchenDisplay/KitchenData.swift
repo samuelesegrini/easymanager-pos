@@ -1,6 +1,6 @@
 public import EMDesignSystem
 public import Foundation
-public import EMCore
+public import EMCoreDomain
 
 /// A coherent snapshot for one kitchen department.
 public struct KitchenSnapshot: Sendable, Equatable {

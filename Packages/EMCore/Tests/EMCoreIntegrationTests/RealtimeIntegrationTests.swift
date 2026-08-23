@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMCore
+@testable import EMCoreDomain
 
 // Serializzata: `client.channel(topic)` restituisce la stessa channel per lo
 // stesso topic, quindi due test sulla stessa tabella si spengono a vicenda.

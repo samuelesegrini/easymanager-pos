@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import EMCoreDomain
 import EMCore
 import EMCoreTesting
 @testable import EMReservations

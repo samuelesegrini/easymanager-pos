@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import EMCore
+import EMCoreDomain
 import EMHardwareKit
 import EMFiscalIT
 import EMMoney
@@ -184,7 +185,7 @@ final class SalaFlowModel {
         currentPriceListId = listId
         guard let listId else { pricedItems = items; return }
         let overrides = (try? await dependencies.catalog.priceOverrides(listID: listId)) ?? [:]
-        pricedItems = EMCore.applyPriceList(overrides, to: items)
+        pricedItems = EMCoreDomain.applyPriceList(overrides, to: items)
     }
 
     /// Invia la bozza per un tavolo e traduce l'esito in messaggi per la sala.

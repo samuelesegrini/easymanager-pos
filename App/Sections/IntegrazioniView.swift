@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// Il diario delle integrazioni: cosa è arrivato dai portali, cosa è fallito e perché.

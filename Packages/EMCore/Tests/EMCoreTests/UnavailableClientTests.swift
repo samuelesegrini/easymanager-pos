@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMCore
+@testable import EMCoreDomain
 
 /// Il client «non raggiungibile» è l'adapter deterministico che ogni facade
 /// pubblica attraversa: verifica in un posto solo che le dodici facciate

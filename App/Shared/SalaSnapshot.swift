@@ -1,5 +1,5 @@
 import Foundation
-import EMCore
+import EMCoreDomain
 
 /// Lightweight host-owned snapshot shared with the widget process.
 struct SalaSnapshot: Codable, Sendable, Equatable {

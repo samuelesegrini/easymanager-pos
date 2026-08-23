@@ -1,6 +1,6 @@
 public import Foundation
 public import Observation
-public import EMCore
+public import EMCoreDomain
 
 /// Lo stato osservabile della mappa della sala: sale, tavoli e sala selezionata.
 ///

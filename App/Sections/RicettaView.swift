@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// La ricetta di un piatto: quali prodotti consuma e quanto.

@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// Le sale e i tavoli del locale: crearli, rinominarli, cambiare i posti.

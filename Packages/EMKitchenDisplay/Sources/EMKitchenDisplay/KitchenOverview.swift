@@ -1,5 +1,5 @@
 public import Foundation
-public import EMCore
+public import EMCoreDomain
 
 /// La barra di riepilogo sempre visibile — la correzione della lamentela n.1 sui
 /// KDS concorrenti (spec §12): quanti ticket aperti, l'attesa del più vecchio, il

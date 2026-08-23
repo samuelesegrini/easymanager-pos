@@ -1,5 +1,5 @@
 public import SwiftUI
-public import EMCore
+public import EMCoreDomain
 internal import EMDesignSystem
 
 /// La mappa della sala: una griglia di tavoli per la sala selezionata.

@@ -1,6 +1,6 @@
 public import SwiftUI
 internal import EMDesignSystem
-public import EMCore
+public import EMCoreDomain
 public import EMHardwareKit
 public import EMMoney
 

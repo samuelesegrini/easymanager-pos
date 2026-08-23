@@ -1,5 +1,5 @@
 import SwiftUI
-import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// Le scadenze a semaforo: i lotti più prossimi in cima, col colore che dice se

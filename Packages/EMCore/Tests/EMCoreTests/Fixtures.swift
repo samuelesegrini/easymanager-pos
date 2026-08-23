@@ -1,5 +1,6 @@
 import Foundation
 @testable import EMCore
+@testable import EMCoreDomain
 
 extension MenuItem {
     /// Un piatto di comodo per i test di logica pura.

@@ -1,5 +1,5 @@
 import SwiftUI
-import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// L'editor di una prenotazione: nome, telefono, orario, coperti, tavolo, note.

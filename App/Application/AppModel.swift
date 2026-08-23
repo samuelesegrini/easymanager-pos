@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import EMCore
+import EMCoreDomain
 import EMOrderTaking
 
 /// Lo stato di primo livello dell'app: quale schermata mostrare e come ci si autentica.

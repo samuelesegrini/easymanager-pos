@@ -1,6 +1,6 @@
 public import Foundation
 public import EMCheckout
-public import EMCore
+public import EMCoreDomain
 internal import EMMoney
 
 /// Una cassa che tiene tutto in memoria.

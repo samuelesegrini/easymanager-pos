@@ -1,5 +1,5 @@
 import SwiftUI
-import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// La lista della spesa: i prodotti sotto soglia, con quanto manca per tornarci.

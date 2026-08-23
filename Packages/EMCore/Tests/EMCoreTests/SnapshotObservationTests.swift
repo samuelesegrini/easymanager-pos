@@ -1,5 +1,6 @@
 import Testing
 @testable import EMCore
+@testable import EMCoreDomain
 
 private enum MappedObservationFailure: Error, Sendable, Equatable {
     case missing

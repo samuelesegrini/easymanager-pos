@@ -1,6 +1,6 @@
 internal import Foundation
 public import EMCheckout
-public import EMCore
+public import EMCoreDomain
 public import EMMoney
 
 /// Dati deterministici per mostrare la cassa in preview e nella documentazione.

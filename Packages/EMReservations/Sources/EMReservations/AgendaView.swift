@@ -1,5 +1,5 @@
 import SwiftUI
-import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// L'agenda del giorno: si sceglie la data, si vedono le prenotazioni per fascia,

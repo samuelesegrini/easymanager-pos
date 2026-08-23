@@ -1,5 +1,6 @@
 import Foundation
 import EMCore
+import EMCoreDomain
 @testable import EasyManager
 
 /// Un catalogo di menù che tiene tutto in memoria e registra cosa gli è stato

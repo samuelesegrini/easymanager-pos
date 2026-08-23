@@ -1,5 +1,5 @@
 public import Foundation
-public import EMCore
+public import EMCoreDomain
 public import EMDesignSystem
 
 /// Stable failures exposed by OrderTaking's persistence seams.

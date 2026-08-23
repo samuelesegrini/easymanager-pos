@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// La ricetta di un piatto, come stato che si può guidare.

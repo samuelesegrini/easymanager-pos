@@ -1,6 +1,7 @@
 import Foundation
 import Supabase
 @testable import EMCore
+@testable import EMCoreDomain
 
 let integrationEnabled = ProcessInfo.processInfo.environment["EM_IT"] == "1"
 

@@ -1,5 +1,5 @@
 public import Foundation
-public import EMCore
+public import EMCoreDomain
 
 /// Gli adapter che soddisfano la seam della cassa sopra i moduli di dominio
 /// di EMCore. Traducono in entrambe le direzioni: il vocabolario della cassa

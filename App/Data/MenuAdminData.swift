@@ -1,5 +1,6 @@
 import Foundation
 import EMCore
+import EMCoreDomain
 
 /// Il menù per intero, in una lettura sola.
 ///

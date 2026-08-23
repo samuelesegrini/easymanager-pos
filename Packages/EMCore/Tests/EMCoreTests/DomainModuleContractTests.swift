@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMCore
+@testable import EMCoreDomain
 
 private struct ScriptedOrders: OrdersBackend {
     let billResult: Result<OrderBill, EMCoreError>

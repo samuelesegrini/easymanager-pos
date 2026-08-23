@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 @testable import EasyManager
 

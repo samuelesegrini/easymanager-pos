@@ -1,5 +1,5 @@
 internal import Foundation
-public import EMCore
+public import EMCoreDomain
 public import EMHardwareKit
 internal import EMMoney
 

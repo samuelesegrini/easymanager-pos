@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import EMCore
+@testable import EMCoreDomain
 
 @Suite("MenuCatalog — scrittura", .enabled(if: ProcessInfo.processInfo.environment["EM_IT"] == "1"))
 struct MenuWriteTests {

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import EMCore
+import EMCoreDomain
 @testable import EasyManager
 
 /// Il filtro (categoria, prezzo, allergeni, esauriti) e il riassunto vocale sono

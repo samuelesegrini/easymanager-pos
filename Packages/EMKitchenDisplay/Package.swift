@@ -20,12 +20,14 @@ let package = Package(
     targets: [
         .target(
             name: "EMKitchenDisplay",
-            dependencies: ["EMCore", "EMDesignSystem"],
+            dependencies: [.product(name: "EMCoreDomain", package: "EMCore"), "EMDesignSystem"],
             swiftSettings: strictSwiftSettings
         ),
         .testTarget(
             name: "EMKitchenDisplayTests",
-            dependencies: ["EMKitchenDisplay"],
+            dependencies: [
+                // Il client vive qui, non nella libreria: i doppi lo costruiscono.
+                .product(name: "EMCore", package: "EMCore"),"EMKitchenDisplay"],
             swiftSettings: strictSwiftSettings
         ),
     ]

@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// La scheda di una persona: nome, permessi, PIN, e se è ancora in forza.

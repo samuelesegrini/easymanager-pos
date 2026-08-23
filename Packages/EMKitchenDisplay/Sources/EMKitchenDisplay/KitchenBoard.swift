@@ -1,6 +1,6 @@
 public import Foundation
 public import Observation
-public import EMCore
+public import EMCoreDomain
 
 /// Il modello del Kitchen Display di un reparto: carica le righe vive, resta in
 /// ascolto su Realtime e le tiene fresche, avanza lo stato con un tap.

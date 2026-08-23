@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import EMCore
+import EMCoreDomain
 import EMMoney
 
 /// I listini del locale, come stato che si può guidare.

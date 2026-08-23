@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import EMCoreDomain
 import EMCore
 import EMHardwareKit
 import EMFiscalIT

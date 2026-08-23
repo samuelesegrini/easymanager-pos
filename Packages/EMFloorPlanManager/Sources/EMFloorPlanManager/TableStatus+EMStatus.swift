@@ -1,4 +1,4 @@
-public import EMCore
+public import EMCoreDomain
 public import EMDesignSystem
 
 /// Quale stato vince, quando su un tavolo ne valgono due.
