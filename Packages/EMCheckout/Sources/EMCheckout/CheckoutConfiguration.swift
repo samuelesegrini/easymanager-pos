@@ -24,10 +24,8 @@ public struct CheckoutConfiguration: Sendable, Equatable {
     /// una postazione fa da banco di assistenza, o quando si sta cercando un
     /// guasto — che sono i due momenti in cui valgono davvero.
     ///
-    /// I dati non spariscono: ``CheckoutModel/eventLog``,
-    /// ``CheckoutModel/operatorNotes`` e ``CheckoutModel/offlineCommands``
-    /// restano leggibili. Cambia solo chi li ha davanti agli occhi durante un
-    /// servizio.
+    /// I dati non spariscono: ``CheckoutModel/eventLog`` resta leggibile.
+    /// Cambia solo chi lo ha davanti agli occhi durante un servizio.
     public let showsOperatorDiagnostics: Bool
 
     /// Percentuale massima di sconto che il cassiere può applicare da solo.

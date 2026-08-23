@@ -105,6 +105,19 @@ public struct CheckoutTransmissionOutcome: Sendable, Equatable {
         self.detail = detail
         self.rawResponse = rawResponse
     }
+
+    /// L'esito come lo racconta la RT.
+    ///
+    /// La conversione sta qui e non nei chiamanti: uno stato che la RT non sa
+    /// nominare è `.sconosciuto`, e chi lo mappa per conto proprio prima o poi
+    /// sceglie un default diverso.
+    public init(_ outcome: FiscalOutcome) {
+        self.init(
+            status: TransmissionStatus(rawValue: outcome.transmission.rawValue) ?? .sconosciuto,
+            detail: outcome.transmissionDetail,
+            rawResponse: outcome.rawResponse
+        )
+    }
 }
 
 /// Un incasso da registrare, nel vocabolario della cassa.

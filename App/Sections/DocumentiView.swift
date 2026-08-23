@@ -142,10 +142,13 @@ struct DocumentiView: View {
             return
         }
         do {
-            let esito = try await rt.transmissionReport()
-            let stato = TransmissionStatus(rawValue: esito.transmission.rawValue) ?? .sconosciuto
+            // Come è andata la trasmissione lo dice la cassa, con la stessa
+            // conversione che usa quando batte: uno stato che la RT non sa
+            // nominare è `.sconosciuto`, e non un default scelto qui.
+            let esito = CheckoutTransmissionOutcome(try await rt.transmissionReport())
+            let stato = esito.status
             let quanti = try await fiscalLedger.setTransmission(
-                day: Date(), status: stato, detail: esito.transmissionDetail,
+                day: Date(), status: stato, detail: esito.detail,
                 raw: esito.rawResponse)
             avviso = stato == .sconosciuto
                 ? String(localized: "La RT non ha riportato un esito interpretabile: \(quanti) documenti restano da verificare.")
@@ -153,8 +156,10 @@ struct DocumentiView: View {
             await carica()
         } catch let e as HardwareIssue {
             avviso = e.displayMessage
+        } catch let e as AdminDataFailure {
+            avviso = e.displayMessage
         } catch {
-            avviso = String(describing: error)
+            avviso = String(localized: "Verifica non riuscita.")
         }
     }
 }

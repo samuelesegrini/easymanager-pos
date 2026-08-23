@@ -127,8 +127,7 @@ public struct CheckoutFiscalEmitter: Sendable {
             parentDocumentId: parentDocumentID,
             documentNumber: outcome.documentNumber,
             total: total,
-            transmissionStatus: TransmissionStatus(rawValue: outcome.transmission.rawValue)
-                ?? .sconosciuto,
+            transmissionStatus: CheckoutTransmissionOutcome(outcome).status,
             transmissionDetail: outcome.transmissionDetail,
             rawResponse: outcome.rawResponse
         )
