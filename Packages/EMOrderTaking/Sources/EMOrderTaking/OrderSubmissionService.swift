@@ -158,7 +158,7 @@ public struct OrderSubmissionService: Sendable {
     private let dependencies: OrderSubmissionDependencies
 
     /// Crea il servizio con le sue dipendenze.
-    /// - Parameter dependencies: Come salvare e come stampare (vedi ``OrderSubmissionDependencies/live(orders:registry:)``).
+    /// - Parameter dependencies: Come salvare e come stampare (vedi ``OrderSubmissionDependencies/live(delivery:registry:)``).
     public init(dependencies: OrderSubmissionDependencies) {
         self.dependencies = dependencies
     }
