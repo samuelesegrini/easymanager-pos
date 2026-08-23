@@ -51,7 +51,7 @@ public extension CheckoutModel {
         }
         defer { operationInProgress = nil }
 
-        if let failure = localCheckoutBlockedFailure() ?? pendingFiscalReconciliationFailure() {
+        if let failure = pendingFiscalReconciliationFailure() {
             fail(.applyDiscount, with: failure)
             return .failed(failure)
         }
@@ -137,10 +137,6 @@ public extension CheckoutModel {
         }
         defer { operationInProgress = nil }
 
-        if let failure = localCheckoutBlockedFailure() {
-            fail(.recordTip, with: failure)
-            return .failed(failure)
-        }
 
         do {
             try await adjustments.recordTip(

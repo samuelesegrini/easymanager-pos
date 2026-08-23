@@ -106,15 +106,6 @@ public struct CheckoutView: View {
                 settle: requestSettlement
             )
             CheckoutCashDrawerSection(openCashDrawer: openCashDrawer, errorMessage: $cashDrawerError)
-            if state.showsOperatorDiagnostics {
-                CheckoutOperatorToolsSection(
-                    lockStatus: state.sessionLockStatus,
-                    notes: state.operatorNotes,
-                    offlineCommands: state.offlineCommands,
-                    addNote: actions.addOperatorNote,
-                    clearOfflineCommands: actions.clearOfflineCommands
-                )
-            }
             CheckoutFailureSection(message: state.errorMessage)
             CheckoutRepairSection(suggestions: state.repairSuggestions, reload: actions.load)
             CheckoutReadinessSection(

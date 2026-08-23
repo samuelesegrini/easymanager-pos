@@ -35,9 +35,6 @@ struct CheckoutScreenState {
     let redeemablePoints: Int
     let canVoidLastPayment: Bool
     let hasPayments: Bool
-    let sessionLockStatus: CheckoutSessionLockStatus
-    let operatorNotes: [CheckoutOperatorNote]
-    let offlineCommands: [CheckoutOfflineCommand]
     let eventLog: [CheckoutEvent]
     let errorMessage: String?
     let maximumVoucherCount: Int
@@ -49,7 +46,7 @@ struct CheckoutScreenState {
     let tip: Money
     /// `false` quando lo store non sa applicare sconti ne' registrare mance.
     let supportsAdjustments: Bool
-    /// `false` quando la cassa nasconde lock, note, coda offline e log eventi.
+    /// `false` quando la cassa nasconde il log eventi.
     let showsOperatorDiagnostics: Bool
 
     var bill: Bill { session.bill }
@@ -87,9 +84,6 @@ extension CheckoutModel {
             redeemablePoints: redeemablePoints,
             canVoidLastPayment: canVoidLastPayment,
             hasPayments: !payments.isEmpty,
-            sessionLockStatus: sessionLockStatus,
-            operatorNotes: operatorNotes,
-            offlineCommands: offlineCommands,
             eventLog: eventLog,
             errorMessage: lastError,
             maximumVoucherCount: configuration.maximumVoucherCount,
@@ -124,8 +118,6 @@ struct CheckoutActions {
     var voidLastPayment: () async -> Void = {}
     var applyDiscount: (Money, String?) async -> Void = { _, _ in }
     var recordTip: (Money) async -> Void = { _ in }
-    var addOperatorNote: (String) -> Bool = { _ in false }
-    var clearOfflineCommands: (Set<UUID>) -> Void = { _ in }
     var settle: () async throws -> Void = {}
     var suspend: () async throws -> Void = {}
     var settlementPreview: () throws -> CheckoutFiscalPreview? = { nil }
@@ -147,8 +139,6 @@ struct CheckoutActions {
             voidLastPayment: { await model.voidLastPayment() },
             applyDiscount: { await model.applyDiscount($0, reason: $1) },
             recordTip: { await model.recordTip($0) },
-            addOperatorNote: { model.addOperatorNote($0) != nil },
-            clearOfflineCommands: { model.removeOfflineCommands(withIDs: $0) },
             settle: settle,
             suspend: suspend,
             settlementPreview: { try model.previewSettlementReceipt() },

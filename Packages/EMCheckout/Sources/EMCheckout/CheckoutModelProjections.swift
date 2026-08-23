@@ -90,10 +90,6 @@ public extension CheckoutModel {
             lastPayment.fiscalDocument == nil
     }
 
-    /// `true` quando un'altra postazione sta dichiarando il controllo del conto.
-    var allowsLocalCheckoutActions: Bool {
-        sessionLockStatus.allowsLocalActions
-    }
 
     /// Prossima azione consigliata per flow guidati, toolbar e shortcut.
     internal var recommendedAction: CheckoutActionRecommendation {

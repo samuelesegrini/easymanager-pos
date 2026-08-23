@@ -3,10 +3,6 @@ internal import EMFiscalIT
 internal import EMMoney
 
 extension CheckoutModel {
-    func localCheckoutBlockedFailure() -> CheckoutFailure? {
-        allowsLocalCheckoutActions ? nil : .sessionLocked(sessionLockStatus)
-    }
-
     func pendingFiscalReconciliationFailure() -> CheckoutFailure? {
         guard let lastFiscalEmission, lastFiscalEmission.needsReconciliation else { return nil }
         return .checkout(.needsReconciliation(lastFiscalEmission))

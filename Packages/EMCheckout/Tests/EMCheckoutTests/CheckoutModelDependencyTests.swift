@@ -507,37 +507,6 @@ struct CheckoutModelDependencyTests {
         }))
     }
 
-    @Test func lockedSessionBlocksCheckoutMutations() async throws {
-        let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
-            order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
-            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
-        )
-        let model = CheckoutModel(
-            orderId: orderId,
-            staffId: nil,
-            orders: stores,
-            checkout: stores,
-            loyalty: stores,
-            fiscal: FakeFiscalDevice(),
-            terminal: nil
-        )
-
-        await model.load()
-        let lock = CheckoutSessionLockStatus.locked(
-            stationName: "Cassa 2",
-            staffName: "Sara",
-            acquiredAt: Date(timeIntervalSince1970: 1)
-        )
-        model.updateSessionLockStatus(lock)
-
-        let result = await model.takeCash(Money(cents: 100))
-
-        #expect(result == .failed(.sessionLocked(lock)))
-        #expect(model.payments.isEmpty)
-        #expect(model.lastFailure == .sessionLocked(lock))
-    }
-
     @Test func approvedElectronicPaymentReportsLocalRecordingFailure() async throws {
         let orderId = CheckoutFixtures.orderId
         let stores = try FakeCheckoutDataStore(
@@ -661,35 +630,6 @@ struct CheckoutModelDependencyTests {
         #expect(tip.grandTotal == Money(cents: 1_100))
         #expect(discount.discount == total)
         #expect(discount.discountedTotal == .zero)
-    }
-
-    @Test func modelTracksOperatorNotesLocksAndOfflineCommands() async throws {
-        let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
-            order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
-            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
-        )
-        let model = CheckoutModel(
-            orderId: orderId,
-            staffId: nil,
-            orders: stores,
-            checkout: stores,
-            loyalty: stores,
-            fiscal: FakeFiscalDevice(),
-            terminal: nil
-        )
-
-        await model.load()
-        let note = try #require(model.addOperatorNote("Cliente chiede copia cortesia"))
-        model.updateSessionLockStatus(.locked(stationName: "Cassa 2", staffName: "Sara", acquiredAt: Date(timeIntervalSince1970: 1)))
-        model.enqueueOfflineCommand(.addOperatorNote(note))
-
-        #expect(model.operatorNotes == [note])
-        #expect(!model.allowsLocalCheckoutActions)
-        #expect(model.offlineCommands == [.addOperatorNote(note)])
-
-        model.removeOfflineCommands(withIDs: Set(model.offlineCommands.map(\.id)))
-        #expect(model.offlineCommands.isEmpty)
     }
 
     private func checkoutOrder(id: UUID, covers: Int, coverChargeCents: Int) throws -> Order {

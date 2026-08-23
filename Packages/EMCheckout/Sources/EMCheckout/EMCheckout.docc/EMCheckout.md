@@ -258,14 +258,7 @@ una persona e congelata al momento dell'incasso.
 
 ### Strumenti operatore
 
-- ``CheckoutModel/addOperatorNote(_:)``
-- ``CheckoutModel/updateSessionLockStatus(_:)``
-- ``CheckoutModel/enqueueOfflineCommand(_:)``
-- ``CheckoutModel/removeOfflineCommands(withIDs:)``
 - ``CheckoutCourtesyBill``
-- ``CheckoutOperatorNote``
-- ``CheckoutSessionLockStatus``
-- ``CheckoutOfflineCommand``
 
 ### Integrazione applicativa
 

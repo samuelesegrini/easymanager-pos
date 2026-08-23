@@ -22,9 +22,6 @@ public extension CheckoutModel {
         publish(.operationStarted(.settle))
         do {
             try bill.validate()
-            if let failure = localCheckoutBlockedFailure() {
-                throw failure
-            }
             if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
                 throw CheckoutFailure.checkout(.needsReconciliation(lastFiscalEmission))
             }
@@ -101,9 +98,6 @@ public extension CheckoutModel {
         publish(.operationStarted(.suspend))
         do {
             try bill.validate()
-            if let failure = localCheckoutBlockedFailure() {
-                throw failure
-            }
             if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
                 throw CheckoutFailure.checkout(.needsReconciliation(lastFiscalEmission))
             }

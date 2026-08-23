@@ -98,12 +98,6 @@ extension CheckoutEvent {
             String(localized: "\(operation.displayTitle) fallita: \(failure.displayMessage)", bundle: .module)
         case .phaseChanged(let phase):
             String(localized: "Stato: \(phase.title)", bundle: .module)
-        case .operatorNoteAdded:
-            String(localized: "Nota operatore aggiunta", bundle: .module)
-        case .sessionLockChanged(let status):
-            String(localized: "Lock sessione: \(status.displayMessage)", bundle: .module)
-        case .offlineCommandQueued(let command):
-            String(localized: "Coda offline: \(command.displayMessage)", bundle: .module)
         case .repairAttempted(let suggestion, let attempt):
             String(localized: "Recupero \(attempt): \(suggestion.displayMessage)", bundle: .module)
         case .repairSucceeded(let suggestion, let attempts):
@@ -145,12 +139,6 @@ extension CheckoutEvent {
             "exclamationmark.triangle"
         case .phaseChanged:
             "arrow.triangle.2.circlepath"
-        case .operatorNoteAdded:
-            "note.text"
-        case .sessionLockChanged:
-            "lock"
-        case .offlineCommandQueued:
-            "externaldrive.badge.plus"
         case .repairAttempted:
             "arrow.clockwise"
         case .repairSucceeded:
@@ -167,7 +155,7 @@ extension CheckoutEvent {
         case .paymentRecorded, .fiscalEmissionSucceeded, .customerAttached, .tipRecorded, .repairSucceeded:
             AnyShapeStyle(EMPalette.accento(.quiete))
         case .paymentVoided, .operationStarted, .loadSucceeded, .changeDue, .fiscalEmissionStarted, .cardNotFound,
-             .phaseChanged, .operatorNoteAdded, .sessionLockChanged, .offlineCommandQueued, .discountApplied,
+             .phaseChanged, .discountApplied,
              .repairAttempted:
             AnyShapeStyle(.secondary)
         }
@@ -195,12 +183,6 @@ extension CheckoutOperation {
             String(localized: "pagamento elettronico", bundle: .module)
         case .voidLastPayment:
             String(localized: "annullo pagamento", bundle: .module)
-        case .addOperatorNote:
-            String(localized: "nota operatore", bundle: .module)
-        case .updateSessionLock:
-            String(localized: "lock sessione", bundle: .module)
-        case .enqueueOfflineCommand:
-            String(localized: "coda offline", bundle: .module)
         case .settle:
             String(localized: "saldo", bundle: .module)
         case .suspend:

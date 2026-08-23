@@ -26,7 +26,7 @@ public extension CheckoutModel {
             return .failed(error)
         }
         defer { operationInProgress = nil }
-        if let failure = localCheckoutBlockedFailure() ?? pendingFiscalReconciliationFailure() {
+        if let failure = pendingFiscalReconciliationFailure() {
             fail(.redeemPoints, with: failure)
             return .failed(failure)
         }
@@ -85,7 +85,7 @@ public extension CheckoutModel {
     ///   - count: Quanti buoni consegna il cliente.
     @discardableResult
     func takeVoucher(value: Money, count: Int) async -> CheckoutActionResult {
-        if let failure = localCheckoutBlockedFailure() ?? pendingFiscalReconciliationFailure() {
+        if let failure = pendingFiscalReconciliationFailure() {
             fail(.recordPayment(.buonoPasto), with: failure)
             return .failed(failure)
         }
@@ -129,7 +129,7 @@ public extension CheckoutModel {
             return .declined(reason: error.displayMessage)
         }
         defer { operationInProgress = nil }
-        if let failure = localCheckoutBlockedFailure() ?? pendingFiscalReconciliationFailure() {
+        if let failure = pendingFiscalReconciliationFailure() {
             fail(.electronicPayment, with: failure)
             return .declined(reason: failure.displayMessage)
         }
@@ -191,7 +191,7 @@ public extension CheckoutModel {
             return .failed(error)
         }
         defer { operationInProgress = nil }
-        if let failure = localCheckoutBlockedFailure() ?? pendingFiscalReconciliationFailure() {
+        if let failure = pendingFiscalReconciliationFailure() {
             fail(.voidLastPayment, with: failure)
             return .failed(failure)
         }
@@ -248,7 +248,7 @@ extension CheckoutModel {
     /// riprenderlo riaprirebbe la finestra che il lock serve a chiudere.
     func recordLocked(method: PaymentMethodDB, amount: Money, posReference: String?) async -> CheckoutActionResult {
         publish(.operationStarted(.recordPayment(method)))
-        if let failure = localCheckoutBlockedFailure() ?? pendingFiscalReconciliationFailure() {
+        if let failure = pendingFiscalReconciliationFailure() {
             fail(.recordPayment(method), with: failure)
             return .failed(failure)
         }

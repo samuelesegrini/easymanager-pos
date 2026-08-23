@@ -42,7 +42,6 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
     case invalidTip(amount: Money)
     case paymentAlreadyFiscalized
     case noPaymentToVoid
-    case sessionLocked(CheckoutSessionLockStatus)
     case fiscalEmissionAlreadyInProgress(FiscalDocumentKind)
     /// Un'altra operazione di cassa sta già muovendo denaro su questo conto.
     ///
@@ -109,17 +108,6 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
             String(localized: "Il pagamento è già legato a un documento fiscale.", bundle: .module)
         case .noPaymentToVoid:
             String(localized: "Non ci sono pagamenti da annullare.", bundle: .module)
-        case .sessionLocked(let status):
-            switch status {
-            case .locked(let stationName, let staffName, _):
-                if let staffName {
-                    String(localized: "Conto bloccato da \(stationName) (\(staffName)).", bundle: .module)
-                } else {
-                    String(localized: "Conto bloccato da \(stationName).", bundle: .module)
-                }
-            case .unlocked, .stale:
-                String(localized: "Il conto non è modificabile da questa postazione.", bundle: .module)
-            }
         case .fiscalEmissionAlreadyInProgress:
             String(localized: "Emissione fiscale già in corso.", bundle: .module)
         case .electronicPaymentRecordingFailed(let reference, let reason):
@@ -145,7 +133,7 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
              .paymentMethodDisabled, .manualElectronicPaymentDisabled,
              .paymentReversalUnsupported, .paymentAlreadyFiscalized, .noPaymentToVoid,
              .cashierAdjustmentsUnsupported, .invalidDiscount, .discountBelowAmountPaid, .invalidTip,
-             .sessionLocked, .fiscalEmissionAlreadyInProgress, .operationAlreadyInProgress:
+             .fiscalEmissionAlreadyInProgress, .operationAlreadyInProgress:
             nil
         }
     }

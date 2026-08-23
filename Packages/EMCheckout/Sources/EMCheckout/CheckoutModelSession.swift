@@ -70,7 +70,7 @@ public extension CheckoutModel {
     /// Aggancia (o stacca, con `nil`) il cliente loyalty al conto.
     func attachCustomer(_ customer: CustomerPoints?) {
         publish(.operationStarted(.attachCustomer))
-        if let failure = localCheckoutBlockedFailure() ?? pendingFiscalReconciliationFailure() {
+        if let failure = pendingFiscalReconciliationFailure() {
             fail(.attachCustomer, with: failure)
             return
         }
@@ -83,7 +83,7 @@ public extension CheckoutModel {
     @discardableResult
     func attachCard(_ code: String) async -> Bool {
         publish(.operationStarted(.attachCard))
-        if let failure = localCheckoutBlockedFailure() ?? pendingFiscalReconciliationFailure() {
+        if let failure = pendingFiscalReconciliationFailure() {
             fail(.attachCard, with: failure)
             return false
         }

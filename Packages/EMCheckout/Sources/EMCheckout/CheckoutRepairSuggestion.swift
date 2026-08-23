@@ -198,8 +198,6 @@ public func checkoutRepairSuggestions(
         [.manualReview(String(localized: "Dopo lo scontrino serve un flusso di reso o rettifica fiscale.", bundle: .module))]
     case .noPaymentToVoid:
         [.manualReview(String(localized: "Registra un pagamento prima di chiedere l'annullo.", bundle: .module))]
-    case .sessionLocked:
-        [.manualReview(String(localized: "Usa la postazione che ha il blocco del conto o attendi lo sblocco.", bundle: .module))]
     case .fiscalEmissionAlreadyInProgress:
         [.manualReview(String(localized: "Attendi la conclusione dell'emissione fiscale in corso.", bundle: .module))]
     case .electronicPaymentRecordingFailed(_, let reason):

@@ -1,4 +1,4 @@
-public import Foundation
+internal import Foundation
 public import EMCore
 import EMHardwareKit
 import EMFiscalIT
@@ -60,59 +60,8 @@ struct CheckoutManualDiscountQuote: Sendable, Equatable {
     }
 }
 
-/// Nota operativa associabile al checkout per audit e supporto.
-public struct CheckoutOperatorNote: Identifiable, Sendable, Equatable {
-    public let id: UUID
-    public let staffId: UUID?
-    public let message: String
-    public let createdAt: Date
 
-    public init(
-        id: UUID = UUID(),
-        staffId: UUID?,
-        message: String,
-        createdAt: Date = Date()
-    ) {
-        self.id = id
-        self.staffId = staffId
-        self.message = message
-        self.createdAt = createdAt
-    }
-}
 
-/// Stato di lock operativo per evitare che due casse modifichino lo stesso conto.
-public enum CheckoutSessionLockStatus: Sendable, Equatable {
-    case unlocked
-    case locked(stationName: String, staffName: String?, acquiredAt: Date)
-    case stale(stationName: String, acquiredAt: Date)
-
-    public var allowsLocalActions: Bool {
-        switch self {
-        case .unlocked, .stale:
-            true
-        case .locked:
-            false
-        }
-    }
-
-}
-
-/// Comando checkout serializzabile da mettere in coda quando il backend non è disponibile.
-public enum CheckoutOfflineCommand: Identifiable, Sendable, Equatable {
-    case recordPayment(id: UUID, method: PaymentMethodDB, amount: Money, posReference: String?)
-    case voidPayment(id: UUID, paymentId: UUID)
-    case attachCustomer(id: UUID, customerId: UUID?)
-    case addOperatorNote(CheckoutOperatorNote)
-
-    public var id: UUID {
-        switch self {
-        case .recordPayment(let id, _, _, _), .voidPayment(let id, _), .attachCustomer(let id, _):
-            id
-        case .addOperatorNote(let note):
-            note.id
-        }
-    }
-}
 
 /// Calcola una mancia percentuale senza alterare il documento fiscale.
 ///

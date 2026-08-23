@@ -47,12 +47,6 @@ public enum CheckoutOperation: Sendable, Equatable {
     case electronicPayment
     /// Annulla l'ultimo pagamento non fiscalizzato.
     case voidLastPayment
-    /// Aggiunge una nota operativa locale alla sessione.
-    case addOperatorNote
-    /// Aggiorna lo stato di lock operativo della sessione.
-    case updateSessionLock
-    /// Registra un comando offline da sincronizzare fuori dal flusso fiscale.
-    case enqueueOfflineCommand
     /// Applica o rimuove uno sconto manuale sull'intero conto.
     case applyDiscount
     /// Registra una mancia, che non è un pagamento del conto.
@@ -97,12 +91,6 @@ public enum CheckoutEvent: Sendable, Equatable {
     case operationFailed(operation: CheckoutOperation, failure: CheckoutFailure)
     /// Il modello è entrato in una nuova fase canonica.
     case phaseChanged(CheckoutPhase)
-    /// Una nota operatore è stata aggiunta alla sessione.
-    case operatorNoteAdded(CheckoutOperatorNote)
-    /// Il lock operativo della sessione è cambiato.
-    case sessionLockChanged(CheckoutSessionLockStatus)
-    /// Un comando è stato aggiunto alla coda offline locale.
-    case offlineCommandQueued(CheckoutOfflineCommand)
     /// Un recupero automatico sicuro è stato tentato.
     case repairAttempted(CheckoutRepairSuggestion, attempt: Int)
     /// Un recupero automatico ha ripristinato uno stato verificato.

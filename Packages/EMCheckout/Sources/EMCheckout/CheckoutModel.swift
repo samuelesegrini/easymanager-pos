@@ -38,12 +38,6 @@ public final class CheckoutModel {
     /// Il log conserva gli eventi più recenti ed è tagliato secondo
     /// ``CheckoutConfiguration/maximumEventLogCount``.
     public internal(set) var eventLog: [CheckoutEvent] = []
-    /// Note operative locali aggiunte dal cassiere durante il checkout.
-    public internal(set) var operatorNotes: [CheckoutOperatorNote] = []
-    /// Stato di lock operativo visto dalla sessione corrente.
-    public internal(set) var sessionLockStatus: CheckoutSessionLockStatus = .unlocked
-    /// Comandi locali da sincronizzare quando la persistenza torna disponibile.
-    public internal(set) var offlineCommands: [CheckoutOfflineCommand] = []
     /// I documenti fiscali già registrati per questo ordine.
     ///
     /// Si leggono in ``load()`` insieme al resto: sono loro a dire se il conto è
