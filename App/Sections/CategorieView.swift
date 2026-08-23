@@ -79,7 +79,7 @@ struct CategorieView: View {
             piatti = catalog.items
             avviso = nil
         } catch {
-            avviso = EMNoticeState(.errore, error.localizedDescription)
+            avviso = EMNoticeState(.errore, error)
         }
     }
 }
@@ -148,7 +148,7 @@ private struct CategoriaSchedaView: View {
                              sort: ordine))
             dismiss()
         } catch {
-            avviso = EMNoticeState(.errore, error.localizedDescription)
+            avviso = EMNoticeState(.errore, error)
         }
     }
 
@@ -159,7 +159,7 @@ private struct CategoriaSchedaView: View {
             try await menu.deleteCategory(id: categoria.id)
             dismiss()
         } catch {
-            avviso = EMNoticeState(.errore, error.localizedDescription)
+            avviso = EMNoticeState(.errore, error)
         }
     }
 }

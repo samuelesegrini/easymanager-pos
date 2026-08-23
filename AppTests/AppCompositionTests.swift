@@ -5,19 +5,21 @@ import EMOrderTaking
 @testable import EasyManager
 
 private struct ScriptedStationSession: AppSession {
-    func restore() async throws -> Station { .previewCassa }
+    func restore() async throws(AdminDataFailure) -> Station { .previewCassa }
 
-    func configure(_ credentials: StationCredentials) async throws -> Station {
+    func configure(
+        _ credentials: StationCredentials
+    ) async throws(AdminDataFailure) -> Station {
         .previewCassa
     }
 
-    func verifyPIN(staffID: UUID, pin: String) async throws -> Bool { true }
+    func verifyPIN(staffID: UUID, pin: String) async throws(AdminDataFailure) -> Bool { true }
 
     func updateFeedback(
         soundEnabled: Bool,
         hapticsEnabled: Bool,
         volume: Int
-    ) async throws {}
+    ) async throws(AdminDataFailure) {}
 }
 
 @MainActor

@@ -86,7 +86,7 @@ struct SalaEditorView: View {
             tavoli = layout.tables
             avviso = nil
         } catch {
-            avviso = EMNoticeState(.errore, error.localizedDescription)
+            avviso = EMNoticeState(.errore, error)
         }
     }
 }
@@ -144,7 +144,7 @@ private struct SalaSchedaView: View {
                 name: nome.trimmingCharacters(in: .whitespaces), sort: ordine)
             dismiss()
         } catch {
-            avviso = EMNoticeState(.errore, error.localizedDescription)
+            avviso = EMNoticeState(.errore, error)
         }
     }
 

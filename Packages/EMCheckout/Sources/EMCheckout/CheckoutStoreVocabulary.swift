@@ -1,3 +1,4 @@
+public import EMDesignSystem
 public import Foundation
 public import EMCore
 public import EMFiscalIT
@@ -21,7 +22,7 @@ public struct CheckoutBillData: Sendable, Equatable {
 }
 
 /// Stable persistence failures owned by the checkout feature.
-public enum CheckoutDataFailure: Error, Sendable, Equatable {
+public enum CheckoutDataFailure: FallimentoLeggibile, Sendable, Equatable {
     case cancelled
     case mutationMayHaveCommitted(String?)
     case connectivity(String?)
@@ -35,6 +36,23 @@ public enum CheckoutDataFailure: Error, Sendable, Equatable {
         if case .mutationMayHaveCommitted = self { return .mayHaveCommitted }
         return .notSent
     }
+
+    /// L'esito, nel vocabolario condiviso: le parole stanno in EMDesignSystem,
+    /// il tipo resta di questo pacchetto.
+    public var esito: EsitoDiPersistenza {
+        switch self {
+        case .cancelled: .annullata
+        case .mutationMayHaveCommitted: .esitoIncerto
+        case .connectivity: .serverNonRaggiungibile
+        case .unauthenticated: .sessioneScaduta
+        case .forbidden: .rifiutata("forbidden")
+        case .rejected(let codice): .rifiutata(codice)
+        case .invalidResponse: .rispostaNonValida
+        case .backend: .nonRiuscita
+        }
+    }
+
+    public var displayMessage: String { esito.displayMessage }
 
     public var diagnosticDetail: String? {
         switch self {

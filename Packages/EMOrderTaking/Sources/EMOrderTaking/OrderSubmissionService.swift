@@ -1,4 +1,5 @@
 public import Foundation
+public import EMDesignSystem
 internal import EMCore
 public import EMHardwareKit
 internal import EMMoney
@@ -45,11 +46,20 @@ extension OrderSubmissionService {
     }
 }
 
-public enum OrderSubmissionError: Error, Sendable, Equatable {
+public enum OrderSubmissionError: FallimentoLeggibile, Sendable, Equatable {
     /// Un invio per questa bozza è già in corso: attendere il suo esito.
     case inProgress
     /// Il server ha risposto senza righe autorevoli: non è possibile ricavare l'ordine.
     case emptyAuthoritativeResponse
+
+    public var displayMessage: String {
+        switch self {
+        case .inProgress:
+            String(localized: "Invio già in corso: attendi.", bundle: .module)
+        case .emptyAuthoritativeResponse:
+            String(localized: "Il server non ha restituito le righe della comanda.", bundle: .module)
+        }
+    }
 }
 
 /// Le dipendenze iniettabili dell'invio comanda: come si salva e come si stampa.

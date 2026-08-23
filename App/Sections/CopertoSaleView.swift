@@ -60,7 +60,7 @@ struct CopertoSaleView: View {
         do {
             rooms = try await floor.rooms()
         } catch {
-            errore = "Sale non caricate: \(error.localizedDescription)"
+            errore = "Sale non caricate: \(error.displayMessage)"
         }
     }
 
@@ -75,7 +75,7 @@ struct CopertoSaleView: View {
             // La policy consente l'update del coperto, ma un trigger fail-closed
             // blocca qualunque altra colonna: se l'errore arriva qui, è meglio
             // dirlo che lasciare a schermo un valore che il server non ha preso.
-            errore = "Coperto non salvato: \(error.localizedDescription)"
+            errore = "Coperto non salvato: \(error.displayMessage)"
             await load()
         }
     }
@@ -89,7 +89,7 @@ struct CopertoSaleView: View {
             // Il guardiano `prevent_room_config_change` è fail-closed: fuori
             // dall'admin questa colonna non si tocca, e va detto invece di
             // lasciare a schermo un interruttore che sembra acceso.
-            errore = "Banco non impostato: \(error.localizedDescription)"
+            errore = "Banco non impostato: \(error.displayMessage)"
             await load()
         }
     }

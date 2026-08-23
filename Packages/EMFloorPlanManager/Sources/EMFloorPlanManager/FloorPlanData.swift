@@ -1,10 +1,11 @@
+public import EMDesignSystem
 public import EMCore
 
 /// The coherent floor snapshot shared with EMCore's Tables module.
 public typealias FloorPlanSnapshot = TableSnapshot
 
 /// Stable floor-plan failures owned and presented by this feature.
-public enum FloorPlanDataFailure: Error, Sendable, Equatable {
+public enum FloorPlanDataFailure: FallimentoLeggibile, Sendable, Equatable {
     case unavailable
     case cancelled
     case unauthenticated

@@ -16,18 +16,56 @@ import EMReservations
 /// gesti — ripristina, accredita, verifica il PIN, salva gli avvisi. Averli
 /// dietro un protocollo è ciò che permette a un test di guidare le fasi senza
 /// un backend.
+///
+/// Fallisce con ``AdminDataFailure`` come ogni altra superficie posseduta
+/// dall'app. Con un `throws` nudo il chiamante riceveva un `any Error` e
+/// finiva a stamparne `localizedDescription`: cioè `EMCoreError` tradotto da
+/// NSError, in inglese, davanti a chi gestisce il locale.
 protocol AppSession: Sendable {
-    func restore() async throws -> Station
-    func configure(_ credentials: StationCredentials) async throws -> Station
-    func verifyPIN(staffID: UUID, pin: String) async throws -> Bool
+    func restore() async throws(AdminDataFailure) -> Station
+    func configure(
+        _ credentials: StationCredentials
+    ) async throws(AdminDataFailure) -> Station
+    func verifyPIN(staffID: UUID, pin: String) async throws(AdminDataFailure) -> Bool
     func updateFeedback(
         soundEnabled: Bool,
         hapticsEnabled: Bool,
         volume: Int
-    ) async throws
+    ) async throws(AdminDataFailure)
 }
 
-extension StationSession: AppSession {}
+/// La postazione di EMCore, tradotta al confine dell'app come tutte le altre.
+struct EMCoreAppSession: AppSession {
+    let session: StationSession
+
+    func restore() async throws(AdminDataFailure) -> Station {
+        try await admin { try await session.restore() }
+    }
+
+    func configure(
+        _ credentials: StationCredentials
+    ) async throws(AdminDataFailure) -> Station {
+        try await admin { try await session.configure(credentials) }
+    }
+
+    func verifyPIN(staffID: UUID, pin: String) async throws(AdminDataFailure) -> Bool {
+        try await admin { try await session.verifyPIN(staffID: staffID, pin: pin) }
+    }
+
+    func updateFeedback(
+        soundEnabled: Bool,
+        hapticsEnabled: Bool,
+        volume: Int
+    ) async throws(AdminDataFailure) {
+        try await admin {
+            try await session.updateFeedback(
+                soundEnabled: soundEnabled,
+                hapticsEnabled: hapticsEnabled,
+                volume: volume
+            )
+        }
+    }
+}
 
 /// Le dipendenze strette che l'app consegna alla presentazione.
 ///
@@ -142,11 +180,34 @@ extension OrderDelivery {
 /// Sessione di postazione per preview e test: risponde senza rete.
 struct PreviewStationSession: AppSession {
     var station: Station = .previewCassa
+    var failure: AdminDataFailure?
 
-    func restore() async throws -> Station { station }
-    func configure(_ credentials: StationCredentials) async throws -> Station { station }
-    func verifyPIN(staffID: UUID, pin: String) async throws -> Bool { true }
-    func updateFeedback(soundEnabled: Bool, hapticsEnabled: Bool, volume: Int) async throws {}
+    private func guardFailure() throws(AdminDataFailure) {
+        if let failure { throw failure }
+    }
+
+    func restore() async throws(AdminDataFailure) -> Station {
+        try guardFailure()
+        return station
+    }
+
+    func configure(
+        _ credentials: StationCredentials
+    ) async throws(AdminDataFailure) -> Station {
+        try guardFailure()
+        return station
+    }
+
+    func verifyPIN(staffID: UUID, pin: String) async throws(AdminDataFailure) -> Bool {
+        try guardFailure()
+        return true
+    }
+
+    func updateFeedback(
+        soundEnabled: Bool, hapticsEnabled: Bool, volume: Int
+    ) async throws(AdminDataFailure) {
+        try guardFailure()
+    }
 }
 
 extension AppData {

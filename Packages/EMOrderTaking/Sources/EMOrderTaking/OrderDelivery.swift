@@ -1,5 +1,6 @@
 public import Foundation
 public import EMCore
+public import EMDesignSystem
 
 /// The durable, idempotent intent stored before any remote dispatch.
 public struct OrderSubmissionIntent: Codable, Sendable, Equatable, Identifiable {
@@ -60,9 +61,20 @@ public enum DeliveryOutcome: Sendable, Equatable {
 }
 
 /// Failure vocabulary implemented by alternate live transports.
-public enum OrderTransportFailure: Error, Sendable, Equatable {
+public enum OrderTransportFailure: FallimentoLeggibile, Sendable, Equatable {
     case unavailable(outcomeMayHaveCommitted: Bool)
     case rejected(OrderRejection)
+
+    public var displayMessage: String {
+        switch self {
+        case .unavailable(let mayHaveCommitted):
+            mayHaveCommitted
+                ? EsitoDiPersistenza.esitoIncerto.displayMessage
+                : EsitoDiPersistenza.serverNonRaggiungibile.displayMessage
+        case .rejected(let rejection):
+            EsitoDiPersistenza.rifiutata(rejection.code).displayMessage
+        }
+    }
 }
 
 public protocol OrderSubmissionTransport: Sendable {
@@ -107,9 +119,18 @@ public protocol OrderOutbox: Sendable {
     func load() async throws(OrderOutboxFailure) -> OrderOutboxLoad
 }
 
-public enum OrderDeliveryFailure: Error, Sendable, Equatable {
+public enum OrderDeliveryFailure: FallimentoLeggibile, Sendable, Equatable {
     case invalidInput(code: String)
     case localDurability(OrderOutboxFailure)
+
+    public var displayMessage: String {
+        switch self {
+        case .invalidInput(let code):
+            EsitoDiPersistenza.rifiutata(code).displayMessage
+        case .localDurability:
+            String(localized: "Comanda non messa in coda sul dispositivo.", bundle: .module)
+        }
+    }
 }
 
 /// Results from one bounded FIFO replay pass.

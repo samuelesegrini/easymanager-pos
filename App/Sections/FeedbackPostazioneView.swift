@@ -72,7 +72,7 @@ struct FeedbackPostazioneView: View {
             avviso = EMNoticeState(.conferma, String(localized: "Impostazioni salvate"))
             await model.reloadStation()
         } catch {
-            avviso = EMNoticeState(.errore, error.localizedDescription)
+            avviso = EMNoticeState(.errore, error)
         }
     }
 }

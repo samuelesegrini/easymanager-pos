@@ -44,7 +44,7 @@ enum HardwareComposer {
             } catch let issue as HardwareIssue {
                 rejected.append((row, issue.displayMessage))
             } catch {
-                rejected.append((row, error.localizedDescription))
+                rejected.append((row, error.messaggioPerOperatore))
             }
         }
         return Result(hub: hub, rejected: rejected)

@@ -1,6 +1,6 @@
 # Mappa dei contesti
 
-Il repository ha diciotto pacchetti, e non parlano tutti la stessa lingua: la
+Il repository ha diciassette pacchetti, e non parlano tutti la stessa lingua: la
 stessa parola italiana significa cose diverse a seconda di dove la si legge.
 «Reparto» in cassa è un'aliquota IVA configurata sulla RT, in cucina è il posto
 dove si cuoce. «Chiuso» è uno stato di riga per l'ordine, un residuo a zero per
@@ -27,7 +27,6 @@ vocabolario non ancora scritto.
 | `EMFloorPlanManager` | sale, tavoli, mappa | — |
 | `EMIntegrationsKit` | portali e delivery, diario delle integrazioni | — |
 | `EMDeliverect`, `EMGoogleReserve`, `EMTheFork` | i singoli provider | — |
-| `EMMacros` | macro di supporto, senza dominio proprio | — |
 
 Tre cose che `EMCore` **non** possiede, e che si cercano altrove:
 

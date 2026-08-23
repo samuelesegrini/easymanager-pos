@@ -1,5 +1,6 @@
 import Foundation
 import EMCore
+import EMDesignSystem
 import EMHardwareKit
 import EMFiscalIT
 import EMCheckout
@@ -9,7 +10,7 @@ import EMCheckout
 /// L'app è un consumatore di EMCore come i pacchetti, e traduce al confine per
 /// la stessa ragione: una vista che stampa `EMCoreError.localizedDescription`
 /// mette il vocabolario della persistenza davanti a chi gestisce il locale.
-enum AdminDataFailure: Error, Sendable, Equatable {
+enum AdminDataFailure: FallimentoLeggibile, Sendable, Equatable {
     case cancelled
     case mutationMayHaveCommitted(String?)
     case unavailable(String?)
@@ -114,3 +115,11 @@ struct HubFiscalIssuer: CheckoutFiscalIssuer {
         try await hub.refund(refund)
     }
 }
+
+/// I fallimenti dei pacchetti che non possono conformarsi da soli.
+///
+/// ``HardwareIssue`` sa già dirsi — ha `displayMessage` — ma EMHardwareKit è un
+/// pacchetto di driver e non dipende da EMDesignSystem: farglielo dipendere per
+/// una conformità metterebbe l'interfaccia sopra il dispositivo. La conformità
+/// la dichiara chi ha entrambi sotto gli occhi, cioè l'app.
+extension HardwareIssue: @retroactive FallimentoLeggibile {}

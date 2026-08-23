@@ -136,7 +136,7 @@ struct PersonaleEditorView: View {
             ))
             dismiss()
         } catch {
-            avviso = EMNoticeState(.errore, error.localizedDescription)
+            avviso = EMNoticeState(.errore, error)
         }
     }
 }

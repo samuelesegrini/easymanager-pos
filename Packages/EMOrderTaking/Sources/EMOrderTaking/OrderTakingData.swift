@@ -1,12 +1,13 @@
 public import Foundation
 public import EMCore
+public import EMDesignSystem
 
 /// Stable failures exposed by OrderTaking's persistence seams.
 ///
 /// Database adapters translate their own transport errors here. This keeps the
 /// feature independent from a particular SDK without inventing a generic
 /// database abstraction.
-public enum OrderTakingDataFailure: LocalizedError, Sendable, Equatable {
+public enum OrderTakingDataFailure: FallimentoLeggibile, Sendable, Equatable {
     case unavailable
     case mutationMayHaveCommitted
     case unauthorized
@@ -23,7 +24,24 @@ public enum OrderTakingDataFailure: LocalizedError, Sendable, Equatable {
         }
     }
 
-    public var errorDescription: String? { diagnosticCode }
+    /// L'esito, nel vocabolario condiviso.
+    public var esito: EsitoDiPersistenza {
+        switch self {
+        case .unavailable: .serverNonRaggiungibile
+        case .mutationMayHaveCommitted: .esitoIncerto
+        case .unauthorized: .sessioneScaduta
+        case .invalidResponse: .rispostaNonValida
+        case .rejected(let code): .rifiutata(code)
+        }
+    }
+
+    /// La frase per chi sta lavorando.
+    ///
+    /// Prima questo tipo conformava `LocalizedError` con
+    /// `errorDescription = diagnosticCode`: in sala si leggeva
+    /// «mutation-may-have-committed». Il codice serve al diario, non al
+    /// cameriere, e ora resta in ``diagnosticCode``.
+    public var displayMessage: String { esito.displayMessage }
 }
 
 /// The complete catalog needed to start an order-taking flow.

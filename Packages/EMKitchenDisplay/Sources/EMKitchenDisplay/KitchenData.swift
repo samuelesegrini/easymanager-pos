@@ -1,3 +1,4 @@
+public import EMDesignSystem
 public import Foundation
 public import EMCore
 
@@ -11,7 +12,7 @@ public struct KitchenSnapshot: Sendable, Equatable {
 }
 
 /// Stable failures owned and presented by Kitchen Display.
-public enum KitchenDataFailure: Error, Sendable, Equatable {
+public enum KitchenDataFailure: FallimentoLeggibile, Sendable, Equatable {
     case unavailable
     case cancelled
     case unauthenticated

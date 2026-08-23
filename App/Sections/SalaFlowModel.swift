@@ -123,7 +123,7 @@ final class SalaFlowModel {
             comboOptions = snapshot.comboOptions
             lastError = nil
         } catch {
-            lastError = "Dati sala non caricati: \(error.localizedDescription)"
+            lastError = "Dati sala non caricati: \(error.displayMessage)"
         }
     }
 
@@ -176,7 +176,7 @@ final class SalaFlowModel {
             await applyPriceList(listId)
             lastError = nil
         } catch {
-            lastError = "Listino non cambiato: \(error.localizedDescription)"
+            lastError = "Listino non cambiato: \(error.displayMessage)"
         }
     }
 
@@ -256,14 +256,14 @@ final class SalaFlowModel {
             // Il server ha rifiutato prima di scrivere: non c'è niente di
             // salvato e reinviare darebbe lo stesso no. Consigliarlo, come si
             // faceva prima, mandava il cameriere a sbattere all'infinito.
-            lastError = "Comanda rifiutata: \(error.localizedDescription). "
+            lastError = "Comanda rifiutata: \(error.messaggioPerOperatore) "
                 + "Correggi la riga e reinvia — non è stato salvato niente."
             return false
         } catch {
             // Una richiesta fallita non dice se il server ha salvato o no: dirlo
             // "NON inviata" spinge la sala a riscrivere la comanda e a mandarla
             // due volte. Il reinvio dallo stesso tavolo riusa la submission.
-            lastError = "Esito incerto: \(error.localizedDescription). "
+            lastError = "Esito incerto: \(error.messaggioPerOperatore) "
                 + "Reinvia dallo stesso tavolo — non crea doppioni."
             return false
         }

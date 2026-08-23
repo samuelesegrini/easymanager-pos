@@ -2,10 +2,10 @@ public import EMCore
 import EMHardwareKit
 import EMFiscalIT
 public import EMMoney
-internal import EMDesignSystem
+public import EMDesignSystem
 
 /// Un errore tipizzato dell'esperienza di cassa.
-public enum CheckoutFailure: Error, Equatable, Sendable {
+public enum CheckoutFailure: FallimentoLeggibile, Equatable, Sendable {
     case checkout(CheckoutError)
     case fiscal(FiscalReceiptValidationError)
     /// Guasto di persistenza. La stringa è **diagnostica**, non da mostrare.

@@ -137,7 +137,7 @@ struct DispositivoEditorView: View {
             // dice cosa è successo.
             avviso = EMNoticeState(.errore, genere == "fiscal_register" && attivo
                 ? String(localized: "C'è già un registratore fiscale in servizio. Mettine uno fuori servizio prima di accendere questo: due RT insieme spaccherebbero i corrispettivi su due dispositivi.")
-                : error.localizedDescription)
+                : error.displayMessage)
         }
     }
 }

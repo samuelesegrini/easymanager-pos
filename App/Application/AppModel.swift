@@ -74,7 +74,7 @@ final class AppModel {
             preconditionFailure("Configurazione EMCore non valida: \(error)")
         }
         return AppModel(
-            session: client.station,
+            session: EMCoreAppSession(session: client.station),
             orderDelivery: .live(orders: client.orders),
             data: AppData(client: client)
         )
@@ -108,7 +108,7 @@ final class AppModel {
             phase = .locked(station)
             await repairOrderDelivery()
         } catch {
-            lastError = "Accesso postazione fallito: \(error.localizedDescription)"
+            lastError = "Accesso postazione fallito: \(error.displayMessage)"
         }
     }
 
@@ -126,7 +126,7 @@ final class AppModel {
             default: break
             }
         } catch {
-            lastError = "Postazione non riletta: \(error.localizedDescription)"
+            lastError = "Postazione non riletta: \(error.displayMessage)"
         }
     }
 
@@ -147,7 +147,7 @@ final class AppModel {
                 lastError = "PIN errato"
             }
         } catch {
-            lastError = "Verifica PIN fallita: \(error.localizedDescription)"
+            lastError = "Verifica PIN fallita: \(error.displayMessage)"
         }
     }
 

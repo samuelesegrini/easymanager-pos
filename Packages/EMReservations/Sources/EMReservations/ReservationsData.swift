@@ -1,7 +1,8 @@
+public import EMDesignSystem
 public import Foundation
 public import EMCore
 
-public enum ReservationsDataFailure: Error, Sendable, Equatable {
+public enum ReservationsDataFailure: FallimentoLeggibile, Sendable, Equatable {
     case cancelled
     case mutationMayHaveCommitted(String?)
     case unavailable(String?)
@@ -15,6 +16,23 @@ public enum ReservationsDataFailure: Error, Sendable, Equatable {
         if case .mutationMayHaveCommitted = self { return .mayHaveCommitted }
         return .notSent
     }
+
+    /// L'esito, nel vocabolario condiviso: le parole stanno in EMDesignSystem,
+    /// il tipo resta di questo pacchetto.
+    public var esito: EsitoDiPersistenza {
+        switch self {
+        case .cancelled: .annullata
+        case .mutationMayHaveCommitted: .esitoIncerto
+        case .unavailable: .serverNonRaggiungibile
+        case .unauthenticated: .sessioneScaduta
+        case .notFound(let cosa): .nonTrovato(cosa)
+        case .rejected(let codice): .rifiutata(codice)
+        case .invalidResponse: .rispostaNonValida
+        case .backend: .nonRiuscita
+        }
+    }
+
+    public var displayMessage: String { esito.displayMessage }
 
     /// Ogni caso di ``EMCoreError`` ha una risposta esplicita: un `default` che
     /// stringifica l'errore rimetterebbe il vocabolario di EMCore dentro questo

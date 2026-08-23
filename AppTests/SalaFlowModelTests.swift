@@ -295,7 +295,9 @@ func databaseFailureReturnsFalseAndPreservesDraftForCurrentNavigation() async {
     // Una submit fallita non prova che il server non abbia salvato: il
     // messaggio non deve spingere la sala a riscrivere e a mandare due volte.
     let error = try! #require(model.lastError)
-    #expect(error.hasPrefix("Esito incerto: database unavailable"))
+    // La frase è per il cameriere: il codice diagnostico resta nel diario.
+    #expect(error.hasPrefix("Esito incerto: "))
+    #expect(!error.contains("unavailable"))
     #expect(error.contains("non crea doppioni"))
     #expect(!error.contains("NON inviata"))
     #expect(!draft.isEmpty)
@@ -408,7 +410,7 @@ func loadFailureShowsExplicitError() async {
 
     await model.load()
 
-    #expect(model.lastError == "Dati sala non caricati: unavailable")
+    #expect(model.lastError == "Dati sala non caricati: Server non raggiungibile.")
 }
 
 @Test
@@ -444,7 +446,7 @@ func successfulLoadRetryClearsTheStaleFailure() async {
     )
 
     await model.load()
-    #expect(model.lastError == "Dati sala non caricati: unavailable")
+    #expect(model.lastError == "Dati sala non caricati: Server non raggiungibile.")
 
     await model.load()
 

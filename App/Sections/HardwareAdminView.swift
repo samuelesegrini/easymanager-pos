@@ -136,7 +136,7 @@ struct HardwareAdminView: View {
         } catch let error as HardwareIssue {
             message = error.displayMessage
         } catch {
-            message = error.localizedDescription
+            message = error.messaggioPerOperatore
         }
     }
 }
