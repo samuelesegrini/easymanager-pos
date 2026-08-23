@@ -32,30 +32,23 @@ final class StoreConRettifiche:
 
     func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData {
         await Task.yield()
-        do {
-            let order = try TestJSON.decoder.decode(Order.self, from: Data("""
-            {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
-             "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
-             "status":"aperto","settled_customer_id":null,
-             "opened_at":"2026-08-10T07:00:00+00:00","closed_at":null,
-             "discount_cents":\(scontoCents),"tip_cents":\(mancia)}
-            """.utf8))
-            return CheckoutBillData(
-                order: order,
-                lines: [
-                    CheckoutFixtures.orderLine(
-                        "Risotto", cents: 1_500, quantity: 2,
-                        vatRate: 10.00, orderId: orderID
-                    ),
-                    CheckoutFixtures.orderLine(
-                        "Vino", cents: 1_000, quantity: 1,
-                        vatRate: 22.00, orderId: orderID
-                    ),
-                ]
-            )
-        } catch {
-            throw .invalidResponse(String(describing: error))
-        }
+        return CheckoutBillData(
+            order: Order(
+                id: orderId, tableId: nil, channel: .sala, covers: 0,
+                status: .aperto, openedAt: Date(timeIntervalSince1970: 0),
+                discountCents: scontoCents, tipCents: mancia
+            ),
+            lines: [
+                CheckoutFixtures.orderLine(
+                    "Risotto", cents: 1_500, quantity: 2,
+                    vatRate: 10.00, orderId: orderID
+                ),
+                CheckoutFixtures.orderLine(
+                    "Vino", cents: 1_000, quantity: 1,
+                    vatRate: 22.00, orderId: orderID
+                ),
+            ]
+        )
     }
 
     func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] {
@@ -64,9 +57,15 @@ final class StoreConRettifiche:
     }
 
     func recordPayment(
-        orderId: UUID, method: PaymentMethodDB, amountCents: Int, posReference: String?,
-        fiscalDocument: String?, staffId: UUID?, customerId: UUID?
+        _ payment: CheckoutPaymentIntake
     ) async throws(CheckoutDataFailure) -> UUID {
+        let orderId = payment.orderID
+        let method = payment.method
+        let amountCents = payment.amount.cents
+        let posReference = payment.posReference
+        let fiscalDocument = payment.fiscalDocument
+        let staffId = payment.staffID
+        let customerId = payment.customerID
         await Task.yield()
         let id = UUID()
         payments.append(Payment(
@@ -91,9 +90,7 @@ final class StoreConRettifiche:
     func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure) {}
     func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure) {}
     func recordFiscalDocument(
-        kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?, docNumber: String?,
-        totalCents: Int, transmissionStatus: TransmissionStatus, transmissionDetail: String?,
-        rawResponse: String?, staffId: UUID?
+        _ record: CheckoutFiscalRecord
     ) async throws(CheckoutDataFailure) -> UUID { UUID() }
     func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] { [] }
     func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? { nil }
@@ -277,5 +274,63 @@ struct DerivedPhaseTests {
         _ = await model.takeCash(Money(cents: 100))
         #expect(model.phase == checkoutPhase(for: model.session))
         #expect(model.phase == .partiallyPaid(outstanding: model.outstanding))
+    }
+}
+
+/// Uno store che si conforma al protocollo delle rettifiche ma non le dichiara.
+/// Esiste per fissare quale delle due cose comanda.
+private struct StoreCheNonDichiara: CheckoutOrderDataStore, CheckoutCashierAdjustmentDataStore {
+    var storeCapabilities: CheckoutStoreCapabilities { .none }
+
+    func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData {
+        CheckoutBillData(
+            order: Order(
+                id: orderID, tableId: nil, channel: .sala, covers: 0,
+                status: .aperto, openedAt: Date(timeIntervalSince1970: 0)
+            ),
+            lines: []
+        )
+    }
+
+    func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] { [] }
+    func recordPayment(
+        _ payment: CheckoutPaymentIntake
+    ) async throws(CheckoutDataFailure) -> UUID { UUID() }
+    func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure) {}
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure) {}
+    func recordFiscalDocument(
+        _ record: CheckoutFiscalRecord
+    ) async throws(CheckoutDataFailure) -> UUID { UUID() }
+    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] { [] }
+    func applyDiscount(
+        orderId: UUID, discountCents: Int, staffId: UUID?, reason: String?
+    ) async throws(CheckoutDataFailure) {}
+    func recordTip(
+        orderId: UUID, amountCents: Int, staffId: UUID?
+    ) async throws(CheckoutDataFailure) {}
+}
+
+@MainActor
+@Suite("Capability dichiarate")
+struct DeclaredCapabilityTests {
+    /// La dichiarazione comanda sulla conformità. Era una domanda che il
+    /// modello poneva con un `as?`: chi scriveva un adapter scopriva la
+    /// risposta vedendo un pulsante spento, e non poteva dirla.
+    @Test("Uno store che non dichiara le rettifiche non le offre")
+    func conformingWithoutDeclaringGrantsNothing() async {
+        let store = StoreCheNonDichiara()
+        let model = CheckoutModel(
+            orderId: UUID(), staffId: nil,
+            orders: store, checkout: store, loyalty: SuspendingCheckoutStore(),
+            fiscal: MockFiscalDevice(), terminal: nil
+        )
+        await model.load()
+
+        #expect(!model.supportsCashierAdjustments)
+        guard case .failed(let failure) = await model.recordTip(Money(cents: 100)) else {
+            Issue.record("senza dichiarazione la mancia non si registra")
+            return
+        }
+        #expect(failure == .cashierAdjustmentsUnsupported)
     }
 }

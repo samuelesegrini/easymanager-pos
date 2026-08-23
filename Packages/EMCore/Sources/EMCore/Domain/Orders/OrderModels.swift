@@ -81,6 +81,41 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
         case status, settledCustomerId, openedAt, closedAt, discountCents, tipCents
     }
 
+    /// Costruisce un ordine da valori espliciti.
+    ///
+    /// Esiste perché un consumatore che vuole provare la propria cassa non
+    /// debba scrivere a mano il JSON che il database produrrebbe: un valore di
+    /// dominio si costruisce, non si decodifica.
+    public init(
+        id: UUID,
+        tableId: UUID?,
+        channel: OrderChannel,
+        covers: Int,
+        coverChargeCents: Int = 0,
+        waiterId: UUID? = nil,
+        priceListId: UUID? = nil,
+        status: OrderStatus,
+        settledCustomerId: UUID? = nil,
+        openedAt: Date,
+        closedAt: Date? = nil,
+        discountCents: Int = 0,
+        tipCents: Int = 0
+    ) {
+        self.id = id
+        self.tableId = tableId
+        self.channel = channel
+        self.covers = covers
+        self.coverChargeCents = coverChargeCents
+        self.waiterId = waiterId
+        self.priceListId = priceListId
+        self.status = status
+        self.settledCustomerId = settledCustomerId
+        self.openedAt = openedAt
+        self.closedAt = closedAt
+        self.discountCents = discountCents
+        self.tipCents = tipCents
+    }
+
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)

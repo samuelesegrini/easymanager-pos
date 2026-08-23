@@ -265,6 +265,13 @@ una persona e congelata al momento dell'incasso.
 
 - ``CheckoutBillData``
 - ``CheckoutDataFailure``
+- ``CheckoutStoreCapabilities``
+- ``CheckoutPaymentIntake``
+- ``CheckoutFiscalRecord``
+- ``CheckoutTransmissionOutcome``
+- ``CheckoutPaymentDataStore/storeCapabilities``
+- ``CheckoutPaymentReversalDataStore/storeCapabilities``
+- ``CheckoutCashierAdjustmentDataStore/storeCapabilities``
 - ``CheckoutOrderDataStore``
 - ``CheckoutPaymentDataStore``
 - ``CheckoutPaymentReversalDataStore``

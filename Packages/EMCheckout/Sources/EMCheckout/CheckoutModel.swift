@@ -96,6 +96,11 @@ public final class CheckoutModel {
     let orders: any CheckoutOrderDataStore
     let checkout: any CheckoutPaymentDataStore
     let loyalty: any CheckoutLoyaltyDataStore
+    /// Lo store delle rettifiche, se lo store lo dichiara. Risolto una volta
+    /// alla composizione invece che a ogni operazione.
+    let adjustments: (any CheckoutCashierAdjustmentDataStore)?
+    /// Lo store degli annulli, se lo store lo dichiara.
+    let reversals: (any CheckoutPaymentReversalDataStore)?
     let fiscal: any FiscalDevice
     let terminal: (any PaymentDevice)?
     let configuration: CheckoutConfiguration
@@ -120,6 +125,8 @@ public final class CheckoutModel {
         self.orders = orders
         self.checkout = checkout
         self.loyalty = loyalty
+        self.adjustments = checkout.resolvedAdjustments
+        self.reversals = checkout.resolvedReversals
         self.fiscal = fiscal
         self.terminal = terminal
         self.configuration = configuration
@@ -141,6 +148,8 @@ public final class CheckoutModel {
         self.orders = store
         self.checkout = store
         self.loyalty = store
+        self.adjustments = store.resolvedAdjustments
+        self.reversals = store.resolvedReversals
         // I doppi del pacchetto, non quelli del kit hardware: i mock di
         // `EMHardwareKit` sono usciti dal target principale e vivono nel
         // prodotto `EMHardwareKitTesting`, che una preview non deve linkare.

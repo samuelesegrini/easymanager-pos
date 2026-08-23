@@ -212,15 +212,19 @@ extension CheckoutModel {
 
         do {
             emission.recordedDocumentId = try await checkout.recordFiscalDocument(
-                kind: kind,
-                orderId: orderId,
-                parentDocumentId: parentDocumentId,
-                docNumber: outcome.documentNumber,
-                totalCents: total.cents,
-                transmissionStatus: emission.transmissionStatus,
-                transmissionDetail: outcome.transmissionDetail,
-                rawResponse: outcome.rawResponse,
-                staffId: staffId
+                CheckoutFiscalRecord(
+                    kind: kind,
+                    orderID: orderId,
+                    parentDocumentID: parentDocumentId,
+                    docNumber: outcome.documentNumber,
+                    total: total,
+                    transmission: CheckoutTransmissionOutcome(
+                        status: emission.transmissionStatus,
+                        detail: outcome.transmissionDetail,
+                        rawResponse: outcome.rawResponse
+                    ),
+                    staffID: staffId
+                )
             )
         } catch {
             emission.registryFailureMessage = String(describing: error)

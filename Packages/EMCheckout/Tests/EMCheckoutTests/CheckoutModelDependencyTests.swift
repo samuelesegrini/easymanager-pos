@@ -16,7 +16,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func loadReadsOneCoherentBill() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 2, coverChargeCents: 150),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -38,7 +38,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func dependencyInitializerLoadsAndSettlesWithoutSupabase() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 1, coverChargeCents: 250),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, vatRate: 10.00, orderId: orderId)]
         )
@@ -81,7 +81,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func fiscalEmissionReportsRegistryFailureForReconciliation() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)],
             recordFiscalDocumentError: FakeCheckoutDataStoreError.registryUnavailable
@@ -115,7 +115,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func pendingFiscalReconciliationBlocksDirectPaymentRecording() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -154,7 +154,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func checkoutPublishesOperationalEventsAndTrimsTheLog() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -198,7 +198,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func paymentPolicyDisablesUnavailableMethods() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -230,7 +230,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func cashOverpaymentRecordsOutstandingAndExposesChangeDue() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -262,7 +262,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func remainingCashCommandUsesOutstandingAndUpdatesRegisterSummary() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -292,7 +292,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func retailScenarioBlocksSuspendedBills() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -318,7 +318,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func modelExposesReadinessAndSettlementPreview() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -345,7 +345,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func modelSuggestsRecoveryActionsForReconciliation() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)],
             recordFiscalDocumentError: FakeCheckoutDataStoreError.registryUnavailable
@@ -373,7 +373,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func modelAttemptsOnlySafeRepairsWhenPolicyAllowsIt() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [],
             orderError: FakeCheckoutDataStoreError.repositoryUnavailable
@@ -415,7 +415,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func modelDoesNotAttemptSafeRepairsWhenPolicyDisablesThem() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [],
             orderError: FakeCheckoutDataStoreError.repositoryUnavailable
@@ -449,7 +449,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func protectedRepairIsReportedWithoutChangingMoneyOrFiscalState() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -473,7 +473,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func modelVoidsLastPaymentWhenStoreSupportsReversal() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -509,7 +509,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func approvedElectronicPaymentReportsLocalRecordingFailure() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)],
             recordPaymentError: FakeCheckoutDataStoreError.paymentWriteUnavailable
@@ -542,7 +542,7 @@ struct CheckoutModelDependencyTests {
     @Test func uncertainPaymentMutationRequiresReconciliationInsteadOfRetry() async throws {
         let orderId = CheckoutFixtures.orderId
         let uncertain = EMCoreError.cancelled(.mayHaveCommitted)
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)],
             recordPaymentError: uncertain
@@ -567,7 +567,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func concurrentSettlementDoesNotEmitDuplicateFiscalReceipts() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -600,7 +600,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func missingCardEventDoesNotRetainCardCode() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -632,13 +632,12 @@ struct CheckoutModelDependencyTests {
         #expect(discount.discountedTotal == .zero)
     }
 
-    private func checkoutOrder(id: UUID, covers: Int, coverChargeCents: Int) throws -> Order {
-        try TestJSON.decoder.decode(Order.self, from: Data("""
-        {"id":"\(id.uuidString)","table_id":null,"channel":"sala",
-         "covers":\(covers),"cover_charge_cents":\(coverChargeCents),
-         "waiter_id":null,"price_list_id":null,"status":"aperto",
-         "settled_customer_id":null,"opened_at":"2026-08-10T07:00:00+00:00","closed_at":null}
-        """.utf8))
+    private func checkoutOrder(id: UUID, covers: Int, coverChargeCents: Int) -> Order {
+        Order(
+            id: id, tableId: nil, channel: .sala, covers: covers,
+            coverChargeCents: coverChargeCents, status: .aperto,
+            openedAt: Date(timeIntervalSince1970: 0)
+        )
     }
 }
 
@@ -686,14 +685,15 @@ private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPayme
 
     @MainActor
     func recordPayment(
-        orderId: UUID,
-        method: PaymentMethodDB,
-        amountCents: Int,
-        posReference: String?,
-        fiscalDocument: String?,
-        staffId: UUID?,
-        customerId: UUID?
+        _ payment: CheckoutPaymentIntake
     ) async throws(CheckoutDataFailure) -> UUID {
+        let orderId = payment.orderID
+        let method = payment.method
+        let amountCents = payment.amount.cents
+        let posReference = payment.posReference
+        let fiscalDocument = payment.fiscalDocument
+        let staffId = payment.staffID
+        let customerId = payment.customerID
         if let recordPaymentError {
             throw recordPaymentError
         }
@@ -717,15 +717,7 @@ private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPayme
     func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure) {}
 
     func recordFiscalDocument(
-        kind: FiscalDocumentKind,
-        orderId: UUID?,
-        parentDocumentId: UUID?,
-        docNumber: String?,
-        totalCents: Int,
-        transmissionStatus: TransmissionStatus,
-        transmissionDetail: String?,
-        rawResponse: String?,
-        staffId: UUID?
+        _ record: CheckoutFiscalRecord
     ) async throws(CheckoutDataFailure) -> UUID {
         if let recordFiscalDocumentError {
             throw recordFiscalDocumentError

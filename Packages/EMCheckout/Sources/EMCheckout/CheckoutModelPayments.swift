@@ -178,7 +178,7 @@ public extension CheckoutModel {
     func voidLastPayment() async -> CheckoutActionResult {
         var voided: Payment?
         let result = await perform(.voidLastPayment, rereadsSession: false) {
-            guard let reversible = checkout as? any CheckoutPaymentReversalDataStore else {
+            guard let reversible = reversals else {
                 throw CheckoutFailure.paymentReversalUnsupported
             }
             guard let payment = payments.last else {
@@ -244,11 +244,14 @@ extension CheckoutModel {
             outstanding: outstanding,
             policy: configuration.paymentPolicy
         )
-        _ = try await checkout.recordPayment(
-            orderId: orderId, method: method, amountCents: quote.amountToRecord.cents,
-            posReference: posReference, fiscalDocument: nil,
-            staffId: staffId, customerId: customer?.id
-        )
+        _ = try await checkout.recordPayment(CheckoutPaymentIntake(
+            orderID: orderId,
+            method: method,
+            amount: quote.amountToRecord,
+            posReference: posReference,
+            staffID: staffId,
+            customerID: customer?.id
+        ))
         payments = try await checkout.payments(orderId: orderId)
         lastChangeDue = quote.changeDue
         return quote

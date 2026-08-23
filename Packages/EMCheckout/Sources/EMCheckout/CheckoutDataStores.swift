@@ -2,6 +2,7 @@ public import Foundation
 public import EMCore
 public import EMHardwareKit
 public import EMFiscalIT
+public import EMMoney
 
 /// A coherent checkout read of one order and its authoritative lines.
 public struct CheckoutBillData: Sendable, Equatable {
@@ -88,30 +89,123 @@ public protocol CheckoutOrderDataStore: Sendable {
     func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData
 }
 
+/// Com'è andato l'invio telematico di un documento.
+///
+/// Le tre parti viaggiavano separate — stato, dettaglio, risposta grezza — e
+/// separate si potevano registrare incoerenti fra loro. Sono un fatto solo.
+public struct CheckoutTransmissionOutcome: Sendable, Equatable {
+    public let status: TransmissionStatus
+    /// L'esito leggibile, per chi deve capire cosa è successo.
+    public let detail: String?
+    /// La risposta della RT così com'è arrivata, per la diagnostica.
+    public let rawResponse: String?
+
+    public init(status: TransmissionStatus, detail: String? = nil, rawResponse: String? = nil) {
+        self.status = status
+        self.detail = detail
+        self.rawResponse = rawResponse
+    }
+}
+
+/// Un incasso da registrare, nel vocabolario della cassa.
+///
+/// Erano sette parametri nell'ordine delle colonne del database: chi
+/// implementava lo store leggeva la firma e imparava lo schema, non il gesto.
+public struct CheckoutPaymentIntake: Sendable, Equatable {
+    public let orderID: UUID
+    public let method: PaymentMethodDB
+    public let amount: Money
+    /// Il riferimento della transazione POS, quando elettronico.
+    public let posReference: String?
+    /// Il documento fiscale a cui l'incasso è già legato, se c'è.
+    public let fiscalDocument: String?
+    public let staffID: UUID?
+    public let customerID: UUID?
+
+    public init(
+        orderID: UUID,
+        method: PaymentMethodDB,
+        amount: Money,
+        posReference: String? = nil,
+        fiscalDocument: String? = nil,
+        staffID: UUID? = nil,
+        customerID: UUID? = nil
+    ) {
+        self.orderID = orderID
+        self.method = method
+        self.amount = amount
+        self.posReference = posReference
+        self.fiscalDocument = fiscalDocument
+        self.staffID = staffID
+        self.customerID = customerID
+    }
+}
+
+/// Un documento fiscale da mettere nel registro.
+public struct CheckoutFiscalRecord: Sendable, Equatable {
+    public let kind: FiscalDocumentKind
+    public let orderID: UUID?
+    /// Il documento rettificato o richiamato, per resi e saldi di sospesi.
+    public let parentDocumentID: UUID?
+    /// Il numero che la RT ha assegnato.
+    public let docNumber: String?
+    public let total: Money
+    public let transmission: CheckoutTransmissionOutcome
+    public let staffID: UUID?
+
+    public init(
+        kind: FiscalDocumentKind,
+        orderID: UUID?,
+        parentDocumentID: UUID? = nil,
+        docNumber: String?,
+        total: Money,
+        transmission: CheckoutTransmissionOutcome,
+        staffID: UUID? = nil
+    ) {
+        self.kind = kind
+        self.orderID = orderID
+        self.parentDocumentID = parentDocumentID
+        self.docNumber = docNumber
+        self.total = total
+        self.transmission = transmission
+        self.staffID = staffID
+    }
+}
+
+/// Cosa uno store di cassa sa fare, oltre a incassare.
+///
+/// Era una domanda che il modello poneva con un `as?` a tempo di esecuzione:
+/// un adapter non aveva modo di **dichiarare** cosa supporta, e chi ne scriveva
+/// uno nuovo scopriva la risposta solo vedendo un pulsante spento. Adesso è un
+/// valore, e conformarsi al protocollo senza dirlo non basta più.
+public struct CheckoutStoreCapabilities: OptionSet, Sendable, Equatable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+
+    /// Sa annullare un pagamento locale non ancora fiscalizzato.
+    public static let paymentReversal = CheckoutStoreCapabilities(rawValue: 1 << 0)
+    /// Sa applicare sconti di conto e registrare mance.
+    public static let cashierAdjustments = CheckoutStoreCapabilities(rawValue: 1 << 1)
+
+    public static let none: CheckoutStoreCapabilities = []
+}
+
 /// Registra incassi, documenti fiscali e stato dell'ordine.
 public protocol CheckoutPaymentDataStore: Sendable {
+    /// Cosa questo store sa fare oltre a incassare.
+    ///
+    /// Il default è «solo incassare»: un banco veloce che non fa né sconti né
+    /// annulli non deve scrivere niente, e non si ritrova capability che non ha.
+    var storeCapabilities: CheckoutStoreCapabilities { get }
+
     func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment]
     func recordPayment(
-        orderId: UUID,
-        method: PaymentMethodDB,
-        amountCents: Int,
-        posReference: String?,
-        fiscalDocument: String?,
-        staffId: UUID?,
-        customerId: UUID?
+        _ payment: CheckoutPaymentIntake
     ) async throws(CheckoutDataFailure) -> UUID
     func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure)
     func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure)
     func recordFiscalDocument(
-        kind: FiscalDocumentKind,
-        orderId: UUID?,
-        parentDocumentId: UUID?,
-        docNumber: String?,
-        totalCents: Int,
-        transmissionStatus: TransmissionStatus,
-        transmissionDetail: String?,
-        rawResponse: String?,
-        staffId: UUID?
+        _ document: CheckoutFiscalRecord
     ) async throws(CheckoutDataFailure) -> UUID
     func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument]
 }
@@ -201,24 +295,19 @@ public struct EMCoreCheckoutPaymentData: CheckoutCashierAdjustmentDataStore {
         try await translate { try await checkout.payments(orderId: orderId) }
     }
 
+    /// Traduce l'incasso della cassa nelle colonne che EMCore vuole.
     public func recordPayment(
-        orderId: UUID,
-        method: PaymentMethodDB,
-        amountCents: Int,
-        posReference: String?,
-        fiscalDocument: String?,
-        staffId: UUID?,
-        customerId: UUID?
+        _ payment: CheckoutPaymentIntake
     ) async throws(CheckoutDataFailure) -> UUID {
         try await translate {
             try await checkout.recordPayment(
-                orderId: orderId,
-                method: method,
-                amountCents: amountCents,
-                posReference: posReference,
-                fiscalDocument: fiscalDocument,
-                staffId: staffId,
-                customerId: customerId
+                orderId: payment.orderID,
+                method: payment.method,
+                amountCents: payment.amount.cents,
+                posReference: payment.posReference,
+                fiscalDocument: payment.fiscalDocument,
+                staffId: payment.staffID,
+                customerId: payment.customerID
             )
         }
     }
@@ -241,28 +330,21 @@ public struct EMCoreCheckoutPaymentData: CheckoutCashierAdjustmentDataStore {
         }
     }
 
+    /// Traduce il documento della cassa nelle colonne che EMCore vuole.
     public func recordFiscalDocument(
-        kind: FiscalDocumentKind,
-        orderId: UUID?,
-        parentDocumentId: UUID?,
-        docNumber: String?,
-        totalCents: Int,
-        transmissionStatus: TransmissionStatus,
-        transmissionDetail: String?,
-        rawResponse: String?,
-        staffId: UUID?
+        _ document: CheckoutFiscalRecord
     ) async throws(CheckoutDataFailure) -> UUID {
         try await translate {
             try await checkout.recordFiscalDocument(
-                kind: kind,
-                orderId: orderId,
-                parentDocumentId: parentDocumentId,
-                docNumber: docNumber,
-                totalCents: totalCents,
-                transmissionStatus: transmissionStatus,
-                transmissionDetail: transmissionDetail,
-                rawResponse: rawResponse,
-                staffId: staffId
+                kind: document.kind,
+                orderId: document.orderID,
+                parentDocumentId: document.parentDocumentID,
+                docNumber: document.docNumber,
+                totalCents: document.total.cents,
+                transmissionStatus: document.transmission.status,
+                transmissionDetail: document.transmission.detail,
+                rawResponse: document.transmission.rawResponse,
+                staffId: document.staffID
             )
         }
     }
@@ -405,5 +487,45 @@ public struct CheckoutStores: Sendable {
             terminal: terminal,
             configuration: configuration
         )
+    }
+}
+
+
+public extension CheckoutPaymentDataStore {
+    /// Solo incassare, finché lo store non dice altro.
+    var storeCapabilities: CheckoutStoreCapabilities { .none }
+}
+
+public extension CheckoutPaymentReversalDataStore {
+    var storeCapabilities: CheckoutStoreCapabilities { .paymentReversal }
+}
+
+public extension CheckoutCashierAdjustmentDataStore {
+    var storeCapabilities: CheckoutStoreCapabilities { .cashierAdjustments }
+}
+
+// Uno store che sa fare **entrambe** le cose deve dichiararlo per esteso:
+//
+//     var storeCapabilities: CheckoutStoreCapabilities { [.paymentReversal, .cashierAdjustments] }
+//
+// Senza, il compilatore non sa quale default scegliere e lo dice. È il
+// comportamento voluto: due capability sono due promesse, e vanno fatte.
+
+
+extension CheckoutPaymentDataStore {
+    /// Lo store delle rettifiche, **se** lo dichiara.
+    ///
+    /// La dichiarazione comanda sulla conformità: uno store che si conforma
+    /// senza dichiararsi resta senza rettifiche, ed è la risposta giusta —
+    /// altrimenti la capability tornerebbe a essere una cosa che si scopre.
+    var resolvedAdjustments: (any CheckoutCashierAdjustmentDataStore)? {
+        guard storeCapabilities.contains(.cashierAdjustments) else { return nil }
+        return self as? any CheckoutCashierAdjustmentDataStore
+    }
+
+    /// Lo store degli annulli, se lo dichiara.
+    var resolvedReversals: (any CheckoutPaymentReversalDataStore)? {
+        guard storeCapabilities.contains(.paymentReversal) else { return nil }
+        return self as? any CheckoutPaymentReversalDataStore
     }
 }

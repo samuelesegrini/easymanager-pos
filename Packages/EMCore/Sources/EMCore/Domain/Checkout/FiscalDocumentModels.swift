@@ -70,7 +70,11 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     public let transmissionDetail: String?
     public let createdAt: Date
 
-    init(id: UUID, kind: FiscalDocumentKind, orderId: UUID?,
+    /// Costruisce un documento fiscale da valori espliciti.
+    ///
+    /// Come per ``Order``: un valore di dominio si costruisce, non si
+    /// decodifica da un JSON scritto a mano.
+    public init(id: UUID, kind: FiscalDocumentKind, orderId: UUID?,
                 parentDocumentId: UUID?, docNumber: String?, docDate: Date,
                 totalCents: Int, transmissionStatus: TransmissionStatus,
                 transmissionDetail: String?, createdAt: Date) {

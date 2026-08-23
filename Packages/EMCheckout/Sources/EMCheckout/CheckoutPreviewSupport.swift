@@ -131,13 +131,7 @@ struct CheckoutPreviewStore:
         throw .backend("preview-unavailable")
     }
     func recordPayment(
-        orderId: UUID,
-        method: PaymentMethodDB,
-        amountCents: Int,
-        posReference: String?,
-        fiscalDocument: String?,
-        staffId: UUID?,
-        customerId: UUID?
+        _ payment: CheckoutPaymentIntake
     ) async throws(CheckoutDataFailure) -> UUID { throw .backend("preview-unavailable") }
     func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure) {
         throw .backend("preview-unavailable")
@@ -146,15 +140,7 @@ struct CheckoutPreviewStore:
         throw .backend("preview-unavailable")
     }
     func recordFiscalDocument(
-        kind: FiscalDocumentKind,
-        orderId: UUID?,
-        parentDocumentId: UUID?,
-        docNumber: String?,
-        totalCents: Int,
-        transmissionStatus: TransmissionStatus,
-        transmissionDetail: String?,
-        rawResponse: String?,
-        staffId: UUID?
+        _ document: CheckoutFiscalRecord
     ) async throws(CheckoutDataFailure) -> UUID { throw .backend("preview-unavailable") }
     func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] {
         throw .backend("preview-unavailable")

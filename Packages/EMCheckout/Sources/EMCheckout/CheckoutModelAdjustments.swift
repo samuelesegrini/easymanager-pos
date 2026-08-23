@@ -9,7 +9,7 @@ public extension CheckoutModel {
     /// Dipende dallo store: le rettifiche sono una capability opzionale, come
     /// l'annullo dei pagamenti.
     var supportsCashierAdjustments: Bool {
-        checkout is any CheckoutCashierAdjustmentDataStore
+        adjustments != nil
     }
 
     /// Lo sconto massimo applicabile adesso, secondo il tetto di configurazione.
@@ -38,7 +38,7 @@ public extension CheckoutModel {
     @discardableResult
     func applyDiscount(_ amount: Money, reason: String? = nil) async -> CheckoutActionResult {
         let result = await perform(.applyDiscount) {
-            guard let adjustments = checkout as? any CheckoutCashierAdjustmentDataStore else {
+            guard let adjustments else {
                 throw CheckoutFailure.cashierAdjustmentsUnsupported
             }
             // Dopo l'emissione l'imponibile è quello di un documento già battuto.
@@ -91,7 +91,7 @@ public extension CheckoutModel {
     @discardableResult
     func recordTip(_ amount: Money) async -> CheckoutActionResult {
         let result = await perform(.recordTip) {
-            guard let adjustments = checkout as? any CheckoutCashierAdjustmentDataStore else {
+            guard let adjustments else {
                 throw CheckoutFailure.cashierAdjustmentsUnsupported
             }
             guard amount > .zero else {
