@@ -7,7 +7,7 @@ internal import EMFiscalIT
 internal import EMMoney
 
 struct CheckoutPaymentSection: View {
-    let state: CheckoutScreenState
+    let state: CheckoutState
     let actions: CheckoutActions
     let paymentPolicy: CheckoutPaymentPolicy
     @Binding var splitWays: Int

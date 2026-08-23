@@ -45,7 +45,7 @@ public struct CheckoutView: View {
         // Una sola lettura del modello per passaggio di `body`. Leggendo le
         // proiezioni sezione per sezione, `checkoutCapabilities()` veniva
         // rivalutata dieci volte a ogni ridisegno.
-        let state = model.screenState
+        let state = model.state
         let actions = CheckoutActions.live(
             model,
             scanCard: scanCard,

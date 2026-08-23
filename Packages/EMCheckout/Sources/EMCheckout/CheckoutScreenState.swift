@@ -20,7 +20,7 @@ internal import EMMoney
 /// volta invece di una per ogni sezione che le legge. Quanto valga in pratica
 /// **non è stato misurato**: nessun profilo è stato preso, e senza quello il
 /// guadagno resta un'aspettativa ragionata, non un numero.
-struct CheckoutScreenState {
+struct CheckoutState {
     let session: CheckoutSession
     let phase: CheckoutPhase
     let scenario: CheckoutScenario
@@ -30,13 +30,13 @@ struct CheckoutScreenState {
     let settlementReadiness: CheckoutReadiness
     let suspensionReadiness: CheckoutReadiness
     let recoveryActions: [CheckoutRecoveryAction]
-    let repairSuggestions: [CheckoutRepairSuggestion]
     let cashTenderSuggestions: [CheckoutTenderSuggestion]
     let redeemablePoints: Int
     let canVoidLastPayment: Bool
     let hasPayments: Bool
     let eventLog: [CheckoutEvent]
-    let errorMessage: String?
+    /// L'ultimo fallimento, se l'ultima operazione è caduta.
+    let lastFailure: CheckoutFailure?
     let maximumVoucherCount: Int
     /// Sconto attualmente applicato al conto, `.zero` quando non ce n'e'.
     let discount: Money
@@ -53,41 +53,71 @@ struct CheckoutScreenState {
     var outstanding: Money { session.outstanding }
     var customer: CustomerPoints? { session.customer }
     var isSuspended: Bool { session.isSuspended }
+
+    /// Il messaggio dell'ultimo fallimento, per chi lo mostra.
+    var errorMessage: String? { lastFailure?.displayMessage }
+
+    /// I recuperi da proporre: quelli dell'ultimo errore se ce n'è uno, quelli
+    /// dello stato corrente altrimenti. Deriva da questo stesso valore, invece
+    /// di essere calcolato fuori e portato dentro.
+    var repairSuggestions: [CheckoutRepairSuggestion] {
+        if let lastFailure {
+            return checkoutRepairSuggestions(
+                for: lastFailure,
+                availableMethods: capabilities.availablePaymentMethods
+            )
+        }
+        return checkoutRepairSuggestions(for: self)
+    }
 }
 
 extension CheckoutModel {
-    /// Costruisce lo stato di render leggendo il modello **una volta sola**.
+    /// Lo stato del conto, derivato dal modello **una volta sola**.
     ///
-    /// `operationalSnapshot` calcola già capability, readiness, cassa,
-    /// raccomandazione e recovery in un colpo: qui si riusa quello invece di
-    /// richiedere di nuovo ciascun pezzo.
-    var screenState: CheckoutScreenState {
-        let snapshot = operationalSnapshot
-        return CheckoutScreenState(
-            session: snapshot.session,
+    /// Era due valori: uno «operativo» e uno «di render», e il secondo
+    /// ricopiava il primo campo per campo. Esistevano entrambi solo per
+    /// ri-raggruppare ciò che era sparso fra dodici proprietà calcolate.
+    var state: CheckoutState {
+        let session = session
+        let capabilities = checkoutCapabilities(
+            for: session,
+            redeemablePoints: redeemablePoints,
+            scenario: configuration.scenario,
+            paymentPolicy: configuration.paymentPolicy,
+            lastFiscalEmission: lastFiscalEmission
+        )
+        return CheckoutState(
+            session: session,
             phase: phase,
-            scenario: snapshot.scenario,
-            capabilities: snapshot.capabilities,
-            registerSummary: snapshot.registerSummary,
-            recommendedAction: snapshot.recommendedAction,
-            settlementReadiness: snapshot.settlementReadiness,
-            suspensionReadiness: snapshot.suspensionReadiness,
-            recoveryActions: snapshot.recoveryActions,
-            repairSuggestions: lastFailure.map {
-                checkoutRepairSuggestions(for: $0, availableMethods: snapshot.capabilities.availablePaymentMethods)
-            } ?? checkoutRepairSuggestions(for: snapshot),
+            scenario: configuration.scenario,
+            capabilities: capabilities,
+            registerSummary: checkoutRegisterSummary(for: session, lastChangeDue: lastChangeDue),
+            recommendedAction: checkoutRecommendedAction(
+                for: session,
+                capabilities: capabilities,
+                scenario: configuration.scenario,
+                lastFiscalEmission: lastFiscalEmission,
+                completionPreference: configuration.orchestrationPolicy.completionPreference
+            ),
+            settlementReadiness: CheckoutReadiness(
+                issues: checkoutBlockers(for: .settle, in: blockerContext)
+            ),
+            suspensionReadiness: CheckoutReadiness(
+                issues: checkoutBlockers(for: .suspend, in: blockerContext)
+            ),
+            recoveryActions: checkoutRecoveryActions(for: lastFiscalEmission),
             cashTenderSuggestions: checkoutTenderSuggestions(
                 method: .contanti,
-                outstanding: snapshot.session.outstanding,
+                outstanding: session.outstanding,
                 policy: configuration.paymentPolicy
             ),
             redeemablePoints: redeemablePoints,
             canVoidLastPayment: canVoidLastPayment,
             hasPayments: !payments.isEmpty,
             eventLog: eventLog,
-            errorMessage: lastError,
+            lastFailure: lastFailure,
             maximumVoucherCount: configuration.maximumVoucherCount,
-            discount: snapshot.session.bill.discount,
+            discount: session.bill.discount,
             maximumDiscount: maximumApplicableDiscount,
             tip: tip,
             supportsAdjustments: supportsCashierAdjustments,

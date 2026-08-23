@@ -280,8 +280,8 @@ struct CheckoutModelDependencyTests {
         _ = await model.takeCash(Money(cents: 300))
         #expect(model.recommendedAction == .collectPayment(amount: Money(cents: 500), methods: [.contanti, .pos, .buonoPasto]))
         #expect(model.tenderSuggestions(for: .contanti).first?.tendered == Money(cents: 500))
-        #expect(model.operationalSnapshot.registerSummary.cashTotal == Money(cents: 300))
-        #expect(model.operationalSnapshot.recommendedAction == model.recommendedAction)
+        #expect(model.state.registerSummary.cashTotal == Money(cents: 300))
+        #expect(model.state.recommendedAction == model.recommendedAction)
         #expect(model.repairSuggestions == [.collectOutstanding(Money(cents: 500))])
         _ = await model.takeRemainingCash()
 

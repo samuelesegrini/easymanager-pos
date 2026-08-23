@@ -252,7 +252,7 @@ struct CheckoutReadinessTests {
         #expect(capabilities.disabledReasons.contains(.needsReconciliation(emission)))
     }
 
-    @Test func operationalSnapshotAggregatesCheckoutState() {
+    @Test func theProjectionsAgreeOnOneSession() {
         let session = CheckoutSession(
             bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 400, method: .contanti)],
@@ -261,25 +261,29 @@ struct CheckoutReadinessTests {
             isSuspended: false
         )
 
-        let snapshot = checkoutOperationalSnapshot(
-            for: session,
-            redeemablePoints: 10,
-            scenario: .retail,
-            lastChangeDue: Money(cents: 100)
+        let capabilities = checkoutCapabilities(
+            for: session, redeemablePoints: 10, scenario: .retail
+        )
+        let registerSummary = checkoutRegisterSummary(
+            for: session, lastChangeDue: Money(cents: 100)
         )
 
-        #expect(snapshot.scenario == .retail)
-        #expect(snapshot.capabilities.canTakeCash)
-        #expect(!snapshot.capabilities.canSuspend)
-        #expect(snapshot.settlementReadiness.issues == [.notFullyPaid(Money(cents: 600))])
-        #expect(snapshot.suspensionReadiness.issues.contains(.suspendedBillsNotSupported(.retail)))
-        #expect(snapshot.registerSummary.cashTotal == Money(cents: 400))
-        #expect(snapshot.registerSummary.lastChangeDue == Money(cents: 100))
-        #expect(snapshot.recommendedAction == .redeemPoints(maxPoints: 10))
-        #expect(snapshot.recoveryActions.isEmpty)
+        #expect(capabilities.canTakeCash)
+        #expect(!capabilities.canSuspend)
+        #expect(checkoutReadinessForSettlement(session: session).issues
+            == [.notFullyPaid(Money(cents: 600))])
+        #expect(checkoutReadinessForSuspension(session: session, scenario: .retail).issues
+            .contains(.suspendedBillsNotSupported(.retail)))
+        #expect(registerSummary.cashTotal == Money(cents: 400))
+        #expect(registerSummary.lastChangeDue == Money(cents: 100))
+        #expect(checkoutRecommendedAction(
+            for: session, capabilities: capabilities, scenario: .retail,
+            lastFiscalEmission: nil, completionPreference: .settleImmediately
+        ) == .redeemPoints(maxPoints: 10))
+        #expect(checkoutRecoveryActions(for: nil).isEmpty)
     }
 
-    @Test func operationalSnapshotUsesConfiguredCompletionPreference() {
+    @Test func theRecommendationHonoursTheCompletionPreference() {
         let session = CheckoutSession(
             bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
@@ -288,16 +292,16 @@ struct CheckoutReadinessTests {
             isSuspended: false
         )
 
-        let snapshot = checkoutOperationalSnapshot(
+        #expect(checkoutRecommendedAction(
             for: session,
-            redeemablePoints: 0,
+            capabilities: checkoutCapabilities(for: session, redeemablePoints: 0),
+            scenario: .restaurant,
+            lastFiscalEmission: nil,
             completionPreference: .suspendWhenPossible
-        )
-
-        #expect(snapshot.recommendedAction == .suspend)
+        ) == .suspend)
     }
 
-    @Test func operationalSnapshotPrioritizesRecoveryState() {
+    @Test func recoveryComesBeforeEverythingElse() {
         let emission = FiscalEmissionResult(
             kind: .scontrino,
             orderId: UUID(),
@@ -319,16 +323,18 @@ struct CheckoutReadinessTests {
             isSuspended: false
         )
 
-        let snapshot = checkoutOperationalSnapshot(
-            for: session,
-            redeemablePoints: 0,
-            lastFiscalEmission: emission
+        let capabilities = checkoutCapabilities(
+            for: session, redeemablePoints: 0, lastFiscalEmission: emission
         )
 
-        #expect(snapshot.recommendedAction == .reconcile(checkoutRecoveryActions(for: emission)))
-        #expect(snapshot.settlementReadiness.issues == [.needsReconciliation(emission)])
-        #expect(snapshot.capabilities.disabledReasons.contains(.needsReconciliation(emission)))
-        #expect(!snapshot.recoveryActions.isEmpty)
+        #expect(checkoutRecommendedAction(
+            for: session, capabilities: capabilities, scenario: .restaurant,
+            lastFiscalEmission: emission, completionPreference: .settleImmediately
+        ) == .reconcile(checkoutRecoveryActions(for: emission)))
+        #expect(checkoutReadinessForSettlement(session: session, lastFiscalEmission: emission).issues
+            == [.needsReconciliation(emission)])
+        #expect(capabilities.disabledReasons.contains(.needsReconciliation(emission)))
+        #expect(!checkoutRecoveryActions(for: emission).isEmpty)
     }
 
     @Test func repairSuggestionsExplainRecoverableFailures() {
@@ -367,14 +373,10 @@ struct CheckoutReadinessTests {
             outstanding: .zero,
             isSuspended: false
         )
-        let snapshot = checkoutOperationalSnapshot(
-            for: session,
-            redeemablePoints: 0,
-            lastFiscalEmission: emission
-        )
-
-        #expect(checkoutRepairSuggestions(for: snapshot) == [
-            .reconcileFiscalEmission(emission, actions: checkoutRecoveryActions(for: emission))
-        ])
+        #expect(checkoutRepairSuggestions(
+            for: checkoutReadinessForSettlement(
+                session: session, lastFiscalEmission: emission
+            ).issues
+        ) == [.reconcileFiscalEmission(emission, actions: checkoutRecoveryActions(for: emission))])
     }
 }

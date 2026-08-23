@@ -112,19 +112,6 @@ public extension CheckoutModel {
         )
     }
 
-    /// Snapshot operativo aggregato per UI, toolbar, dashboard e diagnostica.
-    internal var operationalSnapshot: CheckoutOperationalSnapshot {
-        checkoutOperationalSnapshot(
-            for: session,
-            redeemablePoints: redeemablePoints,
-            scenario: configuration.scenario,
-            paymentPolicy: configuration.paymentPolicy,
-            lastFiscalEmission: lastFiscalEmission,
-            lastChangeDue: lastChangeDue,
-            completionPreference: configuration.orchestrationPolicy.completionPreference
-        )
-    }
-
     /// Suggerimenti di recupero per l'ultimo problema o per lo stato operativo corrente.
     var repairSuggestions: [CheckoutRepairSuggestion] {
         if let lastFailure {
@@ -133,7 +120,7 @@ public extension CheckoutModel {
                 availableMethods: capabilities.availablePaymentMethods
             )
         }
-        return checkoutRepairSuggestions(for: operationalSnapshot)
+        return checkoutRepairSuggestions(for: state)
     }
 
     /// Suggerimenti che possono essere tentati senza effetti fiscali o monetari.

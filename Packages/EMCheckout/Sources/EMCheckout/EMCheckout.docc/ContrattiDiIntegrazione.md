@@ -133,7 +133,7 @@ quando la RT ha emesso un documento ma il salvataggio locale non è completo.
 | I suggerimenti di incasso derivano dalla policy | `CheckoutTenderSuggestion` | I pulsanti rapidi non devono proporre tagli o resti non ammessi dalla cassa. |
 | I totali cassa sono aggregati dal dominio | ``CheckoutRegisterSummary`` | Pannelli e report non devono ricostruire i totali leggendo i pagamenti a mano. |
 | Il prossimo passo è raccomandato dal dominio | `CheckoutActionRecommendation` | Flow guidati e shortcut non devono ordinare a mano capability, recovery e readiness. |
-| Lo stato operativo è aggregabile | `CheckoutOperationalSnapshot` | Dashboard, toolbar e customer display leggono uno snapshot coerente invece di molte proprietà sparse. |
+| Lo stato del conto è uno solo | `CheckoutState` | Dashboard, toolbar e customer display leggono lo stesso valore derivato, invece di molte proprietà calcolate sparse. |
 | Il recovery è spiegabile e sicuro | `CheckoutRepairSuggestion` | L'app distingue azioni auto-tentabili da azioni che richiedono operatore o conferma fiscale. |
 | I buoni pasto assorbono al massimo il residuo | ``voucherAmount(value:count:outstanding:)`` | L'eccedenza del buono non si restituisce e non va registrata come incasso. |
 | Lo scontrino pareggia il conto | ``buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)`` | La RT deve ricevere righe e pagamenti coerenti. |

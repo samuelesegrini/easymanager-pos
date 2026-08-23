@@ -250,9 +250,9 @@ public func checkoutRepairSuggestions(
     }
 }
 
-/// Genera suggerimenti di recupero dallo snapshot operativo aggregato.
+/// Genera suggerimenti di recupero dallo stato del conto.
 func checkoutRepairSuggestions(
-    for snapshot: CheckoutOperationalSnapshot
+    for snapshot: CheckoutState
 ) -> [CheckoutRepairSuggestion] {
     if !snapshot.recoveryActions.isEmpty,
        let reason = snapshot.capabilities.disabledReasons.first(where: { capabilityReason in
