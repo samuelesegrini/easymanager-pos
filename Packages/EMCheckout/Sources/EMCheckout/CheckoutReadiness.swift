@@ -154,21 +154,18 @@ public enum CheckoutRecoveryAction: Sendable, Equatable {
 }
 
 /// Valuta se una sessione può essere saldata con documento fiscale finale.
+///
+/// È la stessa tabella che accende o spegne il pulsante: se qui e là le
+/// risposte divergessero, il cassiere vedrebbe «Salda» acceso e riceverebbe un
+/// rifiuto.
 func checkoutReadinessForSettlement(
     session: CheckoutSession,
     lastFiscalEmission: FiscalEmissionResult? = nil
 ) -> CheckoutReadiness {
-    var issues = checkoutBaseReadinessIssues(
-        session: session,
-        lastFiscalEmission: lastFiscalEmission
-    )
-    if session.outstanding > .zero {
-        issues.append(.notFullyPaid(session.outstanding))
-    }
-    if session.isSettlementFiscalized {
-        issues.append(.alreadyFiscalized(session.settlementFiscalKind))
-    }
-    return CheckoutReadiness(issues: issues)
+    CheckoutReadiness(issues: checkoutBlockers(
+        for: .settle,
+        in: CheckoutBlockerContext(session: session, lastFiscalEmission: lastFiscalEmission)
+    ))
 }
 
 /// Valuta se una sessione può essere lasciata in sospeso.
@@ -177,23 +174,14 @@ func checkoutReadinessForSuspension(
     scenario: CheckoutScenario = .restaurant,
     lastFiscalEmission: FiscalEmissionResult? = nil
 ) -> CheckoutReadiness {
-    var issues = checkoutBaseReadinessIssues(
-        session: session,
-        lastFiscalEmission: lastFiscalEmission
-    )
-    if session.customer == nil {
-        issues.append(.missingCustomer)
-    }
-    if !scenario.supportsSuspendedBills {
-        issues.append(.suspendedBillsNotSupported(scenario))
-    }
-    if session.isSaleFiscalized {
-        issues.append(.alreadyFiscalized(.scontrino))
-    }
-    if session.outstanding <= .zero {
-        issues.append(.nothingToSuspend)
-    }
-    return CheckoutReadiness(issues: issues)
+    CheckoutReadiness(issues: checkoutBlockers(
+        for: .suspend,
+        in: CheckoutBlockerContext(
+            session: session,
+            scenario: scenario,
+            lastFiscalEmission: lastFiscalEmission
+        )
+    ))
 }
 
 /// Costruisce la preview del documento che verrebbe emesso al saldo.
@@ -256,20 +244,3 @@ func checkoutRecoveryActions(
     return actions
 }
 
-private func checkoutBaseReadinessIssues(
-    session: CheckoutSession,
-    lastFiscalEmission: FiscalEmissionResult?
-) -> [CheckoutBlocker] {
-    var issues: [CheckoutBlocker] = []
-    let validationErrors = session.bill.validationErrors
-    if !validationErrors.isEmpty {
-        issues.append(.invalidBill(validationErrors))
-    }
-    if session.bill.lines.isEmpty {
-        issues.append(.emptyBill)
-    }
-    if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
-        issues.append(.needsReconciliation(lastFiscalEmission))
-    }
-    return issues
-}

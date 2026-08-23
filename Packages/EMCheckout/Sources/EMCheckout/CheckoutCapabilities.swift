@@ -97,82 +97,49 @@ func checkoutCapabilities(
     paymentPolicy: CheckoutPaymentPolicy = .standard,
     lastFiscalEmission: FiscalEmissionResult? = nil
 ) -> CheckoutCapabilities {
-    let hasOutstanding = session.outstanding > .zero
-    let hasCustomer = session.customer != nil
-    let requiresReconciliation = lastFiscalEmission?.needsReconciliation == true
-    // Un conto che non supera la validazione strutturale non emette documenti.
-    // La prontezza lo diceva già; qui non veniva guardato, e il cassiere si
-    // trovava «Salda» acceso su un conto che `settle()` avrebbe poi rifiutato.
-    let validationErrors = session.bill.validationErrors
-    let isStructurallyValid = validationErrors.isEmpty
-    let canTakeCash = hasOutstanding && !requiresReconciliation && paymentPolicy.enables(.contanti)
-    let canTakeElectronic = hasOutstanding && !requiresReconciliation && paymentPolicy.enables(.pos)
-    let canTakeVoucher = hasOutstanding && !requiresReconciliation && paymentPolicy.enables(.buonoPasto)
-    let canSuspend = hasOutstanding && hasCustomer && !requiresReconciliation
-        && scenario.supportsSuspendedBills && !session.isSaleFiscalized
-        && isStructurallyValid
-    // Un conto già chiuso da un documento fiscale non si ribatte: la RT
-    // emetterebbe un secondo documento e l'incasso risulterebbe due volte.
-    let canSettle = !hasOutstanding && !session.bill.lines.isEmpty
-        && !requiresReconciliation && !session.isSettlementFiscalized
-        && isStructurallyValid
-    var disabledReasons: [CheckoutBlocker] = []
+    let context = CheckoutBlockerContext(
+        session: session,
+        redeemablePoints: redeemablePoints,
+        scenario: scenario,
+        paymentPolicy: paymentPolicy,
+        lastFiscalEmission: lastFiscalEmission
+    )
+    // Una capability è una domanda alla stessa tabella: «questa intenzione ha
+    // blocchi?». Non c'è una seconda derivazione da tenere allineata.
+    func allows(_ intent: CheckoutIntent) -> Bool {
+        checkoutBlockers(for: intent, in: context).isEmpty
+    }
 
-    if !hasOutstanding {
-        disabledReasons.append(.noOutstandingAmount)
-    }
-    if session.isSettlementFiscalized {
-        disabledReasons.append(.alreadyFiscalized(session.settlementFiscalKind))
-    }
-    if hasOutstanding && !paymentPolicy.enables(.contanti) {
-        disabledReasons.append(.paymentMethodDisabled(.contanti))
-    }
-    if hasOutstanding && !paymentPolicy.enables(.pos) {
-        disabledReasons.append(.paymentMethodDisabled(.pos))
-    }
-    if hasOutstanding && paymentPolicy.enables(.pos) && !paymentPolicy.allowsManualElectronicReference {
-        disabledReasons.append(.manualElectronicPaymentDisabled)
-    }
-    if hasOutstanding && !paymentPolicy.enables(.buonoPasto) {
-        disabledReasons.append(.paymentMethodDisabled(.buonoPasto))
-    }
-    if hasOutstanding && !hasCustomer {
-        disabledReasons.append(.missingCustomer)
-    }
-    if session.isSuspended {
-        disabledReasons.append(.alreadySuspended)
-    }
-    if hasOutstanding && !scenario.supportsSuspendedBills {
-        disabledReasons.append(.suspendedBillsNotSupported(scenario))
-    }
-    if session.bill.lines.isEmpty {
-        disabledReasons.append(.emptyBill)
-    }
-    if !isStructurallyValid {
-        disabledReasons.append(.invalidBill(validationErrors))
-    }
-    if hasOutstanding {
-        disabledReasons.append(.notFullyPaid(session.outstanding))
-    }
-    if !(hasOutstanding && hasCustomer && redeemablePoints > 0 && paymentPolicy.enables(.altro)) {
-        disabledReasons.append(.noRedeemablePoints)
-    }
-    if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
-        disabledReasons.append(.needsReconciliation(lastFiscalEmission))
+    let canTakeCash = allows(.recordPayment(.contanti))
+    let canTakeElectronic = allows(.recordPayment(.pos))
+    let canTakeVoucher = allows(.recordPayment(.buonoPasto))
+    let canSettle = allows(.settle)
+    let canSuspend = allows(.suspend)
+
+    // I motivi sono l'unione dei blocchi di ogni intenzione, senza ripetizioni:
+    // è quello che una schermata mostra quando spiega perché un pulsante è
+    // spento, e deve poter nominare qualunque blocco esista.
+    var disabledReasons: [CheckoutBlocker] = []
+    for intent in checkoutIntents(paymentPolicy: paymentPolicy) {
+        for blocker in checkoutBlockers(for: intent, in: context)
+        where !disabledReasons.contains(blocker) {
+            disabledReasons.append(blocker)
+        }
     }
 
     return CheckoutCapabilities(
-        canAttachCustomer: !requiresReconciliation,
+        canAttachCustomer: allows(.attachCustomer),
         canRecordPayment: canTakeCash || canTakeElectronic || canTakeVoucher,
         canTakeCash: canTakeCash,
         canTakeElectronic: canTakeElectronic,
         canTakeVoucher: canTakeVoucher,
-        canEnterManualElectronicReference: canTakeElectronic && paymentPolicy.allowsManualElectronicReference,
-        canRedeemPoints: hasOutstanding && hasCustomer && redeemablePoints > 0 && !requiresReconciliation && paymentPolicy.enables(.altro),
+        canEnterManualElectronicReference: allows(.enterManualElectronicReference),
+        canRedeemPoints: allows(.redeemPoints),
         canSettle: canSettle,
         canSuspend: canSuspend,
         canEmitFiscalDocument: canSettle || canSuspend,
-        requiresCustomerForSuspension: hasOutstanding && !hasCustomer && !requiresReconciliation,
+        requiresCustomerForSuspension: context.hasOutstanding && !context.hasCustomer
+            && !context.requiresReconciliation,
         disabledReasons: disabledReasons,
         outstanding: session.outstanding,
         redeemablePoints: redeemablePoints
