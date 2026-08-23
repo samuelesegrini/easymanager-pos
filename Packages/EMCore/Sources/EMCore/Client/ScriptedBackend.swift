@@ -14,6 +14,7 @@ package struct ScriptedBackend: Sendable {
     package var bill: OrderBill?
     package var agenda: ReservationAgenda?
     package var inventoryOverview: InventoryOverview?
+    package var recipeSheet: RecipeSheet?
     package var loyaltyOverview: LoyaltyOverview?
     package var floorSnapshot: TableSnapshot?
 
@@ -22,6 +23,7 @@ package struct ScriptedBackend: Sendable {
         bill: OrderBill? = nil,
         agenda: ReservationAgenda? = nil,
         inventoryOverview: InventoryOverview? = nil,
+        recipeSheet: RecipeSheet? = nil,
         loyaltyOverview: LoyaltyOverview? = nil,
         floorSnapshot: TableSnapshot? = nil
     ) {
@@ -29,6 +31,7 @@ package struct ScriptedBackend: Sendable {
         self.bill = bill
         self.agenda = agenda
         self.inventoryOverview = inventoryOverview
+        self.recipeSheet = recipeSheet
         self.loyaltyOverview = loyaltyOverview
         self.floorSnapshot = floorSnapshot
     }
@@ -61,7 +64,6 @@ extension ScriptedBackend: CheckoutLedgerBackend {
 
 extension ScriptedBackend: DevicesBackend {
     func devices() async throws(EMCoreError) -> [DeviceConfiguration] { throw Self.failure }
-    func allDevices() async throws(EMCoreError) -> [DeviceConfiguration] { throw Self.failure }
     func save(_ device: DeviceConfiguration) async throws(EMCoreError) { throw Self.failure }
     func delete(id: UUID) async throws(EMCoreError) { throw Self.failure }
 }
@@ -75,8 +77,7 @@ extension ScriptedBackend: InventoryBackend {
     func productBy(barcode: String) async throws(EMCoreError) -> ProductStock? { throw Self.failure }
     func createProduct( barcode: String?, name: String, unit: String, minStock: Double ) async throws(EMCoreError) -> UUID { throw Self.failure }
     func recordMovement( productId: UUID, quantity: Double, lot: String?, expiry: Date?, kind: MovementKind, staffId: UUID?, unitCostCents: Int? ) async throws(EMCoreError) -> UUID { throw Self.failure }
-    func dishCosts() async throws(EMCoreError) -> [DishCost] { throw Self.failure }
-    func recipe(menuItemId: UUID) async throws(EMCoreError) -> [RecipeItem] { throw Self.failure }
+    func recipeSheet(menuItemId: UUID) async throws(EMCoreError) -> RecipeSheet { try scripted(recipeSheet) }
     func saveRecipeItem( menuItemId: UUID, productId: UUID, quantity: Double ) async throws(EMCoreError) { throw Self.failure }
     func deleteRecipeItem(id: UUID) async throws(EMCoreError) { throw Self.failure }
 }
@@ -180,5 +181,4 @@ extension ScriptedBackend: WorkforceBackend {
     func createStaff( name: String, pin: String, permissions: [String] ) async throws(EMCoreError) -> UUID { throw Self.failure }
     func setPin(staffId: UUID, pin: String) async throws(EMCoreError) { throw Self.failure }
     func updateStaff( id: UUID, name: String, permissions: [String], active: Bool ) async throws(EMCoreError) { throw Self.failure }
-    func activeStaff() async throws(EMCoreError) -> [Staff] { throw Self.failure }
 }

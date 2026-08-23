@@ -16,11 +16,11 @@ struct EMCoreHardwareAdminData: HardwareAdminData {
     let devices: Devices
 
     func active() async throws(AdminDataFailure) -> [DeviceConfiguration] {
-        try await admin { try await devices.devices() }
+        try await all().filter(\.active)
     }
 
     func all() async throws(AdminDataFailure) -> [DeviceConfiguration] {
-        try await admin { try await devices.allDevices() }
+        try await admin { try await devices.devices() }
     }
 
     func save(_ device: DeviceConfiguration) async throws(AdminDataFailure) {
@@ -60,7 +60,7 @@ struct EMCoreWorkforceAdminData: WorkforceAdminData {
     }
 
     func active() async throws(AdminDataFailure) -> [Staff] {
-        try await admin { try await workforce.activeStaff() }
+        try await all().filter(\.active)
     }
 
     func save(_ edit: StaffEdit) async throws(AdminDataFailure) {

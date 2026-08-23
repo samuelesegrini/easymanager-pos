@@ -95,17 +95,12 @@ struct EMCoreRegisterData: RegisterData {
 
 // MARK: - Ricetta
 
-/// La ricetta di un piatto con tutto ciò che serve a leggerla: le righe, i
-/// prodotti fra cui scegliere, i costi unitari e il costo del piatto.
+/// La ricetta di un piatto, letta per intero.
 ///
-/// Quattro letture separate mostravano una ricetta con i costi della volta
-/// prima, o un elenco prodotti che non conteneva ancora quello appena aggiunto.
-struct RecipeSheet: Sendable, Equatable {
-    var items: [RecipeItem] = []
-    var products: [ProductStock] = []
-    var costs: [ProductCost] = []
-    var dishCost: DishCost?
-}
+/// È il valore di EMCore, non una sua copia: aveva gli stessi quattro campi, e
+/// un secondo tipo identico è solo un posto in più dove possono divergere. La
+/// sala ha già fatto questa scelta con `FloorPlanSnapshot`.
+typealias RecipeSheet = EMCore.RecipeSheet
 
 /// La superficie della ricetta posseduta dall'app.
 protocol RecipeData: Sendable {
@@ -120,22 +115,7 @@ struct EMCoreRecipeData: RecipeData {
     let inventory: Inventory
 
     func sheet(menuItemID: UUID) async throws(AdminDataFailure) -> RecipeSheet {
-        do {
-            async let items = inventory.recipe(menuItemId: menuItemID)
-            async let overview = inventory.overview()
-            async let dishCosts = inventory.dishCosts()
-            let loaded = try await overview
-            return try await RecipeSheet(
-                items: items,
-                products: loaded.stock,
-                costs: loaded.costs,
-                dishCost: dishCosts.first { $0.menuItemId == menuItemID }
-            )
-        } catch let failure as EMCoreError {
-            throw AdminDataFailure(failure)
-        } catch {
-            throw .invalidResponse("recipe-sheet")
-        }
+        try await admin { try await inventory.recipeSheet(menuItemId: menuItemID) }
     }
 
     func saveItem(

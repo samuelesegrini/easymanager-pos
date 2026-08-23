@@ -14,7 +14,6 @@ protocol WorkforceBackend: Sendable {
         permissions: [String],
         active: Bool
     ) async throws(EMCoreError)
-    func activeStaff() async throws(EMCoreError) -> [Staff]
 }
 
 /// Workforce administration and active-staff selection.
@@ -25,6 +24,10 @@ public struct Workforce: Sendable {
         self.backend = backend
     }
 
+    /// Tutto il personale, attivo e no.
+    ///
+    /// Come per i dispositivi: era una seconda lettura per un filtro, e chi
+    /// chiama sa quale gli serve — ``Staff/active`` glielo dice.
     public func allStaff() async throws(EMCoreError) -> [Staff] {
         try await backend.allStaff()
     }
@@ -56,7 +59,4 @@ public struct Workforce: Sendable {
         )
     }
 
-    public func activeStaff() async throws(EMCoreError) -> [Staff] {
-        try await backend.activeStaff()
-    }
 }

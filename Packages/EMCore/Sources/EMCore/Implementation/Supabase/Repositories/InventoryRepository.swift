@@ -129,6 +129,35 @@ struct SupabaseInventory: InventoryBackend {
     /// Le righe di ricetta di un piatto.
     /// - Parameter menuItemId: Il piatto di cui leggere la ricetta.
     /// - Throws: Un errore di rete o di decodifica.
+    /// La scheda ricetta in una lettura sola, come la chiede il dominio.
+    ///
+    /// Le quattro query restano quattro — il database non ha una vista che le
+    /// unisca — ma partono insieme e arrivano insieme, invece di essere
+    /// sequenziate da chi disegna la schermata.
+    func recipeSheet(menuItemId: UUID) async throws(EMCoreError) -> RecipeSheet {
+        async let itemsResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [RecipeItem] in
+            try await recipe(menuItemId: menuItemId)
+        }
+        async let overviewResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> InventoryOverview in
+            try await overview()
+        }
+        async let costsResult = captureEMCoreResult {
+            () async throws(EMCoreError) -> [DishCost] in
+            try await dishCosts()
+        }
+        let items = try await itemsResult.get()
+        let panoramica = try await overviewResult.get()
+        let costi = try await costsResult.get()
+        return RecipeSheet(
+            items: items,
+            products: panoramica.stock,
+            costs: panoramica.costs,
+            dishCost: costi.first { $0.menuItemId == menuItemId }
+        )
+    }
+
     func recipe(menuItemId: UUID) async throws(EMCoreError) -> [RecipeItem] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.recipe") {
             try await client.from("recipe_items").select()

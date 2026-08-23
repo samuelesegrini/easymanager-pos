@@ -2,7 +2,6 @@ public import Foundation
 
 protocol DevicesBackend: Sendable {
     func devices() async throws(EMCoreError) -> [DeviceConfiguration]
-    func allDevices() async throws(EMCoreError) -> [DeviceConfiguration]
     func save(_ device: DeviceConfiguration) async throws(EMCoreError)
     func delete(id: UUID) async throws(EMCoreError)
 }
@@ -15,13 +14,16 @@ public struct Devices: Sendable {
         self.backend = backend
     }
 
+    /// Tutti i dispositivi configurati, attivi e no.
+    ///
+    /// Erano due letture che differivano per un filtro. Quale sottoinsieme
+    /// serve lo sa il chiamante — l'amministrazione li vuole tutti, una
+    /// postazione operativa solo gli attivi — e ``DeviceConfiguration/active``
+    /// glielo dice.
     public func devices() async throws(EMCoreError) -> [DeviceConfiguration] {
         try await backend.devices()
     }
 
-    public func allDevices() async throws(EMCoreError) -> [DeviceConfiguration] {
-        try await backend.allDevices()
-    }
 
     public func save(_ device: DeviceConfiguration) async throws(EMCoreError) {
         try await backend.save(device)

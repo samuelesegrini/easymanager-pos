@@ -196,12 +196,12 @@ struct PreviewRegisterData: RegisterData {
 }
 
 struct PreviewRecipeData: RecipeData {
-    var sheet = RecipeSheet()
+    var recipe = RecipeSheet(items: [], products: [], costs: [], dishCost: nil)
     var failure: AdminDataFailure?
 
     func sheet(menuItemID: UUID) async throws(AdminDataFailure) -> RecipeSheet {
         if let failure { throw failure }
-        return sheet
+        return recipe
     }
 
     func saveItem(

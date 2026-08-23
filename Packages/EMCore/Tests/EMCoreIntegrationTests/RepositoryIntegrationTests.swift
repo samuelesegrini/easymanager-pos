@@ -70,7 +70,7 @@ struct RepositoryIntegrationTests {
 
     @Test func staffListHasNoPinAndOnlyActive() async throws {
         let repo = Workforce(client: try await loggedClient())
-        let staff = try await repo.activeStaff()
+        let staff = try await repo.allStaff().filter(\.active)
         #expect(staff.count == 3)
         #expect(staff.contains { $0.name == "Mario" })
     }

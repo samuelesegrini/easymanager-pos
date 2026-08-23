@@ -1,5 +1,25 @@
 public import Foundation
 
+/// La ricetta di un piatto, letta per intero.
+public struct RecipeSheet: Sendable, Equatable {
+    public let items: [RecipeItem]
+    public let products: [ProductStock]
+    public let costs: [ProductCost]
+    public let dishCost: DishCost?
+
+    public init(
+        items: [RecipeItem],
+        products: [ProductStock],
+        costs: [ProductCost],
+        dishCost: DishCost?
+    ) {
+        self.items = items
+        self.products = products
+        self.costs = costs
+        self.dishCost = dishCost
+    }
+}
+
 public struct InventoryOverview: Sendable, Equatable {
     public let stock: [ProductStock]
     public let expiring: [ExpiringLot]
@@ -37,8 +57,7 @@ protocol InventoryBackend: Sendable {
         staffId: UUID?,
         unitCostCents: Int?
     ) async throws(EMCoreError) -> UUID
-    func dishCosts() async throws(EMCoreError) -> [DishCost]
-    func recipe(menuItemId: UUID) async throws(EMCoreError) -> [RecipeItem]
+    func recipeSheet(menuItemId: UUID) async throws(EMCoreError) -> RecipeSheet
     func saveRecipeItem(
         menuItemId: UUID,
         productId: UUID,
@@ -101,12 +120,15 @@ public struct Inventory: Sendable {
     }
 
 
-    public func dishCosts() async throws(EMCoreError) -> [DishCost] {
-        try await backend.dishCosts()
-    }
 
-    public func recipe(menuItemId: UUID) async throws(EMCoreError) -> [RecipeItem] {
-        try await backend.recipe(menuItemId: menuItemId)
+    /// La ricetta di un piatto con tutto ciò che serve a leggerla.
+    ///
+    /// Righe, prodotti fra cui scegliere, costi unitari e costo del piatto
+    /// arrivano insieme: chiesti separatamente mostravano una ricetta con i
+    /// costi della volta prima, o un elenco prodotti che non conteneva ancora
+    /// quello appena aggiunto.
+    public func recipeSheet(menuItemId: UUID) async throws(EMCoreError) -> RecipeSheet {
+        try await backend.recipeSheet(menuItemId: menuItemId)
     }
 
     public func saveRecipeItem(
