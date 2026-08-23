@@ -113,19 +113,22 @@ struct CheckoutFiscalEmitterTests {
         #expect(esito.registryFailureMessage != nil)
     }
 
-    @Test("Un timbro rifiutato lascia comunque il documento da riconciliare")
-    func aRefusedStampStillLeavesTheDocument() async throws {
-        let emitter = CheckoutFiscalEmitter(
-            issuer: ScriptedIssuer(),
-            registry: RefusingRegistry(refusing: .stamp)
-        )
+    /// Timbro e registro sono due scritture indipendenti, e il registro è
+    /// quella che fa esistere il documento davanti al fisco. Fermarsi al primo
+    /// errore lasciava un reso stampato **fuori** dal registro.
+    @Test("Un timbro rifiutato non impedisce la registrazione")
+    func aRefusedStampStillRecordsTheDocument() async throws {
+        let registry = RefusingRegistry(refusing: .stamp)
+        let emitter = CheckoutFiscalEmitter(issuer: ScriptedIssuer(), registry: registry)
 
         let esito = try await emitter.refund(
             aRefund(), orderID: UUID(), parentDocumentID: UUID()
         )
 
-        #expect(esito.needsReconciliation)
         #expect(!esito.stampedOrder)
+        #expect(await registry.recorded, "il documento entra comunque nel registro")
+        #expect(esito.recordedDocumentId != nil)
+        #expect(esito.needsReconciliation, "l'ordine resta da timbrare")
     }
 
     /// La stampa è l'unico passo che, fallendo, annulla l'operazione — ed è

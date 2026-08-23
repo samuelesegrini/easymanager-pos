@@ -120,7 +120,7 @@ func checkoutCapabilities(
     // è quello che una schermata mostra quando spiega perché un pulsante è
     // spento, e deve poter nominare qualunque blocco esista.
     var disabledReasons: [CheckoutBlocker] = []
-    for intent in checkoutIntents(paymentPolicy: paymentPolicy) {
+    for intent in checkoutIntents {
         for blocker in checkoutBlockers(for: intent, in: context)
         where !disabledReasons.contains(blocker) {
             disabledReasons.append(blocker)

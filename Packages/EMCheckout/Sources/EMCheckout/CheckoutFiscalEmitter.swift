@@ -132,6 +132,8 @@ public struct CheckoutFiscalEmitter: Sendable {
             rawResponse: outcome.rawResponse
         )
 
+        var failures: [String] = []
+
         if let orderID {
             do {
                 try await registry.stampFiscalDocument(
@@ -139,14 +141,17 @@ public struct CheckoutFiscalEmitter: Sendable {
                 )
                 emission.stampedOrder = true
             } catch {
-                emission.registryFailureMessage = error.diagnosticDetail ?? String(describing: error)
-                return emission
+                failures.append(error.diagnosticDetail ?? "stamp")
             }
         } else {
             // Un reso su un documento senza ordine non ha niente da timbrare.
             emission.stampedOrder = true
         }
 
+        // Si registra **comunque**, anche se il timbro è caduto: sono due
+        // scritture indipendenti, e il registro è quella che fa esistere il
+        // documento. Fermarsi al primo errore lasciava un documento stampato
+        // fuori dal registro fiscale — che è il buco peggiore dei due.
         do {
             emission.recordedDocumentId = try await registry.recordFiscalDocument(
                 CheckoutFiscalRecord(
@@ -164,7 +169,10 @@ public struct CheckoutFiscalEmitter: Sendable {
                 )
             )
         } catch {
-            emission.registryFailureMessage = error.diagnosticDetail ?? String(describing: error)
+            failures.append(error.diagnosticDetail ?? "record")
+        }
+        if !failures.isEmpty {
+            emission.registryFailureMessage = failures.joined(separator: "; ")
         }
         return emission
     }

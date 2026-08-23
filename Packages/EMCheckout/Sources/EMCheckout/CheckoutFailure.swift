@@ -61,6 +61,8 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
             String(localized: "Il conto non ha righe da battere.", bundle: .module)
         case .checkout(.alreadySuspended):
             String(localized: "Il conto è già in sospeso.", bundle: .module)
+        case .checkout(.noOutstandingAmount):
+            String(localized: "Non resta nulla da incassare.", bundle: .module)
         case .checkout(.nothingToSuspend):
             String(localized: "Non c'è niente da lasciare in sospeso.", bundle: .module)
         case .checkout(.suspendedBillsNotSupported(let scenario)):
@@ -167,4 +169,6 @@ public enum CheckoutError: Error, Equatable, Sendable {
     /// Il conto è già in sospeso: sospenderlo di nuovo emetterebbe un secondo
     /// documento per lo stesso corrispettivo non riscosso.
     case alreadySuspended
+    /// Non c'è residuo da incassare: il conto è già coperto.
+    case noOutstandingAmount
 }

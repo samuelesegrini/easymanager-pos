@@ -171,7 +171,7 @@ struct BlockerTableTests {
         )
         let ctx = context(session(outstanding: 500, customer: true), lastFiscalEmission: emission)
 
-        for intent in checkoutIntents(paymentPolicy: .standard) {
+        for intent in checkoutIntents {
             #expect(
                 checkoutBlockers(for: intent, in: ctx).contains(.needsReconciliation(emission)),
                 "l'intenzione \(intent) doveva essere bloccata dalla riconciliazione"

@@ -151,6 +151,8 @@ public func checkoutRepairSuggestions(
         [.manualReview(String(localized: "Aggiungi almeno una riga al conto prima di emettere.", bundle: .module))]
     case .checkout(.alreadySuspended):
         [.manualReview(String(localized: "Il conto è già sospeso: saldalo invece di sospenderlo di nuovo.", bundle: .module))]
+    case .checkout(.noOutstandingAmount):
+        [.manualReview(String(localized: "Il conto è coperto: batti il documento invece di incassare ancora.", bundle: .module))]
     case .checkout(.nothingToSuspend):
         [.manualReview(String(localized: "Il conto e gia coperto: procedi al saldo fiscale.", bundle: .module))]
     case .checkout(.suspendedBillsNotSupported):

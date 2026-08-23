@@ -21,6 +21,7 @@ public extension CheckoutModel {
         var recorded = 0
         let result = await perform(
             .redeemPoints,
+            intent: .redeemPoints,
             rereadsSession: false,
             fallback: CheckoutFailure.loyalty
         ) {
@@ -78,16 +79,10 @@ public extension CheckoutModel {
     ///   - count: Quanti buoni consegna il cliente.
     @discardableResult
     func takeVoucher(value: Money, count: Int) async -> CheckoutActionResult {
-        if let failure = pendingFiscalReconciliationFailure() {
-            fail(.recordPayment(.buonoPasto), with: failure)
-            return .failed(failure)
-        }
-        guard configuration.paymentPolicy.enables(.buonoPasto) else {
-            let failure = CheckoutFailure.paymentMethodDisabled(.buonoPasto)
-            fail(.recordPayment(.buonoPasto), with: failure)
-            return .failed(failure)
-        }
-        return await record(
+        // I buoni non hanno guardie proprie: riconciliazione pendente e metodo
+        // spento sono blocchi di `.recordPayment(.buonoPasto)`, e `record` li
+        // chiede alla tabella come ogni altro incasso.
+        await record(
             method: .buonoPasto,
             amount: multiplyMoney(value, by: count),
             posReference: nil
@@ -152,7 +147,8 @@ public extension CheckoutModel {
             }
             outcome = .approved(reference: manualReference ?? "manuale")
         }
-        if case .approved(let ref) = outcome {
+        switch outcome {
+        case .approved(let ref):
             let result = await recordLocked(method: .pos, amount: amount, posReference: ref)
             if case .failed(let failure) = result {
                 let recordingFailure = CheckoutFailure.electronicPaymentRecordingFailed(
@@ -162,6 +158,16 @@ public extension CheckoutModel {
                 fail(.electronicPayment, with: recordingFailure)
                 return .declined(reason: recordingFailure.displayMessage)
             }
+        case .declined(let reason):
+            // Un rifiuto del terminale non lancia: arriva come esito, e senza
+            // questo la cassa lo riceveva e non lo diceva a nessuno. Il
+            // cassiere vedeva la schermata immobile e ribatteva la carta.
+            fail(.electronicPayment, with: .hardware(reason))
+        case .cancelled:
+            fail(.electronicPayment, with: .hardware(String(
+                localized: "Pagamento annullato sul terminale.",
+                bundle: .module
+            )))
         }
         return outcome
     }
@@ -207,6 +213,7 @@ extension CheckoutModel {
     func record(method: PaymentMethodDB, amount: Money, posReference: String?) async -> CheckoutActionResult {
         let result = await perform(
             .recordPayment(method),
+            intent: .recordPayment(method),
             exclusive: true,
             rereadsSession: false
         ) {
@@ -224,6 +231,7 @@ extension CheckoutModel {
     func recordLocked(method: PaymentMethodDB, amount: Money, posReference: String?) async -> CheckoutActionResult {
         let result = await perform(
             .recordPayment(method),
+            intent: .recordPayment(method),
             exclusive: false,
             rereadsSession: false
         ) {

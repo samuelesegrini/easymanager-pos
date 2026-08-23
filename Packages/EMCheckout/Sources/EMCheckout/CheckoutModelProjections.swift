@@ -85,7 +85,7 @@ public extension CheckoutModel {
     /// `true` quando l'ultimo pagamento può essere annullato prima della fiscalizzazione.
     var canVoidLastPayment: Bool {
         guard let lastPayment = payments.last else { return false }
-        return checkout is any CheckoutPaymentReversalDataStore &&
+        return reversals != nil &&
             lastFiscalEmission == nil &&
             lastPayment.fiscalDocument == nil
     }

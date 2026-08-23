@@ -102,3 +102,44 @@ struct CheckoutRunnerTests {
         #expect(model.phase == .needsReconciliation(pendingEmission))
     }
 }
+
+/// I blocchi valgono anche quando l'operazione parte, non solo quando accende
+/// un pulsante. Gli incassi non li chiedevano alla tabella: la chiedevano solo
+/// le capability, quindi le due risposte potevano divergere dove si muove
+/// denaro.
+@MainActor
+@Suite("I blocchi valgono anche all'operazione")
+struct BlockersAtOperationTests {
+    @Test("Un incasso su un conto coperto è rifiutato con il proprio motivo")
+    func aPaymentOnACoveredBillIsRefused() async {
+        let store = StoreConRettifiche()
+        let model = store.makeModel()
+        await model.load()
+        _ = await model.takeCash(model.outstanding)
+        #expect(model.outstanding == .zero)
+
+        guard case .failed(let failure) = await model.takeCash(Money(cents: 100)) else {
+            Issue.record("un conto coperto non incassa altro")
+            return
+        }
+        #expect(failure == .checkout(.noOutstandingAmount))
+        #expect(!model.capabilities.canTakeCash, "e il pulsante era già spento")
+    }
+
+    /// La proprietà che la tabella esiste per garantire: se la capability dice
+    /// no, l'operazione dice no per lo **stesso** motivo.
+    @Test("Il pulsante spento e il rifiuto danno la stessa causa")
+    func theDisabledButtonAndTheRefusalAgree() async {
+        let store = StoreConRettifiche()
+        let model = store.makeModel()
+        await model.load()
+        _ = await model.takeCash(model.outstanding)
+
+        let blocco = model.firstBlocker(for: .recordPayment(.contanti))
+        guard case .failed(let failure) = await model.takeCash(Money(cents: 50)) else {
+            Issue.record("doveva rifiutare")
+            return
+        }
+        #expect(blocco?.checkoutFailure == failure)
+    }
+}

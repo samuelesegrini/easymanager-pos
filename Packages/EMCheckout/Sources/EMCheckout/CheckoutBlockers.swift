@@ -15,6 +15,8 @@ public enum CheckoutIntent: Sendable, Equatable, Hashable {
     case recordPayment(PaymentMethodDB)
     /// Digitare a mano il riferimento di una transazione POS.
     case enterManualElectronicReference
+    /// Correggere il dovuto: sconto di conto o mancia.
+    case adjust
     /// Emettere il documento fiscale finale e chiudere il conto.
     case settle
     /// Lasciare il residuo in sospeso a nome di un cliente.
@@ -83,10 +85,12 @@ func checkoutBlockers(
             blockers.append(.manualElectronicPaymentDisabled)
         }
 
-    // L'ordine è quello in cui il cassiere deve sentirseli dire: prima ciò che
-    // la cassa non sa fare, poi ciò che manca al conto. Dire «aggancia un
-    // cliente» a una postazione che i sospesi non li fa affatto manda a cercare
-    // la causa sbagliata.
+    case .adjust:
+        // Dopo l'emissione l'imponibile è quello di un documento già battuto.
+        if context.session.isSettlementFiscalized || context.session.isSaleFiscalized {
+            blockers.append(.alreadyFiscalized(context.session.settlementFiscalKind))
+        }
+
     case .settle:
         blockers.append(contentsOf: structuralBlockers(context))
         if context.session.isSettlementFiscalized {
@@ -96,6 +100,10 @@ func checkoutBlockers(
             blockers.append(.notFullyPaid(context.session.outstanding))
         }
 
+    // L'ordine è quello in cui il cassiere deve sentirseli dire: prima ciò che
+    // la cassa non sa fare, poi ciò che manca al conto. Dire «aggancia un
+    // cliente» a una postazione che i sospesi non li fa affatto manda a cercare
+    // la causa sbagliata.
     case .suspend:
         blockers.append(contentsOf: structuralBlockers(context))
         if !context.scenario.supportsSuspendedBills {
@@ -124,18 +132,22 @@ private func structuralBlockers(_ context: CheckoutBlockerContext) -> [CheckoutB
 
 /// Ogni intenzione che una cassa può avere, per le viste che devono
 /// riassumerle tutte.
-func checkoutIntents(paymentPolicy: CheckoutPaymentPolicy) -> [CheckoutIntent] {
-    [
-        .attachCustomer,
-        .redeemPoints,
-        .recordPayment(.contanti),
-        .recordPayment(.pos),
-        .recordPayment(.buonoPasto),
-        .enterManualElectronicReference,
-        .settle,
-        .suspend,
-    ]
-}
+///
+/// I metodi sono elencati per intero, `.altro` compreso: è quello con cui si
+/// registra un riscatto punti, e ometterlo lasciava il suo blocco fuori dai
+/// motivi che una schermata sa mostrare.
+let checkoutIntents: [CheckoutIntent] = [
+    .attachCustomer,
+    .redeemPoints,
+    .recordPayment(.contanti),
+    .recordPayment(.pos),
+    .recordPayment(.buonoPasto),
+    .recordPayment(.altro),
+    .enterManualElectronicReference,
+    .adjust,
+    .settle,
+    .suspend,
+]
 
 extension CheckoutBlocker {
     /// Lo stesso fatto, detto a operazione tentata.
@@ -147,7 +159,7 @@ extension CheckoutBlocker {
     var checkoutFailure: CheckoutFailure {
         switch self {
         case .noOutstandingAmount:
-            .checkout(.nothingToSuspend)
+            .checkout(.noOutstandingAmount)
         case .paymentMethodDisabled(let method):
             .paymentMethodDisabled(method)
         case .manualElectronicPaymentDisabled:

@@ -37,13 +37,9 @@ public extension CheckoutModel {
     ///   - reason: La motivazione da conservare accanto al conto.
     @discardableResult
     func applyDiscount(_ amount: Money, reason: String? = nil) async -> CheckoutActionResult {
-        let result = await perform(.applyDiscount) {
+        let result = await perform(.applyDiscount, intent: .adjust) {
             guard let adjustments else {
                 throw CheckoutFailure.cashierAdjustmentsUnsupported
-            }
-            // Dopo l'emissione l'imponibile è quello di un documento già battuto.
-            guard !session.isSettlementFiscalized, !session.isSaleFiscalized else {
-                throw CheckoutFailure.checkout(.alreadyFiscalized(session.settlementFiscalKind))
             }
             let massimo = maximumApplicableDiscount
             guard amount >= .zero, amount <= massimo else {
@@ -90,7 +86,7 @@ public extension CheckoutModel {
     /// - Parameter amount: La mancia lasciata dal cliente.
     @discardableResult
     func recordTip(_ amount: Money) async -> CheckoutActionResult {
-        let result = await perform(.recordTip) {
+        let result = await perform(.recordTip, intent: .adjust) {
             guard let adjustments else {
                 throw CheckoutFailure.cashierAdjustmentsUnsupported
             }
