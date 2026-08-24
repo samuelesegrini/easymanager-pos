@@ -1,7 +1,7 @@
 import Foundation
 import Testing
-import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMOrderTaking
 
 /// Tag trasversale: marca le prove che toccano il denaro, così `swift test

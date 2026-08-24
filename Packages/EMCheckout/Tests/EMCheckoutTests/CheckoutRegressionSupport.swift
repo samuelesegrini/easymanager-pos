@@ -1,6 +1,8 @@
 import Foundation
-import EMCore
-import EMHardwareKit
+import EMMoney
+import EMLoyalty
+import EMOrderTaking
+import EMCheckoutTesting
 @testable import EMCheckout
 
 /// Uno store di cassa che **sospende davvero** su ogni scrittura.
@@ -19,7 +21,7 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
         self.suspended = suspended
     }
 
-    func makeModel(fiscal: any FiscalDevice, terminal: (any PaymentDevice)? = nil) -> CheckoutModel {
+    func makeModel(fiscal: any CheckoutFiscalIssuing, terminal: (any CheckoutPaymentAuthorizing)? = nil) -> CheckoutModel {
         CheckoutModel(
             orderId: orderId, staffId: nil, orders: self, checkout: self,
             loyalty: self, fiscal: fiscal, terminal: terminal
@@ -31,31 +33,39 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
         try? await Task.sleep(for: .milliseconds(5))
     }
 
-    func order(id: UUID) async throws -> Order {
+    func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData {
         await settle()
-        return try EMJSON.decoder.decode(Order.self, from: Data("""
-        {"id":"\(orderId.uuidString)","table_id":null,"channel":"sala",
-         "covers":0,"cover_charge_cents":0,"waiter_id":null,"price_list_id":null,
-         "status":"\(suspended ? "chiuso" : "aperto")",
-         "settled_customer_id":\(suspended ? "\"00000000-0000-0000-0000-0000000000C1\"" : "null"),
-         "opened_at":"2026-08-10T07:00:00+00:00","closed_at":null}
-        """.utf8))
+        return CheckoutBillData(
+            order: Order(
+                id: orderId,
+                tableId: nil,
+                channel: .sala,
+                covers: 0,
+                status: suspended ? .chiuso : .aperto,
+                settledCustomerId: suspended
+                    ? UUID(uuidString: "00000000-0000-0000-0000-0000000000C1")
+                    : nil,
+                openedAt: Date(timeIntervalSince1970: 0)
+            ),
+            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderID)]
+        )
     }
 
-    func lines(orderId: UUID) async throws -> [OrderLine] {
-        await settle()
-        return [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
-    }
-
-    func payments(orderId: UUID) async throws -> [Payment] {
+    func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] {
         await settle()
         return payments
     }
 
     func recordPayment(
-        orderId: UUID, method: PaymentMethodDB, amountCents: Int, posReference: String?,
-        fiscalDocument: String?, staffId: UUID?, customerId: UUID?
-    ) async throws -> UUID {
+        _ payment: CheckoutPaymentIntake
+    ) async throws(CheckoutDataFailure) -> UUID {
+        let orderId = payment.orderID
+        let method = payment.method
+        let amountCents = payment.amount.cents
+        let posReference = payment.posReference
+        let fiscalDocument = payment.fiscalDocument
+        let staffId = payment.staffID
+        let customerId = payment.customerID
         await settle()
         let id = UUID()
         payments.append(Payment(
@@ -66,59 +76,155 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
         return id
     }
 
-    func stampFiscalDocument(orderId: UUID, document: String) async throws { await settle() }
-    func suspendOrder(orderId: UUID, customerId: UUID) async throws { await settle() }
+    func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure) { await settle() }
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure) { await settle() }
 
     func recordFiscalDocument(
-        kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?, docNumber: String?,
-        totalCents: Int, transmissionStatus: TransmissionStatus, transmissionDetail: String?,
-        rawResponse: String?, staffId: UUID?
-    ) async throws -> UUID {
+        _ record: CheckoutFiscalRecord
+    ) async throws(CheckoutDataFailure) -> UUID {
         await settle()
         let id = UUID()
-        fiscalDocuments.append(try EMJSON.decoder.decode(FiscalDocument.self, from: Data("""
-        {"id":"\(id.uuidString)","kind":"\(kind.rawValue)",
-         "order_id":\(orderId.map { "\"\($0.uuidString)\"" } ?? "null"),
-         "parent_document_id":null,"doc_number":\(docNumber.map { "\"\($0)\"" } ?? "null"),
-         "doc_date":"2026-08-10","total_cents":\(totalCents),
-         "transmission_status":"\(transmissionStatus.rawValue)",
-         "transmission_detail":null,"raw_response":null,"staff_id":null,
-         "created_at":"2026-08-10T07:00:00+00:00"}
-        """.utf8)))
+        fiscalDocuments.append(FiscalDocument(
+            id: id,
+            kind: record.kind,
+            orderId: record.orderID,
+            parentDocumentId: record.parentDocumentID,
+            docNumber: record.docNumber,
+            docDate: Date(timeIntervalSince1970: 0),
+            totalCents: record.total.cents,
+            transmissionStatus: record.transmission.status,
+            transmissionDetail: record.transmission.detail,
+            createdAt: Date(timeIntervalSince1970: 0)
+        ))
         return id
     }
 
-    func fiscalDocuments(orderId: UUID) async throws -> [FiscalDocument] {
+    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] {
         await settle()
         return fiscalDocuments
     }
 
-    func byCard(_ code: String) async throws -> CustomerPoints? { nil }
-    func byId(_ id: UUID) async throws -> CustomerPoints? { nil }
-    func settings() async throws -> LoyaltySettings { .standard }
-    func redeem(customerId: UUID, points: Int) async throws -> Int { 0 }
+    func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? { nil }
+    func byId(_ id: UUID) async throws(CheckoutDataFailure) -> CustomerPoints? { nil }
+    func settings() async throws(CheckoutDataFailure) -> LoyaltySettings { .standard }
+    func redeemAsPayment(
+        customerId: UUID, orderId: UUID, points: Int, staffId: UUID?
+    ) async throws(CheckoutDataFailure) -> Int { 0 }
 }
 
 /// RT che conta i documenti battuti, per dimostrare che non ne escono due.
 @MainActor
-final class CountingFiscalDevice: FiscalDevice {
-    private(set) var receipts: [FiscalReceipt] = []
+final class CountingFiscalDevice: CheckoutFiscalIssuing {
+    private(set) var receipts: [CheckoutFiscalReceipt] = []
 
-    func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
+    func issue(_ document: CheckoutFiscalDocument) async throws -> CheckoutFiscalIssuance {
         await Task.yield()
-        receipts.append(receipt)
-        return FiscalOutcome(documentNumber: "DOC-\(receipts.count)")
+        if case .sale(let receipt) = document {
+            receipts.append(receipt)
+        }
+        return CheckoutFiscalIssuance(documentNumber: "DOC-\(receipts.count)")
     }
-
-    func dailyClose() async throws {}
-    func checkHealth() async throws {}
 }
 
 /// POS lento: tiene occupata la cassa quanto basta perche' un secondo incasso
 /// possa provare a passare.
-struct SlowPaymentDevice: PaymentDevice {
-    func pay(_ amount: Money) async throws -> PaymentOutcome {
+struct SlowPaymentDevice: CheckoutPaymentAuthorizing {
+    func authorize(_ amount: Money) async throws -> CheckoutPaymentAuthorization {
         try await Task.sleep(for: .milliseconds(30))
         return .approved(reference: "POS-SLOW")
+    }
+}
+
+/// Un'anagrafica punti che tiene un **registro**, come il database vero.
+///
+/// Il saldo è la somma dei movimenti, non un contatore: è l'unico modo perché il
+/// test possa distinguere «il riscatto non è avvenuto» da «il riscatto è avvenuto
+/// e qualcuno ha rimesso a posto il numero».
+@MainActor
+final class RegistroPuntiStore: CheckoutOrderDataStore, CheckoutPaymentDataStore, CheckoutLoyaltyDataStore {
+    /// Se `true`, la transazione remota fallisce **per intero**, come farebbe un
+    /// `rollback`: né punti scalati, né pagamento registrato.
+    var laTransazioneFallisce = false
+    private(set) var chiamateRiscatto = 0
+    private(set) var movimenti: [Int] = []
+    private(set) var payments: [Payment] = []
+    private let orderId = CheckoutFixtures.orderId
+    private lazy var cliente = CheckoutFixtures.customer(name: "Rossi")
+
+    var puntiCliente: Int { movimenti.reduce(0, +) }
+    var clienteId: UUID { cliente.customerId }
+
+    func accreditaPuntiIniziali(_ punti: Int) { movimenti.append(punti) }
+
+    func makeModel() -> CheckoutModel {
+        CheckoutModel(
+            orderId: orderId, staffId: nil, orders: self, checkout: self,
+            loyalty: self, fiscal: FakeFiscalDevice(), terminal: nil
+        )
+    }
+
+    func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData {
+        await Task.yield()
+        return CheckoutBillData(
+            order: Order(
+                id: orderId, tableId: nil, channel: .sala, covers: 0,
+                status: .aperto, openedAt: Date(timeIntervalSince1970: 0)
+            ),
+            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderID)]
+        )
+    }
+
+    func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] {
+        await Task.yield()
+        return payments
+    }
+
+    func recordPayment(
+        _ payment: CheckoutPaymentIntake
+    ) async throws(CheckoutDataFailure) -> UUID {
+        let orderId = payment.orderID
+        let method = payment.method
+        let amountCents = payment.amount.cents
+        let posReference = payment.posReference
+        let fiscalDocument = payment.fiscalDocument
+        let staffId = payment.staffID
+        let customerId = payment.customerID
+        await Task.yield()
+        let id = UUID()
+        payments.append(Payment(
+            id: id, orderId: orderId, method: method, amountCents: amountCents,
+            posReference: posReference, fiscalDocument: fiscalDocument,
+            customerId: customerId, staffId: staffId, createdAt: Date(timeIntervalSince1970: 1)
+        ))
+        return id
+    }
+
+    func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure) {}
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure) {}
+    func recordFiscalDocument(
+        _ record: CheckoutFiscalRecord
+    ) async throws(CheckoutDataFailure) -> UUID { UUID() }
+    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] { [] }
+
+    func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? { try await byId(clienteId) }
+    func byId(_ id: UUID) async throws(CheckoutDataFailure) -> CustomerPoints? {
+        CheckoutFixtures.customer(name: "Rossi", points: puntiCliente)
+    }
+    func settings() async throws(CheckoutDataFailure) -> LoyaltySettings { .standard }
+
+    /// I due passi vivono o muoiono insieme, come la transazione del database.
+    func redeemAsPayment(
+        customerId: UUID, orderId: UUID, points: Int, staffId: UUID?
+    ) async throws(CheckoutDataFailure) -> Int {
+        await Task.yield()
+        chiamateRiscatto += 1
+        let cents = points * LoyaltySettings.standard.pointValueCents
+        if laTransazioneFallisce { throw .connectivity("network-down") }
+        movimenti.append(-points)
+        _ = try await recordPayment(CheckoutPaymentIntake(
+            orderID: orderId, method: .altro, amount: Money(cents: cents),
+            staffID: staffId, customerID: customerId
+        ))
+        return cents
     }
 }

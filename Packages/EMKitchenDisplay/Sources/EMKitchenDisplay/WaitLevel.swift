@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// Il livello d'attesa di una riga o di un piatto, per l'escalation cromatica del
 /// passe: verde finché si è nei tempi, giallo quando si accumula, rosso in ritardo.

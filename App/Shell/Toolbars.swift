@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 
 // Blocchi di toolbar riusabili: invece di ricostruire gli stessi item vista per
 // vista, ogni sezione compone questi. Un solo posto dove cambiano posizione,

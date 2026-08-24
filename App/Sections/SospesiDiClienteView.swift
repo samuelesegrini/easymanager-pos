@@ -1,7 +1,11 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
+import EMLoyalty
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMCheckout
 
 /// I conti che un cliente ha lasciato in sospeso: uno per riga, un tap per
@@ -14,7 +18,9 @@ import EMCheckout
 /// Il checkout che si apre **non batte un secondo scontrino**: quello è già
 /// uscito il giorno del pasto, con l'importo non riscosso.
 struct SospesiDiClienteView: View {
-    let client: SupabaseClient
+    let loyalty: any LoyaltyData
+    let devices: any HardwareAdminData
+    let checkout: CheckoutStores
     let customerId: UUID
     let staff: Staff
 
@@ -27,8 +33,12 @@ struct SospesiDiClienteView: View {
         List(ordini) { ordine in
             NavigationLink {
                 if let fiscal {
-                    CheckoutView(client: client, orderId: ordine.id, staffId: staff.id,
-                                 fiscal: fiscal, terminal: terminal)
+                    CheckoutView(model: checkout.model(
+                        orderID: ordine.id,
+                        staffID: staff.id,
+                        fiscal: fiscal,
+                        terminal: terminal
+                    ))
                 } else {
                     ContentUnavailableView("Registratore fiscale non configurato",
                         systemImage: "printer.dotmatrix",
@@ -64,9 +74,9 @@ struct SospesiDiClienteView: View {
     private func carica() async {
         caricamento = true
         defer { caricamento = false }
-        ordini = (try? await LoyaltyRepository(client: client)
-            .suspendedOrders(customerId: customerId)) ?? []
-        if let rows = try? await DeviceRepository(client: client).devices() {
+        ordini = (try? await loyalty
+            .suspendedOrders(customerID: customerId)) ?? []
+        if let rows = try? await devices.active() {
             let registry = await HardwareComposer.buildRegistry(from: rows)
             fiscal = try? await registry.fiscal()
             terminal = try? await registry.payment()

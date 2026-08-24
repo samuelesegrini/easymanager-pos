@@ -1,5 +1,4 @@
-public import EMCore
-public import EMHardwareKit
+public import EMMoney
 
 /// Preferenza operativa usata per scegliere la prossima azione consigliata.
 ///
@@ -18,12 +17,12 @@ public enum CheckoutCompletionPreference: Sendable, Equatable {
 ///
 /// Il valore è pensato per flow guidati, toolbar, shortcut e integrazioni POS che
 /// vogliono sapere quale azione proporre senza duplicare readiness e capability.
-enum CheckoutActionRecommendation: Sendable, Equatable {
+public enum CheckoutActionRecommendation: Sendable, Equatable {
     /// Non ci sono dati caricati o il conto è già in uno stato terminale.
     case noAction
 
     /// Serve incassare il residuo con uno dei metodi disponibili.
-    case collectPayment(amount: Money, methods: [PaymentMethodDB])
+    case collectPayment(amount: Money, methods: [CheckoutPaymentMethod])
 
     /// Conviene agganciare un cliente prima di lasciare un sospeso.
     case attachCustomerForSuspension
@@ -41,7 +40,7 @@ enum CheckoutActionRecommendation: Sendable, Equatable {
     case reconcile([CheckoutRecoveryAction])
 
     /// Nessuna azione è eseguibile; i motivi sono esposti per UI e diagnostica.
-    case blocked([CheckoutCapabilityReason])
+    case blocked([CheckoutBlocker])
 
 }
 
@@ -55,7 +54,7 @@ enum CheckoutActionRecommendation: Sendable, Equatable {
 ///   - lastFiscalEmission: Ultima emissione fiscale, se richiede recovery.
 ///   - completionPreference: Preferenza del flow quando sono possibili più chiusure.
 /// - Returns: Una raccomandazione primaria pronta per UI, shortcut e flow custom.
-func checkoutRecommendedAction(
+public func checkoutRecommendedAction(
     for session: CheckoutSession,
     redeemablePoints: Int,
     scenario: CheckoutScenario = .restaurant,

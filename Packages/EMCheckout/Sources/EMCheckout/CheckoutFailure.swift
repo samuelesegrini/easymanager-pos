@@ -1,23 +1,37 @@
-public import EMCore
-public import EMHardwareKit
-internal import EMDesignSystem
+public import EMMoney
 
 /// Un errore tipizzato dell'esperienza di cassa.
 public enum CheckoutFailure: Error, Equatable, Sendable {
     case checkout(CheckoutError)
     case fiscal(FiscalReceiptValidationError)
+    /// Guasto di persistenza. La stringa è **diagnostica**, non da mostrare.
+    ///
+    /// Ci finiscono i codici e i payload tecnici dell'adapter. Si leggono da
+    /// ``diagnosticDetail`` e dal log eventi; la UI decide come presentarli.
     case repository(String)
+    /// The server may have committed a protected mutation even though its
+    /// response was lost or the caller was cancelled. Never retry blindly.
+    case mutationOutcomeUncertain(String?)
+    /// Guasto sull'anagrafica punti. La stringa è **diagnostica**, non da mostrare.
     case loyalty(String)
+    /// Guasto di un dispositivo, conservato come dettaglio diagnostico.
     case hardware(String)
     case validation(CheckoutInputError)
-    case overpayment(method: PaymentMethodDB, amount: Money, outstanding: Money)
-    case invalidPaymentAmount(method: PaymentMethodDB, amount: Money)
-    case paymentMethodDisabled(PaymentMethodDB)
+    case overpayment(method: CheckoutPaymentMethod, amount: Money, outstanding: Money)
+    case invalidPaymentAmount(method: CheckoutPaymentMethod, amount: Money)
+    case paymentMethodDisabled(CheckoutPaymentMethod)
     case manualElectronicPaymentDisabled
     case paymentReversalUnsupported
+    /// Questa cassa non sa applicare sconti né registrare mance.
+    case cashierAdjustmentsUnsupported
+    /// Lo sconto chiesto è negativo o supera il tetto della postazione.
+    case invalidDiscount(amount: Money, maximum: Money)
+    /// Lo sconto porterebbe il dovuto sotto quanto già incassato.
+    case discountBelowAmountPaid(paid: Money)
+    /// La mancia dev'essere positiva: zero non si registra.
+    case invalidTip(amount: Money)
     case paymentAlreadyFiscalized
     case noPaymentToVoid
-    case sessionLocked(CheckoutSessionLockStatus)
     case fiscalEmissionAlreadyInProgress(FiscalDocumentKind)
     /// Un'altra operazione di cassa sta già muovendo denaro su questo conto.
     ///
@@ -27,62 +41,60 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
     case operationAlreadyInProgress(CheckoutOperation)
     case electronicPaymentRecordingFailed(reference: String, reason: String)
 
-    public var displayMessage: String {
+    /// Il dettaglio tecnico del guasto, quando ce n'e' uno.
+    ///
+    /// Serve a chi deve capire *cosa* e' successo — supporto, log, schermata di
+    /// diagnostica — e non va mostrato direttamente in cassa. Su un guasto di
+    /// persistenza conserva il dettaglio integrale con cui aprire un ticket.
+    public var diagnosticDetail: String? {
         switch self {
-        case .checkout(.notFullyPaid(let missing)):
-            String(localized: "Mancano ancora \(EMMoney.testo(cents: missing.cents)).", bundle: .module)
-        case .checkout(.noCustomer):
-            String(localized: "Aggancia prima un cliente.", bundle: .module)
-        case .checkout(.nothingToSuspend):
-            String(localized: "Non c'è niente da lasciare in sospeso.", bundle: .module)
-        case .checkout(.suspendedBillsNotSupported(let scenario)):
-            String(localized: "I sospesi non sono disponibili per \(scenario.displayName).", bundle: .module)
-        case .checkout(.pendingFiscalReconciliation(let emission)):
-            String(localized: "Riconcilia il documento \(emission.documentNumber) prima di continuare.", bundle: .module)
-        case .checkout(.alreadyFiscalized(let kind)):
-            String(localized: "Il conto ha già il documento \(kind.rawValue): per rettificare serve un reso.", bundle: .module)
-        case .checkout(.missingOriginalFiscalDocument):
-            String(localized: "Manca lo scontrino originale da richiamare nel documento di saldo.", bundle: .module)
-        case .operationAlreadyInProgress:
-            String(localized: "C'è già un'operazione di cassa in corso: attendi che finisca.", bundle: .module)
-        case .fiscal(.unbalancedReceipt):
-            String(localized: "Il documento fiscale non pareggia il totale del conto.", bundle: .module)
-        case .repository(let message), .loyalty(let message), .hardware(let message):
-            message
-        case .validation(.invalidSplitWays):
-            String(localized: "Il numero di quote deve essere positivo.", bundle: .module)
-        case .validation(.invalidBill):
-            String(localized: "Il conto contiene dati non validi.", bundle: .module)
-        case .overpayment(let method, let amount, let outstanding):
-            String(localized: "Pagamento \(method.rawValue) da \(EMMoney.testo(cents: amount.cents)) rifiutato: restano \(EMMoney.testo(cents: outstanding.cents)).", bundle: .module)
-        case .invalidPaymentAmount(let method, let amount):
-            String(localized: "Pagamento \(method.rawValue) da \(EMMoney.testo(cents: amount.cents)) rifiutato.", bundle: .module)
-        case .paymentMethodDisabled(let method):
-            String(localized: "Il metodo \(method.rawValue) non è abilitato su questa cassa.", bundle: .module)
-        case .manualElectronicPaymentDisabled:
-            String(localized: "Il POS manuale non è abilitato su questa cassa.", bundle: .module)
-        case .paymentReversalUnsupported:
-            String(localized: "Questa cassa non supporta l'annullo dei pagamenti.", bundle: .module)
-        case .paymentAlreadyFiscalized:
-            String(localized: "Il pagamento è già legato a un documento fiscale.", bundle: .module)
-        case .noPaymentToVoid:
-            String(localized: "Non ci sono pagamenti da annullare.", bundle: .module)
-        case .sessionLocked(let status):
-            switch status {
-            case .locked(let stationName, let staffName, _):
-                if let staffName {
-                    String(localized: "Conto bloccato da \(stationName) (\(staffName)).", bundle: .module)
-                } else {
-                    String(localized: "Conto bloccato da \(stationName).", bundle: .module)
-                }
-            case .unlocked, .stale:
-                String(localized: "Il conto non è modificabile da questa postazione.", bundle: .module)
-            }
-        case .fiscalEmissionAlreadyInProgress:
-            String(localized: "Emissione fiscale già in corso.", bundle: .module)
+        case .repository(let detail), .loyalty(let detail), .hardware(let detail):
+            detail
+        case .mutationOutcomeUncertain(let detail):
+            detail
         case .electronicPaymentRecordingFailed(let reference, let reason):
-            String(localized: "Pagamento elettronico approvato (rif. \(reference)) ma non registrato: \(reason)", bundle: .module)
+            "reference=\(reference); \(reason)"
+        case .checkout, .fiscal, .validation, .overpayment, .invalidPaymentAmount,
+             .paymentMethodDisabled, .manualElectronicPaymentDisabled,
+             .paymentReversalUnsupported, .paymentAlreadyFiscalized, .noPaymentToVoid,
+             .cashierAdjustmentsUnsupported, .invalidDiscount, .discountBelowAmountPaid, .invalidTip,
+             .fiscalEmissionAlreadyInProgress, .operationAlreadyInProgress:
+            nil
         }
+    }
+
+    /// Stable, non-localized identifier suitable for logs, metrics, and
+    /// machine-readable payment-terminal outcomes.
+    public var diagnosticCode: String {
+        switch self {
+        case .checkout: "checkout"
+        case .fiscal: "fiscal"
+        case .repository: "repository"
+        case .mutationOutcomeUncertain: "mutation-outcome-uncertain"
+        case .loyalty: "loyalty"
+        case .hardware: "hardware"
+        case .validation: "validation"
+        case .overpayment: "overpayment"
+        case .invalidPaymentAmount: "invalid-payment-amount"
+        case .paymentMethodDisabled: "payment-method-disabled"
+        case .manualElectronicPaymentDisabled: "manual-electronic-payment-disabled"
+        case .paymentReversalUnsupported: "payment-reversal-unsupported"
+        case .cashierAdjustmentsUnsupported: "cashier-adjustments-unsupported"
+        case .invalidDiscount: "invalid-discount"
+        case .discountBelowAmountPaid: "discount-below-amount-paid"
+        case .invalidTip: "invalid-tip"
+        case .paymentAlreadyFiscalized: "payment-already-fiscalized"
+        case .noPaymentToVoid: "no-payment-to-void"
+        case .fiscalEmissionAlreadyInProgress: "fiscal-emission-already-in-progress"
+        case .operationAlreadyInProgress: "operation-already-in-progress"
+        case .electronicPaymentRecordingFailed: "electronic-payment-recording-failed"
+        }
+    }
+
+    /// Diagnostic text that deliberately avoids presentation and localization.
+    public var diagnosticDescription: String {
+        guard let diagnosticDetail, !diagnosticDetail.isEmpty else { return diagnosticCode }
+        return "\(diagnosticCode): \(diagnosticDetail)"
     }
 }
 
@@ -98,11 +110,18 @@ public enum CheckoutError: Error, Equatable, Sendable {
     /// Il contesto operativo non supporta i conti sospesi.
     case suspendedBillsNotSupported(CheckoutScenario)
     /// C'è già un documento emesso dalla RT che deve essere riconciliato prima di proseguire.
-    case pendingFiscalReconciliation(FiscalEmissionResult)
+    case needsReconciliation(FiscalEmissionResult)
     /// L'ordine ha già ricevuto questo documento fiscale: ribatterlo conterebbe
     /// due volte lo stesso corrispettivo. Per rettificare serve un reso.
     case alreadyFiscalized(FiscalDocumentKind)
     /// Il saldo di un sospeso deve richiamare gli estremi del documento battuto
     /// il giorno del pasto, e quel documento non si trova.
     case missingOriginalFiscalDocument
+    /// Il conto non ha righe: non c'è niente da emettere.
+    case emptyBill
+    /// Il conto è già in sospeso: sospenderlo di nuovo emetterebbe un secondo
+    /// documento per lo stesso corrispettivo non riscosso.
+    case alreadySuspended
+    /// Non c'è residuo da incassare: il conto è già coperto.
+    case noOutstandingAmount
 }

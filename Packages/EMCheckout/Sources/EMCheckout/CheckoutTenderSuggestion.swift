@@ -1,14 +1,13 @@
-public import EMCore
-public import EMHardwareKit
+public import EMMoney
 
 /// Un importo suggerito da mostrare al cassiere per incassare rapidamente.
 ///
 /// I suggerimenti distinguono fra importo esatto e importi sopra residuo che
 /// generano resto. Le UI possono usarli per costruire pulsanti rapidi senza
 /// conoscere banconote, arrotondamenti o policy dei pagamenti.
-struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
+public struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
     /// Metodo di pagamento a cui si applica il suggerimento.
-    public let method: PaymentMethodDB
+    public let method: CheckoutPaymentMethod
     /// Importo che il cliente consegna o che la UI invia al terminale.
     public let tendered: Money
     /// Importo che verrebbe registrato sul conto.
@@ -24,7 +23,7 @@ struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
     }
 
     public init(
-        method: PaymentMethodDB,
+        method: CheckoutPaymentMethod,
         tendered: Money,
         amountToRecord: Money,
         changeDue: Money = .zero,
@@ -48,7 +47,7 @@ struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
 ///   - cashRoundings: Tagli o arrotondamenti da proporre per contante.
 /// - Returns: Suggerimenti ordinati per importo consegnato, senza duplicati.
 func checkoutTenderSuggestions(
-    method: PaymentMethodDB,
+    method: CheckoutPaymentMethod,
     outstanding: Money,
     policy: CheckoutPaymentPolicy = .standard,
     cashRoundings: [Money] = CheckoutTenderSuggestionDefaults.cashRoundings
@@ -84,7 +83,7 @@ enum CheckoutTenderSuggestionDefaults {
 }
 
 private func checkoutExactTenderSuggestion(
-    method: PaymentMethodDB,
+    method: CheckoutPaymentMethod,
     outstanding: Money,
     policy: CheckoutPaymentPolicy
 ) -> [CheckoutTenderSuggestion] {

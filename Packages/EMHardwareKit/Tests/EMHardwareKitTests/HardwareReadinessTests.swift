@@ -1,18 +1,22 @@
 import Testing
+import EMHardwareKitTesting
+import EMMoney
 @testable import EMHardwareKit
 
+/// Un dispositivo che c'è, risponde, e non sa fare quello che gli si chiede.
 private struct DisplayOnlyDevice: HardwareDevice {
     let id = HardwareDeviceID("display")
     let role: HardwareRole = .customerDisplay
     let capabilities: Set<HardwareCapability> = [.customerDisplay]
+    func status() async -> HardwareStatus { .ready }
 }
 
 @Suite("Readiness hardware")
 struct HardwareReadinessTests {
-    @Test func readinessIsReadyWhenAllRequirementsAreReady() async {
+    @Test func readinessIsReadyWhenAllRequirementsAreReady() async throws {
         let hub = HardwareHub()
-        await hub.registerPrintDevice(MockPrintDevice(id: HardwareDeviceID("kitchen")), department: "cucina")
-        await hub.registerPaymentDevice(MockPaymentDevice(id: HardwareDeviceID("pos")))
+        try await hub.registerPrintDevice(MockPrintDevice(id: HardwareDeviceID("kitchen")), department: "cucina")
+        try await hub.registerPaymentDevice(MockPaymentDevice(id: HardwareDeviceID("pos")))
 
         let readiness = await hub.readiness(for: [
             .printDocument(department: "cucina"),
@@ -24,7 +28,7 @@ struct HardwareReadinessTests {
         #expect(readiness.entries.map(\.deviceID) == [HardwareDeviceID("kitchen"), HardwareDeviceID("pos")])
     }
 
-    @Test func readinessReportsMissingDeviceForRequiredRoleAndKey() async {
+    @Test func readinessReportsMissingDeviceForRequiredRoleAndKey() async throws {
         let hub = HardwareHub()
 
         let readiness = await hub.readiness(for: .printDocument(department: "bar"))
@@ -34,9 +38,9 @@ struct HardwareReadinessTests {
         #expect(readiness.deviceID == nil)
     }
 
-    @Test func readinessReportsDeviceStatusIssue() async {
+    @Test func readinessReportsDeviceStatusIssue() async throws {
         let hub = HardwareHub()
-        await hub.registerPrintDevice(
+        try await hub.registerPrintDevice(
             MockPrintDevice(id: HardwareDeviceID("bar"), status: .unavailable(.paperOut)),
             department: "bar"
         )
@@ -48,9 +52,9 @@ struct HardwareReadinessTests {
         #expect(readiness.issue == .paperOut)
     }
 
-    @Test func readinessReportsUnsupportedCapabilityOnMatchingDevice() async {
+    @Test func readinessReportsUnsupportedCapabilityOnMatchingDevice() async throws {
         let hub = HardwareHub()
-        await hub.registerDevice(DisplayOnlyDevice(), key: "front")
+        try await hub.register(DisplayOnlyDevice(), key: "front")
 
         let requirement = HardwareReadinessRequirement(
             role: .customerDisplay,

@@ -1,5 +1,7 @@
 import Foundation
-public import EMHardwareKit
+import EMHardwareKit
+public import EMFiscalIT
+import EMMoney
 
 /// Il traduttore verso il dialetto Fiscal ePOS-Print delle RT Epson (serie FP).
 ///
@@ -68,14 +70,14 @@ public enum FiscalXML {
             rows += "<printRecItem operator=\"\(operatorID)\""
                 + " description=\"\(escape(line.description))\""
                 + " quantity=\"\(line.quantity)\""
-                + " unitPrice=\"\(line.unitPrice.xmlValue)\""
+                + " unitPrice=\"\(line.unitPrice.epsonXMLValue)\""
                 + " department=\"\(line.department)\" justification=\"1\" />"
         }
         for payment in receipt.payments {
             let codice = paymentCode(payment.method)
             rows += "<printRecTotal operator=\"\(operatorID)\""
                 + " description=\"\(escape(label(payment.method)))\""
-                + " payment=\"\(payment.amount.xmlValue)\""
+                + " payment=\"\(payment.amount.epsonXMLValue)\""
                 + " paymentType=\"\(codice.type)\""
                 + " index=\"\(codice.index)\" justification=\"1\" />"
         }
@@ -130,12 +132,12 @@ public enum FiscalXML {
             rows += "<printRecRefund operator=\"\(operatorID)\""
                 + " description=\"\(escape(line.description))\""
                 + " quantity=\"\(line.quantity)\""
-                + " unitPrice=\"\(line.unitPrice.xmlValue)\""
+                + " unitPrice=\"\(line.unitPrice.epsonXMLValue)\""
                 + " department=\"\(line.department)\" justification=\"1\" />"
         }
         rows += "<printRecTotal operator=\"\(operatorID)\""
             + " description=\"\(escape(label(.contanti)))\""
-            + " payment=\"\(refund.total.xmlValue)\""
+            + " payment=\"\(refund.total.epsonXMLValue)\""
             + " paymentType=\"\(paymentCode(.contanti).type)\""
             + " index=\"\(paymentCode(.contanti).index)\""
             + " justification=\"1\" />"
@@ -157,7 +159,7 @@ public enum FiscalXML {
     /// - Important: comando e nomi degli elementi vengono dal manuale Fiscal
     ///   ePOS-Print, **non da una prova su una FP-81 II**. Se il dispositivo del
     ///   locale risponde altro, si corregge qui e in
-    ///   ``EpsonFiscalDevice/transmission(from:)`` — sono i due soli punti, ed
+    ///   `EpsonFiscalDevice.transmission(from:)` — sono i due soli punti, ed
     ///   entrambi sono coperti da test con risposte finte. Fino ad allora
     ///   l'esito resta `sconosciuto`, che è la risposta onesta.
     /// - Parameter operatorID: L'identificativo operatore; `"1"` di default.

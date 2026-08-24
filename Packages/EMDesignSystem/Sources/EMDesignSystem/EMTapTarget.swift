@@ -1,4 +1,4 @@
-import SwiftUI
+public import SwiftUI
 
 /// Quanto dev'essere grande una cosa che si tocca.
 ///

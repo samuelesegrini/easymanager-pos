@@ -1,7 +1,7 @@
 import Foundation
 import Testing
-import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMOrderTaking
 
 actor SubmissionRecorder {
@@ -453,9 +453,16 @@ func databaseFailurePreservesEditsAndRetriesTheSameSubmissionIdentity() async th
 }
 
 @MainActor @Test func reprintReturnsOnlyTheDepartmentsThatFailAgain() async {
-    let job = PrintDocument(title: "TAVOLO 5", lines: [.init(text: "Diavola", quantity: 1)])
     let failures = ["pizzeria", "bar"].map {
-        OrderPrintFailure(department: $0, message: "carta finita", job: job)
+        OrderPrintFailure(
+            department: $0,
+            diagnosticDetail: "paperOut",
+            job: OrderPrintTicket(
+                department: $0,
+                title: "TAVOLO 5",
+                lines: [.init(text: "Diavola", quantity: 1)]
+            )
+        )
     }
     let service = OrderSubmissionService(dependencies: .init(
         submit: { _, _, _, _, _ in [] },
@@ -467,5 +474,6 @@ func databaseFailurePreservesEditsAndRetriesTheSameSubmissionIdentity() async th
     let stillFailing = await service.reprint(failures)
 
     #expect(stillFailing.map(\.department) == ["bar"])
-    #expect(stillFailing.first?.message == HardwareIssue.paperOut.displayMessage)
+    #expect(stillFailing.first?.diagnosticCode == "order-print-failed")
+    #expect(stillFailing.first?.diagnosticDetail == "paperOut")
 }

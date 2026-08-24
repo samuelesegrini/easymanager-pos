@@ -1,6 +1,5 @@
-public import Foundation
-public import EMCore
-public import EMHardwareKit
+internal import Foundation
+public import EMMoney
 
 /// Preconto non fiscale costruito dallo stato corrente del checkout.
 ///
@@ -29,7 +28,7 @@ public struct CheckoutCourtesyBill: Sendable, Equatable {
 }
 
 /// Proposta di mancia separata dal totale fiscale del conto.
-struct CheckoutTipQuote: Sendable, Equatable {
+public struct CheckoutTipQuote: Sendable, Equatable {
     public let baseTotal: Money
     public let tip: Money
     public let grandTotal: Money
@@ -45,7 +44,7 @@ struct CheckoutTipQuote: Sendable, Equatable {
 }
 
 /// Proposta di sconto manuale da approvare prima di persistere modifiche al conto.
-struct CheckoutManualDiscountQuote: Sendable, Equatable {
+public struct CheckoutManualDiscountQuote: Sendable, Equatable {
     public let baseTotal: Money
     public let discount: Money
     public let discountedTotal: Money
@@ -58,59 +57,8 @@ struct CheckoutManualDiscountQuote: Sendable, Equatable {
     }
 }
 
-/// Nota operativa associabile al checkout per audit e supporto.
-public struct CheckoutOperatorNote: Identifiable, Sendable, Equatable {
-    public let id: UUID
-    public let staffId: UUID?
-    public let message: String
-    public let createdAt: Date
 
-    public init(
-        id: UUID = UUID(),
-        staffId: UUID?,
-        message: String,
-        createdAt: Date = Date()
-    ) {
-        self.id = id
-        self.staffId = staffId
-        self.message = message
-        self.createdAt = createdAt
-    }
-}
 
-/// Stato di lock operativo per evitare che due casse modifichino lo stesso conto.
-public enum CheckoutSessionLockStatus: Sendable, Equatable {
-    case unlocked
-    case locked(stationName: String, staffName: String?, acquiredAt: Date)
-    case stale(stationName: String, acquiredAt: Date)
-
-    public var allowsLocalActions: Bool {
-        switch self {
-        case .unlocked, .stale:
-            true
-        case .locked:
-            false
-        }
-    }
-
-}
-
-/// Comando checkout serializzabile da mettere in coda quando il backend non è disponibile.
-public enum CheckoutOfflineCommand: Identifiable, Sendable, Equatable {
-    case recordPayment(id: UUID, method: PaymentMethodDB, amount: Money, posReference: String?)
-    case voidPayment(id: UUID, paymentId: UUID)
-    case attachCustomer(id: UUID, customerId: UUID?)
-    case addOperatorNote(CheckoutOperatorNote)
-
-    public var id: UUID {
-        switch self {
-        case .recordPayment(let id, _, _, _), .voidPayment(let id, _), .attachCustomer(let id, _):
-            id
-        case .addOperatorNote(let note):
-            note.id
-        }
-    }
-}
 
 /// Calcola una mancia percentuale senza alterare il documento fiscale.
 ///
@@ -118,12 +66,12 @@ public enum CheckoutOfflineCommand: Identifiable, Sendable, Equatable {
 /// non ha un tetto naturale. Il calcolo satura invece di andare in overflow —
 /// perché su una cassa un valore assurdo deve dare un preventivo assurdo, non far
 /// morire il processo a metà di un incasso.
-func checkoutTipQuote(baseTotal: Money, percentage: Int) -> CheckoutTipQuote {
+public func checkoutTipQuote(baseTotal: Money, percentage: Int) -> CheckoutTipQuote {
     CheckoutTipQuote(baseTotal: baseTotal, tip: percentageOfMoney(baseTotal, percent: percentage))
 }
 
 /// Calcola uno sconto percentuale manuale da sottoporre a policy/autorizzazione esterna.
-func checkoutDiscountQuote(baseTotal: Money, percentage: Int) -> CheckoutManualDiscountQuote {
+public func checkoutDiscountQuote(baseTotal: Money, percentage: Int) -> CheckoutManualDiscountQuote {
     CheckoutManualDiscountQuote(baseTotal: baseTotal, discount: percentageOfMoney(baseTotal, percent: percentage))
 }
 

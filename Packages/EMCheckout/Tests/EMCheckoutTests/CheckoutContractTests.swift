@@ -1,6 +1,6 @@
 import Testing
-import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMCheckout
 
 @Suite("Contratti cassa")
@@ -62,7 +62,7 @@ struct CheckoutContractTests {
             unpaid: Money(cents: 550)
         )
 
-        #expect(receipt.payments.contains(FiscalReceipt.Payment(method: .nonRiscosso, amount: Money(cents: 550))))
+        #expect(receipt.payments.contains(CheckoutFiscalReceipt.Payment(method: .nonRiscosso, amount: Money(cents: 550))))
     }
 
     @Test("Il saldo di un sospeso non viene registrato come seconda vendita")

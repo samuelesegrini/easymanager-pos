@@ -1,7 +1,10 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMCheckout
 import EMOrderTaking
 
@@ -19,37 +22,38 @@ import EMOrderTaking
 /// differenza fra «vendita rapida» e «scontrino parcheggiato» è solo quando ci
 /// si ferma.
 struct VenditaBancoView: View {
-    let client: SupabaseClient
+    let orderTaking: OrderTakingStores
+    let checkout: CheckoutStores
+    let delivery: OrderDelivery
     let staff: Staff
     let slot: TableStatus
     let fiscal: (any FiscalDevice)?
     let terminal: (any PaymentDevice)?
+    let repairDelivery: @MainActor @Sendable () async -> Void
 
     @State private var flow: SalaFlowModel
     @State private var draft = OrderDraft()
     /// L'ordine da incassare: appena valorizzato, questa schermata smette di
     /// essere una presa comanda e diventa il conto.
     @State private var daIncassare: UUID?
-    @State private var errore: String?
-    private let queue: PendingWriteQueue
-
-    init(client: SupabaseClient, staff: Staff, slot: TableStatus,
-         fiscal: (any FiscalDevice)?, terminal: (any PaymentDevice)?) {
-        self.client = client
+    @State private var avviso: String?
+    init(orderTaking: OrderTakingStores, checkout: CheckoutStores,
+         delivery: OrderDelivery, staff: Staff, slot: TableStatus,
+         fiscal: (any FiscalDevice)?, terminal: (any PaymentDevice)?,
+         repairDelivery: @escaping @MainActor @Sendable () async -> Void) {
+        self.orderTaking = orderTaking
+        self.checkout = checkout
+        self.delivery = delivery
         self.staff = staff
         self.slot = slot
         self.fiscal = fiscal
         self.terminal = terminal
-        let orders = OrderRepository(client: client)
-        let queue = OfflineOrderQueue.make(orders: orders)
-        self.queue = queue
+        self.repairDelivery = repairDelivery
         _flow = State(initialValue: SalaFlowModel(
             staff: staff,
             dependencies: .live(
-                menu: MenuRepository(client: client),
-                devices: DeviceRepository(client: client),
-                orders: orders,
-                queue: queue,
+                orderTaking: orderTaking,
+                delivery: delivery,
                 buildRegistry: { rows in await HardwareComposer.buildRegistry(from: rows) })))
     }
 
@@ -57,8 +61,12 @@ struct VenditaBancoView: View {
         Group {
             if let daIncassare {
                 if let fiscal {
-                    CheckoutView(client: client, orderId: daIncassare, staffId: staff.id,
-                                 fiscal: fiscal, terminal: terminal)
+                    CheckoutView(model: checkout.model(
+                        orderID: daIncassare,
+                        staffID: staff.id,
+                        fiscal: fiscal,
+                        terminal: terminal
+                    ))
                 } else {
                     ContentUnavailableView("Registratore fiscale non configurato",
                         systemImage: "printer.dotmatrix",
@@ -94,7 +102,7 @@ struct VenditaBancoView: View {
 
     @ViewBuilder
     private var banner: some View {
-        if let messaggio = errore ?? flow.lastError {
+        if let messaggio = avviso ?? flow.lastError {
             EMNotice(EMNoticeState(.errore, messaggio)).padding()
         }
     }
@@ -107,14 +115,28 @@ struct VenditaBancoView: View {
     /// ordine che il server non ha salvato darebbe uno scontrino senza righe.
     private func inviaEIncassa() async {
         let salvata = await flow.send(draft: draft, table: slot, covers: 1)
+        await repairDelivery()
         guard salvata else { return }
+        guard flow.lastDelivery?.isAuthoritativelyDelivered == true else {
+            avviso = String(localized: "Comanda in attesa della rete: il conto si potrà incassare dopo la conferma.")
+            return
+        }
         do {
-            daIncassare = try await OrderRepository(client: client)
-                .openOrder(tableId: slot.tableId, covers: 1, waiterId: staff.id)
+            daIncassare = try await orderTaking.session
+                .openOrder(tableID: slot.tableId, covers: 1, waiterID: staff.id)
         } catch {
             // La vendita è salva: il conto si riprende da Conti, dove lo slot
             // adesso risulta occupato.
-            errore = String(localized: "Comanda salvata, ma il conto non si è aperto: riprendilo da Conti.")
+            avviso = String(localized: "Comanda salvata, ma il conto non si è aperto: riprendilo da Conti.")
+        }
+    }
+}
+
+private extension DeliveryOutcome {
+    var isAuthoritativelyDelivered: Bool {
+        switch self {
+        case .delivered, .deliveredPendingCleanup: true
+        case .queued, .rejected: false
         }
     }
 }

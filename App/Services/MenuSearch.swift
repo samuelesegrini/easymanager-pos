@@ -1,5 +1,6 @@
 import Foundation
 import EMCore
+import EMCoreDomain
 import FoundationModels
 
 /// I criteri di ricerca del menù estratti dal linguaggio naturale

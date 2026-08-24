@@ -1,7 +1,7 @@
 import Testing
 import Foundation
-import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMOrderTaking
 
 /// Un rifiuto che si ripeterà identico non deve lasciare la comanda in sospeso.
@@ -23,20 +23,13 @@ struct RifiutoDefinitivoTests {
     @Test("Un permesso mancante è definitivo, la rete che cade no")
     func classifiesRejections() {
         #expect(OrderSubmissionService.isDefinitiveRejection(
-            PostgrestError(detail: nil, hint: nil, code: "42501",
-                           message: "permesso mancante per il prezzo libero")))
-        #expect(OrderSubmissionService.isDefinitiveRejection(
-            PostgrestError(detail: nil, hint: nil, code: "22003",
-                           message: "valore fuori intervallo")))
-        #expect(OrderSubmissionService.isDefinitiveRejection(
-            PostgrestError(detail: nil, hint: nil, code: "23514",
-                           message: "vincolo violato")))
-        // Un errore di rete non porta codice Postgres: si ritenta.
-        #expect(!OrderSubmissionService.isDefinitiveRejection(URLError(.timedOut)))
-        // Un errore del server che potrebbe passare al retry non è definitivo.
+            OrderTakingDataFailure.rejected(code: "forbidden")))
         #expect(!OrderSubmissionService.isDefinitiveRejection(
-            PostgrestError(detail: nil, hint: nil, code: "40001",
-                           message: "serialization failure")))
+            OrderTakingDataFailure.unavailable))
+        #expect(!OrderSubmissionService.isDefinitiveRejection(
+            OrderTakingDataFailure.mutationMayHaveCommitted))
+        #expect(!OrderSubmissionService.isDefinitiveRejection(
+            OrderTakingDataFailure.invalidResponse))
     }
 
     @Test("Dopo un rifiuto definitivo il tavolo può inviare di nuovo")

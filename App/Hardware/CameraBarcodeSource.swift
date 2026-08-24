@@ -1,4 +1,6 @@
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import Foundation
 #if canImport(VisionKit)
 import UIKit
@@ -8,10 +10,14 @@ import VisionKit
 /// come flusso, così il pacchetto `InventoryManager` non sa nulla di UIKit.
 ///
 /// Vive nell'app perché VisionKit è solo iOS; il magazzino vede solo il protocollo.
-/// Chiedere ``codes`` **apre** lo scanner: la vista lo fa quando l'operatore tocca
+/// Chiamare ``scan()`` **apre** lo scanner: la vista lo fa quando l'operatore tocca
 /// «Scansiona», legge un codice e chiude. Se il dispositivo non supporta la
 /// scansione (simulatore, hardware vecchio) il flusso finisce subito e la vista
 /// ricade sull'inserimento manuale del codice.
+///
+/// Era una proprietà calcolata, `codes`, e non era un dettaglio di stile: questa
+/// classe tiene **una sola** continuation, e un secondo accesso la sovrascriveva
+/// uccidendo in silenzio il primo lettore. Da metodo si vede che apre qualcosa.
 @MainActor
 final class CameraScanDevice: NSObject, ScanDevice {
     /// `true` se questo dispositivo può scansionare davvero.
@@ -22,7 +28,21 @@ final class CameraScanDevice: NSObject, ScanDevice {
     private var scanner: DataScannerViewController?
     private var continuation: AsyncStream<String>.Continuation?
 
-    nonisolated var codes: AsyncStream<String> {
+    /// Identificativo stabile: la fotocamera del dispositivo, una sola.
+    nonisolated let id = HardwareDeviceID("camera-scanner")
+
+    /// Se questo iPad può davvero scansionare.
+    ///
+    /// Sul simulatore e sull'hardware vecchio la risposta è no, e dirlo è meglio
+    /// che far aprire una fotocamera che non si accende: la vista legge lo stato
+    /// e propone subito il codice a mano.
+    nonisolated func status() async -> HardwareStatus {
+        await MainActor.run {
+            Self.isAvailable ? .ready : .unavailable(.unknown("questo dispositivo non sa scansionare"))
+        }
+    }
+
+    nonisolated func scan() -> AsyncStream<String> {
         AsyncStream { continuation in
             Task { @MainActor in
                 self.start(continuation)

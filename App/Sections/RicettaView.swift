@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// La ricetta di un piatto: quali prodotti consuma e quanto.
@@ -14,33 +15,31 @@ import EMDesignSystem
 /// Sta nella scheda del piatto perché è lì che l'admin è già quando pensa a quel
 /// piatto, e perché la ricetta è del piatto, non del magazzino.
 struct RicettaView: View {
-    let client: SupabaseClient
     let item: MenuItem
 
-    @State private var righe: [RecipeItem] = []
-    @State private var prodotti: [ProductStock] = []
-    @State private var costi: [ProductCost] = []
-    @State private var costoPiatto: DishCost?
-    @State private var avviso: EMNoticeState?
+    @State private var model: RicettaModel
     @State private var aggiungendo = false
-    @State private var caricamento = false
 
-    private var repo: InventoryRepository { InventoryRepository(client: client) }
+    init(recipes: any RecipeData, item: MenuItem) {
+        self.item = item
+        _model = State(initialValue: RicettaModel(data: recipes, menuItemID: item.id))
+    }
+
 
     var body: some View {
         List {
-            if let costoPiatto {
+            if let costoPiatto = model.costoPiatto {
                 Section("Costo") { RigaCostoPiatto(costo: costoPiatto) }
             }
 
             Section {
-                ForEach(righe) { riga in
+                ForEach(model.righe) { riga in
                     RigaIngrediente(riga: riga,
-                                    prodotto: prodotti.first { $0.id == riga.productId },
-                                    costo: costi.first { $0.productId == riga.productId })
+                                    prodotto: model.prodotto(perRiga: riga),
+                                    costo: model.costo(perProdotto: riga.productId))
                 }
                 .onDelete { indici in
-                    Task { await elimina(indici) }
+                    Task { await model.elimina(indici) }
                 }
                 Button("Aggiungi ingrediente", systemImage: "plus") { aggiungendo = true }
                     .emTapTarget(.riga, allargaInLarghezza: true)
@@ -51,57 +50,26 @@ struct RicettaView: View {
             }
         }
         .overlay {
-            if righe.isEmpty && !caricamento {
+            if model.righe.isEmpty && !model.caricamento {
                 ContentUnavailableView(
                     "Nessuna ricetta",
                     systemImage: "list.bullet.clipboard",
                     description: Text("Finché il piatto non ha una ricetta, venderlo non muove il magazzino."))
             }
         }
-        .emNotice($avviso)
+        .emNotice($model.avviso)
         .navigationTitle(item.name)
-        .toolbar { RefreshButton(isLoading: caricamento) { Task { await carica() } } }
+        .toolbar { RefreshButton(isLoading: model.caricamento) { Task { await model.carica() } } }
         .sheet(isPresented: $aggiungendo) {
-            AggiungiIngredienteSheet(
-                prodotti: prodotti.filter { p in !righe.contains { $0.productId == p.id } }
-            ) { productId, quantity in
-                Task { await salva(productId: productId, quantity: quantity) }
+            AggiungiIngredienteSheet(prodotti: model.prodottiDisponibili) { productId, quantity in
+                Task { await model.salva(productID: productId, quantity: quantity) }
             }
         }
-        .task { await carica() }
+        .task { await model.carica() }
     }
 
-    private func carica() async {
-        caricamento = true; defer { caricamento = false }
-        do {
-            righe = try await repo.recipe(menuItemId: item.id)
-            prodotti = try await repo.stock()
-            costi = try await repo.costs()
-            costoPiatto = try await repo.dishCosts().first { $0.menuItemId == item.id }
-            avviso = nil
-        } catch {
-            avviso = EMNoticeState(.errore, error.localizedDescription)
-        }
-    }
 
-    private func salva(productId: UUID, quantity: Double) async {
-        do {
-            try await repo.saveRecipeItem(menuItemId: item.id, productId: productId,
-                                          quantity: quantity)
-            await carica()
-        } catch {
-            avviso = EMNoticeState(.errore, error.localizedDescription)
-        }
-    }
 
-    private func elimina(_ indici: IndexSet) async {
-        do {
-            for indice in indici { try await repo.deleteRecipeItem(id: righe[indice].id) }
-            await carica()
-        } catch {
-            avviso = EMNoticeState(.errore, error.localizedDescription)
-        }
-    }
 }
 
 /// Il costo del piatto, e **quanto se ne sa**.

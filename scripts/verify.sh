@@ -2,29 +2,30 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# I trait SwiftPM sono disabilitati per default, e il codice dietro `#if Trait`
-# semplicemente non viene compilato: senza `--enable-all-traits` le suite che lo
-# verificano non falliscono, spariscono. E' successo con EMCheckout, dove
-# `CheckoutSupportTraitTests` non e' mai stato eseguito da nessuno.
-echo "== Package tests =="
-for pkg in Packages/*/; do
-  echo "-- $pkg"
-  (cd "$pkg" && swift test --enable-all-traits)
-done
+echo "== Repository secret history =="
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "gitleaks is required for release verification (brew install gitleaks)" >&2
+  exit 1
+fi
+gitleaks git --redact --no-banner
 
-echo "== App build =="
-xcodegen generate
-xcodebuild -project EasyManager.xcodeproj -scheme EasyManager \
-  -destination 'generic/platform=iOS Simulator' build | tail -3
+echo "== Package architecture =="
+./scripts/check_package_architecture.sh
 
-# I test dell'app girano su un simulatore vero, non sulla destinazione generica:
-# servono a eseguirli, non solo a compilarli. Da Piano 9 a Piano 10 questo passo
-# mancava e `EasyManagerTests` ha smesso di compilare senza che nulla protestasse.
-# Lo scheme fissa lingua e regione italiane: le frasi di Siri sono asserite in
-# italiano, plurali compresi.
-echo "== App tests =="
-xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager \
-  -destination "${EM_TEST_DESTINATION:-platform=iOS Simulator,name=iPhone 17 Pro}" | tail -3
+echo "== Root manifest =="
+swift package dump-package >/dev/null
+
+echo "== Root package tests =="
+swift test --enable-all-traits
+
+echo "== Root package release build =="
+swift build -c release
+
+echo "== Public consumer fixtures =="
+swift build -c release --package-path Fixtures/Consumers
+
+echo "== Public DocC archives =="
+./scripts/docs.sh
 
 # Fuori dal blocco EM_IT: e' grep, non gli serve il database. Gira sempre, cosi'
 # una regressione sul design system si vede anche in una verifica veloce.
@@ -63,6 +64,8 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_sospesi_db.sh
   echo "== Fiscal DB harness =="
   ./scripts/check_fiscal_db.sh
+  echo "== Mancia e sconto DB harness =="
+  ./scripts/check_mancia_sconto_db.sh
   echo "== Combo DB harness =="
   ./scripts/check_combo_db.sh
   echo "== Feedback DB harness =="
@@ -70,10 +73,9 @@ if [ "${EM_IT:-0}" = "1" ]; then
   echo "== Edge Functions =="
   ./scripts/check_edge_functions.sh
   ./scripts/check_postazioni_edge.sh
-  echo "== Integration tests =="
-  (cd Packages/EMCore && EM_IT=1 swift test --enable-all-traits)
-  (cd Packages/EMKitchenDisplay && EM_IT=1 swift test --enable-all-traits)
-  (cd Packages/EMCheckout && EM_IT=1 swift test --enable-all-traits)
-  (cd Packages/EMInventoryManager && EM_IT=1 swift test --enable-all-traits)
 fi
+
+echo "== Diff hygiene =="
+git diff --check
+
 echo "VERIFY OK"

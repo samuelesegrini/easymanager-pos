@@ -23,21 +23,15 @@ struct HardwareDocCCoverageTests {
             "HardwareHub",
             "HardwareDevice",
             "PrintDevice",
-            "FiscalDevice",
             "PaymentDevice",
             "ScanDevice",
+            "CustomerDisplayDevice",
             "HardwareIssue",
             "HardwareDiagnosticSnapshot",
             "HardwareReadiness",
             "HardwareReadinessEntry",
             "HardwareReadinessRequirement",
             "PrintDocument",
-            "HardwareFiscalDocument",
-            "Money",
-            "MockPrintDevice",
-            "MockFiscalDevice",
-            "MockPaymentDevice",
-            "MockScanDevice",
         ]
 
         for symbol in requiredSymbols {
@@ -52,9 +46,6 @@ struct HardwareDocCCoverageTests {
             "ContrattiDiIntegrazione.md",
             "ConcorrenzaEIsolamento.md",
             "DiagnosticaHardware.md",
-            "FiscalitaEDispositivi.md",
-            "MoneyEFormati.md",
-            "DriverEpson.md",
         ]
 
         for article in italianArticles {
@@ -82,7 +73,7 @@ struct HardwareDocCCoverageTests {
     func hardwareContractsStaySplitByResponsibility() throws {
         let expectedFiles = [
             "HardwareIdentity.swift": "public struct HardwareDeviceID",
-            "HardwareCapabilities.swift": "public enum HardwareRole",
+            "HardwareCapabilities.swift": "public struct HardwareRole",
             "HardwareIssue.swift": "public enum HardwareIssue",
             "HardwareDeviceProtocols.swift": "public protocol HardwareDevice",
             "HardwareDiagnostics.swift": "public struct HardwareDiagnosticSnapshot",
@@ -98,8 +89,15 @@ struct HardwareDocCCoverageTests {
             #expect(text.contains("///"), "\(file) deve mantenere DocC inline sui simboli pubblici")
         }
 
-        let legacyGrouping = try String(contentsOf: sourceURL.appending(path: "Devices.swift"), encoding: .utf8)
-        #expect(!legacyGrouping.contains("public protocol HardwareDevice"))
-        #expect(!legacyGrouping.contains("public enum HardwareIssue"))
+        // I due file-lapide — `Devices.swift` e `HardwareRegistry.swift` —
+        // contenevano solo un commento su dove il codice si era spostato. Questo
+        // test ne pretendeva l'esistenza, ed è il modo in cui una lapide resta
+        // in piedi: qualcuno ci si appoggia. Ora pretende il contrario.
+        for tombstone in ["Devices.swift", "HardwareRegistry.swift"] {
+            #expect(
+                !FileManager.default.fileExists(atPath: sourceURL.appending(path: tombstone).path),
+                "\(tombstone) è un file che dice solo dove sta il codice: va cancellato, non conservato"
+            )
+        }
     }
 }

@@ -1,5 +1,5 @@
-public import EMCore
-public import EMHardwareKit
+public import EMMoney
+public import EMLoyalty
 
 /// La fase canonica di un flusso di checkout.
 ///
@@ -40,20 +40,42 @@ public enum CheckoutOperation: Sendable, Equatable {
     /// Riscatta punti loyalty come pagamento di checkout.
     case redeemPoints
     /// Registra un pagamento locale con il metodo selezionato.
-    case recordPayment(PaymentMethodDB)
+    case recordPayment(CheckoutPaymentMethod)
     /// Richiede o conferma manualmente un pagamento elettronico.
     case electronicPayment
     /// Annulla l'ultimo pagamento non fiscalizzato.
     case voidLastPayment
-    /// Aggiunge una nota operativa locale alla sessione.
-    case addOperatorNote
-    /// Aggiorna lo stato di lock operativo della sessione.
-    case updateSessionLock
-    /// Registra un comando offline da sincronizzare fuori dal flusso fiscale.
-    case enqueueOfflineCommand
+    /// Applica o rimuove uno sconto manuale sull'intero conto.
+    case applyDiscount
+    /// Registra una mancia, che non è un pagamento del conto.
+    case recordTip
     /// Emette il documento fiscale finale e chiude il conto.
     case settle
     /// Emette un documento fiscale con non riscosso e chiude il conto come sospeso.
+    case suspend
+}
+
+/// Un comando della cassa, con i suoi argomenti.
+///
+/// ``CheckoutOperation`` era già mezza questa cosa: nominava i gesti ma non
+/// quello che portano con sé, quindi accanto le serviva una matrice di sedici
+/// closure che li trasportavano una per una — la forma che la specifica di
+/// EMCore condanna in `SalaFlowModel.Dependencies`.
+public enum CheckoutCommand: Sendable, Equatable {
+    case load
+    case attachCustomer(CustomerPoints?)
+    /// Legge una tessera col lettore della schermata, non del modello.
+    case scanCard
+    case redeem(points: Int)
+    case takeCash(Money)
+    case takeRemainingCash(tendered: Money?)
+    case takeElectronic(Money, manualReference: String?)
+    case takeRemainingElectronic(manualReference: String?)
+    case takeVoucher(value: Money, count: Int)
+    case voidLastPayment
+    case applyDiscount(Money, reason: String?)
+    case recordTip(Money)
+    case settle
     case suspend
 }
 
@@ -72,9 +94,13 @@ public enum CheckoutEvent: Sendable, Equatable {
     /// Un codice tessera letto o digitato non corrisponde ad alcun cliente.
     case cardNotFound
     /// Un pagamento è stato accettato dal modello e persistito dallo store di cassa.
-    case paymentRecorded(method: PaymentMethodDB, amount: Money, session: CheckoutSession)
+    case paymentRecorded(method: CheckoutPaymentMethod, amount: Money, session: CheckoutSession)
     /// Un pagamento non fiscalizzato è stato annullato dallo store di cassa.
     case paymentVoided(Payment, session: CheckoutSession)
+    /// Uno sconto di conto è stato applicato o rimosso: l'imponibile è cambiato.
+    case discountApplied(Money, session: CheckoutSession)
+    /// Una mancia è stata registrata. Non muove il residuo: non paga il conto.
+    case tipRecorded(Money, session: CheckoutSession)
     /// Un pagamento in contanti ha generato resto da consegnare.
     case changeDue(Money)
     /// L'emissione fiscale è iniziata per il tipo di documento richiesto.
@@ -87,12 +113,14 @@ public enum CheckoutEvent: Sendable, Equatable {
     case operationFailed(operation: CheckoutOperation, failure: CheckoutFailure)
     /// Il modello è entrato in una nuova fase canonica.
     case phaseChanged(CheckoutPhase)
-    /// Una nota operatore è stata aggiunta alla sessione.
-    case operatorNoteAdded(CheckoutOperatorNote)
-    /// Il lock operativo della sessione è cambiato.
-    case sessionLockChanged(CheckoutSessionLockStatus)
-    /// Un comando è stato aggiunto alla coda offline locale.
-    case offlineCommandQueued(CheckoutOfflineCommand)
+    /// Un recupero automatico sicuro è stato tentato.
+    case repairAttempted(CheckoutRepairSuggestion, attempt: Int)
+    /// Un recupero automatico ha ripristinato uno stato verificato.
+    case repairSucceeded(CheckoutRepairSuggestion, attempts: Int)
+    /// Il budget di recupero automatico è terminato senza verifica positiva.
+    case repairExhausted(CheckoutRepairSuggestion, attempts: Int)
+    /// Un recupero protetto è rimasto sotto controllo dell'operatore.
+    case protectedRepairDeferred(CheckoutRepairSuggestion)
 }
 
 /// Deriva la fase canonica di checkout da uno snapshot immutabile della sessione.

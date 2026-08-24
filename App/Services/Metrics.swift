@@ -1,7 +1,6 @@
 import Foundation
 import MetricKit
 import StateReporting
-import Supabase
 import OSLog
 
 /// Le stati grossolani a cui attribuire le prestazioni (hang, CPU, dischi…).
@@ -42,9 +41,6 @@ enum Metrics {
     /// Comunica la schermata/flusso attivo (dominio separato dalla fase).
     static func report(_ screen: Screen) { StateMetrics.shared.report(screen) }
 
-    /// Inietta il client Supabase autenticato per l'upload dei report.
-    static func setClient(_ client: SupabaseClient) { StateMetrics.shared.setClient(client) }
-
     /// Misura un compito d'avvio: il tempo finisce nel `MetricReport` giornaliero.
     @MainActor static func trackLaunch(id: String, _ operation: () async -> Void) async {
         await StateMetrics.shared.trackLaunch(id: id, operation)
@@ -64,12 +60,6 @@ enum MetricsStore {
 }
 
 /// Riga inserita in `metric_reports`: il report va in `payload` come `jsonb`.
-private struct MetricRow<Payload: Encodable>: Encodable {
-    let device_id: String
-    let kind: String
-    let payload: Payload
-}
-
 /// Osservabilità: `MetricManager` con attribuzione per stato.
 ///
 /// Riceve i report via le sequenze async, li serializza raggruppati per dominio
@@ -99,10 +89,6 @@ final class StateMetrics: @unchecked Sendable {
     private let screenReporter = StateReporter.reporter(for: StateMetrics.screenDomain.rawValue)
     private let log = Logger(subsystem: "com.easymanager.app", category: "metrics")
     private var tasks: [Task<Void, Never>] = []
-    // ponytail: settato una volta all'avvio (main), letto nei gestori report (raro,
-    // giornaliero) — nessuna sovrapposizione reale, quindi niente lock per un
-    // riferimento di fatto immutabile dopo il primo set.
-    nonisolated(unsafe) private var client: SupabaseClient?
 
     /// Ascolta metriche e diagnostica finché il processo vive.
     func start() {
@@ -126,8 +112,6 @@ final class StateMetrics: @unchecked Sendable {
         screenReporter.reportTransition(to: screen.label)
     }
 
-    func setClient(_ client: SupabaseClient) { self.client = client }
-
     @MainActor func trackLaunch(id: String, _ operation: () async -> Void) async {
         await manager.trackLaunchTask(id: LaunchTaskID(stringLiteral: id)) {
             await operation()
@@ -139,7 +123,6 @@ final class StateMetrics: @unchecked Sendable {
         encoder.outputFormatting = .prettyPrinted
         encoder.userInfo[MetricReport.encodingFormatKey] = MetricReport.EncodingFormat.byStateReportingDomain
         if let data = try? encoder.encode(report) { MetricsStore.save(data, kind: "metric") }
-        await upload(report, kind: "metric")
     }
 
     private func handle(diagnostic report: DiagnosticReport) async {
@@ -166,19 +149,5 @@ final class StateMetrics: @unchecked Sendable {
             break
         }
         if let data = try? JSONEncoder().encode(report) { MetricsStore.save(data, kind: "diagnostic") }
-        await upload(report, kind: "diagnostic")
-    }
-
-    /// Inserisce il report (come `jsonb`) su Supabase; best-effort, la copia
-    /// locale resta il fallback se la rete non c'è.
-    private func upload<R: Encodable & Sendable>(_ report: R, kind: String) async {
-        guard let client else { return }
-        do {
-            try await client.from("metric_reports")
-                .insert(MetricRow(device_id: Self.deviceID, kind: kind, payload: report))
-                .execute()
-        } catch {
-            log.error("upload metriche fallito: \(String(describing: error), privacy: .public)")
-        }
     }
 }

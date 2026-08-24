@@ -1,5 +1,4 @@
-import Foundation
-import EMCore
+public import Foundation
 
 /// Gli slot orari in cui si divide la giornata dell'agenda.
 /// - Parameters:

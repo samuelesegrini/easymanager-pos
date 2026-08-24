@@ -1,8 +1,11 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMEpsonEPOS
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// La diagnostica del registratore telematico: cosa gli mandiamo e cosa risponde.
 ///
@@ -24,29 +27,33 @@ import EMHardwareKit
 /// Provarle per davvero è una decisione del titolare, e si fa con una
 /// transazione vera.
 struct DiagnosticaFiscaleView: View {
-    let client: SupabaseClient
+    let devices: any HardwareAdminData
 
-    @State private var rows: [DeviceRow] = []
-    @State private var esito: FiscalOutcome?
-    @State private var errore: String?
-    @State private var inCorso = false
+    @State private var model: DiagnosticaFiscaleModel
+
+    init(devices: any HardwareAdminData) {
+        self.devices = devices
+        _model = State(wrappedValue: DiagnosticaFiscaleModel(devices: devices))
+    }
 
     /// Un esempio con una riga sola: serve a mostrare la forma dell'XML, non a
     /// battere niente.
     private var esempio: FiscalReceipt.Line {
-        .init(description: "Esempio", quantity: 1,
-              unitPrice: Money(cents: 1000), department: 2)
+        // I valori sono letterali e dentro la scala di qualunque RT: se questa
+        // riga non si costruisse sarebbe un bug qui, non un caso da gestire.
+        try! FiscalReceipt.Line(description: "Esempio", quantity: 1,
+                                unitPrice: Money(cents: 1000), department: 2)
     }
 
     var body: some View {
         List {
             Section {
-                EMButton(inCorso ? "Attendere…" : "Chiedi l'esito alla RT") {
-                    Task { await interroga() }
-                }.disabled(inCorso || registratore == nil)
-                if registratore == nil {
+                EMButton(model.inCorso ? "Attendere…" : "Chiedi l'model.esito alla RT") {
+                    Task { await model.interroga() }
+                }.disabled(model.inCorso || model.registratore == nil)
+                if model.registratore == nil {
                     EMNotice(EMNoticeState(.avviso, String(
-                        localized: "Nessun registratore fiscale fra i dispositivi")))
+                        localized: "Nessun model.registratore fiscale fra i dispositivi")))
                 }
             } header: {
                 Text("1 · Esito trasmissione all'Agenzia delle Entrate")
@@ -54,7 +61,7 @@ struct DiagnosticaFiscaleView: View {
                 Text("È l'unica prova che parte davvero: chiede e basta, non emette niente.")
             }
 
-            if let esito {
+            if let esito = model.esito {
                 Section("Risposta della RT") {
                     LabeledContent("Esito letto") {
                         let stato = EMStatus(fiscal: esito.transmission)
@@ -72,12 +79,12 @@ struct DiagnosticaFiscaleView: View {
                     }
                 }
             }
-            if let errore {
-                Section { EMNotice(EMNoticeState(.errore, errore)) }
+            if let avviso = model.avviso {
+                Section { EMNotice(EMNoticeState(.errore, avviso)) }
             }
 
             Section {
-                XMLBlock(titolo: "Domanda sull'esito di trasmissione",
+                XMLBlock(titolo: "Domanda sull'model.esito di trasmissione",
                          xml: FiscalXML.transmissionQuery())
                 XMLBlock(titolo: "Reso di una riga",
                          xml: FiscalXML.refund(FiscalRefund(
@@ -99,28 +106,7 @@ struct DiagnosticaFiscaleView: View {
             }
         }
         .navigationTitle("Diagnostica RT")
-        .task {
-            if let devices = try? await DeviceRepository(client: client).devices() {
-                rows = devices
-            }
-        }
-    }
-
-    private var registratore: DeviceRow? {
-        rows.first { $0.kind == "fiscal_register" }
-    }
-
-    private func interroga() async {
-        inCorso = true; defer { inCorso = false }
-        errore = nil
-        let registry = await HardwareComposer.buildRegistry(from: rows)
-        guard let rt = try? await registry.fiscal() else {
-            errore = String(localized: "Nessun registratore fiscale configurato in Hardware.")
-            return
-        }
-        do { esito = try await rt.transmissionReport() }
-        catch let e as HardwareIssue { errore = e.displayMessage }
-        catch { errore = String(describing: error) }
+        .task { await model.carica() }
     }
 }
 

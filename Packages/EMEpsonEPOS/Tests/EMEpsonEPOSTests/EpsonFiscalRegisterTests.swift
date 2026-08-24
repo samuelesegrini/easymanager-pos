@@ -1,12 +1,14 @@
 import Testing
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 @testable import EMEpsonEPOS
 
 func sampleReceipt() -> FiscalReceipt {
     FiscalReceipt(
         lines: [
-            .init(description: "Margherita", quantity: 2, unitPrice: Money(cents: 800), department: 1),
-            .init(description: "Caffe", quantity: 1, unitPrice: Money(cents: 120), department: 2),
+            try! FiscalReceipt.Line(description: "Margherita", quantity: 2, unitPrice: Money(cents: 800), department: 1),
+            try! FiscalReceipt.Line(description: "Caffe", quantity: 1, unitPrice: Money(cents: 120), department: 2),
         ],
         payments: [.init(method: .contanti, amount: Money(cents: 1720))])
 }
@@ -33,7 +35,7 @@ func sampleReceipt() -> FiscalReceipt {
 /// entrati che non erano entrati.
 @Test func nonRiscossoIsFiveNotThree() {
     let sospeso = FiscalReceipt(
-        lines: [.init(description: "Cena", quantity: 1,
+        lines: [try! FiscalReceipt.Line(description: "Cena", quantity: 1,
                       unitPrice: Money(cents: 5000), department: 2)],
         payments: [.init(method: .nonRiscosso, amount: Money(cents: 5000))])
     let xml = FiscalXML.receipt(sospeso)
@@ -44,7 +46,7 @@ func sampleReceipt() -> FiscalReceipt {
 
 @Test func ticketIsThreeWithItsOwnDescriptor() {
     let buoni = FiscalReceipt(
-        lines: [.init(description: "Pranzo", quantity: 1,
+        lines: [try! FiscalReceipt.Line(description: "Pranzo", quantity: 1,
                       unitPrice: Money(cents: 800), department: 2)],
         payments: [.init(method: .buonoPasto, amount: Money(cents: 800))])
     let xml = FiscalXML.receipt(buoni)
@@ -56,7 +58,7 @@ func sampleReceipt() -> FiscalReceipt {
     // Il progetto del 2023 mandava index 1 per l'elettronico su una FP vera;
     // prima qui era 0 per tutti.
     let carta = FiscalReceipt(
-        lines: [.init(description: "X", quantity: 1, unitPrice: Money(cents: 100), department: 1)],
+        lines: [try! FiscalReceipt.Line(description: "X", quantity: 1, unitPrice: Money(cents: 100), department: 1)],
         payments: [.init(method: .elettronico, amount: Money(cents: 100))])
     let xml = FiscalXML.receipt(carta)
     #expect(xml.contains("paymentType=\"2\""))
@@ -72,14 +74,14 @@ func sampleReceipt() -> FiscalReceipt {
     #expect(FiscalXML.receipt(sampleReceipt()).contains("paymentType=\"0\""))
 
     let carta = FiscalReceipt(
-        lines: [.init(description: "X", quantity: 1, unitPrice: Money(cents: 100), department: 1)],
+        lines: [try! FiscalReceipt.Line(description: "X", quantity: 1, unitPrice: Money(cents: 100), department: 1)],
         payments: [.init(method: .elettronico, amount: Money(cents: 100))])
     #expect(FiscalXML.receipt(carta).contains("paymentType=\"2\""))
 }
 
 @Test func escapesDescriptionsSoAQuoteCannotBreakTheDocument() {
     let receipt = FiscalReceipt(
-        lines: [.init(description: "Vino \"della casa\" & co", quantity: 1,
+        lines: [try! FiscalReceipt.Line(description: "Vino \"della casa\" & co", quantity: 1,
                       unitPrice: Money(cents: 500), department: 1)],
         payments: [.init(method: .contanti, amount: Money(cents: 500))])
     let xml = FiscalXML.receipt(receipt)

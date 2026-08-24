@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMCore
+@testable import EMCoreDomain
 
 /// La ragione per cui `RPCParams` esiste: PostgREST risolve l'overload di una
 /// funzione per arità, quindi un parametro nullo deve arrivare come `null`

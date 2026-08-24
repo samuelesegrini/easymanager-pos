@@ -1,8 +1,11 @@
 import Foundation
 import AppIntents
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// La frase con l'incasso di oggi.
 ///
@@ -10,7 +13,7 @@ import EMHardwareKit
 /// scrive i numeri a schermo: se un giorno cambia la valuta o la spaziatura,
 /// cambia in un posto e Siri lo dice già giusto.
 func revenueSummary(cents: Int, locale: Locale = .current) -> String {
-    String(localized: "Incasso di oggi: \(EMMoney.testo(cents: cents, locale: locale)).",
+    String(localized: "Incasso di oggi: \(EMMoneyFormat.testo(cents: cents, locale: locale)).",
            locale: locale)
 }
 
@@ -26,8 +29,7 @@ struct TodayRevenueIntent: AppIntent {
     )
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let cents = try await OrderRepository(client: SupabaseConfig.makeClient()).todayRevenueCents()
+        let cents = try await IntentData.orders().todayRevenueCents()
         return .result(dialog: IntentDialog(stringLiteral: revenueSummary(cents: cents)))
     }
 }
-

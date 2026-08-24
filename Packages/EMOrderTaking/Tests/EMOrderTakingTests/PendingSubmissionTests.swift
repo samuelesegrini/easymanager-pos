@@ -1,8 +1,9 @@
 import Foundation
 import Testing
-import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMOrderTaking
+@testable import EMOrderTakingUI
 
 /// Un invio fallito non dice se il server ha salvato: queste prove coprono i
 /// modi in cui l'app potrebbe perdere quell'informazione e far uscire la
@@ -147,7 +148,8 @@ func failedTicketsCanBeReprintedWithoutResubmitting() async throws {
                                          covers: 2, waiterId: nil, waiterName: "Mario",
                                          time: "12:00")
     let failure = try #require(outcome.printFailures.first)
-    #expect(failure.message == HardwareIssue.paperOut.displayMessage)
+    #expect(failure.diagnosticCode == "order-print-failed")
+    #expect(failure.diagnosticDetail == "paperOut")
     #expect(failure.job.title == "TAVOLO 5", "la comanda va conservata per ristamparla")
 
     // Carta sostituita: la stampante ora funziona.

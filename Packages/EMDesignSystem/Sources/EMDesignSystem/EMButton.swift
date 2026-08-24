@@ -1,4 +1,4 @@
-import SwiftUI
+public import SwiftUI
 
 /// Un bottone «da sala»: grande, ad alto contrasto, si preme senza guardare.
 ///
@@ -51,4 +51,3 @@ public struct EMButton: View {
     .padding()
     .environment(\.dynamicTypeSize, .accessibility5)
 }
-

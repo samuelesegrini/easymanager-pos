@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import EMHardwareKit
+import EMMoney
 @testable import EMLoyalty
 
 struct PointsMathTests {

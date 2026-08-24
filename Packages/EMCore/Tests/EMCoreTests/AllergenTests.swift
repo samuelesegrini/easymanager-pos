@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import EMCore
+@testable import EMCoreDomain
 
 @Suite("Allergen")
 struct AllergenTests {

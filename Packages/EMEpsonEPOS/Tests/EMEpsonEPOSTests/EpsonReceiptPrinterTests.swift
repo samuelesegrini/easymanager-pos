@@ -1,5 +1,7 @@
 import Testing
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 @testable import EMEpsonEPOS
 
 @Test func readsSuccessfulResponse() throws {

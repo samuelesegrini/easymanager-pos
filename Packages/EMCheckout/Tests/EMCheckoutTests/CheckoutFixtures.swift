@@ -1,7 +1,20 @@
 import Foundation
-import EMCore
-import EMHardwareKit
+import EMMoney
+import EMLoyalty
+import EMOrderTaking
 @testable import EMCheckout
+
+/// Deterministic fiscal adapter shared by package behavior tests.
+final class FakeFiscalDevice: CheckoutFiscalIssuing, @unchecked Sendable {
+    private(set) var receipts: [CheckoutFiscalReceipt] = []
+
+    func issue(_ document: CheckoutFiscalDocument) async throws -> CheckoutFiscalIssuance {
+        if case .sale(let receipt) = document {
+            receipts.append(receipt)
+        }
+        return CheckoutFiscalIssuance(documentNumber: "DOC-\(receipts.count)")
+    }
+}
 
 enum CheckoutFixtures {
     static let orderId = UUID(uuidString: "00000000-0000-0000-0000-000000000001") ?? UUID()
@@ -36,12 +49,12 @@ enum CheckoutFixtures {
         covers: Int = 0,
         coverChargeCents: Int = 0
     ) -> Bill {
-        Bill(lines: lines, covers: covers, coverChargeCents: coverChargeCents)
+        Bill(lines: lines, covers: covers, coverChargeCents: coverChargeCents, discountCents: 0)
     }
 
     static func payment(
         cents: Int,
-        method: PaymentMethodDB = .contanti,
+        method: CheckoutPaymentMethod = .contanti,
         orderId: UUID = Self.orderId
     ) -> Payment {
         Payment(
@@ -62,6 +75,9 @@ enum CheckoutFixtures {
         points: Int = 0,
         card: String? = "TESSERA-TEST"
     ) -> CustomerPoints {
-        .preview(name, punti: points, card: card)
+        CustomerPoints(
+            customerId: UUID(), name: name, cardCode: card,
+            contact: "\(name.lowercased())@example.com", punti: points
+        )
     }
 }

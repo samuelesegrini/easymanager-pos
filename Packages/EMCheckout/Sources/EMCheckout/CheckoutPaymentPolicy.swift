@@ -1,5 +1,4 @@
-public import EMCore
-public import EMHardwareKit
+public import EMMoney
 
 /// Policy operativa per i pagamenti di una sessione di checkout.
 ///
@@ -8,7 +7,7 @@ public import EMHardwareKit
 /// oltre residuo e POS manuale.
 public struct CheckoutPaymentPolicy: Sendable, Equatable {
     /// Metodi di pagamento che il modello può registrare.
-    public let enabledMethods: Set<PaymentMethodDB>
+    public let enabledMethods: Set<CheckoutPaymentMethod>
     /// Indica se un pagamento in contanti sopra il residuo è accettato calcolando il resto.
     public let acceptsCashOverpaymentWithChange: Bool
     /// Indica se un buono pasto sopra il residuo è accettato perdendo l'eccedenza.
@@ -17,7 +16,7 @@ public struct CheckoutPaymentPolicy: Sendable, Equatable {
     public let allowsManualElectronicReference: Bool
 
     public init(
-        enabledMethods: Set<PaymentMethodDB> = Set(PaymentMethodDB.allCases),
+        enabledMethods: Set<CheckoutPaymentMethod> = Set(CheckoutPaymentMethod.allCases),
         acceptsCashOverpaymentWithChange: Bool = false,
         acceptsVoucherOverpaymentWithoutChange: Bool = true,
         allowsManualElectronicReference: Bool = true
@@ -29,7 +28,7 @@ public struct CheckoutPaymentPolicy: Sendable, Equatable {
     }
 
     /// Indica se il metodo specificato è abilitato.
-    public func enables(_ method: PaymentMethodDB) -> Bool {
+    public func enables(_ method: CheckoutPaymentMethod) -> Bool {
         enabledMethods.contains(method)
     }
 
@@ -44,7 +43,7 @@ public struct CheckoutPaymentPolicy: Sendable, Equatable {
 /// non restituibile.
 public struct CheckoutPaymentQuote: Sendable, Equatable {
     /// Metodo di pagamento quotato.
-    public let method: PaymentMethodDB
+    public let method: CheckoutPaymentMethod
     /// Importo consegnato o richiesto.
     public let tendered: Money
     /// Importo da registrare come pagamento.
@@ -53,7 +52,7 @@ public struct CheckoutPaymentQuote: Sendable, Equatable {
     public let changeDue: Money
 
     public init(
-        method: PaymentMethodDB,
+        method: CheckoutPaymentMethod,
         tendered: Money,
         amountToRecord: Money,
         changeDue: Money = .zero
@@ -70,7 +69,7 @@ public struct CheckoutPaymentQuote: Sendable, Equatable {
 /// La funzione è pura e riusabile da UI custom, test e adapter esterni prima di
 /// chiamare ``CheckoutModel``.
 public func quotePayment(
-    method: PaymentMethodDB,
+    method: CheckoutPaymentMethod,
     tendered: Money,
     outstanding: Money,
     policy: CheckoutPaymentPolicy = .standard
@@ -106,7 +105,7 @@ public func quotePayment(
 
 /// Verifica che un pagamento registrabile sia positivo e non superi il residuo.
 public func validatePaymentRecording(
-    method: PaymentMethodDB,
+    method: CheckoutPaymentMethod,
     amount: Money,
     outstanding: Money
 ) throws(CheckoutFailure) {

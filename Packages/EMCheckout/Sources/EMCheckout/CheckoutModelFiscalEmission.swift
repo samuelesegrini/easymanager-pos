@@ -1,6 +1,5 @@
 internal import Foundation
-internal import EMCore
-internal import EMHardwareKit
+internal import EMMoney
 
 public extension CheckoutModel {
     /// Batte lo scontrino di tutto il conto, ne timbra il numero sull'incasso e
@@ -17,25 +16,17 @@ public extension CheckoutModel {
     /// RT e già saldato. L'incoerenza resta visibile in ``FiscalEmissionResult``.
     @discardableResult
     func settle() async throws(CheckoutFailure) -> FiscalEmissionResult {
-        publish(.operationStarted(.settle))
-        do {
-            try bill.validate()
-            if let failure = localCheckoutBlockedFailure() {
-                throw failure
-            }
-            if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
-                throw CheckoutFailure.checkout(.pendingFiscalReconciliation(lastFiscalEmission))
-            }
+        // I blocchi del saldo — conto invalido, conto vuoto, residuo scoperto,
+        // documento già emesso, riconciliazione pendente — sono gli stessi che
+        // spengono il pulsante. Erano riscritti qui a mano, e le due liste si
+        // erano allontanate.
+        let result = await perform(
+            .settle,
+            intent: .settle,
+            exclusive: false,
+            rereadsSession: false
+        ) {
             let documentKind = session.settlementFiscalKind
-            // Un ordine non riceve due volte lo stesso documento: senza questa
-            // guardia un secondo tap sul pulsante di saldo batte un secondo
-            // scontrino e l'incasso risulta doppio all'Agenzia.
-            guard !session.isSettlementFiscalized else {
-                throw CheckoutFailure.checkout(.alreadyFiscalized(documentKind))
-            }
-            guard outstanding <= .zero else {
-                throw CheckoutFailure.checkout(.notFullyPaid(missing: outstanding))
-            }
             try beginFiscalEmission(kind: documentKind)
             defer { fiscalEmissionInProgress = nil }
             try beginExclusiveOperation(.settle)
@@ -62,21 +53,20 @@ public extension CheckoutModel {
                 originalDocument: richiamato,
                 fiscalProfile: configuration.fiscalProfile
             ).receipt
-            let out = try await emitFiscalReceipt(receipt)
-            let emission = try await persistFiscalEmission(
+            let emission = try await fiscalEmitter.emit(
+                receipt,
                 kind: documentKind,
-                orderId: orderId, parentDocumentId: richiamato?.id,
-                outcome: out,
+                orderID: orderId,
+                parentDocumentID: richiamato?.id,
                 total: bill.total
             )
+            lastFiscalEmission = emission
             await finishFiscalEmission(emission, finalPhase: .settled(emission))
             return emission
-        } catch {
-            let failure = mapFailure(error, fallback: CheckoutFailure.repository)
-            if !publishReconciliationFailureIfNeeded(operation: .settle, failure: failure) {
-                fail(.settle, with: failure)
-            }
-            throw failure
+        }
+        switch result {
+        case .success(let emission): return emission
+        case .failure(let failure): throw failure
         }
     }
 
@@ -96,25 +86,15 @@ public extension CheckoutModel {
     ///   battuta, o l'errore della RT.
     @discardableResult
     func suspend() async throws(CheckoutFailure) -> FiscalEmissionResult {
-        publish(.operationStarted(.suspend))
-        do {
-            try bill.validate()
-            if let failure = localCheckoutBlockedFailure() {
-                throw failure
-            }
-            if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
-                throw CheckoutFailure.checkout(.pendingFiscalReconciliation(lastFiscalEmission))
-            }
-            guard configuration.scenario.supportsSuspendedBills else {
-                throw CheckoutFailure.checkout(.suspendedBillsNotSupported(configuration.scenario))
-            }
+        // Gli stessi blocchi che spengono il pulsante: cliente, scenario,
+        // vendita già battuta, residuo da lasciare, riconciliazione pendente.
+        let result = await perform(
+            .suspend,
+            intent: .suspend,
+            exclusive: false,
+            rereadsSession: false
+        ) {
             guard let customer else { throw CheckoutFailure.checkout(.noCustomer) }
-            // La vendita si registra una volta sola: un secondo scontrino col non
-            // riscosso conterebbe due volte lo stesso corrispettivo.
-            guard !session.isSaleFiscalized else {
-                throw CheckoutFailure.checkout(.alreadyFiscalized(.scontrino))
-            }
-            guard outstanding > .zero else { throw CheckoutFailure.checkout(.nothingToSuspend) }
             try beginFiscalEmission(kind: .scontrino)
             defer { fiscalEmissionInProgress = nil }
             try beginExclusiveOperation(.suspend)
@@ -125,32 +105,39 @@ public extension CheckoutModel {
                 session: session,
                 fiscalProfile: configuration.fiscalProfile
             ).receipt
-            let out = try await emitFiscalReceipt(receipt)
-            let emission = try await persistFiscalEmission(
+            let emission = try await fiscalEmitter.emit(
+                receipt,
                 kind: .scontrino,
-                orderId: orderId,
-                parentDocumentId: nil,
-                outcome: out,
+                orderID: orderId,
                 total: bill.total
             )
+            lastFiscalEmission = emission
             do {
                 try await checkout.suspendOrder(orderId: orderId, customerId: customer.id)
             } catch {
-                throw CheckoutFailure.repository(String(describing: error))
+                throw mapFailure(error, fallback: CheckoutFailure.repository)
             }
             await finishFiscalEmission(emission, finalPhase: .suspended(emission))
             return emission
-        } catch {
-            let failure = mapFailure(error, fallback: CheckoutFailure.repository)
-            if !publishReconciliationFailureIfNeeded(operation: .suspend, failure: failure) {
-                fail(.suspend, with: failure)
-            }
-            throw failure
+        }
+        switch result {
+        case .success(let emission): return emission
+        case .failure(let failure): throw failure
         }
     }
 }
 
 extension CheckoutModel {
+    /// L'emissione fiscale della cassa: batte sul dispositivo che le è stato
+    /// dato, e registra sullo stesso store dei pagamenti.
+    var fiscalEmitter: CheckoutFiscalEmitter {
+        CheckoutFiscalEmitter(
+            issuer: fiscal,
+            registry: checkout,
+            staffID: staffId
+        )
+    }
+
     /// Il documento da richiamare nel saldo di un sospeso: lo `scontrino` di
     /// questo ordine, quello battuto col non riscosso il giorno del pasto.
     ///
@@ -168,16 +155,6 @@ extension CheckoutModel {
         return original
     }
 
-    /// Manda il documento alla RT traducendo i guasti hardware in un errore tipizzato.
-    func emitFiscalReceipt(_ receipt: FiscalReceipt) async throws(CheckoutFailure) -> FiscalOutcome {
-        do {
-            return try await fiscal.receipt(receipt)
-        } catch let issue as HardwareIssue {
-            throw .hardware(issue.displayMessage)
-        } catch {
-            throw .hardware(String(describing: error))
-        }
-    }
 
     /// Rilegge la sessione dopo un'emissione riuscita e pubblica l'esito.
     ///
@@ -195,57 +172,6 @@ extension CheckoutModel {
         publishFiscalCompletion(emission, finalPhase: finalPhase)
     }
 
-    func persistFiscalEmission(
-        kind: FiscalDocumentKind,
-        orderId: UUID?,
-        parentDocumentId: UUID?,
-        outcome: FiscalOutcome,
-        total: Money
-    ) async throws -> FiscalEmissionResult {
-        var emission = FiscalEmissionResult(
-            kind: kind,
-            orderId: orderId,
-            parentDocumentId: parentDocumentId,
-            documentNumber: outcome.documentNumber,
-            total: total,
-            transmissionStatus: TransmissionStatus(rawValue: outcome.transmission.rawValue) ?? .sconosciuto,
-            transmissionDetail: outcome.transmissionDetail,
-            rawResponse: outcome.rawResponse
-        )
-        lastFiscalEmission = emission
-
-        if let orderId {
-            do {
-                try await checkout.stampFiscalDocument(orderId: orderId, document: outcome.documentNumber)
-                emission.stampedOrder = true
-                lastFiscalEmission = emission
-            } catch {
-                lastFiscalEmission = emission
-                throw error
-            }
-        } else {
-            emission.stampedOrder = true
-            lastFiscalEmission = emission
-        }
-
-        do {
-            emission.recordedDocumentId = try await checkout.recordFiscalDocument(
-                kind: kind,
-                orderId: orderId,
-                parentDocumentId: parentDocumentId,
-                docNumber: outcome.documentNumber,
-                totalCents: total.cents,
-                transmissionStatus: emission.transmissionStatus,
-                transmissionDetail: outcome.transmissionDetail,
-                rawResponse: outcome.rawResponse,
-                staffId: staffId
-            )
-        } catch {
-            emission.registryFailureMessage = String(describing: error)
-        }
-        lastFiscalEmission = emission
-        return emission
-    }
 
     func beginFiscalEmission(kind: FiscalDocumentKind) throws {
         if let fiscalEmissionInProgress {

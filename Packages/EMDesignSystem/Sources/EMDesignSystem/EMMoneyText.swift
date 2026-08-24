@@ -1,12 +1,18 @@
 // Packages/EMDesignSystem/Sources/EMDesignSystem/EMMoneyText.swift
-import SwiftUI
+public import EMMoney
+public import SwiftUI
 
 /// Come si scrivono i soldi.
 ///
-/// Prende **centesimi interi** e non un `Money`: `Money` vive in `EMHardwareKit`,
-/// e farlo entrare qui trascinerebbe l'hardware dentro il design system. Il
-/// valore resta esatto perché la conversione passa da `Decimal`, mai da `Double`.
-public enum EMMoney {
+/// Prendeva **centesimi interi** e non un `Money`, perché `Money` viveva in
+/// `EMHardwareKit` e farlo entrare qui avrebbe trascinato l'hardware dentro il
+/// design system. Ora `Money` ha un pacchetto suo — una struct sopra Foundation,
+/// senza dipendenze — e il design system sa mostrare il tipo del dominio invece
+/// di un `Int` che ogni chiamante spacchettava a mano.
+///
+/// Il valore resta esatto perché la conversione passa da `Decimal`, mai da
+/// `Double`.
+public enum EMMoneyFormat {
     /// La valuta del locale. Un posto solo, per il giorno che non fosse l'euro.
     public static let currencyCode = "EUR"
 
@@ -19,6 +25,15 @@ public enum EMMoney {
     public static func testo(cents: Int, locale: Locale = .current) -> String {
         (Decimal(cents) / 100).formatted(
             .currency(code: currencyCode).locale(locale))
+    }
+
+    /// L'importo come va mostrato, a partire dal tipo del dominio.
+    ///
+    /// - Parameters:
+    ///   - amount: L'importo.
+    ///   - locale: La lingua con cui formattarlo.
+    public static func testo(_ amount: Money, locale: Locale = .current) -> String {
+        testo(cents: amount.cents, locale: locale)
     }
 }
 
@@ -42,8 +57,18 @@ public struct EMMoneyText: View {
         self.stile = stile
     }
 
+    /// Mostra un importo del dominio.
+    ///
+    /// - Parameters:
+    ///   - amount: L'importo da mostrare.
+    ///   - stile: Quanto pesa nella schermata.
+    public init(_ amount: Money, stile: Stile = .normale) {
+        self.cents = amount.cents
+        self.stile = stile
+    }
+
     public var body: some View {
-        Text(EMMoney.testo(cents: cents, locale: locale))
+        Text(EMMoneyFormat.testo(cents: cents, locale: locale))
             .font(stile == .totale ? .title3.bold() : .body)
             .monospacedDigit()
             .foregroundStyle(cents < 0 ? AnyShapeStyle(EMPalette.accento(.urgenza))

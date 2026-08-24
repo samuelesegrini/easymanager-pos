@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// Il diario delle integrazioni: cosa è arrivato dai portali, cosa è fallito e perché.
@@ -8,11 +9,11 @@ import EMDesignSystem
 /// mappato, un payload cambiato senza preavviso. Senza una finestra come questa il
 /// primo segnale sarebbe un cliente che reclama un ordine mai arrivato in cucina.
 struct IntegrazioniView: View {
-    let client: SupabaseClient
-    @State private var events: [WebhookEvent] = []
-    @State private var loading = false
+    let integrations: any IntegrationLogData
+    @State private var events: [IntegrationEvent] = []
+    @State private var caricamento = false
 
-    private var failed: [WebhookEvent] { events.filter(\.isFailed) }
+    private var failed: [IntegrationEvent] { events.filter(\.isFailed) }
 
     var body: some View {
         List {
@@ -29,19 +30,19 @@ struct IntegrazioniView: View {
             }
         }
         .overlay {
-            if events.isEmpty && !loading {
+            if events.isEmpty && !caricamento {
                 ContentUnavailableView("Nessun evento",
                     systemImage: "antenna.radiowaves.left.and.right",
                     description: Text("Quando i portali inizieranno a mandare ordini o prenotazioni, li vedrai qui."))
             }
         }
         .navigationTitle("Integrazioni")
-        .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
-        .task { await load() }
+        .toolbar { RefreshButton(isLoading: caricamento) { Task { await carica() } } }
+        .task { await carica() }
     }
 
     @ViewBuilder
-    private func row(_ event: WebhookEvent) -> some View {
+    private func row(_ event: IntegrationEvent) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(event.source.capitalized).font(.headline)
@@ -59,11 +60,11 @@ struct IntegrazioniView: View {
         }
     }
 
-    private func load() async {
-        loading = true; defer { loading = false }
-        // Se la lettura fallisce si tiene l'elenco attuale: azzerarlo a ogni errore
+    private func carica() async {
+        caricamento = true; defer { caricamento = false }
+        // Se la lettura fallisce si tiene l'elenco attuale: azzerarlo a ogni avviso
         // di rete toglierebbe dagli occhi gli errori che si stanno guardando.
-        if let recent = try? await IntegrationsRepository(client: client).recentEvents() {
+        if let recent = try? await integrations.recent(limit: 50) {
             events = recent
         }
     }
@@ -72,7 +73,7 @@ struct IntegrazioniView: View {
 #if DEBUG
 #Preview("Integrazioni") {
     NavigationStack {
-        IntegrazioniView(client: AppModel.preview(.needsSetup).client)
+        IntegrazioniView(integrations: AppData.preview.integrationLog)
     }
 }
 #endif

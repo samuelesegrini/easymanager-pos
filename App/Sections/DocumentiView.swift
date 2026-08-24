@@ -1,7 +1,11 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
+import EMCheckout
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// I documenti emessi dal registratore telematico: oggi, ultima settimana,
 /// ultimo mese — e com'è andato l'invio all'Agenzia delle Entrate.
@@ -12,61 +16,41 @@ import EMHardwareKit
 struct DocumentiView: View {
     /// L'ampiezza dello sguardo: oggi per il servizio, la settimana per il
     /// controllo, il mese per il commercialista.
-    enum Periodo: String, CaseIterable, Identifiable {
-        case oggi, settimana, mese
-        var id: Self { self }
-        var titolo: String {
-            switch self {
-            case .oggi: String(localized: "Oggi")
-            case .settimana: String(localized: "Settimana")
-            case .mese: String(localized: "Mese")
-            }
-        }
-    }
-
-    /// L'intervallo di giornate fiscali coperto da un periodo.
-    ///
-    /// `nonisolated` e con l'istante passato da fuori: così è una funzione pura,
-    /// provabile senza montare la view e senza dipendere da che ora è.
-    /// - Parameters:
-    ///   - periodo: Quanto indietro guardare.
-    ///   - now: L'istante di riferimento.
-    /// - Returns: La prima e l'ultima giornata da includere.
-    nonisolated static func intervallo(_ periodo: Periodo, from now: Date) -> (Date, Date) {
-        let cal = Calendar.current
-        let fine = cal.startOfDay(for: now)
-        let giorniIndietro: Int = switch periodo {
-        case .oggi: 0
-        case .settimana: 6
-        case .mese: 29
-        }
-        return (cal.date(byAdding: .day, value: -giorniIndietro, to: fine) ?? fine, fine)
-    }
-
-    /// Il simbolo di un esito. Tre simboli diversi di proposito: «non lo so» non
-    /// deve somigliare a «è andata bene».
-    let client: SupabaseClient
+    let fiscalLedger: any FiscalDocumentData
+    let checkout: CheckoutStores
+    let devices: any HardwareAdminData
+    let register: any RegisterData
     let staff: Staff
 
-    @State private var periodo: Periodo = .oggi
-    @State private var documenti: [FiscalDocument] = []
-    @State private var loading = false
-    @State private var avviso: String?
+    @State private var model: DocumentiModel
 
-    private var inErrore: Int {
-        documenti.filter { $0.transmissionStatus == .errore }.count
+    init(
+        fiscalLedger: any FiscalDocumentData,
+        checkout: CheckoutStores,
+        devices: any HardwareAdminData,
+        register: any RegisterData,
+        staff: Staff
+    ) {
+        self.fiscalLedger = fiscalLedger
+        self.checkout = checkout
+        self.devices = devices
+        self.register = register
+        self.staff = staff
+        _model = State(wrappedValue: DocumentiModel(
+            fiscalLedger: fiscalLedger, devices: devices
+        ))
     }
 
     var body: some View {
         List {
-            if inErrore > 0 {
+            if model.inErrore > 0 {
                 Section {
                     EMNotice(EMNoticeState(.errore, String(
-                        localized: "\(inErrore) documenti non trasmessi all'Agenzia delle Entrate")))
+                        localized: "\(model.inErrore) documenti non trasmessi all'Agenzia delle Entrate")))
                 }
             }
             Section {
-                ForEach(documenti) { doc in
+                ForEach(model.documenti) { doc in
                     RigaDocumento(documento: doc)
                         .swipeActions {
                             // Solo da uno scontrino: un reso di un reso non
@@ -79,76 +63,36 @@ struct DocumentiView: View {
                         }
                 }
             }
-            if let avviso {
+            if let avviso = model.avviso {
                 Section { Text(avviso).font(.footnote).foregroundStyle(.secondary) }
             }
         }
         .overlay {
-            if documenti.isEmpty && !loading {
+            if model.documenti.isEmpty && !model.caricamento {
                 ContentUnavailableView("Nessun documento", systemImage: "doc.text",
                     description: Text("In questo periodo la cassa non ha emesso niente."))
             }
         }
         .navigationTitle("Documenti")
         .navigationDestination(for: FiscalDocument.self) { doc in
-            ResoView(client: client, documento: doc, staffId: staff.id)
+            ResoView(checkout: checkout, devices: devices, register: register,
+                     documento: doc, staffId: staff.id)
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker("Periodo", selection: $periodo) {
-                    ForEach(Periodo.allCases) { Text($0.titolo).tag($0) }
+                Picker("Periodo", selection: $model.periodo) {
+                    ForEach(DocumentiModel.Periodo.allCases) { Text($0.titolo).tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Verifica invio", systemImage: "antenna.radiowaves.left.and.right") {
-                    Task { await verificaInvio() }
+                    Task { await model.verificaInvio() }
                 }
-                .disabled(loading)
+                .disabled(model.caricamento)
             }
         }
-        .task(id: periodo) { await carica() }
-    }
-
-    private func carica() async {
-        loading = true; defer { loading = false }
-        let (da, a) = Self.intervallo(periodo, from: Date())
-        documenti = (try? await CheckoutRepository(client: client)
-            .fiscalDocuments(from: da, to: a)) ?? []
-    }
-
-    /// Chiede alla RT com'è andato l'ultimo invio e lo timbra sui documenti di
-    /// oggi.
-    ///
-    /// La trasmissione dei corrispettivi è per giornata, non per scontrino:
-    /// l'esito che la RT riporta vale per la giornata in corso, ed è per questo
-    /// che si timbra un giorno intero e non un documento solo.
-    private func verificaInvio() async {
-        loading = true; defer { loading = false }
-        guard let rows = try? await DeviceRepository(client: client).devices() else {
-            avviso = String(localized: "Dispositivi non raggiungibili.")
-            return
-        }
-        let registry = await HardwareComposer.buildRegistry(from: rows)
-        guard let rt = try? await registry.fiscal() else {
-            avviso = String(localized: "Nessun registratore fiscale configurato in Hardware.")
-            return
-        }
-        do {
-            let esito = try await rt.transmissionReport()
-            let stato = TransmissionStatus(rawValue: esito.transmission.rawValue) ?? .sconosciuto
-            let quanti = try await CheckoutRepository(client: client).setTransmissionStatus(
-                date: Date(), status: stato, detail: esito.transmissionDetail,
-                raw: esito.rawResponse)
-            avviso = stato == .sconosciuto
-                ? String(localized: "La RT non ha riportato un esito interpretabile: \(quanti) documenti restano da verificare.")
-                : String(localized: "\(quanti) documenti verificati.")
-            await carica()
-        } catch let e as HardwareIssue {
-            avviso = e.displayMessage
-        } catch {
-            avviso = String(describing: error)
-        }
+        .task(id: model.periodo) { await model.carica() }
     }
 }
 

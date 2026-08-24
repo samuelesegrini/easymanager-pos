@@ -1,5 +1,6 @@
 import Testing
 import EMCore
+import EMCoreDomain
 @testable import EasyManager
 
 /// Ogni fase dell'app deve mappare sullo stato giusto per l'attribuzione delle

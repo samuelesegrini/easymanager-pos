@@ -1,10 +1,9 @@
-import Foundation
-import EMCore
+public import Foundation
 
 /// Un "ticket" del passe: le righe vive di un singolo ordine — la colonna che il
 /// cuoco legge nella vista a ticket.
 public struct KitchenTicket: Identifiable, Sendable, Equatable {
-    /// L'``EMCore/Order`` di appartenenza: è la chiave del raggruppamento.
+    /// L'identificativo dell'ordine: è la chiave del raggruppamento.
     public let id: UUID
     public let tableName: String?
     public let channel: OrderChannel

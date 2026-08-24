@@ -1,4 +1,4 @@
-import SwiftUI
+public import SwiftUI
 
 /// Le costanti visive condivise dal design system «da sala».
 public enum EMTheme {

@@ -1,42 +1,59 @@
 # ``EMOrderTaking``
 
-La presa comanda: dalla bozza in sala all'invio idempotente e alla stampa per reparto.
+Build, deliver, and route restaurant orders through backend-neutral contracts.
 
 ## Overview
 
-`EMOrderTaking` è la funzionalità centrale del servizio. Riunisce tre momenti:
+`EMOrderTaking` owns menu, price-list, draft, order, and durable-delivery
+vocabulary. ``OrderDraft`` protects in-progress edits, while
+``OrderSubmissionService`` coordinates durable delivery and optional production
+printing. Consumers provide ``OrderDelivering`` and ``OrderPrinting`` adapters.
 
-- **La bozza** — ``OrderDraft`` accumula i piatti scelti, ne somma il totale in
-  `Money` (di `EMHardwareKit`) con controlli di overflow e fonde le righe
-  identiche.
-- **L'invio** — ``OrderSubmissionService`` salva la comanda in modo idempotente
-  e stampa le comande di reparto; se una stampa fallisce, l'ordine resta valido
-  e i reparti mancati tornano pronti per la ristampa.
-- **La stampa** — ``OrderPrintBuilder`` trasforma le righe salvate in un
-  `PrintJob` per reparto, raggruppato per portata.
-
-L'interfaccia è ``OrderTakingView``. Il filo conduttore è la sicurezza contro i
-doppioni: una submission ha un'identità stabile, così un reinvio dopo una
-risposta persa non crea una seconda comanda.
+SwiftUI, HardwareHub translation, and deterministic stores are separate
+products: `EMOrderTakingUI`, `EMOrderTakingHardware`, and
+`EMOrderTakingTesting`.
 
 ## Topics
 
-### Bozza
+### Menu and pricing
+
+- ``MenuItem``
+- ``MenuItem/Variant``
+- ``MenuCategory``
+- ``VATRate``
+- ``PriceList``
+- ``PriceListItem``
+- ``Allergen``
+
+### Draft and order
 
 - ``OrderDraft``
+- ``Order``
+- ``OrderLine``
+- ``OrderLineStatus``
+- ``OrderChannel``
 
-### Invio
+### Durable delivery
 
+- ``OrderDelivering``
+- ``OrderSubmissionIntent``
+- ``OrderSubmissionReceipt``
+- ``DeliveryOutcome``
 - ``OrderSubmissionService``
-- ``OrderSubmissionDependencies``
 - ``OrderSubmissionOutcome``
 - ``OrderSubmissionError``
+
+### Production printing
+
+- ``OrderPrinting``
+- ``OrderPrintTicket``
+- ``OrderPrintBuilder``
 - ``OrderPrintFailure``
 
-### Stampa
+### Data boundary
 
-- ``OrderPrintBuilder``
-
-### Interfaccia
-
-- ``OrderTakingView``
+- ``OrderTakingDataFailure``
+- ``OrderCatalogSnapshot``
+- ``OrderCatalogData``
+- ``OrderSessionData``
+- ``OrderTakingStores``

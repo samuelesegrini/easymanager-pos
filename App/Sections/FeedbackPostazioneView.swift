@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// Come questa postazione vuole essere avvisata.
@@ -67,12 +68,12 @@ struct FeedbackPostazioneView: View {
 
     private func salva() async {
         do {
-            try await model.stationRepository.setMyFeedback(
+            try await model.session.updateFeedback(
                 soundEnabled: suono, hapticsEnabled: aptica, volume: Int(volume))
             avviso = EMNoticeState(.conferma, String(localized: "Impostazioni salvate"))
             await model.reloadStation()
         } catch {
-            avviso = EMNoticeState(.errore, error.localizedDescription)
+            avviso = EMNoticeState(.errore, error)
         }
     }
 }

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMCore
+@testable import EMCoreDomain
 
 private struct DocumentoFinto: Codable, Equatable {
     @PostgresDay<RomeDay> var giornataFiscale: Date

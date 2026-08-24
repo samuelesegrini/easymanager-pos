@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMCore
+@testable import EMCoreDomain
 
 @Suite("Listini")
 struct PriceListTests {

@@ -1,14 +1,45 @@
 import Foundation
+import EMLoyalty
+import EMOrderTaking
 import Testing
-import EMCore
 import EMHardwareKit
+import EMMoney
+import EMCheckoutUI
 @testable import EMCheckout
 
 @MainActor
 struct CheckoutModelDependencyTests {
+    @Test func uncertainCheckoutMutationRemainsTyped() {
+        let failure = CheckoutDataFailure.mutationMayHaveCommitted("cancelled")
+
+        #expect(failure.mutationDisposition == .mayHaveCommitted)
+    }
+
+    @Test func loadReadsOneCoherentBill() async throws {
+        let orderId = CheckoutFixtures.orderId
+        let stores = FakeCheckoutDataStore(
+            order: checkoutOrder(id: orderId, covers: 2, coverChargeCents: 150),
+            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
+        )
+        let model = CheckoutModel(
+            orderId: orderId,
+            staffId: nil,
+            orders: stores,
+            checkout: stores,
+            loyalty: stores,
+            fiscal: FakeFiscalDevice(),
+            terminal: nil
+        )
+
+        await model.load()
+
+        #expect(model.bill.total == Money(cents: 1_100))
+        #expect(stores.orderRequests == 1)
+    }
+
     @Test func dependencyInitializerLoadsAndSettlesWithoutSupabase() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 1, coverChargeCents: 250),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, vatRate: 10.00, orderId: orderId)]
         )
@@ -51,7 +82,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func fiscalEmissionReportsRegistryFailureForReconciliation() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)],
             recordFiscalDocumentError: FakeCheckoutDataStoreError.registryUnavailable
@@ -85,7 +116,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func pendingFiscalReconciliationBlocksDirectPaymentRecording() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -116,7 +147,7 @@ struct CheckoutModelDependencyTests {
         model.lastFiscalEmission = emission
         let result = await model.takeCash(Money(cents: 100))
 
-        #expect(result == .failed(.checkout(.pendingFiscalReconciliation(emission))))
+        #expect(result == .failed(.checkout(.needsReconciliation(emission))))
         #expect(model.payments.isEmpty)
         #expect(model.phase == .needsReconciliation(emission))
         #expect(model.eventLog.contains(.reconciliationRequired(emission)))
@@ -124,7 +155,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func checkoutPublishesOperationalEventsAndTrimsTheLog() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -168,7 +199,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func paymentPolicyDisablesUnavailableMethods() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -200,7 +231,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func cashOverpaymentRecordsOutstandingAndExposesChangeDue() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -232,7 +263,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func remainingCashCommandUsesOutstandingAndUpdatesRegisterSummary() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -250,8 +281,8 @@ struct CheckoutModelDependencyTests {
         _ = await model.takeCash(Money(cents: 300))
         #expect(model.recommendedAction == .collectPayment(amount: Money(cents: 500), methods: [.contanti, .pos, .buonoPasto]))
         #expect(model.tenderSuggestions(for: .contanti).first?.tendered == Money(cents: 500))
-        #expect(model.operationalSnapshot.registerSummary.cashTotal == Money(cents: 300))
-        #expect(model.operationalSnapshot.recommendedAction == model.recommendedAction)
+        #expect(model.state.registerSummary.cashTotal == Money(cents: 300))
+        #expect(model.state.recommendedAction == model.recommendedAction)
         #expect(model.repairSuggestions == [.collectOutstanding(Money(cents: 500))])
         _ = await model.takeRemainingCash()
 
@@ -262,7 +293,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func retailScenarioBlocksSuspendedBills() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -288,7 +319,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func modelExposesReadinessAndSettlementPreview() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -315,7 +346,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func modelSuggestsRecoveryActionsForReconciliation() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)],
             recordFiscalDocumentError: FakeCheckoutDataStoreError.registryUnavailable
@@ -336,41 +367,14 @@ struct CheckoutModelDependencyTests {
 
         #expect(model.recoveryActions.contains(.retryFiscalDocumentRegistration(emission)))
         #expect(model.capabilities.disabledReasons.contains(.needsReconciliation(emission)))
-        await #expect(throws: CheckoutFailure.checkout(.pendingFiscalReconciliation(emission))) {
+        await #expect(throws: CheckoutFailure.checkout(.needsReconciliation(emission))) {
             try await model.settle()
         }
     }
 
     @Test func modelAttemptsOnlySafeRepairsWhenPolicyAllowsIt() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
-            order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
-            lines: [],
-            orderError: FakeCheckoutDataStoreError.repositoryUnavailable
-        )
-        let model = CheckoutModel(
-            orderId: orderId,
-            staffId: nil,
-            orders: stores,
-            checkout: stores,
-            loyalty: stores,
-            fiscal: FakeFiscalDevice(),
-            terminal: nil
-        )
-
-        await model.load()
-        #expect(stores.orderRequests == 1)
-        #expect(model.safeRepairSuggestions == [.reloadSession])
-
-        let attempted = await model.attemptSafeRepairs()
-
-        #expect(attempted == [.reloadSession])
-        #expect(stores.orderRequests == 2)
-    }
-
-    @Test func modelDoesNotAttemptSafeRepairsWhenPolicyDisablesThem() async throws {
-        let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [],
             orderError: FakeCheckoutDataStoreError.repositoryUnavailable
@@ -384,7 +388,56 @@ struct CheckoutModelDependencyTests {
             fiscal: FakeFiscalDevice(),
             terminal: nil,
             configuration: CheckoutConfiguration(
-                orchestrationPolicy: CheckoutOrchestrationPolicy(automaticallyAttemptsSafeRepairs: false)
+                orchestrationPolicy: CheckoutOrchestrationPolicy(
+                    autoRepairPolicy: CheckoutAutoRepairPolicy(
+                        maximumImmediateAttempts: 2,
+                        initialDelay: .zero,
+                        maximumDelay: .zero
+                    )
+                )
+            )
+        )
+
+        await model.load()
+        #expect(stores.orderRequests == 1)
+        #expect(model.safeRepairSuggestions == [.reloadSession])
+
+        let attempted = await model.attemptSafeRepairs()
+
+        #expect(attempted == [
+            .exhausted(
+                suggestion: .reloadSession,
+                attempts: 2,
+                failure: .repository(String(describing: FakeCheckoutDataStoreError.repositoryUnavailable))
+            ),
+        ])
+        #expect(stores.orderRequests == 3)
+    }
+
+    @Test func modelDoesNotAttemptSafeRepairsWhenPolicyDisablesThem() async throws {
+        let orderId = CheckoutFixtures.orderId
+        let stores = FakeCheckoutDataStore(
+            order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
+            lines: [],
+            orderError: FakeCheckoutDataStoreError.repositoryUnavailable
+        )
+        let model = CheckoutModel(
+            orderId: orderId,
+            staffId: nil,
+            orders: stores,
+            checkout: stores,
+            loyalty: stores,
+            fiscal: FakeFiscalDevice(),
+            terminal: nil,
+            configuration: CheckoutConfiguration(
+                orchestrationPolicy: CheckoutOrchestrationPolicy(
+                    automaticallyAttemptsSafeRepairs: false,
+                    autoRepairPolicy: CheckoutAutoRepairPolicy(
+                        maximumImmediateAttempts: 2,
+                        initialDelay: .zero,
+                        maximumDelay: .zero
+                    )
+                )
             )
         )
 
@@ -395,9 +448,33 @@ struct CheckoutModelDependencyTests {
         #expect(stores.orderRequests == 1)
     }
 
+    @Test func protectedRepairIsReportedWithoutChangingMoneyOrFiscalState() async throws {
+        let orderId = CheckoutFixtures.orderId
+        let stores = FakeCheckoutDataStore(
+            order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
+            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
+        )
+        let model = CheckoutModel(
+            orderId: orderId,
+            staffId: nil,
+            orders: stores,
+            checkout: stores,
+            loyalty: stores,
+            fiscal: FakeFiscalDevice(),
+            terminal: nil
+        )
+
+        await model.load()
+        let outcome = await model.attemptRepair(.collectOutstanding(Money(cents: 800)))
+
+        #expect(outcome == .protected(suggestion: .collectOutstanding(Money(cents: 800))))
+        #expect(model.payments.isEmpty)
+        #expect(model.fiscalDocuments.isEmpty)
+    }
+
     @Test func modelVoidsLastPaymentWhenStoreSupportsReversal() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -431,40 +508,9 @@ struct CheckoutModelDependencyTests {
         }))
     }
 
-    @Test func lockedSessionBlocksCheckoutMutations() async throws {
-        let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
-            order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
-            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
-        )
-        let model = CheckoutModel(
-            orderId: orderId,
-            staffId: nil,
-            orders: stores,
-            checkout: stores,
-            loyalty: stores,
-            fiscal: FakeFiscalDevice(),
-            terminal: nil
-        )
-
-        await model.load()
-        let lock = CheckoutSessionLockStatus.locked(
-            stationName: "Cassa 2",
-            staffName: "Sara",
-            acquiredAt: Date(timeIntervalSince1970: 1)
-        )
-        model.updateSessionLockStatus(lock)
-
-        let result = await model.takeCash(Money(cents: 100))
-
-        #expect(result == .failed(.sessionLocked(lock)))
-        #expect(model.payments.isEmpty)
-        #expect(model.lastFailure == .sessionLocked(lock))
-    }
-
     @Test func approvedElectronicPaymentReportsLocalRecordingFailure() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)],
             recordPaymentError: FakeCheckoutDataStoreError.paymentWriteUnavailable
@@ -490,13 +536,41 @@ struct CheckoutModelDependencyTests {
         #expect(model.payments.isEmpty)
         #expect(model.lastFailure == .electronicPaymentRecordingFailed(
             reference: "POS-OK",
-            reason: CheckoutFailure.repository(String(describing: FakeCheckoutDataStoreError.paymentWriteUnavailable)).displayMessage
+            reason: CheckoutFailure.repository(
+                String(describing: FakeCheckoutDataStoreError.paymentWriteUnavailable)
+            ).diagnosticDescription
         ))
+    }
+
+    @Test func uncertainPaymentMutationRequiresReconciliationInsteadOfRetry() async throws {
+        let orderId = CheckoutFixtures.orderId
+        let uncertain = CheckoutDataFailure.mutationMayHaveCommitted("cancelled")
+        let stores = FakeCheckoutDataStore(
+            order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
+            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)],
+            recordPaymentError: uncertain
+        )
+        let model = CheckoutModel(
+            orderId: orderId,
+            staffId: nil,
+            orders: stores,
+            checkout: stores,
+            loyalty: stores,
+            fiscal: FakeFiscalDevice(),
+            terminal: nil
+        )
+
+        await model.load()
+        let result = await model.takeCash(Money(cents: 800))
+
+        #expect(result == .failed(.mutationOutcomeUncertain("cancelled")))
+        #expect(model.lastFailure == .mutationOutcomeUncertain("cancelled"))
+        #expect(model.safeRepairSuggestions.isEmpty)
     }
 
     @Test func concurrentSettlementDoesNotEmitDuplicateFiscalReceipts() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -529,7 +603,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func missingCardEventDoesNotRetainCardCode() async throws {
         let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
+        let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
         )
@@ -561,42 +635,12 @@ struct CheckoutModelDependencyTests {
         #expect(discount.discountedTotal == .zero)
     }
 
-    @Test func modelTracksOperatorNotesLocksAndOfflineCommands() async throws {
-        let orderId = CheckoutFixtures.orderId
-        let stores = try FakeCheckoutDataStore(
-            order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
-            lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)]
+    private func checkoutOrder(id: UUID, covers: Int, coverChargeCents: Int) -> Order {
+        Order(
+            id: id, tableId: nil, channel: .sala, covers: covers,
+            coverChargeCents: coverChargeCents, status: .aperto,
+            openedAt: Date(timeIntervalSince1970: 0)
         )
-        let model = CheckoutModel(
-            orderId: orderId,
-            staffId: nil,
-            orders: stores,
-            checkout: stores,
-            loyalty: stores,
-            fiscal: FakeFiscalDevice(),
-            terminal: nil
-        )
-
-        await model.load()
-        let note = try #require(model.addOperatorNote("Cliente chiede copia cortesia"))
-        model.updateSessionLockStatus(.locked(stationName: "Cassa 2", staffName: "Sara", acquiredAt: Date(timeIntervalSince1970: 1)))
-        model.enqueueOfflineCommand(.addOperatorNote(note))
-
-        #expect(model.operatorNotes == [note])
-        #expect(!model.allowsLocalCheckoutActions)
-        #expect(model.offlineCommands == [.addOperatorNote(note)])
-
-        model.removeOfflineCommands(withIDs: Set(model.offlineCommands.map(\.id)))
-        #expect(model.offlineCommands.isEmpty)
-    }
-
-    private func checkoutOrder(id: UUID, covers: Int, coverChargeCents: Int) throws -> Order {
-        try EMJSON.decoder.decode(Order.self, from: Data("""
-        {"id":"\(id.uuidString)","table_id":null,"channel":"sala",
-         "covers":\(covers),"cover_charge_cents":\(coverChargeCents),
-         "waiter_id":null,"price_list_id":null,"status":"aperto",
-         "settled_customer_id":null,"opened_at":"2026-08-10T07:00:00+00:00","closed_at":null}
-        """.utf8))
     }
 }
 
@@ -604,9 +648,9 @@ struct CheckoutModelDependencyTests {
 private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPaymentReversalDataStore, CheckoutLoyaltyDataStore {
     private let storedOrder: Order
     private let storedLines: [OrderLine]
-    private let orderError: (any Error)?
-    private let recordPaymentError: (any Error)?
-    private let recordFiscalDocumentError: (any Error)?
+    private let orderError: CheckoutDataFailure?
+    private let recordPaymentError: CheckoutDataFailure?
+    private let recordFiscalDocumentError: CheckoutDataFailure?
     private var storedPayments: [Payment] = []
     private(set) var orderRequests = 0
 
@@ -619,43 +663,40 @@ private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPayme
     ) {
         self.storedOrder = order
         self.storedLines = lines
-        self.orderError = orderError
-        self.recordPaymentError = recordPaymentError
-        self.recordFiscalDocumentError = recordFiscalDocumentError
+        self.orderError = Self.dataFailure(orderError)
+        self.recordPaymentError = Self.dataFailure(recordPaymentError)
+        self.recordFiscalDocumentError = Self.dataFailure(recordFiscalDocumentError)
     }
 
-    func order(id: UUID) async throws -> Order {
+    func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData {
         orderRequests += 1
         if let orderError {
             throw orderError
         }
-        return storedOrder
-    }
-
-    func lines(orderId: UUID) async throws -> [OrderLine] {
-        storedLines
+        return CheckoutBillData(order: storedOrder, lines: storedLines)
     }
 
     @MainActor
-    func payments(orderId: UUID) async throws -> [Payment] {
+    func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] {
         storedPayments
     }
 
     @MainActor
-    func voidPayment(id: UUID, orderId: UUID, staffId: UUID?) async throws {
+    func voidPayment(id: UUID, orderId: UUID, staffId: UUID?) async throws(CheckoutDataFailure) {
         storedPayments.removeAll { $0.id == id && $0.orderId == orderId }
     }
 
     @MainActor
     func recordPayment(
-        orderId: UUID,
-        method: PaymentMethodDB,
-        amountCents: Int,
-        posReference: String?,
-        fiscalDocument: String?,
-        staffId: UUID?,
-        customerId: UUID?
-    ) async throws -> UUID {
+        _ payment: CheckoutPaymentIntake
+    ) async throws(CheckoutDataFailure) -> UUID {
+        let orderId = payment.orderID
+        let method = payment.method
+        let amountCents = payment.amount.cents
+        let posReference = payment.posReference
+        let fiscalDocument = payment.fiscalDocument
+        let staffId = payment.staffID
+        let customerId = payment.customerID
         if let recordPaymentError {
             throw recordPaymentError
         }
@@ -674,66 +715,65 @@ private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPayme
         return id
     }
 
-    func stampFiscalDocument(orderId: UUID, document: String) async throws {}
+    func stampFiscalDocument(orderId: UUID, document: String) async throws(CheckoutDataFailure) {}
 
-    func suspendOrder(orderId: UUID, customerId: UUID) async throws {}
+    func suspendOrder(orderId: UUID, customerId: UUID) async throws(CheckoutDataFailure) {}
 
     func recordFiscalDocument(
-        kind: FiscalDocumentKind,
-        orderId: UUID?,
-        parentDocumentId: UUID?,
-        docNumber: String?,
-        totalCents: Int,
-        transmissionStatus: TransmissionStatus,
-        transmissionDetail: String?,
-        rawResponse: String?,
-        staffId: UUID?
-    ) async throws -> UUID {
+        _ record: CheckoutFiscalRecord
+    ) async throws(CheckoutDataFailure) -> UUID {
         if let recordFiscalDocumentError {
             throw recordFiscalDocumentError
         }
         return UUID()
     }
 
-    func fiscalDocuments(orderId: UUID) async throws -> [FiscalDocument] {
+    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] {
         []
     }
 
-    func byCard(_ code: String) async throws -> CustomerPoints? {
+    func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? {
         nil
     }
 
-    func byId(_ id: UUID) async throws -> CustomerPoints? {
+    func byId(_ id: UUID) async throws(CheckoutDataFailure) -> CustomerPoints? {
         nil
     }
 
-    func settings() async throws -> LoyaltySettings {
+    func settings() async throws(CheckoutDataFailure) -> LoyaltySettings {
         .standard
     }
 
-    func redeem(customerId: UUID, points: Int) async throws -> Int {
+    func redeemAsPayment(
+        customerId: UUID, orderId: UUID, points: Int, staffId: UUID?
+    ) async throws(CheckoutDataFailure) -> Int {
         0
+    }
+
+    private static func dataFailure(_ error: (any Error)?) -> CheckoutDataFailure? {
+        guard let error else { return nil }
+        if let failure = error as? CheckoutDataFailure { return failure }
+        return .backend(String(describing: error))
     }
 }
 
-private struct ApprovingPaymentDevice: PaymentDevice {
-    func pay(_ amount: Money) async throws -> PaymentOutcome {
+private struct ApprovingPaymentDevice: CheckoutPaymentAuthorizing {
+    func authorize(_ amount: Money) async throws -> CheckoutPaymentAuthorization {
         .approved(reference: "POS-OK")
     }
 }
 
 @MainActor
-private final class SlowFiscalDevice: FiscalDevice {
-    private(set) var receipts: [FiscalReceipt] = []
+private final class SlowFiscalDevice: CheckoutFiscalIssuing {
+    private(set) var receipts: [CheckoutFiscalReceipt] = []
 
-    func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
+    func issue(_ document: CheckoutFiscalDocument) async throws -> CheckoutFiscalIssuance {
         try await Task.sleep(for: .milliseconds(50))
-        receipts.append(receipt)
-        return FiscalOutcome(documentNumber: "SLOW-\(receipts.count)")
+        if case .sale(let receipt) = document {
+            receipts.append(receipt)
+        }
+        return CheckoutFiscalIssuance(documentNumber: "SLOW-\(receipts.count)")
     }
-
-    func dailyClose() async throws {}
-    func checkHealth() async throws {}
 }
 
 private enum FakeCheckoutDataStoreError: Error, Equatable {

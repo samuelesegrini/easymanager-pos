@@ -1,5 +1,5 @@
-public import EMCore
-public import EMHardwareKit
+public import EMMoney
+public import EMLoyalty
 
 /// Uno snapshot immutabile dello stato corrente della cassa.
 public struct CheckoutSession: Sendable, Equatable {

@@ -1,82 +1,51 @@
 # ``EMCore``
 
-Il cuore del gestionale: i modelli di dominio, l'accesso a Supabase, il tempo reale e la coda offline.
+Il client live di EasyManager, senza tipi del database nell'interfaccia
+pubblica.
 
 ## Overview
 
-`EMCore` è il pacchetto su cui poggiano tutte le funzionalità. Contiene tre cose:
+EMCore espone un solo punto di composizione, ``EMCoreClient``. L'host gli passa
+una ``EMCoreConfiguration`` già risolta e riceve i moduli immutabili del
+dominio, che vivono in `EMCoreDomain`.
 
-- **Il vocabolario del dominio** — ``Station``, ``Staff``, ``MenuItem``,
-  ``Order``, ``TableStatus``… i tipi valore, `Codable` e `Sendable`, che tutta
-  l'app condivide.
-- **L'accesso ai dati** — un repository per area (``MenuRepository``,
-  ``OrderRepository``, ``TableRepository``, ``StaffRepository``,
-  ``DeviceRepository``), sottile strato sopra Supabase. Le scritture delicate
-  passano da RPC lato server.
-- **La resilienza** — ``RealtimeObserver`` per gli aggiornamenti in tempo reale
-  e ``PendingWriteQueue`` per non perdere una comanda quando la rete cade.
+Il vocabolario sta là, e il driver sta qui: chi consuma il dominio non deve
+prendersi supabase-swift per farlo.
 
-Il denaro non vive qui: gli importi sono `Money`, nel pacchetto `EMHardwareKit`.
-`EMCore` non sa nulla di stampanti o marche — di quello si occupa `EMHardwareKit`.
+L'implementazione live usa Supabase internamente, ma chi integra il pacchetto
+non importa il vendor, non conosce nomi di tabelle o RPC e non costruisce
+repository. Le feature dipendono da interfacce piccole di loro proprietà; una
+seconda persistenza può implementare quelle interfacce senza simulare un
+database generico dentro EMCore.
 
-Per il quadro d'insieme di tutti i pacchetti, vedi <doc:Architettura>.
+Le operazioni asincrone pubbliche producono il fallimento tipizzato del
+dominio. La cancellazione e l'incertezza di una mutazione restano esplicite. Le
+osservazioni consegnano snapshot autorevoli e conservano l'ultimo valore utile
+quando la connessione diventa temporaneamente stale.
+
+Le letture idempotenti riprovano la connettività con un budget finito e jitter.
+Una sessione scaduta viene aggiornata una sola volta e il successo è verificato
+ripetendo la lettura originale. Le osservazioni uniscono le invalidazioni delle
+risorse correlate, assorbono i burst e verificano ogni riconnessione con uno
+snapshot fresco.
+
+La riparazione automatica è limitata a letture idempotenti, riconnessione e
+reload verificabili. Pagamenti, documenti fiscali, sconti, mance, prezzi,
+riscatti loyalty, magazzino e operazioni distruttive richiedono conferma o
+riconciliazione nella feature che ne possiede gli invarianti.
+
+Per struttura, concorrenza e direzione delle dipendenze, vedi
+<doc:Architettura>.
 
 ## Topics
 
-### Essenziali
+### Composizione
+
+- ``EMCoreClient``
+- ``EMCoreClient/unavailable``
+- ``EMCoreConfiguration``
+- ``SessionPersistence``
+
+### Approfondimenti
 
 - <doc:Architettura>
-
-### Postazioni e personale
-
-- ``Station``
-- ``StationRole``
-- ``Staff``
-
-### Menù
-
-- ``MenuCategory``
-- ``MenuItem``
-
-### Sala e tavoli
-
-- ``Room``
-- ``TableStatus``
-
-### Ordini
-
-- ``Order``
-- ``OrderChannel``
-- ``OrderStatus``
-- ``OrderLine``
-- ``OrderLineStatus``
-- ``OrderVariant``
-- ``NewOrderLine``
-
-### Repository
-
-- ``MenuRepository``
-- ``OrderRepository``
-- ``TableRepository``
-- ``StaffRepository``
-- ``StationRepository``
-- ``DeviceRepository``
-- ``DeviceRow``
-
-### Tempo reale e coda offline
-
-- ``RealtimeObserver``
-- ``TableChange``
-- ``PendingWriteQueue``
-- ``PendingWrite``
-- ``WriteSender``
-
-### Autenticazione e PIN
-
-- ``PinService``
-- ``PinPadModel``
-
-### Configurazione
-
-- ``SupabaseConfig``
-- ``EMJSON``

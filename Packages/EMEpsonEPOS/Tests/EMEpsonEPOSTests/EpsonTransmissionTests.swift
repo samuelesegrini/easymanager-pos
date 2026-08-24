@@ -1,5 +1,7 @@
 import Testing
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 @testable import EMEpsonEPOS
 
 /// L'esito dell'invio telematico all'Agenzia delle Entrate, letto dalla RT.
@@ -82,7 +84,10 @@ struct EpsonTransmissionTests {
                 FiscalOutcome(documentNumber: "1")
             }
             func dailyClose() async throws {}
-            func checkHealth() async throws {}
+            // `checkHealth()` non esiste più: al suo posto c'è `status()`, che è
+            // un requisito del protocollo e quindi si dispatcha davvero.
+            let id = HardwareDeviceID("muto")
+            func status() async -> HardwareStatus { .ready }
         }
         #expect(try await MutoRT().transmissionReport().transmission == .sconosciuto)
     }

@@ -1,10 +1,12 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 
 struct RootView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: AppModel
 
-    init(model: AppModel = AppModel()) {
+    init(model: AppModel = .live()) {
         _model = State(initialValue: model)
     }
 
@@ -22,6 +24,10 @@ struct RootView: View {
             }
         }
         .task { await Metrics.trackLaunch(id: "restore-session") { await model.start() } }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await model.repairOrderDelivery() }
+        }
     }
 }
 

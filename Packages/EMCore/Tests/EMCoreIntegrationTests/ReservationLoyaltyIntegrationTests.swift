@@ -1,0 +1,90 @@
+import Foundation
+import Testing
+@testable import EMCore
+@testable import EMCoreDomain
+
+@Suite(.enabled(if: integrationEnabled), .serialized)
+struct ReservationLoyaltyIntegrationTests {
+    func loggedCassa() async throws -> SupabaseClient {
+        let client = makeTestVendorClient()
+        _ = try await client.auth.signIn(email: "cassa@dev.local", password: "dev-password")
+        return client
+    }
+
+    @Test func savesReservationAndRejectsOverlap() async throws {
+        let client = try await loggedCassa()
+        let repo = Reservations(client: client)
+        let table = try #require(try await Tables(client: client)
+            .tableStatus().first { $0.name == "D1" })
+        // Finestra lontana nel futuro: non urta prenotazioni lasciate da run precedenti.
+        let start = Date().addingTimeInterval(60 * 60 * 24 * 30)
+
+        let id = try await repo.save(id: nil, customerName: "Test Rossi", phone: "333",
+            startsAt: start, endsAt: start.addingTimeInterval(7200), covers: 2,
+            tableId: table.tableId, note: nil, customerId: nil)
+        #expect(try await repo.day(start).contains { $0.id == id })
+
+        // Stesso tavolo, finestra accavallata: il database deve rifiutare.
+        await #expect(throws: (any Error).self) {
+            try await repo.save(id: nil, customerName: "Test Bianchi", phone: nil,
+                startsAt: start.addingTimeInterval(3600),
+                endsAt: start.addingTimeInterval(10800), covers: 2,
+                tableId: table.tableId, note: nil, customerId: nil)
+        }
+
+        // Il no_show libera lo slot: la stessa finestra torna prenotabile.
+        try await repo.setStatus(id, .noShow)
+        let reused = try await repo.save(id: nil, customerName: "Test Neri", phone: nil,
+            startsAt: start, endsAt: start.addingTimeInterval(7200), covers: 2,
+            tableId: table.tableId, note: nil, customerId: nil)
+        try await repo.setStatus(reused, .noShow)   // pulizia per il run successivo
+    }
+
+    @Test func seatingOpensTheOrderAndMarksArrived() async throws {
+        let client = try await loggedCassa()
+        let repo = Reservations(client: client)
+        let table = try #require(try await Tables(client: client)
+            .tableStatus().first { $0.name == "D2" })
+        let start = Date().addingTimeInterval(600)
+
+        // Pulizia difensiva: un run precedente interrotto può aver lasciato una
+        // prenotazione viva su questo tavolo, che occuperebbe la finestra e farebbe
+        // fallire il salvataggio. Il vincolo è corretto — è lo strascico da togliere.
+        for stale in try await repo.day(start)
+            where stale.tableId == table.tableId && stale.status.occupiesSlot {
+            try await repo.setStatus(stale.id, .noShow)
+        }
+
+        let id = try await repo.save(id: nil, customerName: "Test Arrivo", phone: nil,
+            startsAt: start, endsAt: start.addingTimeInterval(7200), covers: 2,
+            tableId: table.tableId, note: nil, customerId: nil)
+        let orderId = try await repo.seat(id, waiterId: nil)
+
+        let seated = try #require(try await repo.day(start).first { $0.id == id })
+        #expect(seated.status == .arrivata)
+        #expect(seated.orderId == orderId)
+
+        // Pulizia: chiudi il conto e libera lo slot. Senza il no_show la
+        // prenotazione resta `arrivata` e continua a occupare la finestra, così il
+        // run successivo urterebbe il vincolo anti-sovrapposizione (che è giusto:
+        // è il test a doversi ripulire, non il vincolo ad allentarsi).
+        try await Orders(client: client).closeOrder(orderId)
+        try await repo.setStatus(id, .noShow)
+    }
+
+    @Test func loyaltyLookupByCardAndRefusesOverdraft() async throws {
+        let client = try await loggedCassa()
+        let repo = Loyalty(client: client)
+        let cliente = try #require(try await repo.byCard("TESSERA-DEV-1"))
+        #expect(cliente.name == "Cliente Dev")
+
+        // Il saldo può essere qualunque: riscattare più del dovuto deve fallire.
+        await #expect(throws: (any Error).self) {
+            _ = try await repo.redeem(customerId: cliente.id, points: 1_000_000)
+        }
+
+        let settings = try await repo.settings()
+        #expect(settings.centsPerPoint > 0)
+        #expect(settings.pointValueCents > 0)
+    }
+}

@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 struct UnlockView: View {
@@ -33,7 +34,7 @@ struct UnlockView: View {
         .task {
             // Se la lettura fallisce teniamo la lista che già abbiamo: azzerarla
             // toglierebbe dallo schermo l'unico modo di sbloccare la postazione.
-            if let list = try? await StaffRepository(client: model.client).activeStaff() {
+            if let list = try? await model.data.staff.active() {
                 staffList = list
             }
         }

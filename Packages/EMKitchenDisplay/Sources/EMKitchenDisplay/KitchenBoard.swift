@@ -1,6 +1,5 @@
-import Foundation
-import Observation
-import EMCore
+public import Foundation
+public import Observation
 
 /// Il modello del Kitchen Display di un reparto: carica le righe vive, resta in
 /// ascolto su Realtime e le tiene fresche, avanza lo stato con un tap.
@@ -24,20 +23,25 @@ public final class KitchenBoard {
     /// credere che il piatto sia stato segnato quando non lo è (spec §10, mai
     /// fallire in silenzio). Gli altri modelli dell'app hanno già questo canale.
     public private(set) var lastError: String?
+    /// Stable failure for host diagnostics and repair presentation.
+    public private(set) var lastFailure: KitchenDataFailure?
+    /// `true` when the visible tickets are retained from a stale snapshot.
+    public private(set) var isStale = false
 
     public let department: String
     public let thresholds: WaitThresholds
 
-    private let repo: OrderRepository
-    private let observer: RealtimeObserver
+    private let data: any KitchenData
     private var pump: Task<Void, Never>?
 
-    public init(client: SupabaseClient, department: String,
-                thresholds: WaitThresholds = .standard) {
+    public init(
+        data: any KitchenData,
+        department: String,
+        thresholds: WaitThresholds = .standard
+    ) {
         self.department = department
         self.thresholds = thresholds
-        self.repo = OrderRepository(client: client)
-        self.observer = RealtimeObserver(client: client)
+        self.data = data
     }
 
     /// Prima lettura (o refresh manuale).
@@ -45,38 +49,37 @@ public final class KitchenBoard {
     /// Se la lettura fallisce si tiene la board attuale invece di svuotarla: un
     /// errore di rete non deve far sparire le comande da preparare. L'errore però
     /// si vede.
-    public func load() async {
+    public func start() async {
+        stop()
         isLoading = true
         defer { isLoading = false }
-        do {
-            apply(try await repo.activeKitchenLines(department: department))
-            lastError = nil
-        } catch {
-            lastError = "Aggiornamento non riuscito: \(error.localizedDescription)"
-        }
-    }
-
-    /// Carica e poi ascolta Realtime: a ogni cambio riga ricarica il reparto.
-    /// Il `Task` creato qui eredita l'isolamento `@MainActor`, quindi `apply` è
-    /// sempre sul main actor.
-    public func start() async {
-        await load()
-        guard let stream = try? await observer.changes(table: "order_lines") else { return }
-        pump = Task { [weak self] in
-            for await _ in stream {
-                guard let self else { return }
-                if let fresh = try? await self.repo.activeKitchenLines(department: self.department) {
-                    self.apply(fresh)
+        let updates = data.updates(department: department)
+        await withCheckedContinuation { started in
+            pump = Task { [weak self] in
+                var receivedInitial = false
+                for await update in updates {
+                    guard let self else {
+                        if !receivedInitial { started.resume() }
+                        return
+                    }
+                    self.receive(update)
+                    if !receivedInitial {
+                        receivedInitial = true
+                        started.resume()
+                    }
+                }
+                if !receivedInitial {
+                    self?.receive(.stale(nil, .unavailable))
+                    started.resume()
                 }
             }
         }
     }
 
-    /// Ferma l'ascolto e libera il canale. Idempotente.
-    public func stop() async {
+    /// Stops update consumption. Stream termination releases the live channel.
+    public func stop() {
         pump?.cancel()
         pump = nil
-        await observer.stop()
     }
 
     /// Un tap al passe: porta la riga allo stato successivo e ricarica. `servita`
@@ -84,19 +87,36 @@ public final class KitchenBoard {
     public func advance(_ line: KitchenLine) async {
         guard let next = line.status.next else { return }
         do {
-            try await repo.advanceLine(line.id, to: next)
+            try await data.advance(lineID: line.id, to: next)
             lastError = nil
+            lastFailure = nil
         } catch {
             // Il tap non ha avuto effetto: dirlo, e NON ricaricare — così la riga
             // resta dov'era e il cuoco vede che è ancora da fare.
-            lastError = "«\(line.itemName)» non aggiornato: \(error.localizedDescription)"
+            lastFailure = error
+            lastError = "\(line.itemName): \(String(describing: error))"
             return
         }
-        await load()
+        await start()
     }
 
     /// Toglie il messaggio d'errore (l'operatore l'ha letto).
     public func dismissError() { lastError = nil }
+
+    private func receive(_ update: KitchenUpdate) {
+        switch update {
+        case .current(let snapshot):
+            apply(snapshot.lines)
+            isStale = false
+            lastFailure = nil
+            lastError = nil
+        case .stale(let snapshot, let failure):
+            if let snapshot { apply(snapshot.lines) }
+            isStale = true
+            lastFailure = failure
+            lastError = String(describing: failure)
+        }
+    }
 
     private func apply(_ fresh: [KitchenLine]) {
         let known = Set(lines.map(\.id))

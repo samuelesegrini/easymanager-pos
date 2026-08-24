@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import EMCore
+import EMCoreDomain
 @testable import EasyManager
 
 /// La frase che Siri pronuncia è l'unica logica dell'intent: qui si blocca il

@@ -1,13 +1,13 @@
 import Foundation
 import Testing
-import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMCheckout
 
 struct CheckoutReadinessTests {
     @Test func settlementReadinessReportsOutstandingAmount() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: nil,
             outstanding: Money(cents: 800),
@@ -22,7 +22,7 @@ struct CheckoutReadinessTests {
 
     @Test func suspensionReadinessRequiresCustomerAndOutstanding() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 800, method: .contanti)],
             customer: nil,
             outstanding: .zero,
@@ -32,12 +32,12 @@ struct CheckoutReadinessTests {
         let readiness = checkoutReadinessForSuspension(session: session)
 
         #expect(!readiness.isReady)
-        #expect(readiness.issues == [.missingCustomerForSuspension, .nothingToSuspend])
+        #expect(readiness.issues == [.missingCustomer, .nothingToSuspend])
     }
 
     @Test func retailScenarioDisablesSuspendedBills() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: nil,
             outstanding: Money(cents: 800),
@@ -51,7 +51,7 @@ struct CheckoutReadinessTests {
 
     @Test func settlementPreviewUsesBalancedFiscalReceipt() throws {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 800, method: .pos)],
             customer: nil,
             outstanding: .zero,
@@ -68,7 +68,7 @@ struct CheckoutReadinessTests {
 
     @Test func suspensionPreviewAddsUnpaidAmount() throws {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 300, method: .contanti)],
             customer: nil,
             outstanding: Money(cents: 500),
@@ -107,7 +107,7 @@ struct CheckoutReadinessTests {
 
     @Test func registerSummaryGroupsPaymentsByMethod() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [
                 CheckoutFixtures.payment(cents: 300, method: .contanti),
                 CheckoutFixtures.payment(cents: 500, method: .pos)
@@ -129,7 +129,7 @@ struct CheckoutReadinessTests {
 
     @Test func recommendationSuggestsCollectingAvailablePaymentMethods() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: nil,
             outstanding: Money(cents: 1_000),
@@ -147,7 +147,7 @@ struct CheckoutReadinessTests {
 
     @Test func recommendationCanPreferSuspendingRestaurantBills() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: CheckoutFixtures.customer(points: 0),
             outstanding: Money(cents: 1_000),
@@ -165,7 +165,7 @@ struct CheckoutReadinessTests {
 
     @Test func recommendationBlocksRetailSuspensionPreferenceWithPaymentFallback() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: CheckoutFixtures.customer(points: 0),
             outstanding: Money(cents: 1_000),
@@ -197,7 +197,7 @@ struct CheckoutReadinessTests {
             registryFailureMessage: "offline"
         )
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: nil,
             outstanding: Money(cents: 1_000),
@@ -228,7 +228,7 @@ struct CheckoutReadinessTests {
             registryFailureMessage: "offline"
         )
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: CheckoutFixtures.customer(points: 100),
             outstanding: Money(cents: 1_000),
@@ -250,52 +250,56 @@ struct CheckoutReadinessTests {
         #expect(capabilities.disabledReasons.contains(.needsReconciliation(emission)))
     }
 
-    @Test func operationalSnapshotAggregatesCheckoutState() {
+    @Test func theProjectionsAgreeOnOneSession() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 400, method: .contanti)],
             customer: CheckoutFixtures.customer(points: 20),
             outstanding: Money(cents: 600),
             isSuspended: false
         )
 
-        let snapshot = checkoutOperationalSnapshot(
-            for: session,
-            redeemablePoints: 10,
-            scenario: .retail,
-            lastChangeDue: Money(cents: 100)
+        let capabilities = checkoutCapabilities(
+            for: session, redeemablePoints: 10, scenario: .retail
+        )
+        let registerSummary = checkoutRegisterSummary(
+            for: session, lastChangeDue: Money(cents: 100)
         )
 
-        #expect(snapshot.scenario == .retail)
-        #expect(snapshot.capabilities.canTakeCash)
-        #expect(!snapshot.capabilities.canSuspend)
-        #expect(snapshot.settlementReadiness.issues == [.notFullyPaid(Money(cents: 600))])
-        #expect(snapshot.suspensionReadiness.issues.contains(.suspendedBillsNotSupported(.retail)))
-        #expect(snapshot.registerSummary.cashTotal == Money(cents: 400))
-        #expect(snapshot.registerSummary.lastChangeDue == Money(cents: 100))
-        #expect(snapshot.recommendedAction == .redeemPoints(maxPoints: 10))
-        #expect(snapshot.recoveryActions.isEmpty)
+        #expect(capabilities.canTakeCash)
+        #expect(!capabilities.canSuspend)
+        #expect(checkoutReadinessForSettlement(session: session).issues
+            == [.notFullyPaid(Money(cents: 600))])
+        #expect(checkoutReadinessForSuspension(session: session, scenario: .retail).issues
+            .contains(.suspendedBillsNotSupported(.retail)))
+        #expect(registerSummary.cashTotal == Money(cents: 400))
+        #expect(registerSummary.lastChangeDue == Money(cents: 100))
+        #expect(checkoutRecommendedAction(
+            for: session, capabilities: capabilities, scenario: .retail,
+            lastFiscalEmission: nil, completionPreference: .settleImmediately
+        ) == .redeemPoints(maxPoints: 10))
+        #expect(checkoutRecoveryActions(for: nil).isEmpty)
     }
 
-    @Test func operationalSnapshotUsesConfiguredCompletionPreference() {
+    @Test func theRecommendationHonoursTheCompletionPreference() {
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Menu", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [],
             customer: CheckoutFixtures.customer(points: 0),
             outstanding: Money(cents: 1_000),
             isSuspended: false
         )
 
-        let snapshot = checkoutOperationalSnapshot(
+        #expect(checkoutRecommendedAction(
             for: session,
-            redeemablePoints: 0,
+            capabilities: checkoutCapabilities(for: session, redeemablePoints: 0),
+            scenario: .restaurant,
+            lastFiscalEmission: nil,
             completionPreference: .suspendWhenPossible
-        )
-
-        #expect(snapshot.recommendedAction == .suspend)
+        ) == .suspend)
     }
 
-    @Test func operationalSnapshotPrioritizesRecoveryState() {
+    @Test func recoveryComesBeforeEverythingElse() {
         let emission = FiscalEmissionResult(
             kind: .scontrino,
             orderId: UUID(),
@@ -310,23 +314,25 @@ struct CheckoutReadinessTests {
             registryFailureMessage: "offline"
         )
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 1_000, method: .pos)],
             customer: nil,
             outstanding: .zero,
             isSuspended: false
         )
 
-        let snapshot = checkoutOperationalSnapshot(
-            for: session,
-            redeemablePoints: 0,
-            lastFiscalEmission: emission
+        let capabilities = checkoutCapabilities(
+            for: session, redeemablePoints: 0, lastFiscalEmission: emission
         )
 
-        #expect(snapshot.recommendedAction == .reconcile(checkoutRecoveryActions(for: emission)))
-        #expect(snapshot.settlementReadiness.issues == [.pendingFiscalReconciliation(emission)])
-        #expect(snapshot.capabilities.disabledReasons.contains(.needsReconciliation(emission)))
-        #expect(!snapshot.recoveryActions.isEmpty)
+        #expect(checkoutRecommendedAction(
+            for: session, capabilities: capabilities, scenario: .restaurant,
+            lastFiscalEmission: emission, completionPreference: .settleImmediately
+        ) == .reconcile(checkoutRecoveryActions(for: emission)))
+        #expect(checkoutReadinessForSettlement(session: session, lastFiscalEmission: emission).issues
+            == [.needsReconciliation(emission)])
+        #expect(capabilities.disabledReasons.contains(.needsReconciliation(emission)))
+        #expect(!checkoutRecoveryActions(for: emission).isEmpty)
     }
 
     @Test func repairSuggestionsExplainRecoverableFailures() {
@@ -359,20 +365,16 @@ struct CheckoutReadinessTests {
             registryFailureMessage: "offline"
         )
         let session = CheckoutSession(
-            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0),
+            bill: Bill(lines: [CheckoutFixtures.orderLine("Prodotto", cents: 1_000)], covers: 0, coverChargeCents: 0, discountCents: 0),
             payments: [CheckoutFixtures.payment(cents: 1_000, method: .pos)],
             customer: nil,
             outstanding: .zero,
             isSuspended: false
         )
-        let snapshot = checkoutOperationalSnapshot(
-            for: session,
-            redeemablePoints: 0,
-            lastFiscalEmission: emission
-        )
-
-        #expect(checkoutRepairSuggestions(for: snapshot) == [
-            .reconcileFiscalEmission(emission, actions: checkoutRecoveryActions(for: emission))
-        ])
+        #expect(checkoutRepairSuggestions(
+            for: checkoutReadinessForSettlement(
+                session: session, lastFiscalEmission: emission
+            ).issues
+        ) == [.reconcileFiscalEmission(emission, actions: checkoutRecoveryActions(for: emission))])
     }
 }

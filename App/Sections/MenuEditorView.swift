@@ -1,7 +1,10 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// La scheda di un piatto: nome, prezzo, IVA, categoria, reparto, varianti, allergeni.
 ///
@@ -14,31 +17,6 @@ import EMHardwareKit
 /// La validazione è una funzione statica pura (``validate(_:)``), così è
 /// testabile senza montare la view.
 struct MenuEditorView: View {
-    /// Perché un piatto non è salvabile.
-    enum Problema: Equatable {
-        case nomeMancante, prezzoNonValido, varianteSenzaNome, variantePortaSottoZero
-    }
-
-    /// Controlla un piatto prima del salvataggio.
-    ///
-    /// `nonisolated` per necessità, non per gusto: ``SwiftUICore/View`` è
-    /// `@MainActor`, e un membro statico che ne eredita l'isolamento fa cadere
-    /// il controllo dinamico dell'esecutore appena una closure interna gira
-    /// fuori dal thread principale — come nei test, che non montano la view.
-    /// - Parameter draft: La bozza in lavorazione.
-    /// - Returns: Il ``Problema`` trovato, o `nil` se il piatto è valido.
-    nonisolated static func validate(_ draft: MenuItemDraft) -> Problema? {
-        if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { return .nomeMancante }
-        if draft.priceCents < 0 { return .prezzoNonValido }
-        if draft.variants.contains(where: {
-            $0.name.trimmingCharacters(in: .whitespaces).isEmpty
-        }) { return .varianteSenzaNome }
-        if draft.variants.contains(where: { draft.priceCents + $0.priceDeltaCents < 0 }) {
-            return .variantePortaSottoZero
-        }
-        return nil
-    }
-
     /// Le aliquote IVA offerte dal picker, **in percentuale**.
     ///
     /// `menu_items.vat_rate` è `numeric(4,2)` e contiene la percentuale
@@ -57,7 +35,9 @@ struct MenuEditorView: View {
         Decimal(centesimi) / 100
     }
 
-    let client: SupabaseClient
+    let menu: any MenuAdminData
+    /// Il magazzino serve alla ricetta del piatto, non al piatto.
+    let recipes: any RecipeData
     let categories: [MenuCategory]
     /// Tutti i piatti, per scegliere le opzioni di un menù composto. Li ha già
     /// caricati la lista: rileggerli qui sarebbe una query in più per niente.
@@ -67,31 +47,34 @@ struct MenuEditorView: View {
     /// pulsante «Elimina» finché non è stato salvato almeno una volta.
     private let esistente: Bool
 
-    @State private var draft: MenuItemDraft
-    @State private var avviso: String?
-    @State private var salvataggioInCorso = false
+    @State private var model: MenuEditorModel
     @State private var chiedeConfermaEliminazione = false
     @Environment(\.dismiss) private var dismiss
 
     /// Apre la scheda di un piatto esistente, o quella di un piatto nuovo.
     /// - Parameters:
-    ///   - client: Il client Supabase della postazione.
+    ///   - menu: Il catalogo del menù su cui scrivere.
+    ///   - recipes: Il magazzino da cui la ricetta prende prodotti e costi.
     ///   - item: Il piatto da modificare; `nil` per crearne uno.
     ///   - categories: Le categorie fra cui scegliere.
     ///   - onSaved: Chiamata dopo un salvataggio riuscito, per ricaricare l'elenco.
-    init(client: SupabaseClient, item: MenuItem?, tuttiIPiatti: [MenuItem] = [],
+    init(menu: any MenuAdminData, recipes: any RecipeData, item: MenuItem?,
+         tuttiIPiatti: [MenuItem] = [],
          categories: [MenuCategory], onSaved: @escaping () -> Void) {
-        self.client = client
+        self.menu = menu
+        self.recipes = recipes
         self.tuttiIPiatti = tuttiIPiatti
         self.categories = categories
         self.onSaved = onSaved
         self.esistente = item != nil
-        _draft = State(initialValue: item.map { MenuItemDraft(from: $0) }
+        _model = State(wrappedValue: MenuEditorModel(
+            menu: menu,
+            draft: item.map { MenuItemInput(from: $0) }
             // Piatto nuovo: la prima categoria è solo un default modificabile
             // col picker. Il reparto decide la stampante di comanda.
-            ?? MenuItemDraft(id: nil, categoryId: categories.first?.id ?? UUID(),
+            ?? MenuItemInput(id: nil, categoryId: categories.first?.id ?? UUID(),
                              name: "", priceCents: 0, vatRate: 10, department: "cucina",
-                             variants: [], allergens: [], sort: 0))
+                             variants: [], allergens: [], sort: 0)))
     }
 
     var body: some View {
@@ -99,21 +82,21 @@ struct MenuEditorView: View {
             sezionePiatto
             sezioneVarianti
             sezioneAllergeni
-            if let avviso {
+            if let avviso = model.avviso {
                 Section { EMNotice(EMNoticeState(.errore, avviso)) }
             }
             // La composizione ha bisogno di un piatto che esista già: le opzioni
             // puntano al suo identificativo.
-            if esistente, let id = draft.id {
+            if esistente, let id = model.draft.id {
                 Section {
                     NavigationLink {
                         ComboEditorView(
-                            client: client,
-                            item: MenuItem(id: id, categoryId: draft.categoryId,
-                                           name: draft.name, priceCents: draft.priceCents,
-                                           vatRate: draft.vatRate, department: draft.department,
-                                           variants: draft.variants, allergens: draft.allergens,
-                                           soldOut: false, sort: draft.sort),
+                            menu: menu,
+                            item: MenuItem(id: id, categoryId: model.draft.categoryId,
+                                           name: model.draft.name, priceCents: model.draft.priceCents,
+                                           vatRate: model.draft.vatRate, department: model.draft.department,
+                                           variants: model.draft.variants, allergens: model.draft.allergens,
+                                           soldOut: false, sort: model.draft.sort),
                             piatti: tuttiIPiatti)
                     } label: {
                         Label("Composizione", systemImage: "square.stack.3d.up")
@@ -124,12 +107,12 @@ struct MenuEditorView: View {
                 Section {
                     NavigationLink {
                         RicettaView(
-                            client: client,
-                            item: MenuItem(id: id, categoryId: draft.categoryId,
-                                           name: draft.name, priceCents: draft.priceCents,
-                                           vatRate: draft.vatRate, department: draft.department,
-                                           variants: draft.variants, allergens: draft.allergens,
-                                           soldOut: false, sort: draft.sort))
+                            recipes: recipes,
+                            item: MenuItem(id: id, categoryId: model.draft.categoryId,
+                                           name: model.draft.name, priceCents: model.draft.priceCents,
+                                           vatRate: model.draft.vatRate, department: model.draft.department,
+                                           variants: model.draft.variants, allergens: model.draft.allergens,
+                                           soldOut: false, sort: model.draft.sort))
                     } label: {
                         Label("Ricetta e costo", systemImage: "list.bullet.clipboard")
                     }
@@ -142,20 +125,28 @@ struct MenuEditorView: View {
                     Button(role: .destructive) { chiedeConfermaEliminazione = true } label: {
                         Label("Elimina piatto", systemImage: "trash")
                     }
-                    .disabled(salvataggioInCorso)
+                    .disabled(model.inCorso)
                 }
             }
         }
-        .navigationTitle(esistente ? draft.name : String(localized: "Nuovo piatto"))
+        .navigationTitle(esistente ? model.draft.name : String(localized: "Nuovo piatto"))
         .navigationBarTitleDisplayMode(.inline)
+        // Il piatto è stato scritto: l'elenco si rilegge e la scheda si chiude.
+        // Il modello lo dice, non lo fa: chiudere una schermata non è una
+        // decisione sul menù.
+        .onChange(of: model.chiusa) { _, chiusa in
+            guard chiusa else { return }
+            onSaved()
+            dismiss()
+        }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Salva") { Task { await salva() } }
-                    .disabled(salvataggioInCorso)
+                Button("Salva") { Task { await model.salva() } }
+                    .disabled(model.inCorso)
             }
         }
         .confirmationDialog("Eliminare il piatto?", isPresented: $chiedeConfermaEliminazione) {
-            Button("Elimina", role: .destructive) { Task { await elimina() } }
+            Button("Elimina", role: .destructive) { Task { await model.elimina() } }
         } message: {
             // Le due cascate vanno dette: `recipe_items` ed `external_menu_map`
             // hanno ON DELETE CASCADE, quindi con il piatto se ne vanno in
@@ -172,7 +163,7 @@ struct MenuEditorView: View {
 
     private var sezionePiatto: some View {
         Section("Piatto") {
-            TextField("Nome", text: $draft.name)
+            TextField("Nome", text: $model.draft.name)
             LabeledContent("Prezzo") {
                 // L'utente digita euro, il modello conserva centesimi interi.
                 TextField("Prezzo", value: prezzoInEuro, format: .currency(code: "EUR"))
@@ -180,15 +171,15 @@ struct MenuEditorView: View {
                     .multilineTextAlignment(.trailing)
                     .labelsHidden()
             }
-            Picker("IVA", selection: $draft.vatRate) {
+            Picker("IVA", selection: $model.draft.vatRate) {
                 ForEach(Self.aliquoteIVA, id: \.self) { aliquota in
                     Text(verbatim: "\(Int(aliquota))%").tag(aliquota)
                 }
             }
-            Picker("Categoria", selection: $draft.categoryId) {
+            Picker("Categoria", selection: $model.draft.categoryId) {
                 ForEach(categories) { Text($0.name).tag($0.id) }
             }
-            TextField("Reparto", text: $draft.department)
+            TextField("Reparto", text: $model.draft.department)
                 .textInputAutocapitalization(.never)
         }
     }
@@ -197,16 +188,16 @@ struct MenuEditorView: View {
         Section("Varianti") {
             // `MenuItem.Variant` ha campi `let`: il binding ricostruisce il
             // valore invece di mutarlo sul posto.
-            ForEach(draft.variants.indices, id: \.self) { i in
+            ForEach(model.draft.variants.indices, id: \.self) { i in
                 HStack {
                     TextField("Nome", text: Binding(
-                        get: { draft.variants[i].name },
-                        set: { draft.variants[i] = .init(
-                            name: $0, priceDeltaCents: draft.variants[i].priceDeltaCents) }))
+                        get: { model.draft.variants[i].name },
+                        set: { model.draft.variants[i] = .init(
+                            name: $0, priceDeltaCents: model.draft.variants[i].priceDeltaCents) }))
                     TextField("Differenza", value: Binding(
-                        get: { Self.euro(daCentesimi: draft.variants[i].priceDeltaCents) },
-                        set: { draft.variants[i] = .init(
-                            name: draft.variants[i].name,
+                        get: { Self.euro(daCentesimi: model.draft.variants[i].priceDeltaCents) },
+                        set: { model.draft.variants[i] = .init(
+                            name: model.draft.variants[i].name,
                             priceDeltaCents: Money(euro: $0).cents) }),
                         format: .currency(code: "EUR"))
                         .keyboardType(.numbersAndPunctuation)
@@ -214,9 +205,9 @@ struct MenuEditorView: View {
                         .labelsHidden()
                 }
             }
-            .onDelete { draft.variants.remove(atOffsets: $0) }
+            .onDelete { model.draft.variants.remove(atOffsets: $0) }
             Button("Aggiungi variante", systemImage: "plus") {
-                draft.variants.append(.init(name: "", priceDeltaCents: 0))
+                model.draft.variants.append(.init(name: "", priceDeltaCents: 0))
             }
         }
     }
@@ -226,14 +217,14 @@ struct MenuEditorView: View {
             // Le 14 etichette di legge sono già localizzate in EMCore.
             ForEach(Allergen.allCases) { allergene in
                 Toggle(allergene.label, isOn: Binding(
-                    get: { draft.allergens.contains(allergene) },
+                    get: { model.draft.allergens.contains(allergene) },
                     set: { acceso in
                         if acceso {
-                            if !draft.allergens.contains(allergene) {
-                                draft.allergens.append(allergene)
+                            if !model.draft.allergens.contains(allergene) {
+                                model.draft.allergens.append(allergene)
                             }
                         } else {
-                            draft.allergens.removeAll { $0 == allergene }
+                            model.draft.allergens.removeAll { $0 == allergene }
                         }
                     }))
             }
@@ -241,57 +232,16 @@ struct MenuEditorView: View {
     }
 
     private var prezzoInEuro: Binding<Decimal> {
-        Binding(get: { Self.euro(daCentesimi: draft.priceCents) },
-                set: { draft.priceCents = Money(euro: $0).cents })
-    }
-
-    private func salva() async {
-        if let problema = Self.validate(draft) {
-            avviso = Self.messaggio(problema)
-            return
-        }
-        avviso = nil
-        salvataggioInCorso = true
-        defer { salvataggioInCorso = false }
-        do {
-            _ = try await MenuRepository(client: client).save(draft)
-            onSaved()
-            dismiss()
-        } catch {
-            // Non si dice «prezzo non valido» quando è il server ad aver detto
-            // di no: quasi sempre la postazione non è admin.
-            avviso = String(localized: "Salvataggio non riuscito: solo la postazione admin può modificare il menù.")
-        }
-    }
-
-    private func elimina() async {
-        guard let id = draft.id else { return }
-        salvataggioInCorso = true
-        defer { salvataggioInCorso = false }
-        do {
-            try await MenuRepository(client: client).delete(itemId: id)
-            onSaved()
-            dismiss()
-        } catch {
-            avviso = String(localized: "Il piatto compare in ordini già battuti: segnalo esaurito.")
-        }
-    }
-
-    private static func messaggio(_ problema: Problema) -> String {
-        switch problema {
-        case .nomeMancante: String(localized: "Il piatto deve avere un nome.")
-        case .prezzoNonValido: String(localized: "Prezzo non valido.")
-        case .varianteSenzaNome: String(localized: "Ogni variante deve avere un nome.")
-        case .variantePortaSottoZero:
-            String(localized: "Una variante porta il prezzo sotto zero.")
-        }
+        Binding(get: { Self.euro(daCentesimi: model.draft.priceCents) },
+                set: { model.draft.priceCents = Money(euro: $0).cents })
     }
 }
 
 #if DEBUG
 #Preview("Piatto esistente") {
     NavigationStack {
-        MenuEditorView(client: AppModel.preview(.needsSetup).client,
+        MenuEditorView(menu: AppData.preview.menuAdmin,
+                       recipes: AppData.preview.recipes,
                        item: MenuItem.previewWithVariants,
                        tuttiIPiatti: MenuItem.previewList,
                        categories: MenuCategory.previewList,
@@ -301,7 +251,8 @@ struct MenuEditorView: View {
 
 #Preview("Piatto nuovo") {
     NavigationStack {
-        MenuEditorView(client: AppModel.preview(.needsSetup).client,
+        MenuEditorView(menu: AppData.preview.menuAdmin,
+                       recipes: AppData.preview.recipes,
                        item: nil,
                        tuttiIPiatti: MenuItem.previewList,
                        categories: MenuCategory.previewList,

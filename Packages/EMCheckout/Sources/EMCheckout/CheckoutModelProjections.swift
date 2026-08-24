@@ -1,6 +1,5 @@
 public import Observation
-public import EMCore
-public import EMHardwareKit
+public import EMMoney
 
 public extension CheckoutModel {
     /// Quanto resta da incassare.
@@ -38,6 +37,7 @@ public extension CheckoutModel {
     ///
     /// Usa questa API per diagnostica, test e integrazioni che devono reagire ai
     /// cambiamenti della cassa senza leggere ripetutamente proprietà isolate.
+    @available(iOS 26.0, macOS 26.0, *)
     var sessions: Observations<CheckoutSession, Never> {
         Observations { self.session }
     }
@@ -83,15 +83,11 @@ public extension CheckoutModel {
     /// `true` quando l'ultimo pagamento può essere annullato prima della fiscalizzazione.
     var canVoidLastPayment: Bool {
         guard let lastPayment = payments.last else { return false }
-        return checkout is any CheckoutPaymentReversalDataStore &&
+        return reversals != nil &&
             lastFiscalEmission == nil &&
             lastPayment.fiscalDocument == nil
     }
 
-    /// `true` quando un'altra postazione sta dichiarando il controllo del conto.
-    var allowsLocalCheckoutActions: Bool {
-        sessionLockStatus.allowsLocalActions
-    }
 
     /// Prossima azione consigliata per flow guidati, toolbar e shortcut.
     internal var recommendedAction: CheckoutActionRecommendation {
@@ -106,7 +102,7 @@ public extension CheckoutModel {
     }
 
     /// Suggerimenti rapidi per incassare il residuo con un metodo specifico.
-    internal func tenderSuggestions(for method: PaymentMethodDB) -> [CheckoutTenderSuggestion] {
+    internal func tenderSuggestions(for method: CheckoutPaymentMethod) -> [CheckoutTenderSuggestion] {
         checkoutTenderSuggestions(
             method: method,
             outstanding: outstanding,
@@ -114,32 +110,19 @@ public extension CheckoutModel {
         )
     }
 
-    /// Snapshot operativo aggregato per UI, toolbar, dashboard e diagnostica.
-    internal var operationalSnapshot: CheckoutOperationalSnapshot {
-        checkoutOperationalSnapshot(
-            for: session,
-            redeemablePoints: redeemablePoints,
-            scenario: configuration.scenario,
-            paymentPolicy: configuration.paymentPolicy,
-            lastFiscalEmission: lastFiscalEmission,
-            lastChangeDue: lastChangeDue,
-            completionPreference: configuration.orchestrationPolicy.completionPreference
-        )
-    }
-
     /// Suggerimenti di recupero per l'ultimo problema o per lo stato operativo corrente.
-    internal var repairSuggestions: [CheckoutRepairSuggestion] {
+    var repairSuggestions: [CheckoutRepairSuggestion] {
         if let lastFailure {
             return checkoutRepairSuggestions(
                 for: lastFailure,
                 availableMethods: capabilities.availablePaymentMethods
             )
         }
-        return checkoutRepairSuggestions(for: operationalSnapshot)
+        return checkoutRepairSuggestions(for: state)
     }
 
     /// Suggerimenti che possono essere tentati senza effetti fiscali o monetari.
-    internal var safeRepairSuggestions: [CheckoutRepairSuggestion] {
+    var safeRepairSuggestions: [CheckoutRepairSuggestion] {
         repairSuggestions.filter(\.isSafeToAutoAttempt)
     }
 
@@ -148,16 +131,47 @@ public extension CheckoutModel {
     /// Oggi il recupero automatico sicuro è limitato alla ricarica della sessione.
     /// Pagamenti, sospensioni, saldi fiscali e riconciliazioni restano espliciti.
     @discardableResult
-    internal func attemptSafeRepairs() async -> [CheckoutRepairSuggestion] {
+    func attemptSafeRepairs() async -> [CheckoutRepairOutcome] {
         guard configuration.orchestrationPolicy.automaticallyAttemptsSafeRepairs else { return [] }
         let suggestions = safeRepairSuggestions
+        var outcomes: [CheckoutRepairOutcome] = []
         for suggestion in suggestions {
+            outcomes.append(await attemptRepair(suggestion))
+        }
+        return outcomes
+    }
+
+    /// Attempts a repair under the checkout safety policy.
+    ///
+    /// Only a session reload can execute automatically in 0.1. Monetary,
+    /// fiscal, loyalty-value, and destructive suggestions return `.protected`.
+    func attemptRepair(
+        _ suggestion: CheckoutRepairSuggestion
+    ) async -> CheckoutRepairOutcome {
+        guard suggestion.isSafeToAutoAttempt else {
+            publish(.protectedRepairDeferred(suggestion))
+            return .protected(suggestion: suggestion)
+        }
+
+        let policy = configuration.orchestrationPolicy.autoRepairPolicy
+        guard policy.maximumImmediateAttempts > 0 else {
+            publish(.repairExhausted(suggestion, attempts: 0))
+            return .exhausted(suggestion: suggestion, attempts: 0, failure: lastFailure)
+        }
+
+        var delay = policy.initialDelay
+        for attempt in 1 ... policy.maximumImmediateAttempts {
+            if Task.isCancelled {
+                return .cancelled(suggestion: suggestion, attempts: attempt - 1)
+            }
+            publish(.repairAttempted(suggestion, attempt: attempt))
             switch suggestion {
             case .reloadSession:
                 await load()
             case .attachCustomer,
                  .collectOutstanding,
                  .reduceTenderedAmount,
+                 .reduceDiscount,
                  .useAvailablePaymentMethods,
                  .updatePaymentPolicy,
                  .configureElectronicPayment,
@@ -166,13 +180,38 @@ public extension CheckoutModel {
                  .inspectRepository,
                  .fixBillData,
                  .manualReview:
-                continue
+                publish(.protectedRepairDeferred(suggestion))
+                return .protected(suggestion: suggestion)
+            }
+
+            if lastFailure == nil {
+                publish(.repairSucceeded(suggestion, attempts: attempt))
+                return .succeeded(suggestion: suggestion, attempts: attempt)
+            }
+
+            if (attempt < policy.maximumImmediateAttempts), delay != .zero {
+                do {
+                    try await Task.sleep(for: delay)
+                } catch {
+                    return .cancelled(suggestion: suggestion, attempts: attempt)
+                }
+                delay = min(delay * 2, policy.maximumDelay)
             }
         }
-        return suggestions
+
+        publish(.repairExhausted(
+            suggestion,
+            attempts: policy.maximumImmediateAttempts
+        ))
+        return .exhausted(
+            suggestion: suggestion,
+            attempts: policy.maximumImmediateAttempts,
+            failure: lastFailure
+        )
     }
 
     /// Sequenza asincrona delle capability osservate in modo transazionale.
+    @available(iOS 26.0, macOS 26.0, *)
     var capabilityChanges: Observations<CheckoutCapabilities, Never> {
         Observations { self.capabilities }
     }
@@ -181,6 +220,7 @@ public extension CheckoutModel {
     ///
     /// Ogni elemento è il log corrente, limitato da
     /// ``CheckoutConfiguration/maximumEventLogCount``.
+    @available(iOS 26.0, macOS 26.0, *)
     var events: Observations<[CheckoutEvent], Never> {
         Observations { self.eventLog }
     }
@@ -192,27 +232,21 @@ public extension CheckoutModel {
     /// nemmeno il documento vero.
     func previewSettlementReceipt() throws(CheckoutFailure) -> CheckoutFiscalPreview {
         let original = try originalDocumentForSettlement()
-        do {
-            return try previewSettlementFiscalReceipt(
-                session: session,
-                originalDocument: original,
-                fiscalProfile: configuration.fiscalProfile
-            )
-        } catch {
-            throw .fiscal(error)
-        }
+        // Nessun rimpacchettamento: `previewSettlementFiscalReceipt` parla gia'
+        // la lingua degli errori di questo modulo.
+        return try previewSettlementFiscalReceipt(
+            session: session,
+            originalDocument: original,
+            fiscalProfile: configuration.fiscalProfile
+        )
     }
 
     /// Costruisce la preview del documento che verrebbe emesso lasciando il conto in sospeso.
     func previewSuspensionReceipt() throws(CheckoutFailure) -> CheckoutFiscalPreview {
-        do {
-            return try previewSuspensionFiscalReceipt(
-                session: session,
-                fiscalProfile: configuration.fiscalProfile
-            )
-        } catch {
-            throw .fiscal(error)
-        }
+        return try previewSuspensionFiscalReceipt(
+            session: session,
+            fiscalProfile: configuration.fiscalProfile
+        )
     }
 
     /// Costruisce un preconto non fiscale per sala, cortesia o customer display.

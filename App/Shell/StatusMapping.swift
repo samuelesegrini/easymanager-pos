@@ -1,6 +1,9 @@
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMIntegrationsKit
 
 // Le conversioni dei vocabolari che nascono in pacchetti senza design system.
@@ -58,17 +61,28 @@ extension EMStatus {
         }
     }
 
-    /// Se un dispositivo risponde.
-    init(device: DeviceHealth) {
+    /// Se un dispositivo risponde, e come.
+    ///
+    /// Prendeva un `DeviceHealth`, che aveva due soli casi — ok e guasto — ed
+    /// era un vocabolario parallelo a `HardwareStatus`. Due strade per la stessa
+    /// domanda rispondevano cose diverse: una interrogava il dispositivo,
+    /// l'altra tornava sempre «pronto». Ne è rimasta una, e ha tre casi, perché
+    /// **degradato** è uno stato vero: una stampante col coperchio aperto ha
+    /// risposto, e dire «non risponde» sarebbe una diagnosi sbagliata che manda
+    /// a controllare la rete invece del coperchio.
+    init(device: HardwareStatus) {
         switch device {
-        case .ok:
+        case .ready:
             self.init(role: .quiete, symbol: "checkmark.circle",
                       label: String(localized: "Pronto"))
-        case .failing(let messaggio):
+        case .degraded(let issue):
+            self.init(role: .richiamo, symbol: "exclamationmark.circle",
+                      label: issue.displayMessage)
+        case .unavailable(let issue):
             // Il messaggio del driver e' l'unica cosa che dice *cosa* non va:
             // buttarlo lascerebbe l'operatore davanti a un triangolo rosso muto.
             self.init(role: .urgenza, symbol: "exclamationmark.triangle",
-                      label: String(localized: "Non risponde: \(messaggio)"))
+                      label: issue.displayMessage)
         }
     }
 

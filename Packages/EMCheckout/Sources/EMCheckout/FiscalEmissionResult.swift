@@ -1,6 +1,5 @@
 public import Foundation
-public import EMCore
-public import EMHardwareKit
+public import EMMoney
 
 /// L'esito osservabile dell'emissione di un documento fiscale.
 public struct FiscalEmissionResult: Sendable, Equatable {

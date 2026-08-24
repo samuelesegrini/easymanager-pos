@@ -1,37 +1,37 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 struct HardwareAdminView: View {
-    let client: SupabaseClient
+    let devices: any HardwareAdminData
 
-    @State private var rows: [DeviceRow]
-    @State private var health: [String: DeviceHealth]
-    @State private var message: String?
-    @State private var busy = false
+    @State private var model: HardwareAdminModel
     @State private var nuovo = false
 
-    init(client: SupabaseClient, rows: [DeviceRow] = [],
-         health: [String: DeviceHealth] = [:], message: String? = nil) {
-        self.client = client
-        _rows = State(initialValue: rows)
-        _health = State(initialValue: health)
-        _message = State(initialValue: message)
+    init(devices: any HardwareAdminData, rows: [DeviceConfiguration] = [],
+         health: [String: HardwareStatus] = [:], message: String? = nil) {
+        self.devices = devices
+        _model = State(wrappedValue: HardwareAdminModel(
+            devices: devices, dispositivi: rows, stato: health, avviso: message
+        ))
     }
 
     var body: some View {
         List {
             Section("Dispositivi") {
-                ForEach(rows) { row in
+                ForEach(model.dispositivi) { row in
                     NavigationLink {
-                        DispositivoEditorView(client: client, dispositivo: row)
+                        DispositivoEditorView(devices: devices, dispositivo: row)
                     } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(row.name).font(.headline)
                         Text("\(row.driver) · \(row.host)" + (row.department.map { " · \($0)" } ?? ""))
                             .font(.caption).foregroundStyle(.secondary)
-                        if let department = row.department, let state = health[department] {
+                        if let department = row.department, let state = model.stato[department] {
                             switch state {
                             default:
                                 // Un vocabolario solo: lo stato del dispositivo
@@ -48,22 +48,22 @@ struct HardwareAdminView: View {
                 }
             }
             Section {
-                EMButton(busy ? "Attendere…" : "Verifica stato") {
-                    Task { await refreshHealth() }
-                }.disabled(busy)
+                EMButton(model.inCorso ? "Attendere…" : "Verifica stato") {
+                    Task { await model.verificaStato() }
+                }.disabled(model.inCorso)
 
-                ForEach(rows.filter { $0.kind == "receipt_printer" }) { row in
+                ForEach(model.stampanti) { row in
                     if let department = row.department {
                         EMButton("Stampa di prova — \(row.name)") {
-                            Task { await testPrint(department: department, name: row.name) }
-                        }.disabled(busy)
+                            Task { await model.provaDiStampa(reparto: department, nome: row.name) }
+                        }.disabled(model.inCorso)
                     }
                 }
             }
-            if rows.contains(where: { $0.kind == "fiscal_register" }) {
+            if model.haRegistratoreFiscale {
                 Section {
                     NavigationLink {
-                        DiagnosticaFiscaleView(client: client)
+                        DiagnosticaFiscaleView(devices: devices)
                     } label: {
                         Label("Diagnostica RT", systemImage: "stethoscope")
                     }
@@ -71,7 +71,7 @@ struct HardwareAdminView: View {
                     Text("Cosa mandiamo alla RT e cosa risponde. Da guardare prima del go-live: quattro comandi fiscali vengono dal manuale e non sono mai stati provati su questo dispositivo.")
                 }
             }
-            if let message {
+            if let message = model.avviso {
                 Section { Text(message) }
             }
         }
@@ -82,76 +82,43 @@ struct HardwareAdminView: View {
             }
         }
         .sheet(isPresented: $nuovo) {
-            NavigationStack { DispositivoEditorView(client: client, dispositivo: nil) }
+            NavigationStack { DispositivoEditorView(devices: devices, dispositivo: nil) }
         }
         // Al rientro dalla scheda l'elenco si rilegge: senza, un dispositivo
         // appena aggiunto non comparirebbe finche' non si riapre la sezione.
         .onChange(of: nuovo) { _, aperto in
-            if !aperto { Task { await ricarica() } }
+            if !aperto { Task { await model.ricarica() } }
         }
         .onAppear { Metrics.report(.hardwareAdmin) }
         .onDisappear { Metrics.report(.home) }
-        .task { await ricarica() }
-    }
-
-    /// Ricarica **tutti** i dispositivi, dismessi compresi: chi amministra deve
-    /// poter rimettere in servizio una stampante messa da parte.
-    ///
-    /// Se la lettura fallisce si tiene la lista attuale: azzerarla a ogni errore
-    /// di rete toglierebbe dallo schermo i dispositivi già noti.
-    private func ricarica() async {
-        if let devices = try? await DeviceRepository(client: client).allDevices() {
-            rows = devices
-        }
-    }
-
-    private func refreshHealth() async {
-        busy = true; defer { busy = false }
-        health = await HardwareComposer.buildRegistry(from: rows).allHealth()
-    }
-
-    private func testPrint(department: String, name: String) async {
-        busy = true; defer { busy = false }
-        do {
-            let registry = await HardwareComposer.buildRegistry(from: rows)
-            let printer = try await registry.printDevice(department: department)
-            try await printer.print(PrintDocument(
-                title: "PROVA DI STAMPA",
-                subtitle: name,
-                lines: [.init(text: "Se leggi questo, la stampante e' collegata.")]))
-            message = "Stampa inviata a \(name)."
-        } catch let error as HardwareIssue {
-            message = error.displayMessage
-        } catch {
-            message = error.localizedDescription
-        }
+        .task { await model.ricarica() }
     }
 }
 
 #if DEBUG
-// Il client finto viene dall'AppModel di preview: la `.task` fallisce in
+// I moduli di preview puntano a un endpoint irraggiungibile: la `.task` fallisce in
 // silenzio e non sovrascrive le righe iniettate qui.
 #Preview("Dispositivi + salute") {
     NavigationStack {
         HardwareAdminView(
-            client: AppModel.preview(.needsSetup).client,
-            rows: DeviceRow.previewList,
-            health: ["cucina": .ok, "bar": .failing("Timeout 192.168.1.51")])
+            devices: AppData.preview.hardware,
+            rows: DeviceConfiguration.previewList,
+            health: ["cucina": .ready, "bar": .unavailable(.notReachable(endpoint: "192.168.1.51"))])
     }
 }
 
 // Nessun dispositivo configurato: la lista resta vuota, non deve sembrare rotta.
 #Preview("Nessun dispositivo") {
     NavigationStack {
-        HardwareAdminView(client: AppModel.preview(.needsSetup).client)
+        HardwareAdminView(devices: AppData.preview.hardware)
     }
 }
 
 #Preview("Esito stampa di prova") {
     NavigationStack {
         HardwareAdminView(
-            client: AppModel.preview(.needsSetup).client,
-            rows: DeviceRow.previewList,
+            devices: AppData.preview.hardware,
+            rows: DeviceConfiguration.previewList,
             message: "Stampa inviata a Stampante Cucina.")
     }
 }

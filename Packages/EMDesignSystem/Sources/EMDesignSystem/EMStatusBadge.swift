@@ -1,4 +1,4 @@
-import SwiftUI
+public import SwiftUI
 
 /// Il simbolo di uno stato dentro la forma del suo ruolo, con l'accessibilità
 /// già a posto.

@@ -316,7 +316,7 @@ git commit -m "feat(db): tabella payments + snapshot IVA + RPC record_payment/st
 ### Task 2: EMCore — `Payment` model + `CheckoutRepository`
 
 **Files:**
-- Modify: `Packages/EMCore/Sources/EMCore/OrderModels.swift` (add `Payment`, `PaymentMethodDB`, and `vatRate` on `OrderLine`)
+- Modify: `Packages/EMCore/Sources/EMCore/OrderModels.swift` (add `Payment`, `CheckoutPaymentMethod`, and `vatRate` on `OrderLine`)
 - Create: `Packages/EMCore/Sources/EMCore/CheckoutRepository.swift`
 - Create: `Packages/EMCore/Tests/EMCoreTests/CheckoutRepositoryIntegrationTests.swift`
 
@@ -324,8 +324,8 @@ git commit -m "feat(db): tabella payments + snapshot IVA + RPC record_payment/st
 - Consumes: `OrderRepository` (`submitOrder`, `lines`), `record_payment`/`stamp_fiscal_document` RPCs, `payments` table.
 - Produces:
   - `OrderLine.vatRate: Double` (decodes `vat_rate`).
-  - `enum PaymentMethodDB: String, Codable { case contanti, pos, altro }`.
-  - `struct Payment: Codable, Sendable, Identifiable { id, orderId, method: PaymentMethodDB, amountCents, posReference?, fiscalDocument?, customerId?, staffId?, createdAt }`.
+  - `enum CheckoutPaymentMethod: String, Codable { case contanti, pos, altro }`.
+  - `struct Payment: Codable, Sendable, Identifiable { id, orderId, method: CheckoutPaymentMethod, amountCents, posReference?, fiscalDocument?, customerId?, staffId?, createdAt }`.
   - `struct CheckoutRepository { init(client:); func payments(orderId:) -> [Payment]; func recordPayment(orderId:method:amountCents:posReference:fiscalDocument:staffId:customerId:) -> UUID; func stampFiscalDocument(orderId:document:) }`.
 
 - [ ] **Step 1: Write the failing integration test**
@@ -386,14 +386,14 @@ Expected: FAIL to compile — `CheckoutRepository`/`Payment`/`vatRate` missing.
 
 In `Packages/EMCore/Sources/EMCore/OrderModels.swift`, add to `OrderLine` (after `department`): the property `public let vatRate: Double` (doc: "L'aliquota IVA (es. `0.10`), congelata al momento dell'ordine per lo scontrino."), the `init` param `vatRate: Double,` (after `department: String,`) with `self.vatRate = vatRate`, and `case vatRate = "vat_rate"` in `CodingKeys`. Update every `#if DEBUG` factory that builds an `OrderLine` (and the `KitchenLine.preview` helper if it constructs one) to pass `vatRate: 0.10`.
 
-- [ ] **Step 4: Add `Payment` + `PaymentMethodDB`**
+- [ ] **Step 4: Add `Payment` + `CheckoutPaymentMethod`**
 
 In the same file, after `KitchenLine`:
 
 ```swift
 /// Il metodo di un ``Payment`` come persistito (schema §5). Distinto dal
 /// `PaymentMethod` fiscale di EMHardwareKit: qui è il dato, là è come lo batte la RT.
-public enum PaymentMethodDB: String, Codable, Sendable, CaseIterable {
+public enum CheckoutPaymentMethod: String, Codable, Sendable, CaseIterable {
     case contanti, pos, altro
 }
 
@@ -402,7 +402,7 @@ public enum PaymentMethodDB: String, Codable, Sendable, CaseIterable {
 public struct Payment: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
     public let orderId: UUID
-    public let method: PaymentMethodDB
+    public let method: CheckoutPaymentMethod
     public let amountCents: Int
     public let posReference: String?
     public let fiscalDocument: String?
@@ -450,7 +450,7 @@ public struct CheckoutRepository: Sendable {
     /// Registra un pagamento; ritorna l'id creato. L'ordine si chiude da sé quando
     /// la somma dei pagamenti copre il totale.
     @discardableResult
-    public func recordPayment(orderId: UUID, method: PaymentMethodDB, amountCents: Int,
+    public func recordPayment(orderId: UUID, method: CheckoutPaymentMethod, amountCents: Int,
                               posReference: String?, fiscalDocument: String?,
                               staffId: UUID?, customerId: UUID?) async throws -> UUID {
         struct Params: Encodable {
@@ -499,13 +499,13 @@ git commit -m "feat(core): Payment + CheckoutRepository (record_payment, vatRate
 - Create: `Packages/Checkout/Tests/CheckoutTests/BillSplitTests.swift`
 
 **Interfaces:**
-- Consumes: `EMCore.OrderLine`, `EMCore.Payment`, `EMCore.PaymentMethodDB`, `EMHardwareKit.Money`, `EMHardwareKit.FiscalReceipt`, `EMHardwareKit.PaymentMethod`.
+- Consumes: `EMCore.OrderLine`, `EMCore.Payment`, `EMCore.CheckoutPaymentMethod`, `EMHardwareKit.Money`, `EMHardwareKit.FiscalReceipt`, `EMHardwareKit.PaymentMethod`.
 - Produces:
   - `struct Bill { init(lines: [OrderLine]); var lines: [BillItem]; var total: Money }`, `struct BillItem: Identifiable { id, name, quantity, unitPrice: Money, vatRate, total: Money }`.
   - `func outstanding(total: Money, payments: [Payment]) -> Money`.
   - `func splitEqually(_ amount: Money, ways: Int) -> [Money]` (sums exactly to `amount`).
   - `func subtotal(of lineIDs: Set<UUID>, in bill: Bill) -> Money`.
-  - `func fiscalDepartment(forVat vat: Double) -> Int`, `func fiscalMethod(_ m: PaymentMethodDB) -> PaymentMethod`, `func buildFiscalReceipt(bill: Bill, payments: [Payment]) -> FiscalReceipt`.
+  - `func fiscalDepartment(forVat vat: Double) -> Int`, `func fiscalMethod(_ m: CheckoutPaymentMethod) -> PaymentMethod`, `func buildFiscalReceipt(bill: Bill, payments: [Payment]) -> FiscalReceipt`.
 
 - [ ] **Step 1: Package manifest**
 
@@ -549,7 +549,7 @@ private func line(_ name: String, cents: Int, qty: Int, vat: Double = 0.10) -> O
               unitPriceCents: cents, department: "cucina", vatRate: vat, quantity: qty,
               variants: [], note: nil, course: 1, status: .inviata, createdAt: Date())
 }
-private func pay(_ cents: Int, _ m: PaymentMethodDB = .contanti) -> Payment {
+private func pay(_ cents: Int, _ m: CheckoutPaymentMethod = .contanti) -> Payment {
     Payment(id: UUID(), orderId: UUID(), method: m, amountCents: cents,
             posReference: nil, fiscalDocument: nil, customerId: nil, staffId: nil, createdAt: Date())
 }
@@ -690,7 +690,7 @@ public func fiscalDepartment(forVat vat: Double) -> Int {
 }
 
 /// Il metodo persistito (dato) tradotto nel metodo fiscale della RT.
-public func fiscalMethod(_ method: PaymentMethodDB) -> PaymentMethod {
+public func fiscalMethod(_ method: CheckoutPaymentMethod) -> PaymentMethod {
     switch method {
     case .contanti: .contanti
     case .pos:      .elettronico
@@ -889,7 +889,7 @@ public final class CheckoutModel {
         await load()
     }
 
-    private func record(method: PaymentMethodDB, amount: Money, posReference: String?) async {
+    private func record(method: CheckoutPaymentMethod, amount: Money, posReference: String?) async {
         guard amount.cents > 0 else { return }
         do {
             _ = try await checkout.recordPayment(
@@ -1033,7 +1033,7 @@ import EMHardwareKit
 struct SplitControls: View {
     let outstanding: Money
     @Binding var ways: Int
-    let onPay: (Money, PaymentMethodDB) -> Void
+    let onPay: (Money, CheckoutPaymentMethod) -> Void
 
     private var quota: Money { splitEqually(outstanding, ways: max(1, ways)).first ?? outstanding }
 

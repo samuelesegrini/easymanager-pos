@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMFloorPlanManager
 import EMOrderTaking
@@ -11,8 +12,11 @@ enum SalaHomeNavigation {
 }
 
 struct SalaHomeView: View {
-    let client: SupabaseClient
+    let floorPlan: any FloorPlanData
+    let orderTaking: OrderTakingStores
+    let delivery: OrderDelivery
     let staff: Staff
+    let repairDelivery: @MainActor @Sendable () async -> Void
 
     @State private var floor = FloorPlanModel()
     @State private var flow: SalaFlowModel
@@ -20,19 +24,21 @@ struct SalaHomeView: View {
     @State private var selected: TableStatus?
     /// Le comande che aspettano la rete: se ce ne sono, la sala lo deve vedere.
     @State private var pendingOrders = 0
-    private let queue: PendingWriteQueue
-
-    init(client: SupabaseClient, staff: Staff) {
-        self.client = client
+    init(
+        floorPlan: any FloorPlanData,
+        orderTaking: OrderTakingStores,
+        delivery: OrderDelivery,
+        staff: Staff,
+        repairDelivery: @escaping @MainActor @Sendable () async -> Void
+    ) {
+        self.floorPlan = floorPlan
+        self.orderTaking = orderTaking
+        self.delivery = delivery
         self.staff = staff
-        let orders = OrderRepository(client: client)
-        let queue = OfflineOrderQueue.make(orders: orders)
-        self.queue = queue
+        self.repairDelivery = repairDelivery
         let dependencies = SalaFlowModel.Dependencies.live(
-            menu: MenuRepository(client: client),
-            devices: DeviceRepository(client: client),
-            orders: orders,
-            queue: queue,
+            orderTaking: orderTaking,
+            delivery: delivery,
             buildRegistry: { rows in
                 await HardwareComposer.buildRegistry(from: rows)
             }
@@ -95,11 +101,11 @@ struct SalaHomeView: View {
                 Task {
                     let saved = await flow.send(draft: draft, table: table,
                                                 covers: copertiProposti)
+                    await repairDelivery()
                     // Anche quando l'invio fallisce il conteggio va aggiornato: se
                     // è finito in coda, la sala deve vederlo subito.
-                    pendingOrders = await queue.pendingCount
+                    pendingOrders = (try? await delivery.pendingCount()) ?? pendingOrders
                     if saved {
-                        await floor.load(using: TableRepository(client: client))
                         if SalaHomeNavigation.shouldDismissOrder(
                             saved: saved, draftIsEmpty: draft.isEmpty
                         ) {
@@ -121,17 +127,16 @@ struct SalaHomeView: View {
         .emFeedback(.confermato, trigger: flow.lastMessage)
         .emFeedback(.errore, trigger: flow.lastError)
         .task {
-            await floor.startLiveUpdates(client: client)
+            await floor.start(using: floorPlan)
             await flow.load()
-            // Se qualcosa era rimasto in coda, la rete è tornata: si riprova.
-            await queue.flush()
-            pendingOrders = await queue.pendingCount
+            await repairDelivery()
+            pendingOrders = (try? await delivery.pendingCount()) ?? pendingOrders
         }
         .onAppear { Metrics.report(.sala) }
         .onDisappear {
             Metrics.report(.home)
             // Senza questo la channel Realtime resta aperta uscendo dalla sala.
-            Task { await floor.stopLiveUpdates() }
+            floor.stopUpdates()
         }
         .onChange(of: selected == nil) { _, atSala in
             Metrics.report(atSala ? .sala : .ordertaking)
@@ -217,14 +222,21 @@ struct OrderStatusBanner: View {
     OrderStatusBanner(text: "Comanda inviata.", isError: false)
 }
 
-// SalaHomeView è un coordinatore: costruisce da sé i modelli dal client e li
+// SalaHomeView è un coordinatore: costruisce da sé i modelli dalle interfacce e li
 // carica via rete. In preview la rete non risponde, quindi si vede lo stato
 // "senza dati / offline" — quello reale quando il backend non c'è. Gli stati
 // pieni (griglia, comanda) hanno le loro preview in FloorPlanView e
 // OrderTakingView, che sono esattamente ciò che questa schermata mostra.
 #Preview("Sala — senza dati / offline") {
+    let model = AppModel.preview(.needsSetup)
     NavigationStack {
-        SalaHomeView(client: AppModel.preview(.needsSetup).client, staff: .previewMario)
+        SalaHomeView(
+            floorPlan: model.data.floorPlan,
+            orderTaking: model.data.orderTaking,
+            delivery: model.orderDelivery,
+            staff: .previewMario,
+            repairDelivery: {}
+        )
     }
 }
 #endif

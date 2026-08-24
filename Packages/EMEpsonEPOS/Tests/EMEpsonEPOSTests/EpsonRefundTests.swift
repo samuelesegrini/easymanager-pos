@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 @testable import EMEpsonEPOS
 
 /// Il reso: un documento che ne rettifica un altro, non una cancellazione.
@@ -8,7 +10,7 @@ import EMHardwareKit
 struct EpsonRefundTests {
     private func reso() -> FiscalRefund {
         FiscalRefund(
-            lines: [.init(description: "Vino della casa", quantity: 1,
+            lines: [try! FiscalReceipt.Line(description: "Vino della casa", quantity: 1,
                           unitPrice: Money(cents: 1200), department: 3)],
             originalDocumentNumber: "0042",
             originalDate: DateComponents(
@@ -78,7 +80,7 @@ struct EpsonRefundTests {
         // pagamento: alla riscossione va emesso un secondo documento che
         // richiama gli estremi del primo (circolare AdE 3/E del 21/02/2020).
         let saldo = FiscalReceipt(
-            lines: [.init(description: "Coperto", quantity: 1,
+            lines: [try! FiscalReceipt.Line(description: "Coperto", quantity: 1,
                           unitPrice: Money(cents: 650), department: 2)],
             payments: [.init(method: .contanti, amount: Money(cents: 650))],
             reference: .init(documentNumber: "0042",
@@ -104,7 +106,10 @@ struct EpsonRefundTests {
                 FiscalOutcome(documentNumber: "1")
             }
             func dailyClose() async throws {}
-            func checkHealth() async throws {}
+            // `checkHealth()` non esiste più: al suo posto c'è `status()`, che è
+            // un requisito del protocollo e quindi si dispatcha davvero.
+            let id = HardwareDeviceID("muto")
+            func status() async -> HardwareStatus { .ready }
         }
         await #expect(throws: HardwareIssue.self) { _ = try await MutoRT().refund(reso()) }
     }

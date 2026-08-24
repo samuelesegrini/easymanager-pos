@@ -1,5 +1,4 @@
-import Foundation
-import EMCore
+internal import Foundation
 
 /// Rimette le righe di un menù composto sotto il loro contenitore.
 ///

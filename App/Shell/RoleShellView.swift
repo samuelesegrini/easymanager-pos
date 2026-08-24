@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMInventoryManager
 import EMKitchenDisplay
@@ -153,6 +154,9 @@ struct RoleShellView: View {
         .sheet(isPresented: $feedbackAperto) {
             NavigationStack { FeedbackPostazioneView(model: model, station: station) }
         }
+        .overlay(alignment: .top) {
+            OrderDeliveryLifecycleBanner(model: model)
+        }
         .onOpenURL { url in
             // Deep link (widget, Siri, futuri universal link): salta alla sezione,
             // ma solo se è tra quelle del ruolo di questa postazione.
@@ -165,36 +169,98 @@ struct RoleShellView: View {
 
     @ViewBuilder
     private func content(for section: RoleSection) -> some View {
+        let data = model.data
         switch section {
-        case .sala: SalaHomeView(client: model.client, staff: staff)
-        case .comandeAperte: ComandeAperteView(client: model.client)
-        case .hardware: HardwareAdminView(client: model.client)
-        case .menu: MenuListView(client: model.client)
-        case .personale: PersonaleView(client: model.client)
+        case .sala: SalaHomeView(
+            floorPlan: data.floorPlan,
+            orderTaking: data.orderTaking,
+            delivery: model.orderDelivery,
+            staff: staff,
+            repairDelivery: { await model.repairOrderDelivery() }
+        )
+        case .comandeAperte: ComandeAperteView(tables: data.floor)
+        case .hardware: HardwareAdminView(devices: data.hardware)
+        case .menu: MenuListView(menu: data.menuAdmin, tables: data.floor, recipes: data.recipes)
+        case .personale: PersonaleView(workforce: data.staff)
         case .magazzino:
-            MagazzinoView(client: model.client, staffId: staff.id,
+            MagazzinoView(data: data.inventory, staffID: staff.id,
                           scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
-        case .incasso: IncassoView(client: model.client)
-        case .conti: ContiView(client: model.client, staff: staff)
-        case .agenda: AgendaView(client: model.client, staffId: staff.id)
+        case .incasso: IncassoView(orders: data.register)
+        case .conti: ContiView(
+            floor: data.floor,
+            devices: data.hardware,
+            register: data.register,
+            checkout: data.checkout,
+            orderTaking: data.orderTaking,
+            delivery: model.orderDelivery,
+            staff: staff,
+            repairDelivery: { await model.repairOrderDelivery() }
+        )
+        case .agenda: AgendaView(data: data.reservations, staffID: staff.id)
         case .clienti:
-            ClientiView(client: model.client,
+            ClientiView(data: data.loyalty,
                         scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
                 // Un tap su un cliente con debito porta ai suoi conti sospesi, e
                 // da lì al checkout. Il legame fra EMLoyalty ed EMCheckout lo fa
                 // qui l'app, che è l'unico compositore (spec §4).
                 .navigationDestination(for: UUID.self) { customerId in
-                    SospesiDiClienteView(client: model.client, customerId: customerId,
-                                         staff: staff)
+                    SospesiDiClienteView(loyalty: data.loyalty, devices: data.hardware,
+                                         checkout: data.checkout,
+                                         customerId: customerId, staff: staff)
                 }
-        case .documenti: DocumentiView(client: model.client, staff: staff)
-        case .integrazioni: IntegrazioniView(client: model.client)
+        case .documenti: DocumentiView(fiscalLedger: data.fiscalDocuments,
+                                       checkout: data.checkout,
+                                       devices: data.hardware,
+                                       register: data.register, staff: staff)
+        case .integrazioni: IntegrazioniView(integrations: data.integrationLog)
         case .cucina:
-            KitchenBoardView(client: model.client, department: station.department ?? "cucina")
-        case .cerca: MenuSearchView(client: model.client)
+            KitchenBoardView(data: data.kitchen,
+                             department: station.department ?? "cucina")
+        case .cerca: MenuSearchView(menu: data.menuAdmin)
         }
     } 
 
+}
+
+private struct OrderDeliveryLifecycleBanner: View {
+    let model: AppModel
+
+    var body: some View {
+        switch model.orderDeliveryState {
+        case .unknown:
+            EmptyView()
+        case .ready(let pending) where pending == 0 && model.orderDeliveryIncidents.isEmpty:
+            EmptyView()
+        case .ready(let pending):
+            banner(
+                text: model.orderDeliveryIncidents.isEmpty
+                    ? "\(pending) comande attendono la consegna"
+                    : "\(model.orderDeliveryIncidents.count) elementi della coda richiedono verifica",
+                systemImage: "arrow.triangle.2.circlepath"
+            )
+        case .failed:
+            banner(
+                text: "Stato della coda comande non verificabile",
+                systemImage: "exclamationmark.triangle"
+            )
+        }
+    }
+
+    private func banner(text: String, systemImage: String) -> some View {
+        HStack(spacing: 12) {
+            Label(text, systemImage: systemImage)
+            Spacer()
+            Button("Riprova") { Task { await model.repairOrderDelivery() } }
+            if !model.orderDeliveryIncidents.isEmpty {
+                Button("Conferma") { model.acknowledgeOrderDeliveryIncidents() }
+            }
+        }
+        .font(.callout.bold())
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.regularMaterial, in: Capsule())
+        .padding()
+    }
 }
 
 /// Un segnaposto onesto per le sezioni non ancora costruite: dice che arriva,

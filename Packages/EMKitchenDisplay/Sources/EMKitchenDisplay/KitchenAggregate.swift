@@ -1,5 +1,4 @@
-import Foundation
-import EMCore
+public import Foundation
 
 /// Una voce della vista aggregata: quante unità dello stesso piatto (con le stesse
 /// varianti) sono da fare nel reparto, e da quando aspetta la più vecchia (colore).

@@ -1,7 +1,8 @@
 import Foundation
+import EMOrderTaking
 import Testing
-import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMCheckout
 
 private func line(_ name: String, cents: Int, qty: Int, vat: Double = 10.00) -> OrderLine {
@@ -14,21 +15,21 @@ private func line(_ name: String, cents: Int, qty: Int, vat: Double = 10.00) -> 
 struct CoverChargeTests {
     @Test("Il coperto è coperti × tariffa e si somma al totale")
     func addsToTotal() {
-        let bill = Bill(lines: [line("A", cents: 1000, qty: 2)], covers: 4, coverChargeCents: 250)
+        let bill = Bill(lines: [line("A", cents: 1000, qty: 2)], covers: 4, coverChargeCents: 250, discountCents: 0)
         #expect(bill.coverCharge.cents == 1000)
         #expect(bill.total.cents == 3000)
     }
 
     @Test("Tariffa zero non aggiunge una riga fantasma al conto")
     func zeroIsInvisible() {
-        let bill = Bill(lines: [line("A", cents: 1000, qty: 2)], covers: 4, coverChargeCents: 0)
+        let bill = Bill(lines: [line("A", cents: 1000, qty: 2)], covers: 4, coverChargeCents: 0, discountCents: 0)
         #expect(bill.coverCharge.cents == 0)
         #expect(bill.total.cents == 2000)
     }
 
     @Test("Il coperto si divide alla romana come tutto il resto")
     func splitsEvenly() {
-        let bill = Bill(lines: [line("A", cents: 1000, qty: 2)], covers: 4, coverChargeCents: 250)
+        let bill = Bill(lines: [line("A", cents: 1000, qty: 2)], covers: 4, coverChargeCents: 250, discountCents: 0)
         #expect(splitEqually(bill.total, ways: 4).map(\.cents) == [750, 750, 750, 750])
     }
 
@@ -39,7 +40,7 @@ struct CoverChargeTests {
     @Test("Per consumazione il coperto si divide fra le parti, non sparisce")
     func consumptionKeepsTheCoverCharge() {
         let a = line("A", cents: 1000, qty: 1), b = line("B", cents: 600, qty: 1)
-        let bill = Bill(lines: [a, b], covers: 2, coverChargeCents: 250)
+        let bill = Bill(lines: [a, b], covers: 2, coverChargeCents: 250, discountCents: 0)
         let parts = splitByConsumption(bill, parts: [[a.id], [b.id]])
         #expect(parts.map(\.cents) == [1250, 850])
         #expect(parts.reduce(Money.zero, +) == bill.total)
@@ -51,7 +52,7 @@ struct CoverChargeTests {
     func consumptionDistributesTheRemainder() {
         let a = line("A", cents: 100, qty: 1), b = line("B", cents: 100, qty: 1)
         let c = line("C", cents: 100, qty: 1)
-        let bill = Bill(lines: [a, b, c], covers: 2, coverChargeCents: 250)
+        let bill = Bill(lines: [a, b, c], covers: 2, coverChargeCents: 250, discountCents: 0)
         let parts = splitByConsumption(bill, parts: [[a.id], [b.id], [c.id]])
         #expect(parts.map(\.cents) == [267, 267, 266])
         #expect(parts.reduce(Money.zero, +) == bill.total)
@@ -60,7 +61,7 @@ struct CoverChargeTests {
     @Test("Senza coperto lo split per consumazione è il subtotale delle righe")
     func consumptionWithoutCoverChargeIsJustTheLines() {
         let a = line("A", cents: 1000, qty: 1), b = line("B", cents: 600, qty: 1)
-        let bill = Bill(lines: [a, b], covers: 2, coverChargeCents: 0)
+        let bill = Bill(lines: [a, b], covers: 2, coverChargeCents: 0, discountCents: 0)
         #expect(splitByConsumption(bill, parts: [[a.id], [b.id]]).map(\.cents) == [1000, 600])
     }
 
@@ -68,10 +69,10 @@ struct CoverChargeTests {
     /// è nel dovuto ma non fra le righe del documento, la RT batte un totale più
     /// basso dei pagamenti.
     @Test("Lo scontrino porta il coperto come sua riga")
-    func fiscalReceiptCarriesTheCoverCharge() {
+    func fiscalReceiptCarriesTheCoverCharge() throws {
         let bill = Bill(lines: [line("Margherita", cents: 800, qty: 2)],
-                        covers: 2, coverChargeCents: 150)
-        let receipt = buildFiscalReceipt(bill: bill, payments: [])
+                        covers: 2, coverChargeCents: 150, discountCents: 0)
+        let receipt = try buildFiscalReceipt(bill: bill, payments: [])
         #expect(receipt.total == Money(cents: 1900))
         #expect(receipt.lines.count == 2)
         #expect(receipt.lines.last?.quantity == 2)
@@ -79,9 +80,9 @@ struct CoverChargeTests {
     }
 
     @Test("Senza coperto lo scontrino non ha righe in più")
-    func fiscalReceiptStaysTheSameWithoutCoverCharge() {
+    func fiscalReceiptStaysTheSameWithoutCoverCharge() throws {
         let bill = Bill(lines: [line("Margherita", cents: 800, qty: 2)],
-                        covers: 2, coverChargeCents: 0)
-        #expect(buildFiscalReceipt(bill: bill, payments: []).lines.count == 1)
+                        covers: 2, coverChargeCents: 0, discountCents: 0)
+        #expect(try buildFiscalReceipt(bill: bill, payments: []).lines.count == 1)
     }
 }

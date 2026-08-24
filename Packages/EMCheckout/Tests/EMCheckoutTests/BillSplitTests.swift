@@ -1,7 +1,7 @@
 import Foundation
 import Testing
-import EMCore
 import EMHardwareKit
+import EMMoney
 @testable import EMCheckout
 
 struct BillTests {
@@ -10,7 +10,7 @@ struct BillTests {
             CheckoutFixtures.orderLine("A", cents: 1000, quantity: 2),
             CheckoutFixtures.orderLine("B", cents: 550, quantity: 1),
         ],
-                        covers: 0, coverChargeCents: 0)
+                        covers: 0, coverChargeCents: 0, discountCents: 0)
         #expect(bill.total == Money(cents: 2550))
     }
     @Test func outstandingSubtractsPayments() {
@@ -24,13 +24,13 @@ struct BillTests {
     @Test func subtotalOfSelectedLines() {
         let a = CheckoutFixtures.orderLine("A", cents: 1000, quantity: 2)
         let b = CheckoutFixtures.orderLine("B", cents: 550, quantity: 1)
-        let bill = Bill(lines: [a, b], covers: 0, coverChargeCents: 0)
+        let bill = Bill(lines: [a, b], covers: 0, coverChargeCents: 0, discountCents: 0)
         #expect(subtotal(of: [a.id], in: bill) == Money(cents: 2000))
         #expect(subtotal(of: [a.id, b.id], in: bill) == Money(cents: 2550))
     }
 
-    @Test func validateRejectsNegativeCoverData() {
-        let bill = Bill(lines: [CheckoutFixtures.orderLine("A", cents: 1000)], covers: -1, coverChargeCents: -250)
+    @Test func validateRejectsNegativeCoverData() throws {
+        let bill = Bill(lines: [CheckoutFixtures.orderLine("A", cents: 1000)], covers: -1, coverChargeCents: -250, discountCents: 0)
         #expect(throws: CheckoutInputError.invalidBill([
             .negativeCovers(-1),
             .negativeCoverChargeCents(-250),
@@ -39,10 +39,10 @@ struct BillTests {
         }
     }
 
-    @Test func validateRejectsImportedInvalidLines() {
+    @Test func validateRejectsImportedInvalidLines() throws {
         let freeLine = CheckoutFixtures.orderLine("A", cents: 0, quantity: 0)
         let refundLine = CheckoutFixtures.orderLine("B", cents: -100, vatRate: -1)
-        let bill = Bill(lines: [freeLine, refundLine], covers: 0, coverChargeCents: 0)
+        let bill = Bill(lines: [freeLine, refundLine], covers: 0, coverChargeCents: 0, discountCents: 0)
 
         #expect(throws: CheckoutInputError.invalidBill([
             .invalidLineQuantity(id: freeLine.id, quantity: 0),
@@ -54,7 +54,7 @@ struct BillTests {
     }
 
     @Test func validatedBillWrapsValidBill() throws {
-        let bill = Bill(lines: [CheckoutFixtures.orderLine("A", cents: 1000)], covers: 1, coverChargeCents: 250)
+        let bill = Bill(lines: [CheckoutFixtures.orderLine("A", cents: 1000)], covers: 1, coverChargeCents: 250, discountCents: 0)
         let validated = try bill.validated()
         #expect(validated.bill == bill)
     }
@@ -70,7 +70,7 @@ struct SplitTests {
         #expect(splitEqually(Money(cents: 777), ways: 1) == [Money(cents: 777)])
     }
 
-    @Test func validatedSplitRejectsInvalidWaysWithoutTrapping() {
+    @Test func validatedSplitRejectsInvalidWaysWithoutTrapping() throws {
         #expect(throws: CheckoutInputError.invalidSplitWays(0)) {
             _ = try validatedSplitEqually(Money(cents: 777), ways: 0)
         }
@@ -87,14 +87,14 @@ struct FiscalTests {
         #expect(fiscalMethod(.altro) == .nonRiscosso)
     }
 
-    @Test func customFiscalProfileMapsVatAndCoverChargeDepartments() {
+    @Test func customFiscalProfileMapsVatAndCoverChargeDepartments() throws {
         let profile = FiscalProfile(
             departmentMap: FiscalDepartmentMap(departmentsByVatRate: [10.00: 8, 22.00: 9], defaultDepartment: 7),
             coverChargeVatRate: 22.00
         )
         let bill = Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, vatRate: 10.00)],
-                        covers: 1, coverChargeCents: 250)
-        let receipt = buildFiscalReceipt(
+                        covers: 1, coverChargeCents: 250, discountCents: 0)
+        let receipt = try buildFiscalReceipt(
             bill: bill,
             payments: [CheckoutFixtures.payment(cents: 1050, method: .pos)],
             fiscalProfile: profile
@@ -136,24 +136,26 @@ struct FiscalTests {
         #expect(CheckoutConfiguration.standard.requiresFiscalActionConfirmation)
     }
 
-    @Test func buildsReceiptFromBillAndPayments() {
+    @Test func buildsReceiptFromBillAndPayments() throws {
         let bill = Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, quantity: 2, vatRate: 10.00)],
-                        covers: 0, coverChargeCents: 0)
-        let receipt = buildFiscalReceipt(bill: bill, payments: [CheckoutFixtures.payment(cents: 1600, method: .pos)])
+                        covers: 0, coverChargeCents: 0, discountCents: 0)
+        let receipt = try buildFiscalReceipt(bill: bill, payments: [CheckoutFixtures.payment(cents: 1600, method: .pos)])
         Attachment.record(receiptDebugSummary(receipt), named: "receipt-summary.txt")
 
         #expect(receipt.total == Money(cents: 1600))
         #expect(receipt.lines.first?.department == 2)
-        #expect(receipt.payments == [FiscalReceipt.Payment(method: .elettronico, amount: Money(cents: 1600))])
+        #expect(receipt.payments == [CheckoutFiscalReceipt.Payment(method: .elettronico, amount: Money(cents: 1600))])
     }
 
-    @Test func balancedReceiptRejectsPaymentMismatch() {
+    @Test func balancedReceiptRejectsPaymentMismatch() throws {
         let bill = Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, quantity: 2, vatRate: 10.00)],
-                        covers: 0, coverChargeCents: 0)
-        #expect(throws: FiscalReceiptValidationError.unbalancedReceipt(
+                        covers: 0, coverChargeCents: 0, discountCents: 0)
+        // Il costruttore parla ora la lingua di ``CheckoutFailure``: lo squilibrio
+        // resta lo stesso errore, avvolto nel tipo canonico del modulo.
+        #expect(throws: CheckoutFailure.fiscal(.unbalancedReceipt(
             expected: Money(cents: 1600),
             actual: Money(cents: 1500)
-        )) {
+        ))) {
             _ = try buildBalancedFiscalReceipt(
                 bill: bill,
                 payments: [CheckoutFixtures.payment(cents: 1500, method: .pos)]
@@ -163,14 +165,14 @@ struct FiscalTests {
 
     @Test func balancedReceiptAllowsSuspendedUnpaidAmount() throws {
         let bill = Bill(lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, quantity: 2, vatRate: 10.00)],
-                        covers: 0, coverChargeCents: 0)
+                        covers: 0, coverChargeCents: 0, discountCents: 0)
         let receipt = try buildBalancedFiscalReceipt(bill: bill, payments: [], unpaid: Money(cents: 1600))
         Attachment.record(receiptDebugSummary(receipt), named: "suspended-receipt-summary.txt")
 
-        #expect(receipt.payments == [FiscalReceipt.Payment(method: .nonRiscosso, amount: Money(cents: 1600))])
+        #expect(receipt.payments == [CheckoutFiscalReceipt.Payment(method: .nonRiscosso, amount: Money(cents: 1600))])
     }
 
-    private func receiptDebugSummary(_ receipt: FiscalReceipt) -> String {
+    private func receiptDebugSummary(_ receipt: CheckoutFiscalReceipt) -> String {
         let paymentTotal = receipt.payments.reduce(Money.zero) { $0 + $1.amount }
         return """
         lines: \(receipt.lines.count)

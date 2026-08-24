@@ -1,6 +1,4 @@
-import Foundation
-import EMCore
-import EMHardwareKit
+internal import Foundation
 
 /// Il costruttore delle comande di reparto a partire dalle righe di un ordine.
 ///
@@ -16,9 +14,9 @@ public enum OrderPrintBuilder {
     ///   - lines: Le righe autorevoli dell'ordine da stampare.
     /// - Returns: Un dizionario reparto → `PrintDocument`.
     public static func jobs(tableName: String, waiter: String, time: String,
-                            lines: [OrderLine]) -> [String: PrintDocument] {
+                            lines: [OrderLine]) -> [String: OrderPrintTicket] {
         Dictionary(grouping: lines, by: \.department).mapValues { departmentLines in
-            var printed: [PrintDocument.Line] = []
+            var printed: [OrderPrintTicket.Line] = []
             let byCourse = Dictionary(grouping: departmentLines, by: \.course)
             for course in byCourse.keys.sorted() {
                 printed.append(.init(text: courseTitle(course), emphasis: .big))
@@ -34,7 +32,9 @@ public enum OrderPrintBuilder {
                     }
                 }
             }
-            return PrintDocument(title: "TAVOLO \(tableName)",
+            return OrderPrintTicket(
+                            department: departmentLines[0].department,
+                            title: "TAVOLO \(tableName)",
                             subtitle: "\(waiter) · \(time)", lines: printed)
         }
     }
@@ -48,31 +48,3 @@ public enum OrderPrintBuilder {
         }
     }
 }
-
-#if DEBUG
-import Playgrounds
-
-// #Playground (Xcode 26): vede il raggruppamento reparto/portata e il testo
-// della comanda senza una stampante né il giro completo dell'invio.
-#Playground {
-    let orderId = UUID()
-    func line(_ name: String, dept: String, course: Int,
-              variants: [OrderVariant] = [], note: String? = nil) -> OrderLine {
-        OrderLine(id: UUID(), orderId: orderId, menuItemId: UUID(), itemName: name,
-                  unitPriceCents: 1000, department: dept, quantity: 1,
-                  variants: variants, note: note, course: course,
-                  status: .inviata, createdAt: Date())
-    }
-    let jobs = OrderPrintBuilder.jobs(
-        tableName: "12", waiter: "Mario", time: "20:15",
-        lines: [
-            line("Carbonara", dept: "cucina", course: 1,
-                 variants: [OrderVariant(name: "Extra pecorino", priceDeltaCents: 200)]),
-            line("Tiramisù", dept: "cucina", course: 3),
-            line("Vino rosso", dept: "bar", course: 1, note: "freddo"),
-        ])
-    print("reparti:", jobs.keys.sorted())                       // ["bar", "cucina"]
-    print("cucina:", jobs["cucina"]?.lines.map(\.text) ?? [])   // portate + piatti + varianti
-    print("bar:", jobs["bar"]?.subtitle ?? "")                  // "Mario · 20:15"
-}
-#endif

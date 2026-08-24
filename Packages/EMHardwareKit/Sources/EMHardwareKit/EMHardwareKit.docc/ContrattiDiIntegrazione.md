@@ -14,9 +14,28 @@ Le regole per collegare app, driver e dispositivi senza accoppiare la UI a una m
 
 ```swift
 let hub = HardwareHub()
-await hub.registerPrintDevice(kitchenPrinter, department: "cucina")
+try await hub.registerPrintDevice(kitchenPrinter, department: "cucina")
 try await hub.print(document, department: "cucina")
 ```
+
+## Estendere il kit
+
+I driver esterni implementano uno dei contratti pubblici e si registrano con
+l'operazione corrispondente. Il consumer non estrae mai il driver dall'hub.
+
+```swift
+struct KitchenPrinter: PrintDevice {
+    // id, status e print(_:) implementano il protocollo pubblico.
+}
+
+try await hub.registerPrintDevice(KitchenPrinter(), department: "cucina")
+try await hub.print(document, department: "cucina")
+```
+
+``HardwareRole`` e ``HardwareCapability`` restano valori estendibili per
+configurazione e diagnostica. Aggiungere una nuova *categoria operativa* al
+routing richiede però una nuova operazione pubblica nel kit: è deliberato, così
+la sua implementazione può garantire la corsia senza pubblicare accessori raw.
 
 ## Errori
 
@@ -28,3 +47,4 @@ I driver traducono errori di rete, protocollo e stato fisico in ``HardwareIssue`
 - ``HardwareIssue``
 - ``HardwareCapability``
 - ``HardwareDiagnosticSnapshot``
+- ``HardwareRole``

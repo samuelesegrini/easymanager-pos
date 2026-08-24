@@ -1,12 +1,11 @@
-import Foundation
-import Observation
-import EMCore
-import EMHardwareKit
+public import Foundation
+public import Observation
+public import EMMoney
 
 /// La bozza di comanda in sala: le righe scelte prima dell'invio.
 ///
 /// Accumula i piatti scelti come ``DraftLine``, sommandone il totale in `Money`
-/// (di `EMHardwareKit`) con controlli di overflow a ogni passo: una quantità
+/// (in `EMMoney`) con controlli di overflow a ogni passo: una quantità
 /// assurda non manda in crash il conto, viene rifiutata. Righe identiche si
 /// fondono in una sola con quantità maggiore.
 ///
@@ -27,7 +26,7 @@ public final class OrderDraft {
     /// sappiamo se la comanda è stata salvata, e riusare la stessa identità è
     /// l'unica cosa che impedisce al server di crearne una seconda.
     /// ponytail: dizionario in memoria, sparisce col processo. Se servisse
-    /// sopravvivere a un crash dell'app, va su disco come PendingWriteQueue.
+    /// sopravvivere a un crash dell'app, viene persistita da ``OrderDelivery``.
     private var pendingBatches: [UUID: SubmissionBatch] = [:]
 
     /// Crea una bozza vuota.
@@ -117,6 +116,8 @@ public final class OrderDraft {
     ///   - variants: Le varianti scelte; vuoto di default.
     ///   - note: Una nota per la cucina; `nil` di default.
     ///   - course: La portata; deve essere positiva. `1` di default.
+    ///   - choices: Le scelte effettuate nei gruppi di un combo.
+    ///   - deltaCents: Il supplemento totale delle scelte combo, in centesimi.
     /// - Returns: `true` se la riga è entrata in bozza, `false` se è stata rifiutata.
     @discardableResult
     public func add(_ item: MenuItem, quantity: Int = 1,

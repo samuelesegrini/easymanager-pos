@@ -224,4 +224,61 @@ delete from payments; delete from fiscal_documents;
 select revenue_today();
 rollback;"
 
+assert_sql_succeeds "il timbro fiscale raggiunge ogni pagamento del conto" "
+begin;
+select set_config('request.jwt.claims','{\"app_metadata\":{\"station_role\":\"cassa\"}}', true);
+set local role authenticated;
+do \$\$
+declare
+  v_table uuid; v_staff uuid; v_item uuid; v_order uuid;
+  v_sub uuid := gen_random_uuid(); v_totale bigint;
+  v_timbrati int; v_distinti int;
+begin
+  select id into v_table from tables where name='1';
+  select id into v_staff from staff where name='Mario';
+  select id into v_item from menu_items where name='Margherita';
+  perform submit_order(v_sub, v_table, 2, v_staff,
+    jsonb_build_array(jsonb_build_object('menu_item_id',v_item,'quantity',2,
+                      'variants','[]'::jsonb,'course',1)));
+  select order_id into v_order from order_lines where submission_id=v_sub limit 1;
+  -- Il dovuto e' righe piu' coperto: senza il coperto lo stato aperto/chiuso
+  -- dell'ordine dipenderebbe dal caso, e i due timbri qui sotto non sarebbero
+  -- ripetibili.
+  select coalesce(sum(unit_price_cents::bigint*quantity),0) into v_totale
+    from order_lines where order_id=v_order;
+  select v_totale + coalesce(covers::bigint*cover_charge_cents,0) into v_totale
+    from orders where id=v_order;
+
+  -- Conto in split: tre incassi, come un tavolo che divide. E' il caso normale,
+  -- ed e' quello su cui il vecchio 'limit 1' timbrava una riga sola. Restano 50
+  -- centesimi scoperti di proposito: il conto deve restare aperto per il
+  -- secondo timbro.
+  perform record_payment(v_order,'contanti',100,null,null,v_staff,null);
+  perform record_payment(v_order,'pos',100,null,null,v_staff,null);
+  perform record_payment(v_order,'contanti',(v_totale-250)::int,null,null,v_staff,null);
+
+  perform stamp_fiscal_document(v_order,'DOC-1');
+
+  select count(*) into v_timbrati from payments
+   where order_id=v_order and fiscal_document='DOC-1';
+  if v_timbrati <> 3 then
+    raise exception 'timbrati % pagamenti su 3: la riconciliazione nasce corta', v_timbrati;
+  end if;
+
+  -- Un secondo documento (il saldo di un sospeso) non deve cancellare il primo:
+  -- la vendita perderebbe il documento che l'aveva registrata.
+  perform record_payment(v_order,'contanti',50,null,null,v_staff,null);
+  perform stamp_fiscal_document(v_order,'DOC-2');
+  select count(distinct fiscal_document) into v_distinti from payments
+   where order_id=v_order;
+  if v_distinti <> 2 then
+    raise exception 'il secondo timbro ha sovrascritto il primo';
+  end if;
+  if (select count(*) from payments where order_id=v_order and fiscal_document='DOC-1') <> 3 then
+    raise exception 'i pagamenti del primo documento hanno perso il timbro';
+  end if;
+end
+\$\$;
+rollback;"
+
 echo "FISCAL DB OK"

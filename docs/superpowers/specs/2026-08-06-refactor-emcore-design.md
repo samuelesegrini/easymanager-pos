@@ -1,6 +1,11 @@
 # Refactor dei pacchetti — 1. EMCore
 
-**Stato:** approvato il 6 agosto 2026.
+**Stato:** superato il 22 agosto 2026 da
+[`2026-08-22-emcore-0.1-architecture-design.md`](2026-08-22-emcore-0.1-architecture-design.md).
+
+Questo documento resta come traccia storica del refactor del formato wire. Le
+sue decisioni di non cambiare l'interfaccia pubblica e di lasciare fuori scope
+la coda offline non guidano la nuova architettura pre-1.0.
 
 ## Obiettivo
 
@@ -181,7 +186,7 @@ mano, e nomina una volta sola un concetto oggi ripetuto in prosa in tre commenti
 
 `OrderModels.swift` sono 604 righe che tengono tre domini distinti: la sala
 (`Room`, `TableStatus`), gli ordini (`Order`, `OrderLine`, `KitchenLine`,
-`NewOrderLine`, le enum di stato) e gli incassi (`PaymentMethodDB`, `Payment`).
+`NewOrderLine`, le enum di stato) e gli incassi (`CheckoutPaymentMethod`, `Payment`).
 Si spezza in `SalaModels` / `OrderModels` / `PaymentModels`.
 
 I 27 file oggi piatti in una sola directory si organizzano:

@@ -1,7 +1,7 @@
 import Testing
-import EMCore
-import EMHardwareKit
+import EMMoney
 import EMDesignSystem
+import EMCheckoutUI
 @testable import EMCheckout
 
 /// I buoni pasto: denaro che entra, ma con una regola che il contante non ha —
@@ -85,14 +85,41 @@ struct VoucherTests {
             amount: Money(cents: 700),
             outstanding: Money(cents: 600)
         ).displayMessage == """
-        Pagamento contanti da \(EMMoney.testo(cents: 700)) rifiutato: \
-        restano \(EMMoney.testo(cents: 600)).
+        Pagamento contanti da \(EMMoneyFormat.testo(Money(cents: 700))) rifiutato: \
+        restano \(EMMoneyFormat.testo(Money(cents: 600))).
         """)
 
         #expect(CheckoutFailure.invalidPaymentAmount(
             method: .pos,
             amount: .zero
-        ).displayMessage == "Pagamento pos da \(EMMoney.testo(cents: 0)) rifiutato.")
+        ).displayMessage == "Pagamento pos da \(EMMoneyFormat.testo(Money.zero)) rifiutato.")
+    }
+
+    /// Il dettaglio tecnico resta leggibile, ma non passa dallo schermo di cassa.
+    ///
+    /// Prima esisteva un caso combinato `.repository, .loyalty, .hardware` che
+    /// restituiva la stringa associata: al cassiere arrivava `ReteCaduta()`, o un
+    /// `23514` di PostgREST, nel momento in cui il messaggio conta di piu'.
+    @Test("Il guasto tecnico si mostra tradotto e si diagnostica per intero")
+    func technicalFailuresNeverLeakRawDetailToTheCashier() {
+        let grezzo = "PostgrestError(code: 23514, message: \"ordine non aperto\")"
+
+        for failure in [CheckoutFailure.repository(grezzo), .loyalty(grezzo)] {
+            #expect(
+                !failure.displayMessage.contains(grezzo),
+                "il dettaglio grezzo non deve comparire in cassa"
+            )
+            #expect(!failure.displayMessage.isEmpty)
+            #expect(failure.diagnosticDetail == grezzo, "ma deve restare diagnosticabile")
+        }
+
+        // `.hardware` e' l'eccezione dichiarata: la stringa arriva gia' scritta
+        // per l'operatore da `HardwareIssue.displayMessage`, quindi si mostra.
+        let guasto = "Carta esaurita nel registratore."
+        #expect(CheckoutFailure.hardware(guasto).displayMessage == guasto)
+
+        // Un errore di dominio non ha dettaglio tecnico da esporre.
+        #expect(CheckoutFailure.checkout(.noCustomer).diagnosticDetail == nil)
     }
 
     @Test("Il buono pasto sulla RT non è né contante né elettronico")

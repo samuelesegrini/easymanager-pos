@@ -1,6 +1,5 @@
-import Foundation
-import EMCore
-import EMHardwareKit
+public import Foundation
+internal import EMMoney
 import os
 #if canImport(MetricKit)
 import MetricKit
@@ -26,20 +25,6 @@ private let metricLog = MXMetricManager.makeLogHandle(category: "orders")
 
 /// Gli errori che l'invio di una comanda può sollevare.
 extension OrderSubmissionService {
-    /// I codici Postgres con cui il server dice di no per sempre.
-    ///
-    /// Sono tutti rifiuti di validazione, sollevati **prima** di qualunque
-    /// scrittura: permesso mancante, vincolo violato, valore fuori intervallo,
-    /// campo obbligatorio assente, riferimento inesistente. Nessuno di questi
-    /// cambia esito se si rispedisce la stessa comanda.
-    static let definitiveSQLStates: Set<String> = [
-        "42501",  // permesso mancante (per esempio `prezzo_libero`)
-        "23514",  // vincolo di controllo violato
-        "22003",  // valore numerico fuori intervallo (un prezzo oltre int4)
-        "23502",  // campo obbligatorio assente
-        "23503",  // riferimento a una riga che non esiste
-    ]
-
     /// `true` se rispedire questa comanda identica darebbe di nuovo lo stesso no.
     ///
     /// Serve a decidere se tenere l'invio in sospeso o buttarlo via: la coda in
@@ -47,9 +32,13 @@ extension OrderSubmissionService {
     /// - Parameter error: L'errore tornato dall'invio.
     /// - Returns: `true` se il rifiuto è definitivo, `false` se vale ritentare.
     public static func isDefinitiveRejection(_ error: Error) -> Bool {
-        guard let postgrest = error as? PostgrestError, let code = postgrest.code
-        else { return false }
-        return definitiveSQLStates.contains(code)
+        guard let failure = error as? OrderTakingDataFailure else { return false }
+        return switch failure {
+        case .rejected:
+            true
+        case .unavailable, .mutationMayHaveCommitted, .unauthorized, .invalidResponse:
+            false
+        }
     }
 }
 
@@ -58,78 +47,83 @@ public enum OrderSubmissionError: Error, Sendable, Equatable {
     case inProgress
     /// Il server ha risposto senza righe autorevoli: non è possibile ricavare l'ordine.
     case emptyAuthoritativeResponse
+
 }
 
 /// Le dipendenze iniettabili dell'invio comanda: come si salva e come si stampa.
 ///
-/// Separa la logica di ``OrderSubmissionService`` dagli oggetti concreti così da
-/// poterla provare con delle chiusure finte. In produzione si costruisce con
-/// ``live(orders:registry:)``.
+/// Separa consegna durevole e stampa. In produzione si costruisce con
+/// ``init(delivery:printer:)``.
 public struct OrderSubmissionDependencies: Sendable {
-    public let submit: @Sendable (
-        UUID, UUID, Int, UUID?, [NewOrderLine]
-    ) async throws -> [OrderLine]
-    public let print: @Sendable (String, PrintDocument) async throws -> Void
+    let deliver: @Sendable (OrderSubmissionIntent) async throws -> DeliveryOutcome
+    public let print: @Sendable (String, OrderPrintTicket) async throws -> Void
 
-    /// Crea le dipendenze da due chiusure (utile nei test).
-    /// - Parameters:
-    ///   - submit: Come salvare la comanda e ottenere le righe autorevoli.
-    ///   - print: Come stampare un `PrintDocument` (di `EMHardwareKit`) su un reparto.
+    /// Creates dependencies from the feature-owned durable delivery seam.
     public init(
+        delivery: any OrderDelivering,
+        printer: any OrderPrinting
+    ) {
+        deliver = { intent in try await delivery.deliver(intent) }
+        print = { _, ticket in try await printer.print(ticket) }
+    }
+
+    /// Direct scripted adapter retained internally for deterministic service tests.
+    init(
         submit: @escaping @Sendable (
             UUID, UUID, Int, UUID?, [NewOrderLine]
         ) async throws -> [OrderLine],
-        print: @escaping @Sendable (String, PrintDocument) async throws -> Void
+        print: @escaping @Sendable (String, OrderPrintTicket) async throws -> Void
     ) {
-        self.submit = submit
+        deliver = { intent in
+            let lines = try await submit(
+                intent.id,
+                intent.tableID,
+                intent.covers,
+                intent.waiterID,
+                intent.lines
+            )
+            guard let orderID = lines.first?.orderId else {
+                throw OrderSubmissionError.emptyAuthoritativeResponse
+            }
+            return .delivered(OrderSubmissionReceipt(orderID: orderID, lines: lines))
+        }
         self.print = print
     }
 
-    /// Le dipendenze reali: salva via `OrderRepository` (di `EMCore`) e stampa
-    /// via `HardwareHub` (di `EMHardwareKit`).
-    /// - Parameters:
-    ///   - orders: Il repository degli ordini.
-    ///   - registry: Il registro delle stampanti di reparto.
-    public static func live(orders: OrderRepository,
-                            registry: HardwareHub) -> Self {
-        Self(
-            submit: { submissionId, tableId, covers, waiterId, lines in
-                try await orders.submitOrder(
-                    submissionId: submissionId,
-                    tableId: tableId,
-                    covers: covers,
-                    waiterId: waiterId,
-                    lines: lines
-                )
-            },
-            print: { department, job in
-                let printer = try await registry.printDevice(department: department)
-                try await printer.print(job)
-            }
-        )
-    }
 }
 
 /// Una comanda di reparto che non è riuscita a stampare.
 ///
-/// La riga è comunque salvata a database: questo tipo conserva il documento e il
-/// motivo per poter ristampare senza reinviare nulla al server.
+/// La riga è comunque persistita: questo tipo conserva il documento e il
+/// dettaglio diagnostico per poter ristampare senza reinviare nulla allo store.
 public struct OrderPrintFailure: Sendable, Equatable {
     /// Il reparto la cui stampa è fallita.
     public let department: String
-    /// Il messaggio d'errore da mostrare in sala.
-    public let message: String
+    /// Identificativo stabile per log, metriche e mapping di presentazione.
+    public var diagnosticCode: String { "order-print-failed" }
+    /// Dettaglio tecnico dell'adapter; non è testo pronto per la UI.
+    public let diagnosticDetail: String
     /// La comanda che non è uscita. Tenuta qui per poterla ristampare: la
-    /// riga è salvata a database ma senza carta la cucina non la vede.
-    public let job: PrintDocument
+    /// riga è persistita ma senza carta la cucina non la vede.
+    public let job: OrderPrintTicket
 }
 
 /// L'esito di un invio comanda: l'ordine creato e le eventuali stampe fallite.
 public struct OrderSubmissionOutcome: Sendable, Equatable {
-    /// L'identificativo dell'`Order` (di `EMCore`) salvato.
-    public let orderId: UUID
+    /// Confirmed, durably queued, or definitively rejected delivery state.
+    public let delivery: DeliveryOutcome
     /// Le stampe di reparto non riuscite; vuoto se è andato tutto a buon fine.
     public let printFailures: [OrderPrintFailure]
+
+    /// Available only after authoritative server confirmation.
+    public var orderId: UUID? {
+        switch delivery {
+        case .delivered(let receipt), .deliveredPendingCleanup(let receipt, _):
+            receipt.orderID
+        case .queued, .rejected:
+            nil
+        }
+    }
 }
 
 /// Il servizio che invia una comanda: salva le righe e stampa per reparto.
@@ -143,14 +137,14 @@ public struct OrderSubmissionService: Sendable {
     private let dependencies: OrderSubmissionDependencies
 
     /// Crea il servizio con le sue dipendenze.
-    /// - Parameter dependencies: Come salvare e come stampare (vedi ``OrderSubmissionDependencies/live(orders:registry:)``).
+    /// - Parameter dependencies: Come salvare e come stampare.
     public init(dependencies: OrderSubmissionDependencies) {
         self.dependencies = dependencies
     }
 
     /// Invia la bozza di un tavolo: la salva e stampa le comande di reparto.
     ///
-    /// Salva in modo idempotente (vedi `OrderRepository.submitOrder` di `EMCore`);
+    /// Salva in modo idempotente (vedi `Orders.submitOrder` di `EMCore`);
     /// se il salvataggio fallisce, la submission viene annullata e l'errore
     /// rilanciato. Se invece riesce ma qualche stampa no, l'ordine è valido e i
     /// reparti falliti finiscono in ``OrderSubmissionOutcome/printFailures``.
@@ -162,32 +156,33 @@ public struct OrderSubmissionService: Sendable {
     ///   - waiterId: Il cameriere che invia, se noto.
     ///   - waiterName: Il nome del cameriere, stampato sulle comande.
     ///   - time: L'orario da stampare sulle comande.
+    ///   - createdAt: L'istante stabile associato alla submission.
     /// - Returns: L'esito con l'ordine creato e le eventuali stampe fallite.
     /// - Throws: ``OrderSubmissionError`` o un errore di rete se il salvataggio non riesce.
     @MainActor
     public func send(draft: OrderDraft, tableId: UUID, tableName: String,
                      covers: Int, waiterId: UUID?, waiterName: String,
-                     time: String) async throws -> OrderSubmissionOutcome {
+                     time: String, createdAt: Date = .now) async throws -> OrderSubmissionOutcome {
         // L'operazione che il cameriere aspetta: end-to-end, chiusa su ogni uscita.
         let sending = signposter.beginInterval("send order", id: signposter.makeSignpostID())
         defer { signposter.endInterval("send order", sending) }
         #if canImport(MetricKit)
-        mxSignpost(.begin, log: metricLog, name: "send order")
-        defer { mxSignpost(.end, log: metricLog, name: "send order") }
+        unsafe mxSignpost(.begin, log: metricLog, name: "send order")
+        defer { unsafe mxSignpost(.end, log: metricLog, name: "send order") }
         #endif
 
         let batch = try draft.beginSubmission(tableId: tableId)
-        let authoritativeLines: [OrderLine]
-        let orderId: UUID
+        let deliveryOutcome: DeliveryOutcome
         let persisting = signposter.beginInterval("persist order", id: signposter.makeSignpostID())
         do {
-            authoritativeLines = try await dependencies.submit(
-                batch.id, tableId, covers, waiterId, batch.newLines
-            )
-            guard let authoritativeOrderId = authoritativeLines.first?.orderId else {
-                throw OrderSubmissionError.emptyAuthoritativeResponse
-            }
-            orderId = authoritativeOrderId
+            deliveryOutcome = try await dependencies.deliver(OrderSubmissionIntent(
+                id: batch.id,
+                tableID: tableId,
+                covers: covers,
+                waiterID: waiterId,
+                lines: batch.newLines,
+                createdAt: createdAt
+            ))
         } catch {
             signposter.endInterval("persist order", persisting)
             logger.error("invio comanda fallito tavolo=\(tableName, privacy: .public): \(String(describing: error), privacy: .public)")
@@ -202,16 +197,29 @@ public struct OrderSubmissionService: Sendable {
         }
         signposter.endInterval("persist order", persisting)
 
-        let jobs = OrderPrintBuilder.jobs(tableName: tableName, waiter: waiterName,
-                                          time: time, lines: authoritativeLines)
-        draft.completeSubmission(batch)
+        switch deliveryOutcome {
+        case .queued:
+            draft.completeSubmission(batch)
+            return OrderSubmissionOutcome(delivery: deliveryOutcome, printFailures: [])
+        case .rejected:
+            draft.discardSubmission(batch)
+            return OrderSubmissionOutcome(delivery: deliveryOutcome, printFailures: [])
+        case .delivered(let receipt), .deliveredPendingCleanup(let receipt, _):
+            let jobs = OrderPrintBuilder.jobs(
+                tableName: tableName,
+                waiter: waiterName,
+                time: time,
+                lines: receipt.lines
+            )
+            draft.completeSubmission(batch)
 
-        let ordered = jobs.keys.sorted().compactMap { department in
-            jobs[department].map { (department, $0) }
+            let ordered = jobs.keys.sorted().compactMap { department in
+                jobs[department].map { (department, $0) }
+            }
+            let failures = await print(ordered)
+            logger.notice("comanda inviata tavolo=\(tableName, privacy: .public) ordine=\(receipt.orderID.uuidString, privacy: .public) reparti=\(ordered.count) falliti=\(failures.count)")
+            return OrderSubmissionOutcome(delivery: deliveryOutcome, printFailures: failures)
         }
-        let failures = await print(ordered)
-        logger.notice("comanda inviata tavolo=\(tableName, privacy: .public) ordine=\(orderId.uuidString, privacy: .public) reparti=\(ordered.count) falliti=\(failures.count)")
-        return OrderSubmissionOutcome(orderId: orderId, printFailures: failures)
     }
 
     /// Riprova solo le stampe fallite, senza reinviare la comanda.
@@ -223,27 +231,23 @@ public struct OrderSubmissionService: Sendable {
         await print(failures.map { ($0.department, $0.job) })
     }
 
-    private func print(_ jobs: [(String, PrintDocument)]) async -> [OrderPrintFailure] {
+    private func print(_ jobs: [(String, OrderPrintTicket)]) async -> [OrderPrintFailure] {
         // Copre sia la stampa dell'invio sia la ristampa: la carta è I/O hardware,
         // spesso il pezzo più lento della comanda.
         let printing = signposter.beginInterval("print jobs", id: signposter.makeSignpostID())
         defer { signposter.endInterval("print jobs", printing) }
         #if canImport(MetricKit)
-        mxSignpost(.begin, log: metricLog, name: "print jobs")
-        defer { mxSignpost(.end, log: metricLog, name: "print jobs") }
+        unsafe mxSignpost(.begin, log: metricLog, name: "print jobs")
+        defer { unsafe mxSignpost(.end, log: metricLog, name: "print jobs") }
         #endif
         var failures: [OrderPrintFailure] = []
         for (department, job) in jobs {
             do {
                 try await dependencies.print(department, job)
-            } catch let error as HardwareIssue {
-                logger.error("stampa fallita reparto=\(department, privacy: .public): \(error.displayMessage, privacy: .public)")
-                failures.append(.init(department: department,
-                                      message: error.displayMessage, job: job))
             } catch {
                 logger.error("stampa fallita reparto=\(department, privacy: .public): \(String(describing: error), privacy: .public)")
                 failures.append(.init(department: department,
-                                      message: error.localizedDescription, job: job))
+                                      diagnosticDetail: String(describing: error), job: job))
             }
         }
         return failures

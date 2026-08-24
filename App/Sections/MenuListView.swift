@@ -1,7 +1,10 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// Il listino: categorie e piatti col prezzo e lo stato esaurito, e da qui si
 /// modificano.
@@ -11,34 +14,35 @@ import EMHardwareKit
 /// scrittura passa dalla policy admin, quindi la sezione vive nel ruolo admin:
 /// da un'altra postazione il server rifiuta e la scheda lo dice.
 struct MenuListView: View {
-    let client: SupabaseClient
-    @State private var categories: [MenuCategory] = []
-    @State private var items: [MenuItem] = []
-    @State private var loading = false
-    @State private var showOnlySoldOut = false
+    let menu: any MenuAdminData
+    let tables: any FloorAdminData
+    let recipes: any RecipeData
+    @State private var model: MenuListModel
 
-    init(client: SupabaseClient, categories: [MenuCategory] = [], items: [MenuItem] = []) {
-        self.client = client
-        _categories = State(initialValue: categories)
-        _items = State(initialValue: items)
+    init(menu: any MenuAdminData, tables: any FloorAdminData, recipes: any RecipeData,
+         categories: [MenuCategory] = [], items: [MenuItem] = []) {
+        self.menu = menu
+        self.tables = tables
+        self.recipes = recipes
+        _model = State(wrappedValue: MenuListModel(menu: menu))
     }
 
     var body: some View {
         List {
-            ForEach(categories) { category in
+            ForEach(model.categorie) { category in
                 Section(category.name) {
-                    ForEach(items(in: category)) { item in
+                    ForEach(model.piatti(di: category)) { item in
                         NavigationLink {
-                            MenuEditorView(client: client, item: item, tuttiIPiatti: items,
-                                           categories: categories) {
-                                Task { await load() }
+                            MenuEditorView(menu: menu, recipes: recipes, item: item, tuttiIPiatti: model.piatti,
+                                           categories: model.categorie) {
+                                Task { await model.carica() }
                             }
                         } label: {
                             riga(item)
                         }
                         .swipeActions(edge: .leading) {
                             Button {
-                                Task { await toggleSoldOut(item) }
+                                Task { await model.inverti(esaurito: item) }
                             } label: {
                                 item.isSoldOut
                                     ? Label("Disponibile", systemImage: "checkmark.circle")
@@ -53,7 +57,7 @@ struct MenuListView: View {
             }
         }
         .overlay {
-            if categories.isEmpty {
+            if model.categorie.isEmpty {
                 ContentUnavailableView("Menù vuoto", systemImage: "fork.knife")
             }
         }
@@ -65,7 +69,7 @@ struct MenuListView: View {
             ToolbarItem(id: "coperto", placement: .secondaryAction) {
                 // Il coperto è un prezzo, e si tocca da dove si toccano i prezzi.
                 NavigationLink {
-                    CopertoSaleView(client: client)
+                    CopertoSaleView(floor: tables)
                 } label: {
                     Label(String(localized: "Coperto", bundle: .main),
                           systemImage: "person.2.badge.gearshape")
@@ -76,14 +80,14 @@ struct MenuListView: View {
             // configura com'e' fatto il posto in cui lavora.
             ToolbarItem(id: "sale", placement: .secondaryAction) {
                 NavigationLink {
-                    SalaEditorView(client: client)
+                    SalaEditorView(tables: tables)
                 } label: {
                     Label("Sale e tavoli", systemImage: "square.grid.2x2")
                 }
             }
             ToolbarItem(id: "categorie", placement: .secondaryAction) {
                 NavigationLink {
-                    CategorieView(client: client)
+                    CategorieView(menu: menu)
                 } label: {
                     Label("Categorie", systemImage: "square.stack")
                 }
@@ -92,7 +96,7 @@ struct MenuListView: View {
                 // Stessa ragione del coperto: un listino è un prezzo, e i prezzi
                 // si toccano da qui.
                 NavigationLink {
-                    ListiniView(client: client)
+                    ListiniView(menu: menu)
                 } label: {
                     Label(String(localized: "Listini", bundle: .main),
                           systemImage: "eurosign.arrow.circlepath")
@@ -101,28 +105,28 @@ struct MenuListView: View {
             ToolbarItem(id: "new", placement: .primaryAction) {
                 // Senza categorie non c'è dove metterlo: prima si crea la categoria.
                 NavigationLink {
-                    MenuEditorView(client: client, item: nil, tuttiIPiatti: items,
-                                   categories: categories) {
-                        Task { await load() }
+                    MenuEditorView(menu: menu, recipes: recipes, item: nil, tuttiIPiatti: model.piatti,
+                                   categories: model.categorie) {
+                        Task { await model.carica() }
                     }
                 } label: {
                     Label("Nuovo piatto", systemImage: "plus")
                 }
-                .disabled(categories.isEmpty)
+                .disabled(model.categorie.isEmpty)
             }
             ToolbarItem(id: "refresh", placement: .primaryAction) {
-                Button("Aggiorna", systemImage: "arrow.clockwise") { Task { await load() } }
-                    .disabled(loading)
+                Button("Aggiorna", systemImage: "arrow.clockwise") { Task { await model.carica() } }
+                    .disabled(model.caricamento)
             }
             ToolbarItem(id: "sold-out", placement: .primaryAction) {
                 Button("Solo esauriti",
-                       systemImage: showOnlySoldOut ? "line.3.horizontal.decrease.circle.fill"
-                                                    : "line.3.horizontal.decrease.circle") {
-                    showOnlySoldOut.toggle()
+                       systemImage: model.soloEsauriti ? "line.3.horizontal.decrease.circle.fill"
+                                                       : "line.3.horizontal.decrease.circle") {
+                    model.soloEsauriti.toggle()
                 }
             }
         }
-        .task { await load() }
+        .task { await model.carica() }
     }
 
     private func riga(_ item: MenuItem) -> some View {
@@ -139,32 +143,13 @@ struct MenuListView: View {
                 .monospacedDigit()
         }
     }
-
-    // L'esaurito è di giornata: si guarda `isSoldOut`, mai `soldOut` grezzo,
-    // così un piatto finito ieri non resta filtrato via stamattina.
-    private func items(in category: MenuCategory) -> [MenuItem] {
-        items.filter { $0.categoryId == category.id && (!showOnlySoldOut || $0.isSoldOut) }
-    }
-
-    private func toggleSoldOut(_ item: MenuItem) async {
-        try? await MenuRepository(client: client).setSoldOut(itemId: item.id, !item.isSoldOut)
-        await load()
-    }
-
-    private func load() async {
-        loading = true; defer { loading = false }
-        let repo = MenuRepository(client: client)
-        async let loadedCategories = repo.categories()
-        async let loadedItems = repo.items()
-        categories = (try? await loadedCategories) ?? categories
-        items = (try? await loadedItems) ?? items
-    }
 }
 
 #if DEBUG
 #Preview("Menù") {
     NavigationStack {
-        MenuListView(client: AppModel.preview(.needsSetup).client,
+        MenuListView(menu: AppData.preview.menuAdmin, tables: AppData.preview.floor,
+                     recipes: AppData.preview.recipes,
                      categories: MenuCategory.previewList,
                      items: MenuItem.previewList)
     }

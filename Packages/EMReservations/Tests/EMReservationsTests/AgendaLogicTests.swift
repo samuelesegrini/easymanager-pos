@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-import EMCore
 @testable import EMReservations
 
 private func res(_ name: String, start: Date, hours: Double, table: String? = "1",

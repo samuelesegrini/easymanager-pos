@@ -1,7 +1,10 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 
 /// La ricerca del menù a parole: «primi senza glutine sotto 12 euro».
 ///
@@ -19,23 +22,19 @@ struct MenuSearchView: View {
     /// numero, e qui non c'è un numero da formattare.
     private static let esempioRicerca = String(localized: "Primi senza glutine sotto 12 €")  // prosa, non un importo
 
-    let client: SupabaseClient
+    let menu: any MenuAdminData
 
-    @State private var query = ""
-    @State private var categories: [MenuCategory] = []
-    @State private var items: [MenuItem] = []
-    @State private var results: [MenuItem] = []
-    @State private var searching = false
-    @State private var didSearch = false
+    @State private var model: MenuSearchModel
 
-    init(client: SupabaseClient, categories: [MenuCategory] = [], items: [MenuItem] = []) {
-        self.client = client
-        _categories = State(initialValue: categories)
-        _items = State(initialValue: items)
+    init(menu: any MenuAdminData, categories: [MenuCategory] = [], items: [MenuItem] = []) {
+        self.menu = menu
+        _model = State(wrappedValue: MenuSearchModel(
+            menu: menu, categorie: categories, piatti: items
+        ))
     }
 
     var body: some View {
-        List(results) { item in
+        List(model.risultati) { item in
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(item.name)
@@ -52,19 +51,19 @@ struct MenuSearchView: View {
         }
         .overlay { status }
         .navigationTitle("Cerca")
-        .searchable(text: $query, prompt: Self.esempioRicerca)
-        .onSubmit(of: .search) { Task { await search() } }
-        .task { await loadMenu() }
+        .searchable(text: $model.query, prompt: Self.esempioRicerca)
+        .onSubmit(of: .search) { Task { await model.cerca() } }
+        .task { await model.caricaMenu() }
     }
 
     /// Cosa mostrare quando la lista è vuota: in attesa, in corso, o senza esiti.
     @ViewBuilder
     private var status: some View {
-        if searching {
+        if model.inCorso {
             ProgressView()
-        } else if results.isEmpty && didSearch {
-            ContentUnavailableView.search(text: query)
-        } else if results.isEmpty {
+        } else if model.risultati.isEmpty && model.haCercato {
+            ContentUnavailableView.search(text: model.query)
+        } else if model.risultati.isEmpty {
             ContentUnavailableView {
                 Label("Cerca nel menù", systemImage: "magnifyingglass")
             } description: {
@@ -74,20 +73,6 @@ struct MenuSearchView: View {
             }
         }
     }
-
-    private func loadMenu() async {
-        let repo = MenuRepository(client: client)
-        async let loadedCategories = repo.categories()
-        async let loadedItems = repo.items()
-        categories = (try? await loadedCategories) ?? categories
-        items = (try? await loadedItems) ?? items
-    }
-
-    private func search() async {
-        searching = true
-        defer { searching = false; didSearch = true }
-        results = await MenuSearch.search(query, in: items, categories: categories)
-    }
 }
 
 #if DEBUG
@@ -95,7 +80,7 @@ struct MenuSearchView: View {
 // quello che il cameriere trova aprendo la sezione.
 #Preview("Cerca — iniziale") {
     NavigationStack {
-        MenuSearchView(client: AppModel.preview(.needsSetup).client,
+        MenuSearchView(menu: AppData.preview.menuAdmin,
                        categories: MenuCategory.previewList,
                        items: MenuItem.previewList)
     }

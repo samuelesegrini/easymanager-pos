@@ -27,14 +27,6 @@ public struct HardwareReadinessRequirement: Sendable, Equatable, Hashable {
         Self(role: .productionPrint, key: department, capability: .printDocument)
     }
 
-    /// Requisito per emettere una vendita fiscale.
-    public static let fiscalSale = Self(role: .fiscal, capability: .fiscalSale)
-    /// Requisito per emettere un reso fiscale.
-    public static let fiscalRefund = Self(role: .fiscal, capability: .fiscalRefund)
-    /// Requisito per chiusura giornaliera o rapporto Z.
-    public static let fiscalDailyClose = Self(role: .fiscal, capability: .fiscalDailyClose)
-    /// Requisito per interrogare l'esito della trasmissione telematica.
-    public static let fiscalTransmissionReport = Self(role: .fiscal, capability: .fiscalTransmissionReport)
     /// Requisito per richiedere un pagamento elettronico.
     public static let electronicPayment = Self(role: .payment, capability: .electronicPayment)
     /// Requisito per leggere codici barcode o QR.

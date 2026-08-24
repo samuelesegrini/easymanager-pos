@@ -1,7 +1,10 @@
 import Testing
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMIntegrationsKit
 import EMInventoryManager
 import EMKitchenDisplay

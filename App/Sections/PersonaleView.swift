@@ -1,5 +1,6 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 
 /// Chi è in forza, e chi non lo è più.
@@ -8,13 +9,13 @@ import EMDesignSystem
 /// doc comment. Il risultato è che assumere un cameriere richiedeva una query
 /// SQL — e licenziarlo, cioè togliergli il PIN con cui entra in cassa, pure.
 struct PersonaleView: View {
-    let client: SupabaseClient
+    let workforce: any WorkforceAdminData
     @State private var staff: [Staff] = []
-    @State private var loading = false
+    @State private var caricamento = false
     @State private var nuova = false
 
-    init(client: SupabaseClient, staff: [Staff] = []) {
-        self.client = client
+    init(workforce: any WorkforceAdminData, staff: [Staff] = []) {
+        self.workforce = workforce
         _staff = State(initialValue: staff)
     }
 
@@ -36,14 +37,14 @@ struct PersonaleView: View {
             }
         }
         .overlay {
-            if staff.isEmpty && !loading {
+            if staff.isEmpty && !caricamento {
                 ContentUnavailableView("Nessuna persona", systemImage: "person.2",
                                        description: Text("Aggiungi chi lavora qui: senza, nessuno può entrare in turno."))
             }
         }
         .navigationTitle("Personale")
         .toolbar {
-            RefreshButton(isLoading: loading) { Task { await load() } }
+            RefreshButton(isLoading: caricamento) { Task { await carica() } }
             ToolbarItem(placement: .primaryAction) {
                 Button("Assumi", systemImage: "person.badge.plus") { nuova = true }
             }
@@ -53,17 +54,17 @@ struct PersonaleView: View {
             }
         }
         .navigationDestination(for: Staff.self) { persona in
-            PersonaleEditorView(client: client, persona: persona)
+            PersonaleEditorView(workforce: workforce, persona: persona)
         }
         .sheet(isPresented: $nuova) {
-            NavigationStack { PersonaleEditorView(client: client, persona: nil) }
+            NavigationStack { PersonaleEditorView(workforce: workforce, persona: nil) }
         }
-        .task { await load() }
+        .task { await carica() }
         // Al rientro dalla scheda o dal foglio l'elenco si rilegge: senza,
         // un'assunzione appena fatta non comparirebbe finché non si tocca
         // «Aggiorna».
         .onChange(of: nuova) { _, aperto in
-            if !aperto { Task { await load() } }
+            if !aperto { Task { await carica() } }
         }
     }
 
@@ -81,9 +82,9 @@ struct PersonaleView: View {
         .emTapTarget(.riga, allargaInLarghezza: true)
     }
 
-    private func load() async {
-        loading = true; defer { loading = false }
-        if let tutti = try? await StaffRepository(client: client).allStaff() {
+    private func carica() async {
+        caricamento = true; defer { caricamento = false }
+        if let tutti = try? await workforce.all() {
             staff = tutti
         }
     }
@@ -92,7 +93,7 @@ struct PersonaleView: View {
 #if DEBUG
 #Preview("Personale") {
     NavigationStack {
-        PersonaleView(client: AppModel.preview(.needsSetup).client, staff: Staff.previewList)
+        PersonaleView(workforce: AppData.preview.staff, staff: Staff.previewList)
     }
 }
 #endif

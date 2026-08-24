@@ -4329,7 +4329,7 @@ Il titolare ha detto che il locale li accetta. Un buono pasto non è contante e 
 **Files:**
 - Create: `supabase/migrations/00022_buoni_pasto.sql`
 - Modify: `scripts/check_payments_db.sh` (due asserzioni in coda)
-- Modify: `Packages/EMCore/Sources/EMCore/OrderModels.swift:427-429` (`PaymentMethodDB`)
+- Modify: `Packages/EMCore/Sources/EMCore/OrderModels.swift:427-429` (`CheckoutPaymentMethod`)
 - Modify: `Packages/EMHardwareKit/Sources/EMHardwareKit/FiscalReceipt.swift:63-70` (`PaymentMethod`)
 - Modify: `Packages/EMEpsonEPOS/Sources/EMEpsonEPOS/FiscalXML.swift:10-24` (codice ed etichetta)
 - Modify: `Packages/EMCheckout/Sources/EMCheckout/FiscalMapping.swift` (`fiscalMethod`)
@@ -4342,7 +4342,7 @@ Il titolare ha detto che il locale li accetta. Un buono pasto non è contante e 
 - Consumes: `payments`, `record_payment` (versione 00021), `Money`.
 - Produces:
   - `payments.method` accetta `'buono_pasto'`
-  - `PaymentMethodDB.buonoPasto`, `PaymentMethod.buonoPasto`
+  - `CheckoutPaymentMethod.buonoPasto`, `PaymentMethod.buonoPasto`
   - `voucherAmount(value:count:outstanding:) -> Money`
   - `CheckoutModel.takeVoucher(value:count:) async`
 
@@ -4455,7 +4455,7 @@ Expected: `PAYMENTS DB OK` (o l'`echo` finale che quel file già usa).
 ```swift
 /// Il metodo di un ``Payment`` come persistito (schema §5). Distinto dal
 /// `PaymentMethod` fiscale di EMHardwareKit: qui è il dato, là è come lo batte la RT.
-public enum PaymentMethodDB: String, Codable, Sendable, CaseIterable {
+public enum CheckoutPaymentMethod: String, Codable, Sendable, CaseIterable {
     case contanti, pos, altro
     /// Buono pasto (ticket restaurant). Non è contante — non dà resto — e non è
     /// elettronico: si incassa dall'emittente, e per farlo bisogna saper dire
@@ -4524,7 +4524,7 @@ e nel corpo di `receipt(_:operatorID:)`, dove oggi c'è `index="0"`:
 `EMCheckout/FiscalMapping.swift`:
 
 ```swift
-public func fiscalMethod(_ method: PaymentMethodDB) -> PaymentMethod {
+public func fiscalMethod(_ method: CheckoutPaymentMethod) -> PaymentMethod {
     switch method {
     case .contanti:   .contanti
     case .pos:        .elettronico

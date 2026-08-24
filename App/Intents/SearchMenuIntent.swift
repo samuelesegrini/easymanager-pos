@@ -1,6 +1,7 @@
 import Foundation
 import AppIntents
 import EMCore
+import EMCoreDomain
 
 /// Riassume i risultati della ricerca per la risposta vocale. Puro e testabile.
 func menuSearchSummary(query: String, results: [MenuItem], locale: Locale = .current) -> String {
@@ -28,7 +29,7 @@ struct SearchMenuIntent: AppIntent {
     @Parameter(title: "Cosa cerchi") var query: String
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let menu = MenuRepository(client: SupabaseConfig.makeClient())
+        let menu = try IntentData.menu()
         async let items = menu.items()
         async let categories = menu.categories()
         let results = await MenuSearch.search(query, in: try await items, categories: try await categories)

@@ -1,8 +1,11 @@
 import Foundation
 import Testing
 import EMCore
+import EMCoreDomain
 import EMHardwareKit
-import EMOrderTaking
+import EMFiscalIT
+import EMMoney
+@testable import EMOrderTaking
 @testable import EasyManager
 
 private enum SalaFlowStubError: LocalizedError {
@@ -54,21 +57,109 @@ private enum SalaFlowGateError: Error, Equatable {
     case timeout
 }
 
-private actor SalaFlowLoadSequence {
+private actor SalaFlowLoadSequence: OrderCatalogData {
     private var attempts = 0
-    let menu: ([MenuCategory], [MenuItem])
+    let catalog: OrderCatalogSnapshot
 
-    init(menu: ([MenuCategory], [MenuItem])) {
-        self.menu = menu
+    init(catalog: OrderCatalogSnapshot) {
+        self.catalog = catalog
     }
 
-    func loadMenu() throws -> ([MenuCategory], [MenuItem]) {
+    func snapshot() async throws(OrderTakingDataFailure) -> OrderCatalogSnapshot {
         attempts += 1
         if attempts == 1 {
-            throw SalaFlowStubError.database
+            throw .unavailable
         }
-        return menu
+        return catalog
     }
+
+    func priceOverrides(
+        listID: UUID
+    ) async throws(OrderTakingDataFailure) -> [UUID: Int] { [:] }
+}
+
+private struct SalaCatalogStub: OrderCatalogData {
+    let load: @Sendable () async throws(OrderTakingDataFailure) -> OrderCatalogSnapshot
+    let overrides: @Sendable (UUID) async throws(OrderTakingDataFailure) -> [UUID: Int]
+
+    init(
+        load: @escaping @Sendable () async throws(OrderTakingDataFailure) -> OrderCatalogSnapshot,
+        overrides: @escaping @Sendable (UUID) async throws(OrderTakingDataFailure) -> [UUID: Int] = { _ in [:] }
+    ) {
+        self.load = load
+        self.overrides = overrides
+    }
+
+    func snapshot() async throws(OrderTakingDataFailure) -> OrderCatalogSnapshot {
+        try await load()
+    }
+
+    func priceOverrides(listID: UUID) async throws(OrderTakingDataFailure) -> [UUID: Int] {
+        try await overrides(listID)
+    }
+}
+
+private struct FailingSalaCatalog: OrderCatalogData {
+    func snapshot() async throws(OrderTakingDataFailure) -> OrderCatalogSnapshot {
+        throw .unavailable
+    }
+
+    func priceOverrides(
+        listID: UUID
+    ) async throws(OrderTakingDataFailure) -> [UUID: Int] { [:] }
+}
+
+private struct SalaSessionStub: OrderSessionData {
+    func orderPriceList(orderID: UUID) async throws(OrderTakingDataFailure) -> UUID? { nil }
+    func openOrder(
+        tableID: UUID,
+        covers: Int,
+        waiterID: UUID?
+    ) async throws(OrderTakingDataFailure) -> UUID { UUID() }
+    func setOrderPriceList(
+        orderID: UUID,
+        priceListID: UUID?,
+        staffID: UUID?
+    ) async throws(OrderTakingDataFailure) {}
+    func resolvePriceList(
+        channel: OrderChannel
+    ) async throws(OrderTakingDataFailure) -> UUID? { nil }
+}
+
+private struct SalaSubmissionStub: SalaFlowModel.SubmissionBuilding {
+    let service: OrderSubmissionService
+
+    func makeService(devices: [DeviceConfiguration]) async -> OrderSubmissionService { service }
+}
+
+private func emptyCatalog(
+    categories: [MenuCategory] = [],
+    items: [MenuItem] = [],
+    devices: [DeviceConfiguration] = []
+) -> OrderCatalogSnapshot {
+    OrderCatalogSnapshot(
+        categories: categories,
+        items: items,
+        devices: devices,
+        priceLists: [],
+        comboGroups: [],
+        comboOptions: []
+    )
+}
+
+private func salaDependencies(
+    service: OrderSubmissionService,
+    catalog: any OrderCatalogData = SalaCatalogStub(load: { emptyCatalog() }),
+    now: @escaping @Sendable () -> Date = Date.init,
+    timeZone: @escaping @Sendable () -> TimeZone = { .current }
+) -> SalaFlowModel.Dependencies {
+    .init(
+        catalog: catalog,
+        session: SalaSessionStub(),
+        submission: SalaSubmissionStub(service: service),
+        now: now,
+        timeZone: timeZone
+    )
 }
 
 @MainActor
@@ -124,10 +215,8 @@ private func makeModel(
 ) -> SalaFlowModel {
     SalaFlowModel(
         staff: makeStaff(),
-        dependencies: .init(
-            loadMenu: { ([], []) },
-            loadDevices: { [] },
-            makeSubmissionService: { _ in service },
+        dependencies: salaDependencies(
+            service: service,
             now: now,
             timeZone: { TimeZone(secondsFromGMT: 0)! }
         )
@@ -207,7 +296,9 @@ func databaseFailureReturnsFalseAndPreservesDraftForCurrentNavigation() async {
     // Una submit fallita non prova che il server non abbia salvato: il
     // messaggio non deve spingere la sala a riscrivere e a mandare due volte.
     let error = try! #require(model.lastError)
-    #expect(error.hasPrefix("Esito incerto: database unavailable"))
+    // La frase è per il cameriere: il codice diagnostico resta nel diario.
+    #expect(error.hasPrefix("Esito incerto: "))
+    #expect(!error.contains("unavailable"))
     #expect(error.contains("non crea doppioni"))
     #expect(!error.contains("NON inviata"))
     #expect(!draft.isEmpty)
@@ -275,25 +366,25 @@ func loadPublishesMenuAndDeviceData() async throws {
         vatRate: 10, department: "pizzeria", variants: [], allergens: [],
         soldOut: false, sort: 1
     )
-    let deviceData = Data(#"""
-    [{
-        "id":"00000000-0000-0000-0000-000000000333",
-        "name":"Pizzeria","kind":"receipt_printer","driver":"epson_epos",
-        "host":"127.0.0.1","department":"pizzeria","active":true
-    }]
-    """#.utf8)
-    let devices = try JSONDecoder().decode([DeviceRow].self, from: deviceData)
+    let devices = [DeviceConfiguration(
+        id: UUID(uuidString: "00000000-0000-0000-0000-000000000333")!,
+        name: "Pizzeria",
+        kind: "receipt_printer",
+        driver: "epson_epos",
+        host: "127.0.0.1",
+        department: "pizzeria",
+        active: true
+    )]
     let service = OrderSubmissionService(dependencies: .init(
         submit: { _, _, _, _, _ in [makeAuthoritativeLine()] }, print: { _, _ in }
     ))
     let model = SalaFlowModel(
         staff: makeStaff(),
-        dependencies: .init(
-            loadMenu: { ([category], [item]) },
-            loadDevices: { devices },
-            makeSubmissionService: { _ in service },
-            now: Date.init,
-            timeZone: { .current }
+        dependencies: salaDependencies(
+            service: service,
+            catalog: SalaCatalogStub(load: {
+                emptyCatalog(categories: [category], items: [item], devices: devices)
+            })
         )
     )
 
@@ -312,18 +403,15 @@ func loadFailureShowsExplicitError() async {
     ))
     let model = SalaFlowModel(
         staff: makeStaff(),
-        dependencies: .init(
-            loadMenu: { throw SalaFlowStubError.database },
-            loadDevices: { [] },
-            makeSubmissionService: { _ in service },
-            now: Date.init,
-            timeZone: { .current }
+        dependencies: salaDependencies(
+            service: service,
+            catalog: FailingSalaCatalog()
         )
     )
 
     await model.load()
 
-    #expect(model.lastError == "Dati sala non caricati: database unavailable")
+    #expect(model.lastError == "Dati sala non caricati: Server non raggiungibile.")
 }
 
 @Test
@@ -343,23 +431,23 @@ func successfulLoadRetryClearsTheStaleFailure() async {
         vatRate: 10, department: "pizzeria", variants: [], allergens: [],
         soldOut: false, sort: 0
     )
-    let sequence = SalaFlowLoadSequence(menu: ([category], [menuItem]))
+    let sequence = SalaFlowLoadSequence(catalog: emptyCatalog(
+        categories: [category],
+        items: [menuItem]
+    ))
     let service = OrderSubmissionService(dependencies: .init(
         submit: { _, _, _, _, _ in [makeAuthoritativeLine()] }, print: { _, _ in }
     ))
     let model = SalaFlowModel(
         staff: makeStaff(),
-        dependencies: .init(
-            loadMenu: { try await sequence.loadMenu() },
-            loadDevices: { [] },
-            makeSubmissionService: { _ in service },
-            now: Date.init,
-            timeZone: { .current }
+        dependencies: salaDependencies(
+            service: service,
+            catalog: sequence
         )
     )
 
     await model.load()
-    #expect(model.lastError == "Dati sala non caricati: database unavailable")
+    #expect(model.lastError == "Dati sala non caricati: Server non raggiungibile.")
 
     await model.load()
 

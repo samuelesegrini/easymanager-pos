@@ -1,6 +1,7 @@
 import Foundation
 import AppIntents
 import EMCore
+import EMCoreDomain
 
 /// La conferma vocale dopo aver aggiornato la disponibilità di un piatto.
 /// Pura e sincrona perché è l'unica logica che vale la pena testare.
@@ -36,7 +37,7 @@ struct MenuItemEntity: AppEntity, Identifiable {
 /// sessione Supabase dell'app.
 struct MenuItemQuery: EntityQuery, EntityStringQuery {
     private func all() async throws -> [MenuItemEntity] {
-        try await MenuRepository(client: SupabaseConfig.makeClient())
+        try await IntentData.menu()
             .items()
             .map { MenuItemEntity(id: $0.id, name: $0.name) }
     }
@@ -75,7 +76,7 @@ struct MarkSoldOutIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        try await MenuRepository(client: SupabaseConfig.makeClient())
+        try await IntentData.menu()
             .setSoldOut(itemId: item.id, soldOut)
         return .result(dialog: IntentDialog(stringLiteral: soldOutConfirmation(item: item.name, soldOut: soldOut)))
     }

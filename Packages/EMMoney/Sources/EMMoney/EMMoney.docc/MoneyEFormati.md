@@ -1,0 +1,27 @@
+# Money e formati
+
+Regole per rappresentare importi monetari e formattarli verso UI e protocolli di dispositivo.
+
+## Panoramica
+
+``Money`` conserva sempre centesimi interi. Il package non usa `Double` per importi, cosi' somme, sottrazioni e totali fiscali restano ripetibili.
+
+```swift
+let unit = Money(cents: 1250)
+let total = unit + unit
+let uiText = total.formatted()
+```
+
+## Input utente
+
+``Money/init(euroText:locale:maximum:)`` accetta solo importi completi e localizzati. Testo extra, separatori multipli, notazione esponenziale, negativi e valori sopra ``Money/handTypedCeiling`` vengono rifiutati.
+
+## Output
+
+``Money/formatted()`` usa la virgola per sala e stampa leggibile. I formati di trasporto appartengono agli adapter che possiedono il relativo protocollo.
+
+## Topics
+
+- ``Money``
+- ``Money/handTypedCeiling``
+- ``Money/formatted()``

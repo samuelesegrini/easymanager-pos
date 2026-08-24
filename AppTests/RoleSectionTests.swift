@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import EMCore
+import EMCoreDomain
 @testable import EasyManager
 
 /// Il ripristino di scena è la logica dello shell che vale la pena bloccare: cosa

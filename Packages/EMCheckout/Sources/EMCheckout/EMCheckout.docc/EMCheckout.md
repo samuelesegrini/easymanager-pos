@@ -1,241 +1,114 @@
 # ``EMCheckout``
 
-La cassa: dal conto aperto allo scontrino battuto, passando per contanti,
-elettronico, buoni pasto, punti fedeltà e conti in sospeso.
+A backend-neutral checkout engine with exact money, explicit recovery, and
+feature-owned payment and fiscal ports.
 
-## Panoramica
+## Overview
 
-`EMCheckout` chiude il ciclo di un ordine. Prende un conto - le righe scelte in
-sala più il coperto - lo mostra al cassiere, incassa in tutti i modi che un
-locale accetta, e al saldo batte **un solo** documento fiscale sul registratore
-telematico, timbrandone il numero sull'incasso.
+`EMCheckout` owns payment records, fiscal records, settlement policy, and the
+workflow that coordinates them. It consumes Order Taking order values, Loyalty
+customer/settings values, and `Money`, but it does not import the private app,
+Supabase, SwiftUI, raw hardware protocols, or Italian fiscal types.
 
-> Important: Il pacchetto considera il documento fiscale come effetto finale del
-> saldo. Registra pure pagamenti parziali e misti, ma invia alla RT un documento
-> bilanciato solo quando il conto e il residuo sono coerenti.
-
-Attorno a questo filo vivono tre idee che attraversano tutto il pacchetto:
-
-- **Il denaro è intero.** Ogni importo è un `Money` in centesimi (da
-  `EMHardwareKit`): niente virgola mobile, somme sempre esatte, resto della
-  divisione alla romana sempre distribuito fino all'ultimo centesimo.
-- **Un ordine, uno scontrino.** In v1 un ordine produce un documento di vendita.
-  I pagamenti - anche split o misti - diventano le righe pagamento di quel
-  documento, battuto al saldo.
-- **La legge decide la forma del documento.** La somministrazione di alimenti è
-  una prestazione di servizi: il momento impositivo IVA è il pagamento. Da qui
-  nascono il *non riscosso* dei conti in sospeso e il *documento di saldo* che
-  richiama lo scontrino del giorno del pasto.
-
-## Architettura
-
-Il cuore è ``CheckoutModel``, un `@Observable` `@MainActor` che tiene il conto,
-i pagamenti e il cliente, e sa incassare, saldare e sospendere. L'interfaccia è
-``CheckoutView``.
-
-| Livello | Tipo | Responsabilità |
-| --- | --- | --- |
-| UI | ``CheckoutView`` | Compone le sezioni di cassa e avvia il caricamento in `.task`. |
-| Stato | ``CheckoutModel`` | Coordina ordine, pagamenti, loyalty, RT e POS. |
-| Dominio | ``Bill`` e `Money` | Mantiene importi interi e totali ripetibili. |
-| Fiscale | ``buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)`` | Produce solo documenti coerenti con conto, pagamenti e non riscosso. |
-
-``CheckoutConfiguration`` permette di dichiarare lo scenario operativo con
-``CheckoutScenario``. Un ristorante espone sospesi e coperti; quick service e
-retail ricevono invece capability e readiness coerenti con vendite da chiudere
-subito.
-
-Per flow guidati e shortcut operative, `CheckoutModel.recommendedAction` e
-`checkoutRecommendedAction(for:redeemablePoints:scenario:paymentPolicy:lastFiscalEmission:completionPreference:)`
-ordinano pagamento, saldo, sospensione e recovery in una raccomandazione primaria
-riusabile.
-
-Le superfici custom che vogliono proporre solo gli incassi disponibili possono
-leggere ``CheckoutCapabilities/availablePaymentMethods`` invece di duplicare le
-regole di abilitazione di contanti, POS e buoni pasto.
-
-Per esperienze da banco o piccoli negozi, `CheckoutModel.tenderSuggestions(for:)`
-e `checkoutTenderSuggestions(method:outstanding:policy:cashRoundings:)` generano
-pulsanti rapidi di incasso coerenti con policy, resto e importo residuo.
-
-Quando una superficie deve leggere tutto lo stato operativo in modo coerente,
-`CheckoutModel.operationalSnapshot` e
-`checkoutOperationalSnapshot(for:redeemablePoints:scenario:paymentPolicy:lastFiscalEmission:lastChangeDue:completionPreference:)`
-aggregano capability, readiness, cassa, recovery e raccomandazione.
-
-Quando qualcosa fallisce, `CheckoutModel.repairSuggestions` e
-`checkoutRepairSuggestions(for:availableMethods:)` trasformano errori e blocchi in azioni di
-recupero tipizzate, distinguendo quelle sicure da ritentare automaticamente da
-quelle che richiedono operatore.
-
-``CheckoutOrchestrationPolicy`` rende configurabile la priorità del flow e
-l'auto-repair sicuro, così piccoli negozi, banco veloce e ristoranti possono
-riusare lo stesso modello con comportamenti diversi.
-
-```swift, showLineNumbers, highlight=[1, 9]
-let model = CheckoutModel(
-    client: client,
-    orderId: order.id,
-    staffId: staff.id,
-    fiscal: fiscalRegister,
-    terminal: posTerminal
-)
-await model.load()
-
-await model.takeCash(model.outstanding)
-try await model.settle()
-```
-
-> Note: Il costruttore di ``CheckoutModel`` non legge dal database. Il primo stato
-> utile arriva dopo ``CheckoutModel/load()``; questo rende il modello costruibile
-> anche da preview, test e flussi personalizzati.
-
-## Anteprime e supporto locale
-
-`CheckoutPreviewSupport.swift` contiene fixture deterministiche e una schermata
-dimostrativa che non contatta Supabase, POS o RT reali. Apri quel file in Xcode e
-usa la canvas per verificare gli stati principali della cassa.
-
-> Tip: In Debug le preview della canvas sono disponibili senza configurare trait
-> SwiftPM. Il trait `PreviewSupport` resta utile quando vuoi anche i supporti mock
-> per test o documentazione generata.
-
-> Warning: Le fixture sono esempi di UI e documentazione. Non usarle come fonte
-> per seed di produzione o test di persistenza: gli identificativi e le date sono
-> intenzionalmente stabili per rendere ripetibili screenshot e DocC.
-
-## Da dove iniziare
-
-Parti da <doc:IlCicloDelConto> se stai integrando il pacchetto nell'app, poi
-leggi <doc:ContrattiDiIntegrazione> prima di toccare persistenza o dispositivi
-fiscali. Se preferisci l'inglese, inizia da <doc:EMCheckoutEnglish>.
-
-## Superficie opzionale
-
-Tre trait SwiftPM aggiungono API che il pacchetto **non** espone di default. I
-tipi qui sotto sono scritti come codice e non come link: dietro `#if` non
-esistono nella build predefinita, e un link simbolo non si risolverebbe.
-
-- `FiscalDiagnostics`: aggiunge `FiscalReceiptDiagnostics` e `diagnostics(for:)`
-  per controllare i documenti fiscali.
-- `MockHardware`: aggiunge `MockCheckoutFiscalDevice`, `MockCheckoutPaymentDevice`
-  e `MockCheckoutScanDevice` per test e preview.
-- `PreviewSupport`: aggiunge `CheckoutPreviewFixture` e `CheckoutPreviewView` per
-  screenshot e canvas senza Supabase. Abilita a sua volta `MockHardware`.
-
-Swift 6.3 rende i trait scopribili da riga di comando. Prima di pubblicare una
-versione o aggiornare la documentazione del pacchetto, verifica che la superficie
-opzionale dichiarata nel manifesto resti quella attesa:
-
-```sh, nocopy
-swift package show-traits --package-path Packages/EMCheckout
-```
-
-> Important: i trait sono disabilitati per default, e il codice dietro `#if` non
-> viene compilato. Una suite di test che lo verifica non fallisce: **sparisce**.
-> Esegui `swift test --enable-all-traits` — è quello che fa `scripts/verify.sh`.
+Applications provide the small data-store protocols plus
+``CheckoutPaymentAuthorizing`` and ``CheckoutFiscalIssuing``. Optional products
+add SwiftUI (`EMCheckoutUI`), Italian HardwareHub adapters
+(`EMCheckoutFiscalIT`), and deterministic fixtures (`EMCheckoutTesting`).
 
 ## Topics
 
-### Percorso guidato
-
-- <doc:IncassareUnConto>
-
-### Architettura e contratti
-
-- <doc:IlCicloDelConto>
-- <doc:ContrattiDiIntegrazione>
-- <doc:APIConvalidateEAPIPermissive>
-
-### Operazioni di cassa
-
-- <doc:DividereIlConto>
-- <doc:SospesiEDocumentoDiSaldo>
-
-### Fiscalità e diagnostica
-
-- <doc:FiscalitaEReparti>
-- <doc:DiagnosticaFiscale>
-
-### Documentazione in inglese
-
-- <doc:EMCheckoutEnglish>
-- <doc:CheckoutAPIMapEnglish>
-
-### Il modello e l'interfaccia
+### Checkout workflow
 
 - ``CheckoutModel``
-- ``CheckoutSession``
 - ``CheckoutConfiguration``
+- ``CheckoutOrchestrationPolicy``
+- ``CheckoutAutoRepairPolicy``
 - ``CheckoutScenario``
+- ``CheckoutSession``
 - ``CheckoutPhase``
 - ``CheckoutOperation``
+- ``CheckoutCommand``
 - ``CheckoutEvent``
-- ``CheckoutCapabilities``
-- ``CheckoutCapabilityReason``
-- ``CheckoutReadiness``
-- ``CheckoutReadinessIssue``
-- ``CheckoutFiscalPreview``
-- ``CheckoutRecoveryAction``
-- ``CheckoutPaymentPolicy``
-- ``CheckoutPaymentQuote``
-- ``CheckoutOrchestrationPolicy``
-- ``CheckoutRegisterSummary``
-- ``CheckoutCompletionPreference``
 - ``CheckoutActionResult``
-- ``FiscalEmissionResult``
-- ``CheckoutView``
-- ``CheckoutCustomerDisplayView``
+- ``CheckoutState``
+- ``CheckoutActions``
 
-### Strumenti operatore
-
-- ``CheckoutCourtesyBill``
-- ``CheckoutOperatorNote``
-- ``CheckoutSessionLockStatus``
-- ``CheckoutOfflineCommand``
-
-### Integrazione applicativa
-
-- ``CheckoutOrderDataStore``
-- ``CheckoutPaymentDataStore``
-- ``CheckoutPaymentReversalDataStore``
-- ``CheckoutLoyaltyDataStore``
-
-### Il conto
+### Bill and payment policy
 
 - ``Bill``
 - ``BillItem``
 - ``ValidatedBill``
 - ``BillValidationError``
-- ``outstanding(total:payments:)``
-- ``subtotal(of:in:)``
+- ``Payment``
+- ``CheckoutPaymentMethod``
+- ``CheckoutPaymentPolicy``
+- ``CheckoutPaymentQuote``
+- ``CheckoutTenderSuggestion``
+- ``CheckoutTipQuote``
+- ``CheckoutManualDiscountQuote``
+- ``CheckoutCourtesyBill``
 
-### Dividere il conto
+### Readiness and recovery
 
-- ``splitEqually(_:ways:)``
-- ``validatedSplitEqually(_:ways:)``
-- ``splitByConsumption(_:parts:)``
-
-### Pagamenti e buoni pasto
-
-- ``voucherAmount(value:count:outstanding:)``
-- ``validatePaymentRecording(method:amount:outstanding:)``
-- ``quotePayment(method:tendered:outstanding:policy:)``
-- ``checkoutRegisterSummary(for:lastChangeDue:)``
-- ``settlementFiscalDocumentKind(isSuspended:)``
-
-### Il documento fiscale
-
-- ``buildFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)``
-- ``buildBalancedFiscalReceipt(bill:payments:unpaid:reference:fiscalProfile:)``
-- ``FiscalProfile``
-- ``FiscalDepartmentMap``
-- ``FiscalReceiptValidationError``
-- ``fiscalDepartment(forVat:profile:)``
-- ``fiscalMethod(_:)``
-
-### Errori
-
-- ``CheckoutError``
+- ``CheckoutCapabilities``
+- ``CheckoutReadiness``
+- ``CheckoutBlocker``
+- ``CheckoutIntent``
+- ``CheckoutRecoveryAction``
+- ``CheckoutRepairSuggestion``
+- ``CheckoutManualReviewReason``
+- ``CheckoutRepairOutcome``
+- ``CheckoutActionRecommendation``
+- ``CheckoutCompletionPreference``
 - ``CheckoutFailure``
+- ``CheckoutError``
 - ``CheckoutInputError``
+
+### Persistence seams
+
+- ``CheckoutStores``
+- ``CheckoutStoreCapabilities``
+- ``CheckoutOrderDataStore``
+- ``CheckoutPaymentDataStore``
+- ``CheckoutPaymentReversalDataStore``
+- ``CheckoutCashierAdjustmentDataStore``
+- ``CheckoutLoyaltyDataStore``
+- ``CheckoutBillData``
+- ``CheckoutPaymentIntake``
+- ``CheckoutFiscalRecord``
+- ``CheckoutDataFailure``
+
+### Electronic payment port
+
+- ``CheckoutPaymentAuthorizing``
+- ``CheckoutPaymentAuthorization``
+
+### Fiscal port and records
+
+- ``CheckoutFiscalIssuing``
+- ``CheckoutFiscalDocument``
+- ``CheckoutFiscalReceipt``
+- ``CheckoutFiscalRefund``
+- ``CheckoutFiscalIssuance``
+- ``CheckoutFiscalTransmission``
+- ``CheckoutFiscalPaymentMethod``
+- ``CheckoutFiscalValidationFailure``
+- ``CheckoutFiscalEmitter``
+- ``CheckoutFiscalPreview``
+- ``FiscalEmissionResult``
+- ``FiscalDocument``
+- ``FiscalDocumentKind``
+- ``TransmissionStatus``
+- ``CheckoutTransmissionOutcome``
+- ``FiscalReceiptValidationError``
+- ``FiscalDepartmentMap``
+- ``FiscalProfile``
+- ``CheckoutRegisterSummary``
+
+### Optional surface
+
+Enable the `FiscalDiagnostics` package trait to expose
+`FiscalReceiptDiagnostics` and `diagnostics(for:)`. The separate
+`EMCheckoutTesting` product provides `MockCheckoutFiscalDevice`,
+`MockCheckoutPaymentDevice`,
+`CheckoutPreviewFixture`, and `InMemoryCheckoutStore`.

@@ -1,4 +1,5 @@
-public import EMCore
+internal import EMMoney
+public import EMLoyalty
 
 public extension CheckoutModel {
     /// Carica ordine, righe, pagamenti e regole punti.
@@ -15,7 +16,6 @@ public extension CheckoutModel {
         do {
             try await readSessionState()
             lastFailure = nil
-            updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
             publish(.loadSucceeded(session))
         } catch {
             fail(.load, with: error)
@@ -33,28 +33,42 @@ extension CheckoutModel {
     /// uscito dalla RT e nessuna rilettura lo annulla.
     func readSessionState() async throws(CheckoutFailure) {
         do {
-            async let ordine = orders.order(id: orderId)
-            async let righe = orders.lines(orderId: orderId)
+            async let billData = orders.bill(orderID: orderId)
             async let documenti = checkout.fiscalDocuments(orderId: orderId)
-            let letto = try await ordine
-            bill = Bill(lines: try await righe,
-                        covers: letto.covers, coverChargeCents: letto.coverChargeCents)
+            let letto = try await billData
+            // Dall'ordine in blocco: coperti, tariffa e sconto arrivano dalla
+            // stessa fonte e non possono disallinearsi fra loro.
+            bill = Bill(lines: letto.lines, order: letto.order)
+            tip = Money(cents: letto.order.tipCents)
             try bill.validate()
             payments = try await checkout.payments(orderId: orderId)
             fiscalDocuments = try await documenti
             loyaltySettings = (try? await loyalty.settings()) ?? .standard
-            isSuspended = letto.settledCustomerId != nil && letto.status == .chiuso
+            isSuspended = letto.order.settledCustomerId != nil && letto.order.status == .chiuso
             // Un sospeso è già intestato a qualcuno: si aggancia da sé, così il
             // saldo di giorni dopo matura i punti a chi ha mangiato. Senza,
             // riaprendo il conto da «Da saldare» il cliente si perderebbe e
             // l'incasso finirebbe senza nome.
-            if let intestatario = letto.settledCustomerId, customer == nil {
+            if let intestatario = letto.order.settledCustomerId, customer == nil {
                 customer = try? await loyalty.byId(intestatario)
             }
         } catch let error as CheckoutInputError {
             throw .validation(error)
+        } catch let error as CheckoutDataFailure {
+            throw mapFailure(error, fallback: CheckoutFailure.repository)
         } catch {
             throw .repository(String(describing: error))
+        }
+
+        // La fase segue lo stato appena letto, invece di essere ricalcolata a
+        // mano da ogni operazione riuscita. Era la cosa che otto chiamanti
+        // dovevano ricordarsi di fare — e `recordTip` non la faceva, quindi una
+        // mancia dopo un errore lasciava la cassa in `.failed` per sempre.
+        //
+        // Un'emissione in corso ha la sua fase transitoria, e quella comanda:
+        // la RT sta stampando, e non è lo stato del conto a dirlo.
+        if fiscalEmissionInProgress == nil {
+            clearTransientPhase()
         }
     }
 }
@@ -62,37 +76,47 @@ extension CheckoutModel {
 public extension CheckoutModel {
 
     /// Aggancia (o stacca, con `nil`) il cliente loyalty al conto.
-    func attachCustomer(_ customer: CustomerPoints?) {
-        publish(.operationStarted(.attachCustomer))
-        if let failure = localCheckoutBlockedFailure() ?? pendingFiscalReconciliationFailure() {
-            fail(.attachCustomer, with: failure)
-            return
+    ///
+    /// Non prende il lock del denaro: agganciare un nominativo non tocca il
+    /// residuo, e farlo aspettare dietro un incasso in corso non protegge nulla.
+    func attachCustomer(_ customer: CustomerPoints?) async {
+        let result = await perform(
+            .attachCustomer,
+            intent: .attachCustomer,
+            exclusive: false,
+            rereadsSession: false
+        ) {
+            self.customer = customer
         }
-        self.customer = customer
-        publish(.customerAttached(customer))
-        updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
+        if case .success = result { publish(.customerAttached(customer)) }
     }
 
     /// Cerca la tessera e la aggancia al conto; `false` se non è censita.
+    ///
+    /// Prende il lock: la lettura della tessera è un'attesa di rete, e in quella
+    /// finestra il cliente agganciato è quello che un riscatto punti userebbe.
+    /// Era l'unica operazione che non lo faceva, e non per una ragione.
     @discardableResult
     func attachCard(_ code: String) async -> Bool {
-        publish(.operationStarted(.attachCard))
-        if let failure = localCheckoutBlockedFailure() ?? pendingFiscalReconciliationFailure() {
-            fail(.attachCard, with: failure)
-            return false
+        var found: CustomerPoints?
+        let result = await perform(
+            .attachCard,
+            intent: .attachCustomer,
+            rereadsSession: false,
+            fallback: CheckoutFailure.loyalty
+        ) {
+            found = try await loyalty.byCard(code)
+            if let found { customer = found }
         }
-        do {
-            guard let found = try await loyalty.byCard(code) else {
+        switch result {
+        case .success:
+            guard let found else {
                 publish(.cardNotFound)
                 return false
             }
-            customer = found
-            lastFailure = nil
             publish(.customerAttached(found))
-            updatePhase(checkoutPhase(for: session, lastFiscalEmission: lastFiscalEmission))
             return true
-        } catch {
-            fail(.attachCard, with: .loyalty(String(describing: error)))
+        case .failure:
             return false
         }
     }

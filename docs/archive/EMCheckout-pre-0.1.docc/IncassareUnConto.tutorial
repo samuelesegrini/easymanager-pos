@@ -1,0 +1,174 @@
+@Tutorial(time: 15) {
+    @Intro(title: "Incassare un conto") {
+        Un percorso guidato dall'ordine aperto allo scontrino battuto: costruisci
+        il modello di cassa, incassi in ogni forma che un locale accetta, e
+        chiudi il conto — oppure lo lasci in sospeso.
+
+        @Image(source: "cassa-hero.png", alt: "La schermata della cassa di EasyManager.")
+    }
+
+    @Section(title: "Costruisci il modello") {
+        @ContentAndMedia {
+            La cassa vive in un `@Observable` `@MainActor`, ``CheckoutModel``. La
+            via più breve è lasciare che sia ``CheckoutView`` a costruirlo e a
+            caricarlo; quando ti serve un flusso su misura, lo maneggi a mano.
+
+            @Image(source: "cassa-chapter.png", alt: "Il modello del conto.")
+        }
+
+        @Steps {
+            @Step {
+                Parti da una vista che riceve le tre superfici di persistenza
+                del conto, l'ordine da incassare e i dispositivi: il registratore
+                fiscale e — se c'è — il terminale POS.
+
+                @Code(name: "CassaSchermo.swift", file: "01-costruisci-01.swift")
+            }
+
+            @Step {
+                Costruisci il ``CheckoutModel`` e consegnalo a ``CheckoutView``,
+                che lo carica in `.task`: righe, coperto e pagamenti già
+                registrati arrivano da soli.
+
+                @Code(name: "CassaSchermo.swift", file: "01-costruisci-02.swift")
+            }
+
+            @Step {
+                Gli adapter su EMCore sono espliciti. Se ti serve il modello da
+                solo, costruiscilo e chiamane
+                ``CheckoutModel/load()``. Nulla viene letto nel costruttore: dopo
+                il caricamento hai ``CheckoutModel/bill`` e
+                ``CheckoutModel/outstanding``.
+
+                @Code(name: "Cassa.swift", file: "01-costruisci-03.swift")
+            }
+        }
+    }
+
+    @Section(title: "Incassa") {
+        @ContentAndMedia {
+            Ogni forma di incasso registra un pagamento e fa scendere
+            ``CheckoutModel/outstanding``. Puoi mescolarle: sono tutte righe
+            pagamento dello stesso, unico documento.
+
+            @Image(source: "cassa-chapter.png", alt: "Incassare il conto.")
+        }
+
+        @Steps {
+            @Step {
+                Il caso più semplice: tutto in contanti con
+                ``CheckoutModel/takeCash(_:)``. Il residuo va a zero.
+
+                @Code(name: "Cassa.swift", file: "02-incassa-01.swift")
+            }
+
+            @Step {
+                Per l'elettronico, ``CheckoutModel/takeElectronic(_:manualReference:)``
+                manda l'importo al POS e ti restituisce l'esito: solo un
+                pagamento approvato viene registrato.
+
+                @Code(name: "Cassa.swift", file: "02-incassa-02.swift")
+            }
+
+            @Step {
+                Per dividere «alla romana», ``splitEqually(_:ways:)`` produce quote
+                che sommano esatte il residuo. I buoni pasto, con
+                ``CheckoutModel/takeVoucher(value:count:)``, non danno resto.
+
+                @Code(name: "Cassa.swift", file: "02-incassa-03.swift")
+            }
+        }
+    }
+
+    @Section(title: "Salda o sospendi") {
+        @ContentAndMedia {
+            A residuo zero si batte lo scontrino. Se il cliente paga un altro
+            giorno, si lascia il conto in sospeso in capo a lui.
+
+            @Image(source: "cassa-chapter.png", alt: "Chiudere il conto.")
+        }
+
+        @Steps {
+            @Step {
+                ``CheckoutModel/settle()`` batte lo scontrino, ne timbra il numero
+                e chiude l'ordine. Con del dovuto scoperto lancia
+                ``CheckoutError/notFullyPaid(missing:)``.
+
+                @Code(name: "Cassa.swift", file: "03-salda-01.swift")
+            }
+
+            @Step {
+                In alternativa, ``CheckoutModel/suspend()`` batte il documento con
+                il residuo come *non riscosso* e intesta l'ordine al cliente
+                agganciato. Il perché è in <doc:SospesiEDocumentoDiSaldo>.
+
+                @Code(name: "Cassa.swift", file: "03-salda-02.swift")
+            }
+        }
+    }
+
+    @Assessments {
+        @MultipleChoice {
+            Perché un buono pasto da 8,00 € su un conto da 6,00 € vale 6,00 €?
+
+            @Choice(isCorrect: false) {
+                Perché i buoni pasto valgono sempre meno del loro valore facciale.
+
+                @Justification(reaction: "Non è così.") {
+                    Il valore facciale conta per intero: è il *resto* che non
+                    esiste. Rileggi ``voucherAmount(value:count:outstanding:)``.
+                }
+            }
+
+            @Choice(isCorrect: true) {
+                Perché su un buono non si dà resto: l'eccedenza si perde.
+
+                @Justification(reaction: "Esatto.") {
+                    Registrare il valore pieno gonfierebbe l'incasso di denaro che
+                    nessuno ha ricevuto. Vedi <doc:DividereIlConto>.
+                }
+            }
+
+            @Choice(isCorrect: false) {
+                Perché il conto include già un coperto di 2,00 €.
+
+                @Justification(reaction: "No.") {
+                    Il coperto non c'entra: la regola vale a prescindere da come è
+                    composto il conto.
+                }
+            }
+        }
+
+        @MultipleChoice {
+            Cosa distingue il saldo di un conto **sospeso** da uno scontrino normale?
+
+            @Choice(isCorrect: true) {
+                Batte un documento di saldo che richiama lo scontrino del giorno del pasto.
+
+                @Justification(reaction: "Esatto.") {
+                    Per una prestazione di servizi il momento impositivo IVA è il
+                    pagamento: serve un secondo documento. Vedi
+                    <doc:SospesiEDocumentoDiSaldo>.
+                }
+            }
+
+            @Choice(isCorrect: false) {
+                Non batte nulla: il documento era già stato emesso.
+
+                @Justification(reaction: "No.") {
+                    Il primo documento registrava il *non riscosso*; l'incasso
+                    vuole il suo documento di saldo.
+                }
+            }
+
+            @Choice(isCorrect: false) {
+                Batte un normale scontrino di vendita, identico agli altri.
+
+                @Justification(reaction: "Non proprio.") {
+                    Sarebbe una seconda vendita. Il documento di saldo richiama il
+                    primo, non lo duplica.
+                }
+            }
+        }
+    }
+}

@@ -1,6 +1,5 @@
 internal import Foundation
-public import EMCore
-public import EMHardwareKit
+public import EMMoney
 
 /// La mappa fra aliquote IVA percentuali e reparti configurati sulla RT.
 public struct FiscalDepartmentMap: Sendable, Equatable {
@@ -49,7 +48,7 @@ public func fiscalDepartment(
 }
 
 /// Il metodo persistito (dato) tradotto nel metodo fiscale della RT.
-public func fiscalMethod(_ method: PaymentMethodDB) -> PaymentMethod {
+public func fiscalMethod(_ method: CheckoutPaymentMethod) -> CheckoutFiscalPaymentMethod {
     switch method {
     case .contanti:   .contanti
     case .pos:        .elettronico
@@ -71,14 +70,14 @@ public func buildBalancedFiscalReceipt(
     bill: Bill,
     payments: [Payment],
     unpaid: Money = .zero,
-    reference: FiscalReceipt.Reference? = nil,
+    reference: CheckoutFiscalReceipt.Reference? = nil,
     fiscalProfile: FiscalProfile = .italianRestaurant
-) throws(FiscalReceiptValidationError) -> FiscalReceipt {
+) throws(CheckoutFailure) -> CheckoutFiscalReceipt {
     let actual = payments.reduce(unpaid) { addMoney($0, Money(cents: $1.amountCents)) }
     guard actual == bill.total else {
-        throw FiscalReceiptValidationError.unbalancedReceipt(expected: bill.total, actual: actual)
+        throw .fiscal(.unbalancedReceipt(expected: bill.total, actual: actual))
     }
-    return buildFiscalReceipt(
+    return try buildFiscalReceipt(
         bill: bill,
         payments: payments,
         unpaid: unpaid,
@@ -108,33 +107,86 @@ public func buildFiscalReceipt(
     bill: Bill,
     payments: [Payment],
     unpaid: Money = .zero,
-    reference: FiscalReceipt.Reference? = nil,
+    reference: CheckoutFiscalReceipt.Reference? = nil,
     fiscalProfile: FiscalProfile = .italianRestaurant
-) -> FiscalReceipt {
-    var lines = bill.lines.map {
-        // Menu rows carry VAT rates; the RT needs the configured fiscal department.
-        FiscalReceipt.Line(
-            description: $0.name,
-            quantity: $0.quantity,
-            unitPrice: $0.unitPrice,
-            department: fiscalDepartment(forVat: $0.vatRate, profile: fiscalProfile)
-        )
+) throws(CheckoutFailure) -> CheckoutFiscalReceipt {
+    do {
+        // Le righe si costruiscono attraverso l'inizializzatore che valida: e' lui
+        // a possedere l'invariante «un totale di riga sta nella scala di una RT»,
+        // e a rifiutare prima della stampa cio' che il dispositivo rifiuterebbe
+        // comunque davanti al cliente.
+        var lines = try bill.lines.map {
+            // Le righe di menu portano l'aliquota; alla RT serve il reparto.
+            try CheckoutFiscalReceipt.Line(
+                description: $0.name,
+                quantity: $0.quantity,
+                unitPrice: $0.unitPrice,
+                department: fiscalDepartment(forVat: $0.vatRate, profile: fiscalProfile)
+            )
+        }
+        if bill.coverCharge > .zero {
+            lines.append(try CheckoutFiscalReceipt.Line(
+                description: "Coperto",
+                quantity: bill.covers,
+                unitPrice: Money(cents: bill.coverChargeCents),
+                department: fiscalDepartment(forVat: fiscalProfile.coverChargeVatRate, profile: fiscalProfile)
+            ))
+        }
+        lines.append(contentsOf: try discountLines(for: bill, over: lines))
+
+        var righePagamento = payments.map {
+            CheckoutFiscalReceipt.Payment(method: fiscalMethod($0.method),
+                                  amount: Money(cents: $0.amountCents))
+        }
+        if unpaid > .zero {
+            // Un sospeso e' una vendita fiscale con un non riscosso esplicito.
+            righePagamento.append(CheckoutFiscalReceipt.Payment(method: .nonRiscosso, amount: unpaid))
+        }
+        return CheckoutFiscalReceipt(lines: lines, payments: righePagamento, reference: reference)
+    } catch {
+        throw .hardware("unsupported-fiscal-document")
     }
-    if bill.coverCharge > .zero {
-        lines.append(FiscalReceipt.Line(
-            description: String(localized: "Coperto", bundle: .module),
-            quantity: bill.covers,
-            unitPrice: Money(cents: bill.coverChargeCents),
-            department: fiscalDepartment(forVat: fiscalProfile.coverChargeVatRate, profile: fiscalProfile)
+}
+
+/// Le righe di sconto da aggiungere al documento, una per reparto interessato.
+///
+/// Uno sconto di conto non appartiene a un'aliquota: appartiene a tutte, in
+/// proporzione a quanto ciascuna pesa. Metterlo su un reparto solo abbatterebbe
+/// la base di quell'aliquota e lascerebbe intatte le altre, dichiarando un'IVA
+/// che non corrisponde a quanto incassato.
+///
+/// Le righe escono **negative** e ordinate per reparto, così il documento resta
+/// deterministico: la RT stampa lo sconto dove il cliente se lo aspetta e due
+/// emissioni dello stesso conto producono lo stesso scontrino.
+///
+/// - Parameters:
+///   - bill: Il conto, da cui si legge lo sconto già limitato all'imponibile.
+///   - lines: Le righe di vendita già costruite, che fanno da base di riparto.
+/// - Returns: Una riga per reparto scontato; vuoto quando non c'è sconto.
+func discountLines(
+    for bill: Bill,
+    over lines: [CheckoutFiscalReceipt.Line]
+) throws(CheckoutFiscalValidationFailure) -> [CheckoutFiscalReceipt.Line] {
+    let sconto = bill.discount
+    guard sconto > .zero, !lines.isEmpty else { return [] }
+
+    // Si raggruppa per reparto perché è il reparto — non la riga — a portare
+    // l'aliquota: due piatti al 10% condividono una sola base imponibile.
+    let reparti = Dictionary(grouping: lines, by: \.department)
+        .map { (reparto: $0.key, base: $0.value.reduce(Money.zero) { addMoney($0, $1.total) }) }
+        .sorted { $0.reparto < $1.reparto }
+
+    let quote = distributeDiscount(sconto, over: reparti.map(\.base))
+
+    var righe: [CheckoutFiscalReceipt.Line] = []
+    for (reparto, quota) in zip(reparti, quote) where quota > .zero {
+        righe.append(try CheckoutFiscalReceipt.Line(
+            description: "Sconto",
+            quantity: 1,
+            unitPrice: Money(cents: -quota.cents),
+            department: reparto.reparto,
+            kind: .discount
         ))
     }
-    var righePagamento = payments.map {
-        FiscalReceipt.Payment(method: fiscalMethod($0.method),
-                              amount: Money(cents: $0.amountCents))
-    }
-    if unpaid > .zero {
-        // Suspended bills are fiscal sales with an explicit unpaid amount.
-        righePagamento.append(FiscalReceipt.Payment(method: .nonRiscosso, amount: unpaid))
-    }
-    return FiscalReceipt(lines: lines, payments: righePagamento, reference: reference)
+    return righe
 }

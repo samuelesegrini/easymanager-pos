@@ -58,7 +58,7 @@ Atteso: `200`. Credenziali del seed: `admin@dev.local` / `dev-password`.
 | `Sources/EMCore/Wire/SupabaseConfig.swift` | **Spostato.** Inietta `EMJSON` nel client | 1, 10 |
 | `Tests/EMCoreTests/WireFormatTests.swift` | **Nuovo.** Il contratto di decodifica, payload reali | 2 |
 | `Sources/EMCore/Models/SalaModels.swift` | **Nuovo.** `Room`, `TableStatus` (da `OrderModels`) | 13 |
-| `Sources/EMCore/Models/PaymentModels.swift` | **Nuovo.** `PaymentMethodDB`, `Payment` (da `OrderModels`) | 13 |
+| `Sources/EMCore/Models/PaymentModels.swift` | **Nuovo.** `CheckoutPaymentMethod`, `Payment` (da `OrderModels`) | 13 |
 | I 27 file esistenti | Riorganizzati in `Wire/`, `Models/`, `Repositories/`, `Runtime/` | 13 |
 
 SPM compila `Sources/EMCore` ricorsivamente: le sottocartelle non richiedono
@@ -2136,7 +2136,7 @@ Sposta da `OrderModels.swift` a `Models/SalaModels.swift`: `Room` e
 (`Room.previewSala`, `Room.previewDehors`, `TableStatus.preview`,
 `TableStatus.previewMix`).
 
-Sposta a `Models/PaymentModels.swift`: `PaymentMethodDB` e `Payment`.
+Sposta a `Models/PaymentModels.swift`: `CheckoutPaymentMethod` e `Payment`.
 
 In `OrderModels.swift` restano: `OrderChannel`, `OrderStatus`, `Order`,
 `OrderVariant`, `OrderLineStatus`, `OrderLine`, `KitchenLine`, `NewOrderLine`

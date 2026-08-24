@@ -1,24 +1,118 @@
-# easymanager
+# EasyManagerKit
 
-Gestionale iOS (iPhone/iPad) per un singolo ristorante. Spec: `docs/superpowers/specs/2026-07-19-easymanager-design.md`.
+EasyManagerKit is a modular Swift package for restaurant operations. It ships
+backend-neutral feature engines, optional SwiftUI products, hardware/fiscal
+adapters, and deterministic testing products from one versioned distribution.
 
-## Setup
-1. `brew install xcodegen` + Xcode 16+ + Docker. Per la Supabase CLI, `brew install supabase/tap/supabase` di solito basta, ma su alcune macchine il binario del tap non parte (firma non valida) e `brew reinstall` richiede Command Line Tools più recenti: se capita, installa la CLI con un altro metodo (vedi [release GitHub](https://github.com/supabase/cli/releases)). In ogni caso `supabase --version` deve funzionare prima di `supabase start`.
-2. `xcodegen generate` → apri `EasyManager.xcodeproj`
-3. `supabase start` (backend locale), credenziali: vedi `Packages/EMCore/Sources/EMCore/SupabaseConfig.swift`
+The repository also contains the private EasyManager app and its Supabase
+backend. They are downstream consumers, not dependencies of the public package.
+The app is intentionally not source-compatible with the clean-slate 0.1 API yet.
 
-## Struttura
-- `App/` — target applicazione (composizione, zero logica)
-- `Packages/` — Swift Package locali (EMCore, EMDesignSystem, feature…)
-- `supabase/` — migrazioni, seed, config del backend
-- `scripts/verify.sh` — build + tutti i test
-- `scripts/docs.sh` — genera la documentazione DocC dei pacchetti
+> **Latest release:** `0.1.0`. This is a clean-slate API with no compatibility
+> promise for the repository's pre-release package layout. APIs may continue to
+> change incompatibly throughout the 0.x series.
 
-## Documentazione
-Ogni pacchetto è documentato con [DocC](https://www.swift.org/documentation/docc/):
-commenti simbolo sull'API pubblica e un catalogo `.docc` con pagina di apertura e
-argomenti. Il quadro d'insieme dell'architettura è l'articolo *Architettura* nel
-catalogo di EMCore.
+## Requirements
 
-- In Xcode: **Product ▸ Build Documentation** (⌃⌥⌘D), poi sfoglia nel Documentation Viewer.
-- Da riga di comando: `scripts/docs.sh` genera un `.doccarchive` per pacchetto sotto `DerivedData/`.
+- Swift 6.3 toolchain
+- iOS 17 or macOS 14
+- Xcode 27 or a compatible Swift 6.3 installation
+
+The package has no remote dependencies.
+
+## Installation
+
+Add the package in Xcode, or declare only the products your module needs:
+
+```swift
+dependencies: [
+    .package(
+        url: "https://github.com/samuelesegrini/easymanager-pos.git",
+        from: "0.1.0"
+    ),
+],
+targets: [
+    .target(
+        name: "RestaurantApp",
+        dependencies: [
+            .product(name: "EMOrderTaking", package: "easymanager-pos"),
+            .product(name: "EMOrderTakingUI", package: "easymanager-pos"),
+        ]
+    ),
+]
+```
+
+For local development, use `.package(path: "../easymanager")`.
+
+## Product model
+
+Each feature is split by responsibility. Engines point only inward; optional
+presentation, device adapters, and test support point toward the engine.
+
+| Family | Public products |
+| --- | --- |
+| Foundations | `EMEssentials`, `EMMoney` |
+| Devices and fiscal | `EMHardwareKit`, `EMFiscalIT`, `EMEpsonEPOS` |
+| Feature engines | `EMFloorPlan`, `EMOrderTaking`, `EMKitchenDisplay`, `EMInventory`, `EMLoyalty`, `EMReservations`, `EMCheckout` |
+| SwiftUI | `EMDesignSystem` and the matching `*UI` products |
+| Hardware adapters | `EMOrderTakingHardware`, `EMCheckoutFiscalIT` |
+| Test support | `EMHardwareKitTesting`, `EMFiscalITTesting`, and the matching `*Testing` products |
+
+A headless engine never imports SwiftUI, the design system, Supabase, EMCore, or
+raw country/vendor hardware APIs. It owns its domain values, failures, and small
+external protocols. Applications provide persistence and composition at their
+boundary.
+
+For example, Checkout accepts `CheckoutPaymentAuthorizing` and
+`CheckoutFiscalIssuing`. An Italian installation can opt into
+`EMCheckoutFiscalIT` to route those operations through `HardwareHub`; another
+consumer can provide different adapters without pulling Italian fiscal types
+into its checkout logic.
+
+## Small example
+
+```swift
+import EMCheckout
+import EMMoney
+
+let line = try CheckoutFiscalReceipt.Line(
+    description: "Lunch menu",
+    quantity: 1,
+    unitPrice: Money(cents: 1_250),
+    department: 2
+)
+let receipt = CheckoutFiscalReceipt(
+    lines: [line],
+    payments: [
+        .init(method: .elettronico, amount: Money(cents: 1_250)),
+    ]
+)
+```
+
+See [`Fixtures/Consumers`](Fixtures/Consumers) for ordinary downstream builds
+that import every public product without `@testable`.
+
+## Development
+
+```sh
+./scripts/check_package_architecture.sh
+swift test
+swift build -c release
+swift build --package-path Fixtures/Consumers
+./scripts/docs.sh
+```
+
+`./scripts/verify.sh` is the local and CI release gate. Private database and Edge
+Function harnesses run only when `EM_IT=1`; they are not required for a public
+package release.
+
+## Documentation and support
+
+Run `./scripts/docs.sh` to generate a DocC archive for every public module under
+`DerivedData/docc-archives/`. Architecture decisions and the 0.1 design live in
+[`docs`](docs).
+
+- Contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- Security reports: [`SECURITY.md`](SECURITY.md)
+- Release history: [`CHANGELOG.md`](CHANGELOG.md)
+- License: Apache License 2.0; see [`LICENSE`](LICENSE)

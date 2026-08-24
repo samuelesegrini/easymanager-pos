@@ -1,8 +1,12 @@
 import SwiftUI
 import EMCore
+import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
+import EMFiscalIT
+import EMMoney
 import EMCheckout
+import EMOrderTaking
 
 /// I conti aperti visti dalla cassa: gli scontrini parcheggiati al banco in
 /// cima, i tavoli sotto. Un tap apre il conto da chiudere.
@@ -10,20 +14,42 @@ import EMCheckout
 /// Registratore fiscale e POS si risolvono dai dispositivi della postazione (la
 /// RT batte lo scontrino; il POS, se configurato, incassa senza ridigitare).
 struct ContiView: View {
-    let client: SupabaseClient
+    let floor: any FloorAdminData
+    let devices: any HardwareAdminData
+    let register: any RegisterData
+    let checkout: CheckoutStores
+    let orderTaking: OrderTakingStores
+    let delivery: OrderDelivery
     let staff: Staff
+    let repairDelivery: @MainActor @Sendable () async -> Void
 
-    @State private var tables: [TableStatus] = []
-    @State private var fiscal: (any FiscalDevice)?
-    @State private var terminal: (any PaymentDevice)?
-    @State private var loading = false
+    @State private var model: ContiModel
     @State private var daSvuotare: TableStatus?
-    @State private var errore: String?
 
-    private var occupied: [TableStatus] { tables.filter { $0.occupied && !$0.isCounter } }
-    private var parcheggiati: [TableStatus] { tables.filter { $0.occupied && $0.isCounter } }
-    private var slotLiberi: [TableStatus] { tables.filter { !$0.occupied && $0.isCounter } }
-    private var haBanco: Bool { tables.contains(where: \.isCounter) }
+    init(
+        floor: any FloorAdminData,
+        devices: any HardwareAdminData,
+        register: any RegisterData,
+        checkout: CheckoutStores,
+        orderTaking: OrderTakingStores,
+        delivery: OrderDelivery,
+        staff: Staff,
+        repairDelivery: @escaping @MainActor @Sendable () async -> Void
+    ) {
+        self.floor = floor
+        self.devices = devices
+        self.register = register
+        self.checkout = checkout
+        self.orderTaking = orderTaking
+        self.delivery = delivery
+        self.staff = staff
+        self.repairDelivery = repairDelivery
+        _model = State(wrappedValue: ContiModel(
+            floor: floor, devices: devices, register: register
+        ))
+    }
+
+    private var haBanco: Bool { model.tavoli.contains(where: \.isCounter) }
 
     var body: some View {
         List {
@@ -31,7 +57,7 @@ struct ContiView: View {
             // parcheggia un conto, si incassa il caffè veloce, si riprende.
             if haBanco {
                 Section("Banco") {
-                    ForEach(parcheggiati) { slot in
+                    ForEach(model.parcheggiati) { slot in
                         if let orderId = slot.orderId {
                             NavigationLink(value: orderId) {
                                 Label(slot.name, systemImage: "tray.full")
@@ -48,7 +74,7 @@ struct ContiView: View {
                     // Senza questo tap il banco saprebbe solo tenere i conti
                     // che qualcun altro ha aperto — e nessuno poteva aprirli,
                     // perché la mappa di sala le sale di banco non le mostra.
-                    ForEach(slotLiberi) { slot in
+                    ForEach(model.slotLiberi) { slot in
                         NavigationLink(value: slot) {
                             Label(slot.name, systemImage: "tray")
                                 .foregroundStyle(.secondary)
@@ -58,7 +84,7 @@ struct ContiView: View {
             }
 
             Section {
-                ForEach(occupied) { table in
+                ForEach(model.occupati) { table in
                     if let orderId = table.orderId {
                         NavigationLink(value: orderId) {
                             HStack {
@@ -77,23 +103,35 @@ struct ContiView: View {
                 if haBanco { Text("Tavoli") }
             }
 
-            if let errore {
+            if let errore = model.avviso {
                 Section { EMNotice(EMNoticeState(.errore, errore)) }
             }
         }
         .overlay {
-            if occupied.isEmpty && parcheggiati.isEmpty {
+            if model.occupati.isEmpty && model.parcheggiati.isEmpty {
                 ContentUnavailableView("Nessun conto aperto", systemImage: "eurosign.circle")
             }
         }
         .navigationDestination(for: TableStatus.self) { slot in
-            VenditaBancoView(client: client, staff: staff, slot: slot,
-                             fiscal: fiscal, terminal: terminal)
+            VenditaBancoView(
+                orderTaking: orderTaking,
+                checkout: checkout,
+                delivery: delivery,
+                staff: staff,
+                slot: slot,
+                fiscal: model.fiscal,
+                terminal: model.terminal,
+                repairDelivery: repairDelivery
+            )
         }
         .navigationDestination(for: UUID.self) { orderId in
-            if let fiscal {
-                CheckoutView(client: client, orderId: orderId, staffId: staff.id,
-                             fiscal: fiscal, terminal: terminal)
+            if let fiscal = model.fiscal {
+                CheckoutView(model: checkout.model(
+                    orderID: orderId,
+                    staffID: staff.id,
+                    fiscal: fiscal,
+                    terminal: model.terminal
+                ))
             } else {
                 ContentUnavailableView("Registratore fiscale non configurato",
                     systemImage: "printer.dotmatrix",
@@ -101,44 +139,20 @@ struct ContiView: View {
             }
         }
         .navigationTitle("Conti")
-        .toolbar { RefreshButton(isLoading: loading) { Task { await load() } } }
+        .toolbar { RefreshButton(isLoading: model.caricamento) { Task { await model.carica() } } }
         // Le righe sono già andate in cucina: svuotare non è un gesto da fare
         // per sbaglio con uno swipe.
         .confirmationDialog("Svuotare il conto \(daSvuotare?.name ?? "")?",
                             isPresented: .constant(daSvuotare != nil),
                             titleVisibility: .visible) {
             Button("Svuota", role: .destructive) {
-                if let slot = daSvuotare { Task { await svuota(slot) } }
+                if let slot = daSvuotare { Task { await model.svuota(slot) } }
                 daSvuotare = nil
             }
             Button("Annulla", role: .cancel) { daSvuotare = nil }
         } message: {
             Text("Le righe già inviate restano nello storico, ma il conto sparisce e lo slot torna libero.")
         }
-        .task { await load() }
-    }
-
-    private func load() async {
-        loading = true; defer { loading = false }
-        if let s = try? await TableRepository(client: client).tableStatus() { tables = s }
-        if let rows = try? await DeviceRepository(client: client).devices() {
-            let registry = await HardwareComposer.buildRegistry(from: rows)
-            fiscal = try? await registry.fiscal()
-            terminal = try? await registry.payment()
-        }
-    }
-
-    /// Annulla un conto parcheggiato. Se ha già degli incassi il server rifiuta:
-    /// lo si dice invece di nascondere il bottone, perché la strada giusta — il
-    /// reso — è un'altra e va nominata.
-    private func svuota(_ slot: TableStatus) async {
-        guard let orderId = slot.orderId else { return }
-        do {
-            try await OrderRepository(client: client).cancelOrder(orderId)
-            errore = nil
-            await load()
-        } catch {
-            errore = String(localized: "Il conto \(slot.name) ha già degli incassi: si chiude con un reso, non svuotandolo.")
-        }
+        .task { await model.carica() }
     }
 }

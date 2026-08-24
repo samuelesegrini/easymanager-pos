@@ -1,5 +1,4 @@
-public import EMCore
-public import EMHardwareKit
+public import EMMoney
 
 /// Totali di cassa per la sessione di checkout corrente.
 ///
@@ -18,7 +17,7 @@ public struct CheckoutRegisterSummary: Sendable, Equatable {
     public let outstanding: Money
 
     /// Totali incassati raggruppati per metodo di pagamento.
-    public let totalsByMethod: [PaymentMethodDB: Money]
+    public let totalsByMethod: [CheckoutPaymentMethod: Money]
 
     /// Resto dovuto dall'ultimo sovrapagamento in contanti accettato.
     public let lastChangeDue: Money
@@ -40,7 +39,7 @@ public struct CheckoutRegisterSummary: Sendable, Equatable {
         billTotal: Money,
         paidTotal: Money,
         outstanding: Money,
-        totalsByMethod: [PaymentMethodDB: Money],
+        totalsByMethod: [CheckoutPaymentMethod: Money],
         lastChangeDue: Money = .zero
     ) {
         self.billTotal = billTotal
@@ -51,7 +50,7 @@ public struct CheckoutRegisterSummary: Sendable, Equatable {
     }
 
     /// Restituisce il totale incassato per un metodo di pagamento specifico.
-    public func total(for method: PaymentMethodDB) -> Money {
+    public func total(for method: CheckoutPaymentMethod) -> Money {
         totalsByMethod[method] ?? .zero
     }
 }
@@ -66,7 +65,7 @@ public func checkoutRegisterSummary(
     for session: CheckoutSession,
     lastChangeDue: Money = .zero
 ) -> CheckoutRegisterSummary {
-    let totals = session.payments.reduce(into: [PaymentMethodDB: Money]()) { partialResult, payment in
+    let totals = session.payments.reduce(into: [CheckoutPaymentMethod: Money]()) { partialResult, payment in
         partialResult[payment.method, default: .zero] =
             addMoney(partialResult[payment.method, default: .zero], Money(cents: payment.amountCents))
     }
