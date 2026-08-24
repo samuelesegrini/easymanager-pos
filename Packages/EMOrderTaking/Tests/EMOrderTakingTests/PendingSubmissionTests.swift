@@ -148,7 +148,8 @@ func failedTicketsCanBeReprintedWithoutResubmitting() async throws {
                                          covers: 2, waiterId: nil, waiterName: "Mario",
                                          time: "12:00")
     let failure = try #require(outcome.printFailures.first)
-    #expect(failure.message == HardwareIssue.paperOut.displayMessage)
+    #expect(failure.diagnosticCode == "order-print-failed")
+    #expect(failure.diagnosticDetail == "paperOut")
     #expect(failure.job.title == "TAVOLO 5", "la comanda va conservata per ristamparla")
 
     // Carta sostituita: la stampante ora funziona.

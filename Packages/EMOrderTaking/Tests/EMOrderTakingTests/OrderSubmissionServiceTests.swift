@@ -456,7 +456,7 @@ func databaseFailurePreservesEditsAndRetriesTheSameSubmissionIdentity() async th
     let failures = ["pizzeria", "bar"].map {
         OrderPrintFailure(
             department: $0,
-            message: "carta finita",
+            diagnosticDetail: "paperOut",
             job: OrderPrintTicket(
                 department: $0,
                 title: "TAVOLO 5",
@@ -474,5 +474,6 @@ func databaseFailurePreservesEditsAndRetriesTheSameSubmissionIdentity() async th
     let stillFailing = await service.reprint(failures)
 
     #expect(stillFailing.map(\.department) == ["bar"])
-    #expect(stillFailing.first?.message == HardwareIssue.paperOut.displayMessage)
+    #expect(stillFailing.first?.diagnosticCode == "order-print-failed")
+    #expect(stillFailing.first?.diagnosticDetail == "paperOut")
 }

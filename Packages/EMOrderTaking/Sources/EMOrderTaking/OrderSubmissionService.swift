@@ -94,15 +94,17 @@ public struct OrderSubmissionDependencies: Sendable {
 
 /// Una comanda di reparto che non è riuscita a stampare.
 ///
-/// La riga è comunque salvata a database: questo tipo conserva il documento e il
-/// motivo per poter ristampare senza reinviare nulla al server.
+/// La riga è comunque persistita: questo tipo conserva il documento e il
+/// dettaglio diagnostico per poter ristampare senza reinviare nulla allo store.
 public struct OrderPrintFailure: Sendable, Equatable {
     /// Il reparto la cui stampa è fallita.
     public let department: String
-    /// Il messaggio d'errore da mostrare in sala.
-    public let message: String
+    /// Identificativo stabile per log, metriche e mapping di presentazione.
+    public var diagnosticCode: String { "order-print-failed" }
+    /// Dettaglio tecnico dell'adapter; non è testo pronto per la UI.
+    public let diagnosticDetail: String
     /// La comanda che non è uscita. Tenuta qui per poterla ristampare: la
-    /// riga è salvata a database ma senza carta la cucina non la vede.
+    /// riga è persistita ma senza carta la cucina non la vede.
     public let job: OrderPrintTicket
 }
 
@@ -245,7 +247,7 @@ public struct OrderSubmissionService: Sendable {
             } catch {
                 logger.error("stampa fallita reparto=\(department, privacy: .public): \(String(describing: error), privacy: .public)")
                 failures.append(.init(department: department,
-                                      message: String(describing: error), job: job))
+                                      diagnosticDetail: String(describing: error), job: job))
             }
         }
         return failures
