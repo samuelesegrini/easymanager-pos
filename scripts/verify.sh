@@ -2,29 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# I trait SwiftPM sono disabilitati per default, e il codice dietro `#if Trait`
-# semplicemente non viene compilato: senza `--enable-all-traits` le suite che lo
-# verificano non falliscono, spariscono. E' successo con EMCheckout, dove
-# `CheckoutSupportTraitTests` non e' mai stato eseguito da nessuno.
-echo "== Package tests =="
-for pkg in Packages/*/; do
-  echo "-- $pkg"
-  (cd "$pkg" && swift test --enable-all-traits)
-done
+echo "== Package architecture =="
+./scripts/check_package_architecture.sh
 
-echo "== App build =="
-xcodegen generate
-xcodebuild -project EasyManager.xcodeproj -scheme EasyManager \
-  -destination 'generic/platform=iOS Simulator' build | tail -3
+echo "== Root package tests =="
+swift test --enable-all-traits
 
-# I test dell'app girano su un simulatore vero, non sulla destinazione generica:
-# servono a eseguirli, non solo a compilarli. Da Piano 9 a Piano 10 questo passo
-# mancava e `EasyManagerTests` ha smesso di compilare senza che nulla protestasse.
-# Lo scheme fissa lingua e regione italiane: le frasi di Siri sono asserite in
-# italiano, plurali compresi.
-echo "== App tests =="
-xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager \
-  -destination "${EM_TEST_DESTINATION:-platform=iOS Simulator,name=iPhone 17 Pro}" | tail -3
+echo "== Root package release build =="
+swift build -c release
 
 # Fuori dal blocco EM_IT: e' grep, non gli serve il database. Gira sempre, cosi'
 # una regressione sul design system si vede anche in una verifica veloce.
@@ -72,7 +57,7 @@ if [ "${EM_IT:-0}" = "1" ]; then
   echo "== Edge Functions =="
   ./scripts/check_edge_functions.sh
   ./scripts/check_postazioni_edge.sh
-  echo "== Integration tests =="
+  echo "== Private app/backend integration tests =="
   (cd Packages/EMCore && EM_IT=1 swift test --enable-all-traits)
   (cd Packages/EMKitchenDisplay && EM_IT=1 swift test --enable-all-traits)
   (cd Packages/EMCheckout && EM_IT=1 swift test --enable-all-traits)
