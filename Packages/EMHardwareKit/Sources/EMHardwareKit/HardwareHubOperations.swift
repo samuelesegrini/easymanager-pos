@@ -54,8 +54,8 @@ public extension HardwareHub {
 
 /// Sessioni: più comandi allo stesso dispositivo, senza che nessun altro si infili.
 ///
-/// ``HardwareHub/onLane(_:_:)`` garantisce che *un* comando non si sovrapponga a
-/// un altro. Non basta quando l'operazione è fatta di più comandi — aprire uno
+/// Le operazioni pubbliche dell'hub garantiscono che *un* comando non si
+/// sovrapponga a un altro. Non basta quando l'operazione è fatta di più comandi — aprire uno
 /// scontrino, mandare le righe, chiudere — perché fra un comando e il successivo
 /// la corsia è libera e qualcun altro può entrare. Una sessione tiene la corsia
 /// per tutta la durata del blocco.

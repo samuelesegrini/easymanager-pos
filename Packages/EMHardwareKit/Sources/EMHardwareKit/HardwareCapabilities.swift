@@ -15,13 +15,17 @@ import Foundation
 /// pacchetto driver di terze parti non poteva aggiungerne nemmeno uno.
 ///
 /// Da struct, `EMFiscalIT` dichiara il proprio ruolo in casa sua, e chiunque
-/// scriva un driver può fare lo stesso:
+/// scriva un driver può dichiarare valori per configurazione e diagnostica:
 ///
 /// ```swift
 /// public extension HardwareRole {
 ///     static let scale = HardwareRole("scale")
 /// }
 /// ```
+///
+/// Dichiarare un valore non pubblica automaticamente un accessore raw
+/// nell'hub. Una nuova categoria operativa richiede una nuova operazione routed
+/// nel kit, così la serializzazione per dispositivo resta garantita.
 public struct HardwareRole: RawRepresentable, Sendable, Hashable, Codable, CustomStringConvertible {
     /// Il valore persistito e mostrato nei log tecnici.
     public var rawValue: String

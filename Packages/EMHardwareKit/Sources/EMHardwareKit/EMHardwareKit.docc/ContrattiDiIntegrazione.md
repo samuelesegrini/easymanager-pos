@@ -20,24 +20,22 @@ try await hub.print(document, department: "cucina")
 
 ## Estendere il kit
 
-I ruoli e le capability sono struct, non enum: un pacchetto driver ne dichiara di propri senza toccare questo modulo, ed è così che `EMFiscalIT` aggiunge i registratori telematici.
+I driver esterni implementano uno dei contratti pubblici e si registrano con
+l'operazione corrispondente. Il consumer non estrae mai il driver dall'hub.
 
 ```swift
-public extension HardwareRole {
-    static let scale = HardwareRole("scale")
+struct KitchenPrinter: PrintDevice {
+    // id, status e print(_:) implementano il protocollo pubblico.
 }
 
-public extension HardwareHub {
-    func weigh() async throws -> Int {
-        let device: any ScaleDevice = try device(role: .scale)
-        // Attraverso la corsia, non chiamando il driver: l'accessore lo
-        // restituisce *fuori* dalla serializzazione.
-        return try await onLane(device.id) { try await device.weigh() }
-    }
-}
+try await hub.registerPrintDevice(KitchenPrinter(), department: "cucina")
+try await hub.print(document, department: "cucina")
 ```
 
-> Important: Chi prende un driver con un accessore e lo usa direttamente salta la corsia seriale. Passa da ``HardwareHub/onLane(_:_:)``.
+``HardwareRole`` e ``HardwareCapability`` restano valori estendibili per
+configurazione e diagnostica. Aggiungere una nuova *categoria operativa* al
+routing richiede però una nuova operazione pubblica nel kit: è deliberato, così
+la sua implementazione può garantire la corsia senza pubblicare accessori raw.
 
 ## Errori
 

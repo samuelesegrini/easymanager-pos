@@ -14,7 +14,10 @@ Three properties are worth knowing before you write a driver.
 
 **No retries.** A `notReachable` after a POST does not tell you whether the device executed the command. Retrying is how you print the same document twice. The caller — who knows what was being printed — decides.
 
-Roles and capabilities are extensible structs, not enums, so a driver package can declare its own without modifying this module. Italian fiscal devices live in `EMFiscalIT`; `Money` lives in `EMMoney`.
+Roles and capabilities are extensible values for configuration and diagnostics.
+Routed operations remain explicit public APIs so a new device category cannot
+bypass per-device serialization. Italian fiscal devices live in `EMFiscalIT`;
+`Money` lives in `EMMoney`.
 
 ## Topics
 

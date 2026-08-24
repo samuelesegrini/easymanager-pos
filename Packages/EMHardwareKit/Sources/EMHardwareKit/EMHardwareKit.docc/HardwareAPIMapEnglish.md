@@ -15,7 +15,7 @@ Use this page when integrating a new package or driver with `EMHardwareKit`.
 | Payments | ``PaymentDevice`` / ``PaymentOutcome`` | Electronic payment requests and results. |
 | Scanning | ``ScanDevice`` | Barcode and QR sessions. |
 | Customer display | ``CustomerDisplayDevice`` | Courtesy display beside the till. |
-| Serialization | ``HardwareHub/onLane(_:_:)`` | The extension point: run a command on a device's lane. |
+| Serialization | ``HardwareHub/print(_:department:)`` / ``HardwareHub/withPrintDevice(department:perform:)`` | Routed operations keep each device on its lane. |
 | Diagnostics | ``HardwareDiagnosticSnapshot`` / ``HardwareStatus`` / ``HardwareIssue`` | Observed health and typed failures. |
 | Readiness | ``HardwareReadiness`` / ``HardwareReadinessRequirement`` | Can this flow start? |
 
