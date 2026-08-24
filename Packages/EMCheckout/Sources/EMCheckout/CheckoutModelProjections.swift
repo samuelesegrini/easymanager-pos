@@ -40,6 +40,7 @@ public extension CheckoutModel {
     ///
     /// Usa questa API per diagnostica, test e integrazioni che devono reagire ai
     /// cambiamenti della cassa senza leggere ripetutamente proprietà isolate.
+    @available(iOS 26.0, macOS 26.0, *)
     var sessions: Observations<CheckoutSession, Never> {
         Observations { self.session }
     }
@@ -213,6 +214,7 @@ public extension CheckoutModel {
     }
 
     /// Sequenza asincrona delle capability osservate in modo transazionale.
+    @available(iOS 26.0, macOS 26.0, *)
     var capabilityChanges: Observations<CheckoutCapabilities, Never> {
         Observations { self.capabilities }
     }
@@ -221,6 +223,7 @@ public extension CheckoutModel {
     ///
     /// Ogni elemento è il log corrente, limitato da
     /// ``CheckoutConfiguration/maximumEventLogCount``.
+    @available(iOS 26.0, macOS 26.0, *)
     var events: Observations<[CheckoutEvent], Never> {
         Observations { self.eventLog }
     }

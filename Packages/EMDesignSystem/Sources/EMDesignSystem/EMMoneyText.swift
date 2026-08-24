@@ -1,6 +1,6 @@
 // Packages/EMDesignSystem/Sources/EMDesignSystem/EMMoneyText.swift
 public import EMMoney
-import SwiftUI
+public import SwiftUI
 
 /// Come si scrivono i soldi.
 ///

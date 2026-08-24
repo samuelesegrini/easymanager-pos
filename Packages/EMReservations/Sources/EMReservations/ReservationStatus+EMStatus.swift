@@ -25,6 +25,6 @@ public extension EMStatus {
 }
 
 
-extension ReservationStatus: @retroactive VocabolarioDiStato {
+extension ReservationStatus: VocabolarioDiStato {
     public var status: EMStatus { EMStatus(reservation: self) }
 }

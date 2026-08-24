@@ -1,4 +1,4 @@
-import SwiftUI
+public import SwiftUI
 
 /// Un tastierino numerico per il PIN, senza stato proprio.
 ///
@@ -26,28 +26,36 @@ public struct PinPadView: View {
     }
 
     public var body: some View {
-        GlassEffectContainer(spacing: 12) {
-            VStack(spacing: 16) {
-                HStack(spacing: 12) {
-                    ForEach(0..<4, id: \.self) { i in
-                        Circle()
-                            .fill(i < digitsCount ? Color.primary : Color.secondary.opacity(0.25))
-                            .frame(width: 14, height: 14)
-                    }
+        Group {
+            if #available(iOS 26.0, macOS 26.0, *) {
+                GlassEffectContainer(spacing: 12) { keypad }
+            } else {
+                keypad
+            }
+        }
+    }
+
+    private var keypad: some View {
+        VStack(spacing: 16) {
+            HStack(spacing: 12) {
+                ForEach(0..<4, id: \.self) { i in
+                    Circle()
+                        .fill(i < digitsCount ? Color.primary : Color.secondary.opacity(0.25))
+                        .frame(width: 14, height: 14)
                 }
-                let rows: [[Int?]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [nil, 0, -1]]
-                Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                    ForEach(rows.indices, id: \.self) { r in
-                        GridRow {
-                            ForEach(rows[r].indices, id: \.self) { c in
-                                switch rows[r][c] {
-                                case .some(-1):
-                                    key("⌫", action: onDelete)
-                                case .some(let d):
-                                    key("\(d)") { onDigit(d) }
-                                case nil:
-                                    Color.clear.emTapTarget(.primario)
-                                }
+            }
+            let rows: [[Int?]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [nil, 0, -1]]
+            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                ForEach(rows.indices, id: \.self) { r in
+                    GridRow {
+                        ForEach(rows[r].indices, id: \.self) { c in
+                            switch rows[r][c] {
+                            case .some(-1):
+                                key("⌫", action: onDelete)
+                            case .some(let d):
+                                key("\(d)") { onDigit(d) }
+                            case nil:
+                                Color.clear.emTapTarget(.primario)
                             }
                         }
                     }
@@ -56,13 +64,18 @@ public struct PinPadView: View {
         }
     }
 
+    @ViewBuilder
     private func key(_ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        let button = Button(action: action) {
             Text(label).font(.title)
                 .emTapTarget(.primario)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            button.glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            button.background(.regularMaterial, in: .circle)
+        }
     }
 }
 

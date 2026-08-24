@@ -1,4 +1,4 @@
-import SwiftUI
+public import SwiftUI
 
 /// Un colore del design system, come **dato**: un valore per ciascuna delle
 /// quattro combinazioni di tema e contrasto che il sistema può presentare.

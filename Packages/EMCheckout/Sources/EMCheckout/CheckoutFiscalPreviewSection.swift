@@ -96,7 +96,8 @@ private struct CheckoutFiscalPreviewLinesSection: View {
 
     var body: some View {
         Section(String(localized: "Righe", bundle: .module)) {
-            ForEach(lines.enumerated(), id: \.offset) { _, line in
+            ForEach(lines.indices, id: \.self) { index in
+                let line = lines[index]
                 HStack {
                     VStack(alignment: .leading) {
                         Text("\(line.quantity)x \(line.description)", bundle: .module)
@@ -118,7 +119,8 @@ private struct CheckoutFiscalPreviewPaymentsSection: View {
 
     var body: some View {
         Section(String(localized: "Pagamenti", bundle: .module)) {
-            ForEach(payments.enumerated(), id: \.offset) { _, payment in
+            ForEach(payments.indices, id: \.self) { index in
+                let payment = payments[index]
                 HStack {
                     Text(payment.method.rawValue)
                     Spacer()

@@ -1,4 +1,4 @@
-import SwiftUI
+public import SwiftUI
 
 /// I sette significati che il design system sa esprimere.
 ///

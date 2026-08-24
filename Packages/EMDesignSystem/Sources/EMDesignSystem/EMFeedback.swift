@@ -1,4 +1,4 @@
-import SwiftUI
+public import SwiftUI
 import AVFoundation
 
 /// Il momento a cui l'app reagisce — non il modo in cui reagisce.

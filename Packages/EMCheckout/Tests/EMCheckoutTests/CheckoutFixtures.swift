@@ -5,6 +5,22 @@ import EMFiscalIT
 import EMMoney
 @testable import EMCheckout
 
+/// Deterministic fiscal adapter shared by package behavior tests.
+final class FakeFiscalDevice: FiscalDevice, @unchecked Sendable {
+    let id = HardwareDeviceID("test-fake-fiscal")
+    func status() async -> HardwareStatus { .ready }
+
+    private(set) var receipts: [FiscalReceipt] = []
+
+    func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
+        receipts.append(receipt)
+        return FiscalOutcome(documentNumber: "DOC-\(receipts.count)")
+    }
+
+    func dailyClose() async throws {}
+    func checkHealth() async throws {}
+}
+
 enum CheckoutFixtures {
     static let orderId = UUID(uuidString: "00000000-0000-0000-0000-000000000001") ?? UUID()
 

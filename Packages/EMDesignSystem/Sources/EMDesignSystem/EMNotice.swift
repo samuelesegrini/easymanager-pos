@@ -1,5 +1,5 @@
 // Packages/EMDesignSystem/Sources/EMDesignSystem/EMNotice.swift
-import SwiftUI
+public import SwiftUI
 
 /// Che tipo di avviso è.
 public enum EMNoticeKind: Sendable, CaseIterable {

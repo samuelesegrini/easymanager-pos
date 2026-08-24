@@ -26,10 +26,8 @@ public extension EMStatus {
 }
 
 
-// La conformanza e' @retroactive perche' il tipo viene da EMCore e il
-// protocollo da EMDesignSystem: nessuno dei due e' di questo pacchetto. E' il
-// posto giusto lo stesso — la conversione vive qui, e la conformanza deve
-// stare dove sta la conversione.
-extension OrderLineStatus: @retroactive VocabolarioDiStato {
+// Questo modulo e' il posto in cui stato di cucina e vocabolario di
+// presentazione si incontrano, quindi possiede la conversione.
+extension OrderLineStatus: VocabolarioDiStato {
     public var status: EMStatus { EMStatus(line: self) }
 }

@@ -1,5 +1,5 @@
 // Packages/EMDesignSystem/Sources/EMDesignSystem/EMChime.swift
-import Foundation
+public import Foundation
 
 /// Il richiamo sonoro della cucina, costruito in memoria invece che caricato.
 ///
@@ -37,10 +37,14 @@ public enum EMChime {
 
         var data = Data()
         func scrivi32(_ v: UInt32) {
-            withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) }
+            data.append(UInt8(truncatingIfNeeded: v))
+            data.append(UInt8(truncatingIfNeeded: v >> 8))
+            data.append(UInt8(truncatingIfNeeded: v >> 16))
+            data.append(UInt8(truncatingIfNeeded: v >> 24))
         }
         func scrivi16(_ v: UInt16) {
-            withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) }
+            data.append(UInt8(truncatingIfNeeded: v))
+            data.append(UInt8(truncatingIfNeeded: v >> 8))
         }
 
         let byteAudio = UInt32(campioni.count * 2)
