@@ -199,7 +199,7 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     /// Il reparto di produzione, che indirizza la comanda alla stampante.
     public let department: String
     /// L'aliquota IVA in **percentuale** (`10.0` per il 10%), congelata sulla
-    /// riga al momento dell'invio. Mai come frazione: vedi ``AliquotaIVA``.
+    /// riga al momento dell'invio. Mai come frazione: vedi ``VATRate``.
     @VATRate public private(set) var vatRate: Double
     /// Il numero di unità ordinate.
     public let quantity: Int
@@ -255,8 +255,8 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
 /// Una riga d'ordine da inviare al server: il minimo indispensabile per crearla.
 ///
 /// A differenza di ``OrderLine`` non porta id, prezzo o stato — quelli li assegna
-/// il database — ma solo cosa ha scelto il cliente. È il payload di
-/// ``Orders/submitOrder(submissionId:tableId:covers:waiterId:lines:)``.
+/// il database — ma solo cosa ha scelto il cliente. È il payload consegnato a
+/// un ``OrderDelivering``.
 public struct NewOrderLine: Codable, Sendable, Equatable {
     /// Il ``MenuItem`` ordinato.
     public let menuItemId: UUID

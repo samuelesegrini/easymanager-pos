@@ -113,7 +113,7 @@ public struct MockPaymentDevice: PaymentDevice {
 
 /// Scanner deterministico per test, preview e documentazione.
 ///
-/// Espone i valori configurati come ``AsyncStream`` finito, preservando la stessa forma
+/// Espone i valori configurati come `AsyncStream` finito, preservando la stessa forma
 /// asincrona di uno scanner reale senza dipendere da fotocamera o periferiche USB.
 public struct MockScanDevice: ScanDevice {
     /// Identificativo stabile del mock.

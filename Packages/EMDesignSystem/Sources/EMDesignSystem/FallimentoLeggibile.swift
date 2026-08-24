@@ -13,7 +13,7 @@
 /// può stampare il documento due volte. Si leggeva come un rifiuto qualunque.
 ///
 /// I fallimenti che attraversano questa seam la conformano; quelli che non
-/// devono arrivarci — ``EMCoreError`` e il vocabolario della persistenza — no,
+/// devono arrivarci — `EMCoreError` e il vocabolario della persistenza — no,
 /// ed è la conformità mancante a dirlo.
 public protocol FallimentoLeggibile: Error {
     /// La frase che legge chi sta lavorando. Mai un nome di tipo Swift, mai un
@@ -37,7 +37,7 @@ extension EMNoticeState {
 
 /// Come è andata a finire una scrittura che non è andata a finire bene.
 ///
-/// Ogni pacchetto traduce ``EMCoreError`` in un proprio fallimento — è la seam,
+/// Ogni pacchetto traduce `EMCoreError` in un proprio fallimento — è la seam,
 /// e serve a non far entrare il vocabolario della persistenza dove non deve
 /// stare. Ma gli otto casi sono gli stessi ovunque, e con loro le otto frasi:
 /// scritte sette volte, divergevano sette volte.

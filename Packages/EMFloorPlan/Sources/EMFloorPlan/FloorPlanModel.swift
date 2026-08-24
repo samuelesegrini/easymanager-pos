@@ -4,7 +4,7 @@ public import Observation
 /// Lo stato osservabile della mappa della sala: sale, tavoli e sala selezionata.
 ///
 /// Tiene l'anagrafica caricata da `Tables` e la filtra per
-/// sala per ``FloorPlanView``. Gli errori di caricamento non sollevano: finiscono
+/// sala per `FloorPlanView`. Gli errori di caricamento non sollevano: finiscono
 /// in ``lastError``, così la mappa già a schermo non sparisce quando la rete cade.
 @Observable
 @MainActor
@@ -24,7 +24,7 @@ public final class FloorPlanModel {
 
     private var pump: Task<Void, Never>?
 
-    /// Crea un modello vuoto; i dati arrivano con ``load(using:)`` o ``apply(rooms:tables:)``.
+    /// Crea un modello vuoto; i dati arrivano con ``start(using:)`` o ``apply(rooms:tables:)``.
     public init() {}
 
     /// Sostituisce sale e tavoli, mantenendo valida la selezione di sala.

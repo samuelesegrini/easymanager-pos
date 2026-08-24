@@ -53,7 +53,7 @@ public enum OrderSubmissionError: Error, Sendable, Equatable {
 /// Le dipendenze iniettabili dell'invio comanda: come si salva e come si stampa.
 ///
 /// Separa consegna durevole e stampa. In produzione si costruisce con
-/// ``live(delivery:registry:)``.
+/// ``init(delivery:printer:)``.
 public struct OrderSubmissionDependencies: Sendable {
     let deliver: @Sendable (OrderSubmissionIntent) async throws -> DeliveryOutcome
     public let print: @Sendable (String, OrderPrintTicket) async throws -> Void
@@ -135,7 +135,7 @@ public struct OrderSubmissionService: Sendable {
     private let dependencies: OrderSubmissionDependencies
 
     /// Crea il servizio con le sue dipendenze.
-    /// - Parameter dependencies: Come salvare e come stampare (vedi ``OrderSubmissionDependencies/live(delivery:registry:)``).
+    /// - Parameter dependencies: Come salvare e come stampare.
     public init(dependencies: OrderSubmissionDependencies) {
         self.dependencies = dependencies
     }
@@ -154,6 +154,7 @@ public struct OrderSubmissionService: Sendable {
     ///   - waiterId: Il cameriere che invia, se noto.
     ///   - waiterName: Il nome del cameriere, stampato sulle comande.
     ///   - time: L'orario da stampare sulle comande.
+    ///   - createdAt: L'istante stabile associato alla submission.
     /// - Returns: L'esito con l'ordine creato e le eventuali stampe fallite.
     /// - Throws: ``OrderSubmissionError`` o un errore di rete se il salvataggio non riesce.
     @MainActor

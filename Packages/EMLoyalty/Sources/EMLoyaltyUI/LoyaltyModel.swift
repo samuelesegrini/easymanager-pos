@@ -83,7 +83,7 @@ public final class LoyaltyModel {
     }
 
     /// Riscatta punti dal cliente corrente; ritorna lo sconto maturato.
-    /// - Returns: Lo sconto in ``Money``, o `nil` se il riscatto non è andato.
+    /// - Returns: Lo sconto in `Money`, o `nil` se il riscatto non è andato.
     public func redeem(points: Int) async -> Money? {
         guard let customer = scanned else { return nil }
         do {

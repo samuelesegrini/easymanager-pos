@@ -62,10 +62,14 @@ let package = Package(
     ],
     targets: [
         .target(name: "EMEssentials", path: "Sources/EMEssentials", swiftSettings: productionSettings),
-        .target(name: "EMMoney", path: "Packages/EMMoney/Sources/EMMoney", swiftSettings: productionSettings),
+        .target(
+            name: "EMMoney", path: "Packages/EMMoney/Sources/EMMoney",
+            exclude: ["EMMoney.docc"], swiftSettings: productionSettings
+        ),
         .target(
             name: "EMHardwareKit", dependencies: ["EMMoney"],
             path: "Packages/EMHardwareKit/Sources/EMHardwareKit",
+            exclude: ["EMHardwareKit.docc"],
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
         .target(
@@ -74,7 +78,8 @@ let package = Package(
         ),
         .target(
             name: "EMFiscalIT", dependencies: ["EMMoney", "EMHardwareKit"],
-            path: "Packages/EMFiscalIT/Sources/EMFiscalIT", swiftSettings: productionSettings
+            path: "Packages/EMFiscalIT/Sources/EMFiscalIT",
+            exclude: ["EMFiscalIT.docc"], swiftSettings: productionSettings
         ),
         .target(
             name: "EMFiscalITTesting", dependencies: ["EMFiscalIT", "EMHardwareKitTesting"],
@@ -82,17 +87,20 @@ let package = Package(
         ),
         .target(
             name: "EMEpsonEPOS", dependencies: ["EMHardwareKit", "EMFiscalIT", "EMMoney"],
-            path: "Packages/EMEpsonEPOS/Sources/EMEpsonEPOS", swiftSettings: productionSettings
+            path: "Packages/EMEpsonEPOS/Sources/EMEpsonEPOS",
+            exclude: ["EMEpsonEPOS.docc"], swiftSettings: productionSettings
         ),
         .target(
             name: "EMDesignSystem", dependencies: ["EMMoney"],
             path: "Packages/EMDesignSystem/Sources/EMDesignSystem",
+            exclude: ["EMDesignSystem.docc"],
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
 
         .target(
             name: "EMFloorPlan", dependencies: ["EMEssentials"],
-            path: "Packages/EMFloorPlan/Sources/EMFloorPlan", swiftSettings: productionSettings
+            path: "Packages/EMFloorPlan/Sources/EMFloorPlan",
+            exclude: ["EMFloorPlan.docc"], swiftSettings: productionSettings
         ),
         .target(
             name: "EMFloorPlanUI", dependencies: ["EMFloorPlan", "EMDesignSystem"],
@@ -106,7 +114,8 @@ let package = Package(
 
         .target(
             name: "EMOrderTaking", dependencies: ["EMEssentials", "EMMoney"],
-            path: "Packages/EMOrderTaking/Sources/EMOrderTaking", swiftSettings: productionSettings
+            path: "Packages/EMOrderTaking/Sources/EMOrderTaking",
+            exclude: ["EMOrderTaking.docc"], swiftSettings: productionSettings
         ),
         .target(
             name: "EMOrderTakingUI", dependencies: ["EMOrderTaking", "EMHardwareKit", "EMDesignSystem"],
@@ -182,11 +191,13 @@ let package = Package(
             name: "EMCheckout",
             dependencies: ["EMEssentials", "EMOrderTaking", "EMLoyalty", "EMMoney"],
             path: "Packages/EMCheckout/Sources/EMCheckout",
+            exclude: ["EMCheckout.docc"],
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
         .target(
             name: "EMCheckoutUI", dependencies: ["EMCheckout", "EMLoyalty", "EMHardwareKit", "EMDesignSystem"],
             path: "Packages/EMCheckout/Sources/EMCheckoutUI",
+            exclude: ["EMCheckoutUI.docc"],
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
         .target(

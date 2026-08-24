@@ -116,6 +116,8 @@ public final class OrderDraft {
     ///   - variants: Le varianti scelte; vuoto di default.
     ///   - note: Una nota per la cucina; `nil` di default.
     ///   - course: La portata; deve essere positiva. `1` di default.
+    ///   - choices: Le scelte effettuate nei gruppi di un combo.
+    ///   - deltaCents: Il supplemento totale delle scelte combo, in centesimi.
     /// - Returns: `true` se la riga è entrata in bozza, `false` se è stata rifiutata.
     @discardableResult
     public func add(_ item: MenuItem, quantity: Int = 1,

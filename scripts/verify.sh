@@ -5,11 +5,20 @@ cd "$(dirname "$0")/.."
 echo "== Package architecture =="
 ./scripts/check_package_architecture.sh
 
+echo "== Root manifest =="
+swift package dump-package >/dev/null
+
 echo "== Root package tests =="
 swift test --enable-all-traits
 
 echo "== Root package release build =="
 swift build -c release
+
+echo "== Public consumer fixtures =="
+swift build -c release --package-path Fixtures/Consumers
+
+echo "== Public DocC archives =="
+./scripts/docs.sh
 
 # Fuori dal blocco EM_IT: e' grep, non gli serve il database. Gira sempre, cosi'
 # una regressione sul design system si vede anche in una verifica veloce.
@@ -57,10 +66,9 @@ if [ "${EM_IT:-0}" = "1" ]; then
   echo "== Edge Functions =="
   ./scripts/check_edge_functions.sh
   ./scripts/check_postazioni_edge.sh
-  echo "== Private app/backend integration tests =="
-  (cd Packages/EMCore && EM_IT=1 swift test --enable-all-traits)
-  (cd Packages/EMKitchenDisplay && EM_IT=1 swift test --enable-all-traits)
-  (cd Packages/EMCheckout && EM_IT=1 swift test --enable-all-traits)
-  (cd Packages/EMInventoryManager && EM_IT=1 swift test --enable-all-traits)
 fi
+
+echo "== Diff hygiene =="
+git diff --check
+
 echo "VERIFY OK"

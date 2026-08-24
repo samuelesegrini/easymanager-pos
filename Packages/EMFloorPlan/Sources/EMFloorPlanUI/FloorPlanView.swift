@@ -6,7 +6,7 @@ internal import EMDesignSystem
 ///
 /// Mostra il selettore di sala (solo con più di una sala), la griglia dei tavoli
 /// colorati per stato di occupazione e un riepilogo degli occupati. Legge tutto
-/// da un ``FloorPlanModel`` e notifica il tavolo toccato al chiamante.
+/// da un `FloorPlanModel` e notifica il tavolo toccato al chiamante.
 public struct FloorPlanView: View {
     let model: FloorPlanModel
     let onSelectTable: (FloorTable) -> Void

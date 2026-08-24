@@ -6,7 +6,7 @@ public import Observation
 ///
 /// Il salvataggio **prova e basta**: la sovrapposizione la rifiuta il database, e
 /// l'errore che ne torna diventa un messaggio leggibile. Il controllo lato client
-/// (``conflict(for:among:)``) serve solo a segnalare il problema in anticipo
+/// (`conflict(for:among:)`) serve solo a segnalare il problema in anticipo
 /// nell'editor, mai a decidere se scrivere.
 @MainActor
 @Observable

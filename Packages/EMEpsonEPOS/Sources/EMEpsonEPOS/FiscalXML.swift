@@ -159,7 +159,7 @@ public enum FiscalXML {
     /// - Important: comando e nomi degli elementi vengono dal manuale Fiscal
     ///   ePOS-Print, **non da una prova su una FP-81 II**. Se il dispositivo del
     ///   locale risponde altro, si corregge qui e in
-    ///   ``EpsonFiscalDevice/transmission(from:)`` — sono i due soli punti, ed
+    ///   `EpsonFiscalDevice.transmission(from:)` — sono i due soli punti, ed
     ///   entrambi sono coperti da test con risposte finte. Fino ad allora
     ///   l'esito resta `sconosciuto`, che è la risposta onesta.
     /// - Parameter operatorID: L'identificativo operatore; `"1"` di default.

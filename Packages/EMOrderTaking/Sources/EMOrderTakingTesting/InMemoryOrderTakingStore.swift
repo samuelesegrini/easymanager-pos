@@ -13,7 +13,7 @@ public actor InMemoryOrderTakingStore {
     public private(set) var snapshotValue: OrderCatalogSnapshot
     /// Gli override di prezzo, per listino.
     public private(set) var overrides: [UUID: [UUID: Int]]
-    /// Il listino che ``resolvePriceList(channel:)`` restituisce per un canale.
+    /// Il listino restituito per un canale da `resolvePriceList(channel:)`.
     public private(set) var resolvedLists: [OrderChannel: UUID]
 
     /// I tavoli su cui è stato aperto un ordine, nell'ordine in cui è successo.

@@ -4,7 +4,7 @@ import EMMoney
 
 /// Registratore fiscale deterministico per test, preview e documentazione.
 ///
-/// Il mock memorizza vendite e resi come ``HardwareFiscalDocument`` e genera numeri
+/// Il mock memorizza vendite e resi come `HardwareFiscalDocument` e genera numeri
 /// documento sequenziali. Non simula normative fiscali: serve a testare routing,
 /// readiness e gestione errori senza hardware fisico.
 public actor MockFiscalDevice: FiscalDevice {

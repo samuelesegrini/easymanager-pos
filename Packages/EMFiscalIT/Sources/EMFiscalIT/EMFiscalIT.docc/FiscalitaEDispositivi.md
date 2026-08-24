@@ -22,7 +22,7 @@ let outcome = try await fiscalDevice.issue(.sale(receipt))
 
 ## Resi
 
-Un reso usa ``FiscalRefund`` e deve sempre indicare numero e data del documento originale. Un dispositivo che non supporta resi risponde con ``HardwareIssue/rejected(code:message:)`` attraverso il default di ``FiscalDevice/refund(_:)``.
+Un reso usa ``FiscalRefund`` e deve sempre indicare numero e data del documento originale. Un dispositivo che non supporta resi risponde con `HardwareIssue.rejected` attraverso il default di ``FiscalDevice/refund(_:)``.
 
 ## Trasmissione
 

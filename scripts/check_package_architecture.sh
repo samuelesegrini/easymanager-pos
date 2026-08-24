@@ -13,6 +13,16 @@ if [[ ! -f Package.swift ]]; then
   fail "Package.swift must exist at the repository root"
 fi
 
+for release_file in README.md LICENSE CHANGELOG.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md; do
+  if [[ ! -f "$release_file" ]]; then
+    fail "required release file is missing: $release_file"
+  fi
+done
+
+if [[ ! -f Fixtures/Consumers/Package.swift ]]; then
+  fail "public consumer fixture manifest is missing"
+fi
+
 while IFS= read -r manifest; do
   fail "nested public manifest is forbidden: $manifest"
 done < <(find Packages -mindepth 2 -maxdepth 2 -name Package.swift -print | sort)

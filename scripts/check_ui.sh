@@ -19,9 +19,11 @@ FALLITO=0
 # temporaneo e un `while read` funzionano ovunque.
 ELENCO="$(mktemp)"
 trap 'rm -f "$ELENCO"' EXIT
-find App Packages -name "*.swift" \
-     -not -path "*/.build/*" -not -path "*/Tests/*" \
-     -not -path "Packages/EMDesignSystem/*" | sort > "$ELENCO"
+{
+  find App -name "*.swift" -not -path "*/Tests/*"
+  find Packages -path "*/Sources/*UI/*.swift" \
+       -not -path "Packages/EMDesignSystem/*"
+} | sort > "$ELENCO"
 
 esente() {
   grep -qxF "$1" "$ALLOWLIST" 2>/dev/null

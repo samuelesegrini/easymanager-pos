@@ -52,7 +52,7 @@ enum OrderTakingViewState {
 /// La schermata di presa comanda per un tavolo.
 ///
 /// Mostra le categorie e i piatti del menù e la bozza corrente, adattandosi tra
-/// layout compatto e esteso. Modifica una ``OrderDraft`` e delega l'invio al
+/// layout compatto e esteso. Modifica una `OrderDraft` e delega l'invio al
 /// chiamante con `onSend`; segnala anche gli invii rimasti in sospeso per il
 /// tavolo, così un reinvio non sorprende il cameriere.
 public struct OrderTakingView: View {
@@ -116,6 +116,8 @@ public struct OrderTakingView: View {
     ///   - priceLists: I listini disponibili; vuoto nasconde il picker.
     ///   - currentPriceListID: Il listino in vigore sul tavolo.
     ///   - onPriceListChange: Chiamata quando si sceglie un altro listino.
+    ///   - comboGroups: I gruppi di scelta dei combo disponibili.
+    ///   - comboOptions: Le opzioni appartenenti ai gruppi combo.
     ///   - onSend: Chiamata quando il cameriere conferma l'invio.
     public init(tableId: UUID, tableName: String,
                 categories: [MenuCategory], items: [MenuItem],

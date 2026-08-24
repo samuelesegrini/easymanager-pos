@@ -1,0 +1,47 @@
+name: EasyManagerKit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: easymanager-kit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Package and consumers
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: swift --version
+      - name: Architecture
+        run: ./scripts/check_package_architecture.sh
+      - name: Manifest
+        run: swift package dump-package > /dev/null
+      - name: Tests
+        run: swift test --enable-all-traits
+      - name: Release build
+        run: swift build -c release
+      - name: Public consumers
+        run: swift build -c release --package-path Fixtures/Consumers
+      - name: UI policy
+        run: ./scripts/check_ui.sh
+
+  documentation:
+    name: Documentation
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: swift --version
+      - name: Build DocC archives
+        run: DOCS_CLEAN=1 ./scripts/docs.sh

@@ -35,7 +35,7 @@ public struct CustomerPoints: Codable, Sendable, Identifiable, Equatable {
 
     /// Costruisce un cliente da valori espliciti.
     ///
-    /// Come ``Order`` e ``FiscalDocument``: un valore di dominio si costruisce.
+    /// Come `Order` e `FiscalDocument`: un valore di dominio si costruisce.
     /// Senza, un doppio deterministico non può nemmeno scalare un saldo punti.
     public init(
         customerId: UUID,

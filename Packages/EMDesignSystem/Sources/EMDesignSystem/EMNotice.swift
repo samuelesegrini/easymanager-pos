@@ -60,7 +60,7 @@ public struct EMNoticeState: Sendable, Equatable, Identifiable {
 }
 
 /// L'avviso, disegnato. Da usare inline — dentro una `Form`, sotto un campo —
-/// oppure lasciato comporre a ``SwiftUI/View/emNotice(_:azione:)``.
+/// oppure lasciato comporre a `View.emNotice(_:azione:)`.
 ///
 /// Il contrasto qui è garantito perché **entrambe** le coppie che questo
 /// componente disegna hanno un test dietro: il testo sopra il riempimento

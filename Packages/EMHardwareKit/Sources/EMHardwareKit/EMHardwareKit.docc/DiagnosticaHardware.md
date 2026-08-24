@@ -4,7 +4,7 @@ Snapshot, readiness e messaggi operativi per capire lo stato delle periferiche.
 
 ## Panoramica
 
-La diagnostica non deve fermarsi al primo dispositivo rotto. ``HardwareHub/diagnosticSnapshot()`` interroga i dispositivi registrati e restituisce una lista di ``HardwareDiagnosticEntry`` con ruolo, capability, endpoint e stato.
+La diagnostica non deve fermarsi al primo dispositivo rotto. ``HardwareHub/diagnosticSnapshot(refreshing:)`` interroga i dispositivi registrati e restituisce una lista di ``HardwareDiagnosticEntry`` con ruolo, capability, endpoint e stato.
 
 ```swift
 let snapshot = await hub.diagnosticSnapshot()

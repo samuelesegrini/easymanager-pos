@@ -51,7 +51,7 @@ public enum TransmissionStatus: String, Codable, Sendable, CaseIterable {
 public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashable {
     public let id: UUID
     public let kind: FiscalDocumentKind
-    /// L'``Order`` da cui nasce, se c'è.
+    /// L'`Order` da cui nasce, se c'è.
     public let orderId: UUID?
     /// Il documento rettificato, per i resi.
     public let parentDocumentId: UUID?
@@ -72,7 +72,7 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
 
     /// Costruisce un documento fiscale da valori espliciti.
     ///
-    /// Come per ``Order``: un valore di dominio si costruisce, non si
+    /// Come per `Order`: un valore di dominio si costruisce, non si
     /// decodifica da un JSON scritto a mano.
     public init(id: UUID, kind: FiscalDocumentKind, orderId: UUID?,
                 parentDocumentId: UUID?, docNumber: String?, docDate: Date,

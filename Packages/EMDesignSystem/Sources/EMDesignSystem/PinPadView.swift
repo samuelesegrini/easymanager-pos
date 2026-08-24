@@ -7,7 +7,7 @@ public import SwiftUI
 /// `EMCore`. La vista comunica solo i tocchi tramite ``init(digitsCount:onDigit:onDelete:)``.
 ///
 /// I tasti usano il materiale Liquid Glass interattivo (iOS 26+): un unico
-/// ``SwiftUI/GlassEffectContainer`` li fa fondere e rispondere al tocco insieme.
+/// `GlassEffectContainer` li fa fondere e rispondere al tocco insieme.
 public struct PinPadView: View {
     let digitsCount: Int
     let onDigit: (Int) -> Void

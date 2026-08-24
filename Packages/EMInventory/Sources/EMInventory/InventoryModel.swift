@@ -81,10 +81,15 @@ public final class InventoryModel {
     }
 
     /// Registra un carico (quantità, con lotto e scadenza opzionali) e ricarica.
-    /// - Parameter unitCostCents: Quanto è costata una unità di questo carico.
-    ///   `nil` quando non lo si sa, e resta `nil`: un costo inventato si
-    ///   propaga fino al food cost, dove diventa una percentuale su cui il
-    ///   titolare prende decisioni.
+    /// - Parameters:
+    ///   - productId: Il prodotto caricato.
+    ///   - quantity: La quantità positiva ricevuta.
+    ///   - expiry: La scadenza del lotto, se nota.
+    ///   - lot: Il codice del lotto, se presente.
+    ///   - unitCostCents: Quanto è costata una unità di questo carico.
+    ///     `nil` quando non lo si sa, e resta `nil`: un costo inventato si
+    ///     propaga fino al food cost, dove diventa una percentuale su cui il
+    ///     titolare prende decisioni.
     public func carico(productId: UUID, quantity: Double,
                        expiry: Date? = nil, lot: String? = nil,
                        unitCostCents: Int? = nil) async {

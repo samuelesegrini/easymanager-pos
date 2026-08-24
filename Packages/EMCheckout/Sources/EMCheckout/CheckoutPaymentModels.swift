@@ -19,7 +19,7 @@ public enum PaymentMethodDB: String, Codable, Sendable, CaseIterable {
 /// rendono l'incasso tracciabile (transazione POS, numero documento fiscale).
 public struct Payment: Codable, Sendable, Identifiable, Equatable {
     public let id: UUID
-    /// L'``Order`` incassato.
+    /// L'`Order` incassato.
     public let orderId: UUID
     /// Come è stato pagato.
     public let method: PaymentMethodDB
