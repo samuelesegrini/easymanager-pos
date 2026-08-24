@@ -21,6 +21,10 @@ done
 
 if [[ ! -f Fixtures/Consumers/Package.swift ]]; then
   fail "public consumer fixture manifest is missing"
+elif ! rg -Fq '.package(name: "easymanager-pos", path: "../..")' Fixtures/Consumers/Package.swift; then
+  fail "public consumer fixture must pin the remote package identity easymanager-pos"
+elif rg -n --pcre2 'package: "(?!easymanager-pos")' Fixtures/Consumers/Package.swift >/dev/null; then
+  fail "public consumer products must use the remote package identity easymanager-pos"
 fi
 
 while IFS= read -r manifest; do
