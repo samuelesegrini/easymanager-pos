@@ -1,6 +1,5 @@
 import Testing
 import Foundation
-import EMCoreDomain
 import EMLoyalty
 import EMLoyaltyTesting
 

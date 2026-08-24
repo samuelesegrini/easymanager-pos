@@ -1,0 +1,105 @@
+public import EMLoyalty
+import Foundation
+public import Observation
+public import EMHardwareKit
+public import EMMoney
+
+/// Il modello dei clienti loyalty: elenco col saldo, ricerca per tessera
+/// (fotocamera o codice digitato), creazione, riscatto.
+///
+/// I punti non si accreditano da qui: maturano sul database a ogni incasso col
+/// cliente agganciato. Questo modello legge e riscatta, non regala punti.
+@MainActor
+@Observable
+public final class LoyaltyModel {
+    public private(set) var customers: [CustomerPoints] = []
+    /// I clienti che hanno conti lasciati in sospeso. Vuoto è la condizione
+    /// normale: chi non deve niente non compare.
+    public private(set) var openBalances: [CustomerOpenBalance] = []
+    /// L'ultimo cliente trovato con la tessera; `nil` se il codice non è censito.
+    public private(set) var scanned: CustomerPoints?
+    /// Le regole punti configurate (per l'anteprima dello sconto).
+    public private(set) var settings: LoyaltySettings = .standard
+    public private(set) var isLoading = false
+    public private(set) var lastError: String?
+    /// `true` quando l'ultimo codice cercato non corrisponde a nessuna tessera.
+    public private(set) var cardNotFound = false
+
+    private let data: any LoyaltyData
+    private let scanner: (any ScanDevice)?
+
+    public init(data: any LoyaltyData, scanner: (any ScanDevice)? = nil) {
+        self.data = data
+        self.scanner = scanner
+    }
+
+    /// `true` se c'è una fotocamera (o un lettore) da cui scansionare.
+    public var canScan: Bool { scanner != nil }
+
+    /// Carica clienti e regole.
+    public func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let overview = try await data.overview()
+            customers = overview.customers
+            settings = overview.settings
+            openBalances = overview.openBalances
+            lastError = nil
+        } catch { lastError = String(describing: error) }
+    }
+
+    /// Cerca la tessera; aggiorna ``scanned`` e ``cardNotFound``.
+    public func lookup(card code: String) async {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        do {
+            scanned = try await data.byCard(trimmed)
+            cardNotFound = (scanned == nil)
+        } catch {
+            lastError = String(describing: error)
+            scanned = nil
+        }
+    }
+
+    /// Legge **un** codice dallo scanner e lo cerca. Senza scanner non fa nulla:
+    /// la vista offre l'inserimento a mano.
+    public func scanCard() async {
+        guard let scanner else { return }
+        for await code in scanner.scan() {
+            await lookup(card: code)
+            break                   // uno solo: la tessera è una, non un flusso
+        }
+    }
+
+    /// Crea un cliente e lo rende quello corrente.
+    public func create(name: String, contact: String?, cardCode: String?) async {
+        do {
+            let id = try await data.createCustomer(name: name, contact: contact, cardCode: cardCode)
+            await load()
+            scanned = customers.first { $0.id == id }
+            cardNotFound = false
+        } catch { lastError = String(describing: error) }
+    }
+
+    /// Riscatta punti dal cliente corrente; ritorna lo sconto maturato.
+    /// - Returns: Lo sconto in ``Money``, o `nil` se il riscatto non è andato.
+    public func redeem(points: Int) async -> Money? {
+        guard let customer = scanned else { return nil }
+        do {
+            let cents = try await data.redeem(customerID: customer.id, points: points)
+            scanned = try await data.byID(customer.id)
+            await load()
+            return Money(cents: cents)
+        } catch {
+            lastError = String(describing: error)
+            return nil
+        }
+    }
+
+    /// Dimentica il cliente corrente.
+    public func clearScanned() {
+        scanned = nil
+        cardNotFound = false
+    }
+}

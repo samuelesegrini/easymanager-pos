@@ -1,6 +1,5 @@
 import Testing
 import Foundation
-import EMCoreDomain
 import EMHardwareKit
 import EMMoney
 @testable import EMOrderTaking

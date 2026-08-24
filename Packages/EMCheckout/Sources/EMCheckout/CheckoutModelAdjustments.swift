@@ -1,6 +1,4 @@
 internal import Foundation
-import EMHardwareKit
-import EMFiscalIT
 public import EMMoney
 
 public extension CheckoutModel {

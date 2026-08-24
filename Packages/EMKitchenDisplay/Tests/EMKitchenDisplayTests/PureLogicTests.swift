@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-import EMCoreDomain
 @testable import EMKitchenDisplay
 
 struct WaitLevelTests {

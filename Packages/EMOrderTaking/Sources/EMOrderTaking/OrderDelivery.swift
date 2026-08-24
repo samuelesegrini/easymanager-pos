@@ -1,6 +1,4 @@
 public import Foundation
-public import EMCoreDomain
-public import EMDesignSystem
 
 /// The durable, idempotent intent stored before any remote dispatch.
 public struct OrderSubmissionIntent: Codable, Sendable, Equatable, Identifiable {
@@ -61,20 +59,10 @@ public enum DeliveryOutcome: Sendable, Equatable {
 }
 
 /// Failure vocabulary implemented by alternate live transports.
-public enum OrderTransportFailure: FallimentoLeggibile, Sendable, Equatable {
+public enum OrderTransportFailure: Error, Sendable, Equatable {
     case unavailable(outcomeMayHaveCommitted: Bool)
     case rejected(OrderRejection)
 
-    public var displayMessage: String {
-        switch self {
-        case .unavailable(let mayHaveCommitted):
-            mayHaveCommitted
-                ? EsitoDiPersistenza.esitoIncerto.displayMessage
-                : EsitoDiPersistenza.serverNonRaggiungibile.displayMessage
-        case .rejected(let rejection):
-            EsitoDiPersistenza.rifiutata(rejection.code).displayMessage
-        }
-    }
 }
 
 public protocol OrderSubmissionTransport: Sendable {
@@ -119,18 +107,10 @@ public protocol OrderOutbox: Sendable {
     func load() async throws(OrderOutboxFailure) -> OrderOutboxLoad
 }
 
-public enum OrderDeliveryFailure: FallimentoLeggibile, Sendable, Equatable {
+public enum OrderDeliveryFailure: Error, Sendable, Equatable {
     case invalidInput(code: String)
     case localDurability(OrderOutboxFailure)
 
-    public var displayMessage: String {
-        switch self {
-        case .invalidInput(let code):
-            EsitoDiPersistenza.rifiutata(code).displayMessage
-        case .localDurability:
-            String(localized: "Comanda non messa in coda sul dispositivo.", bundle: .module)
-        }
-    }
 }
 
 /// Results from one bounded FIFO replay pass.
@@ -385,55 +365,5 @@ public actor FileOrderOutbox: OrderOutbox {
 
     private func fileURL(id: UUID) -> URL {
         directory.appending(path: id.uuidString).appendingPathExtension("json")
-    }
-}
-
-/// EMCore adapter for the feature-owned submission transport.
-///
-/// Written out rather than conformed retroactively: `Orders` belongs to EMCore,
-/// and a conformance declared here would make an EMCore type mean something in
-/// a package it has never heard of.
-public struct EMCoreOrderTransport: OrderSubmissionTransport {
-    private let orders: Orders
-
-    public init(orders: Orders) {
-        self.orders = orders
-    }
-
-    public func submit(
-        _ intent: OrderSubmissionIntent
-    ) async throws(OrderTransportFailure) -> OrderSubmissionReceipt {
-        let lines: [OrderLine]
-        do {
-            lines = try await orders.submitOrder(
-                submissionId: intent.id,
-                tableId: intent.tableID,
-                covers: intent.covers,
-                waiterId: intent.waiterID,
-                lines: intent.lines
-            )
-        } catch {
-            let failure = error
-            switch failure {
-            case .forbidden:
-                throw .rejected(OrderRejection(code: "forbidden"))
-            case .validation(let detail):
-                throw .rejected(OrderRejection(code: detail.diagnosticCode))
-            case .notFound:
-                throw .rejected(OrderRejection(code: "not-found"))
-            case .conflict(let detail):
-                throw .rejected(OrderRejection(code: detail.diagnosticCode))
-            case .connectivity(let detail):
-                throw .unavailable(outcomeMayHaveCommitted: detail.disposition == .mayHaveCommitted)
-            case .cancelled(let disposition):
-                throw .unavailable(outcomeMayHaveCommitted: disposition == .mayHaveCommitted)
-            case .configuration, .unauthenticated, .invalidResponse, .backend:
-                throw .unavailable(outcomeMayHaveCommitted: false)
-            }
-        }
-        guard let orderID = lines.first?.orderId else {
-            throw .rejected(OrderRejection(code: "empty-response"))
-        }
-        return OrderSubmissionReceipt(orderID: orderID, lines: lines)
     }
 }

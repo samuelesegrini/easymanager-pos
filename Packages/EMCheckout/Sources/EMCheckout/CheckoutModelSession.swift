@@ -1,7 +1,5 @@
-internal import EMHardwareKit
-internal import EMFiscalIT
 internal import EMMoney
-public import EMCoreDomain
+public import EMLoyalty
 
 public extension CheckoutModel {
     /// Carica ordine, righe, pagamenti e regole punti.

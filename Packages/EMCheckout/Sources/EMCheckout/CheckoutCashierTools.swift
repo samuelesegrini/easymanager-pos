@@ -1,7 +1,4 @@
 internal import Foundation
-public import EMCoreDomain
-import EMHardwareKit
-import EMFiscalIT
 public import EMMoney
 
 /// Preconto non fiscale costruito dallo stato corrente del checkout.
@@ -31,7 +28,7 @@ public struct CheckoutCourtesyBill: Sendable, Equatable {
 }
 
 /// Proposta di mancia separata dal totale fiscale del conto.
-struct CheckoutTipQuote: Sendable, Equatable {
+public struct CheckoutTipQuote: Sendable, Equatable {
     public let baseTotal: Money
     public let tip: Money
     public let grandTotal: Money
@@ -47,7 +44,7 @@ struct CheckoutTipQuote: Sendable, Equatable {
 }
 
 /// Proposta di sconto manuale da approvare prima di persistere modifiche al conto.
-struct CheckoutManualDiscountQuote: Sendable, Equatable {
+public struct CheckoutManualDiscountQuote: Sendable, Equatable {
     public let baseTotal: Money
     public let discount: Money
     public let discountedTotal: Money
@@ -69,12 +66,12 @@ struct CheckoutManualDiscountQuote: Sendable, Equatable {
 /// non ha un tetto naturale. Il calcolo satura invece di andare in overflow —
 /// perché su una cassa un valore assurdo deve dare un preventivo assurdo, non far
 /// morire il processo a metà di un incasso.
-func checkoutTipQuote(baseTotal: Money, percentage: Int) -> CheckoutTipQuote {
+public func checkoutTipQuote(baseTotal: Money, percentage: Int) -> CheckoutTipQuote {
     CheckoutTipQuote(baseTotal: baseTotal, tip: percentageOfMoney(baseTotal, percent: percentage))
 }
 
 /// Calcola uno sconto percentuale manuale da sottoporre a policy/autorizzazione esterna.
-func checkoutDiscountQuote(baseTotal: Money, percentage: Int) -> CheckoutManualDiscountQuote {
+public func checkoutDiscountQuote(baseTotal: Money, percentage: Int) -> CheckoutManualDiscountQuote {
     CheckoutManualDiscountQuote(baseTotal: baseTotal, discount: percentageOfMoney(baseTotal, percent: percentage))
 }
 

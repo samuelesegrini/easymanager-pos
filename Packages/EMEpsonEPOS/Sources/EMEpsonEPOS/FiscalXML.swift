@@ -70,14 +70,14 @@ public enum FiscalXML {
             rows += "<printRecItem operator=\"\(operatorID)\""
                 + " description=\"\(escape(line.description))\""
                 + " quantity=\"\(line.quantity)\""
-                + " unitPrice=\"\(line.unitPrice.xmlValue)\""
+                + " unitPrice=\"\(line.unitPrice.epsonXMLValue)\""
                 + " department=\"\(line.department)\" justification=\"1\" />"
         }
         for payment in receipt.payments {
             let codice = paymentCode(payment.method)
             rows += "<printRecTotal operator=\"\(operatorID)\""
                 + " description=\"\(escape(label(payment.method)))\""
-                + " payment=\"\(payment.amount.xmlValue)\""
+                + " payment=\"\(payment.amount.epsonXMLValue)\""
                 + " paymentType=\"\(codice.type)\""
                 + " index=\"\(codice.index)\" justification=\"1\" />"
         }
@@ -132,12 +132,12 @@ public enum FiscalXML {
             rows += "<printRecRefund operator=\"\(operatorID)\""
                 + " description=\"\(escape(line.description))\""
                 + " quantity=\"\(line.quantity)\""
-                + " unitPrice=\"\(line.unitPrice.xmlValue)\""
+                + " unitPrice=\"\(line.unitPrice.epsonXMLValue)\""
                 + " department=\"\(line.department)\" justification=\"1\" />"
         }
         rows += "<printRecTotal operator=\"\(operatorID)\""
             + " description=\"\(escape(label(.contanti)))\""
-            + " payment=\"\(refund.total.xmlValue)\""
+            + " payment=\"\(refund.total.epsonXMLValue)\""
             + " paymentType=\"\(paymentCode(.contanti).type)\""
             + " index=\"\(paymentCode(.contanti).index)\""
             + " justification=\"1\" />"

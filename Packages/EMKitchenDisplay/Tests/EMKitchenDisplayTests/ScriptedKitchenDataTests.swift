@@ -1,6 +1,5 @@
 import Testing
 import Foundation
-import EMCoreDomain
 import EMKitchenDisplay
 import EMKitchenDisplayTesting
 

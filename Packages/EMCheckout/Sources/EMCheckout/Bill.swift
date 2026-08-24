@@ -1,8 +1,6 @@
 public import Foundation
-public import EMCoreDomain
-import EMHardwareKit
-import EMFiscalIT
 public import EMMoney
+public import EMOrderTaking
 
 /// Una voce del conto: una riga d'ordine vista dalla cassa.
 @DebugDescription

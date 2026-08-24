@@ -1,8 +1,6 @@
 import Foundation
 import Testing
-import EMCoreDomain
 import EMHardwareKit
-import EMFiscalIT
 import EMMoney
 @testable import EMCheckout
 
@@ -146,7 +144,7 @@ struct FiscalTests {
 
         #expect(receipt.total == Money(cents: 1600))
         #expect(receipt.lines.first?.department == 2)
-        #expect(receipt.payments == [FiscalReceipt.Payment(method: .elettronico, amount: Money(cents: 1600))])
+        #expect(receipt.payments == [CheckoutFiscalReceipt.Payment(method: .elettronico, amount: Money(cents: 1600))])
     }
 
     @Test func balancedReceiptRejectsPaymentMismatch() throws {
@@ -171,10 +169,10 @@ struct FiscalTests {
         let receipt = try buildBalancedFiscalReceipt(bill: bill, payments: [], unpaid: Money(cents: 1600))
         Attachment.record(receiptDebugSummary(receipt), named: "suspended-receipt-summary.txt")
 
-        #expect(receipt.payments == [FiscalReceipt.Payment(method: .nonRiscosso, amount: Money(cents: 1600))])
+        #expect(receipt.payments == [CheckoutFiscalReceipt.Payment(method: .nonRiscosso, amount: Money(cents: 1600))])
     }
 
-    private func receiptDebugSummary(_ receipt: FiscalReceipt) -> String {
+    private func receiptDebugSummary(_ receipt: CheckoutFiscalReceipt) -> String {
         let paymentTotal = receipt.payments.reduce(Money.zero) { $0 + $1.amount }
         return """
         lines: \(receipt.lines.count)

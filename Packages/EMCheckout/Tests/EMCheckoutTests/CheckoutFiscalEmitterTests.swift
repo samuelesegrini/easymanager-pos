@@ -1,29 +1,27 @@
 import Foundation
 import Testing
-import EMCoreDomain
 import EMCheckoutTesting
-import EMFiscalIT
-import EMHardwareKit
 import EMMoney
 @testable import EMCheckout
 
 /// Un issuer che stampa, o che si rifiuta di farlo.
-private struct ScriptedIssuer: CheckoutFiscalIssuer {
+private struct ScriptedIssuer: CheckoutFiscalIssuing {
     var failure: (any Error)?
     var number = "DOC-1"
 
-    private func outcome() throws -> FiscalOutcome {
+    private func outcome() throws -> CheckoutFiscalIssuance {
         if let failure { throw failure }
-        return FiscalOutcome(
+        return CheckoutFiscalIssuance(
             documentNumber: number,
-            transmission: .ok,
+            transmission: .accepted,
             transmissionDetail: nil,
             rawResponse: nil
         )
     }
 
-    func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome { try outcome() }
-    func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome { try outcome() }
+    func issue(_ document: CheckoutFiscalDocument) async throws -> CheckoutFiscalIssuance {
+        try outcome()
+    }
 }
 
 /// Un registro che rifiuta il timbro, la registrazione, o entrambi.
@@ -62,10 +60,10 @@ private actor RefusingRegistry: CheckoutPaymentDataStore {
     ) async throws(CheckoutDataFailure) -> [FiscalDocument] { [] }
 }
 
-private func aRefund() -> FiscalRefund {
-    FiscalRefund(
+private func aRefund() -> CheckoutFiscalRefund {
+    CheckoutFiscalRefund(
         lines: [
-            try! FiscalReceipt.Line(
+            try! CheckoutFiscalReceipt.Line(
                 description: "Margherita", quantity: 1,
                 unitPrice: Money(cents: 800), department: 2
             ),
@@ -136,7 +134,7 @@ struct CheckoutFiscalEmitterTests {
     @Test("Una RT che non risponde ferma tutto, con un messaggio leggibile")
     func aSilentPrinterStopsEverything() async {
         let emitter = CheckoutFiscalEmitter(
-            issuer: ScriptedIssuer(failure: HardwareIssue.paperOut),
+            issuer: ScriptedIssuer(failure: ScriptedFiscalFailure.paperOut),
             registry: RefusingRegistry(refusing: .none)
         )
 
@@ -151,4 +149,8 @@ struct CheckoutFiscalEmitterTests {
             #expect(!message.contains("EMCheckout"), "niente nomi di tipi Swift a schermo")
         }
     }
+}
+
+private enum ScriptedFiscalFailure: Error {
+    case paperOut
 }

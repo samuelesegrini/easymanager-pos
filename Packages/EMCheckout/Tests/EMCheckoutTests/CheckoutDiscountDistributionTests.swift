@@ -1,6 +1,5 @@
 import Testing
 import EMHardwareKit
-import EMFiscalIT
 import EMMoney
 @testable import EMCheckout
 

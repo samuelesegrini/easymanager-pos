@@ -1,5 +1,4 @@
 public import Foundation
-public import EMCoreDomain
 public import EMLoyalty
 
 /// Una raccolta punti che tiene tutto in memoria.
@@ -12,7 +11,6 @@ public actor InMemoryLoyaltyStore {
     public private(set) var settingsValue: LoyaltySettings
     public private(set) var customers: [UUID: CustomerPoints]
     public private(set) var cards: [String: UUID]
-    public private(set) var suspended: [UUID: [Order]]
 
     /// Le tessere create e i punti riscattati, per chi vuole chiedere non solo
     /// com'è finita ma cosa è stato scritto.
@@ -29,19 +27,17 @@ public actor InMemoryLoyaltyStore {
 
     public init(
         overview: LoyaltyOverview = LoyaltyOverview(
-            customers: [], settings: .standard, openBalances: []
+            customers: [], openBalances: [], settings: .standard
         ),
         settings: LoyaltySettings = .standard,
         customers: [CustomerPoints] = [],
         cards: [String: UUID] = [:],
-        suspended: [UUID: [Order]] = [:],
         failure: LoyaltyDataFailure? = nil
     ) {
         self.overviewValue = overview
         self.settingsValue = settings
         self.customers = Dictionary(uniqueKeysWithValues: customers.map { ($0.id, $0) })
         self.cards = cards
-        self.suspended = suspended
         self.failure = failure
     }
 
@@ -70,11 +66,6 @@ extension InMemoryLoyaltyStore {
             centsPerPoint: Int, pointValueCents: Int
         ) async throws(LoyaltyDataFailure) {
             try await store.save(centsPerPoint: centsPerPoint, pointValueCents: pointValueCents)
-        }
-        public func suspendedOrders(
-            customerID: UUID
-        ) async throws(LoyaltyDataFailure) -> [Order] {
-            try await store.readSuspended(customerID: customerID)
         }
         public func byCard(_ code: String) async throws(LoyaltyDataFailure) -> CustomerPoints? {
             try await store.lookup(card: code)
@@ -105,10 +96,6 @@ extension InMemoryLoyaltyStore {
     func save(centsPerPoint: Int, pointValueCents: Int) throws(LoyaltyDataFailure) {
         try guardFailure()
         savedSettings.append((centsPerPoint, pointValueCents))
-    }
-    func readSuspended(customerID: UUID) throws(LoyaltyDataFailure) -> [Order] {
-        try guardFailure()
-        return suspended[customerID] ?? []
     }
     func lookup(card: String) throws(LoyaltyDataFailure) -> CustomerPoints? {
         try guardFailure()

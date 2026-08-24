@@ -1,7 +1,4 @@
 public import Foundation
-public import EMDesignSystem
-internal import EMCoreDomain
-public import EMHardwareKit
 internal import EMMoney
 import os
 #if canImport(MetricKit)
@@ -35,31 +32,22 @@ extension OrderSubmissionService {
     /// - Parameter error: L'errore tornato dall'invio.
     /// - Returns: `true` se il rifiuto è definitivo, `false` se vale ritentare.
     public static func isDefinitiveRejection(_ error: Error) -> Bool {
-        guard let failure = error as? EMCoreError else { return false }
+        guard let failure = error as? OrderTakingDataFailure else { return false }
         return switch failure {
-        case .forbidden, .validation, .notFound, .conflict:
+        case .rejected:
             true
-        case .configuration, .cancelled, .unauthenticated, .connectivity,
-             .invalidResponse, .backend:
+        case .unavailable, .mutationMayHaveCommitted, .unauthorized, .invalidResponse:
             false
         }
     }
 }
 
-public enum OrderSubmissionError: FallimentoLeggibile, Sendable, Equatable {
+public enum OrderSubmissionError: Error, Sendable, Equatable {
     /// Un invio per questa bozza è già in corso: attendere il suo esito.
     case inProgress
     /// Il server ha risposto senza righe autorevoli: non è possibile ricavare l'ordine.
     case emptyAuthoritativeResponse
 
-    public var displayMessage: String {
-        switch self {
-        case .inProgress:
-            String(localized: "Invio già in corso: attendi.", bundle: .module)
-        case .emptyAuthoritativeResponse:
-            String(localized: "Il server non ha restituito le righe della comanda.", bundle: .module)
-        }
-    }
 }
 
 /// Le dipendenze iniettabili dell'invio comanda: come si salva e come si stampa.
@@ -68,15 +56,15 @@ public enum OrderSubmissionError: FallimentoLeggibile, Sendable, Equatable {
 /// ``live(delivery:registry:)``.
 public struct OrderSubmissionDependencies: Sendable {
     let deliver: @Sendable (OrderSubmissionIntent) async throws -> DeliveryOutcome
-    public let print: @Sendable (String, PrintDocument) async throws -> Void
+    public let print: @Sendable (String, OrderPrintTicket) async throws -> Void
 
     /// Creates dependencies from the feature-owned durable delivery seam.
     public init(
         delivery: any OrderDelivering,
-        print: @escaping @Sendable (String, PrintDocument) async throws -> Void
+        printer: any OrderPrinting
     ) {
         deliver = { intent in try await delivery.deliver(intent) }
-        self.print = print
+        print = { _, ticket in try await printer.print(ticket) }
     }
 
     /// Direct scripted adapter retained internally for deterministic service tests.
@@ -84,7 +72,7 @@ public struct OrderSubmissionDependencies: Sendable {
         submit: @escaping @Sendable (
             UUID, UUID, Int, UUID?, [NewOrderLine]
         ) async throws -> [OrderLine],
-        print: @escaping @Sendable (String, PrintDocument) async throws -> Void
+        print: @escaping @Sendable (String, OrderPrintTicket) async throws -> Void
     ) {
         deliver = { intent in
             let lines = try await submit(
@@ -102,17 +90,6 @@ public struct OrderSubmissionDependencies: Sendable {
         self.print = print
     }
 
-    /// Live durable delivery plus department printing.
-    public static func live(delivery: any OrderDelivering,
-                            registry: HardwareHub) -> Self {
-        Self(
-            delivery: delivery,
-            print: { department, job in
-                let printer = try await registry.printDevice(department: department)
-                try await printer.print(job)
-            }
-        )
-    }
 }
 
 /// Una comanda di reparto che non è riuscita a stampare.
@@ -126,7 +103,7 @@ public struct OrderPrintFailure: Sendable, Equatable {
     public let message: String
     /// La comanda che non è uscita. Tenuta qui per poterla ristampare: la
     /// riga è salvata a database ma senza carta la cucina non la vede.
-    public let job: PrintDocument
+    public let job: OrderPrintTicket
 }
 
 /// L'esito di un invio comanda: l'ordine creato e le eventuali stampe fallite.
@@ -251,7 +228,7 @@ public struct OrderSubmissionService: Sendable {
         await print(failures.map { ($0.department, $0.job) })
     }
 
-    private func print(_ jobs: [(String, PrintDocument)]) async -> [OrderPrintFailure] {
+    private func print(_ jobs: [(String, OrderPrintTicket)]) async -> [OrderPrintFailure] {
         // Copre sia la stampa dell'invio sia la ristampa: la carta è I/O hardware,
         // spesso il pezzo più lento della comanda.
         let printing = signposter.beginInterval("print jobs", id: signposter.makeSignpostID())
@@ -264,14 +241,10 @@ public struct OrderSubmissionService: Sendable {
         for (department, job) in jobs {
             do {
                 try await dependencies.print(department, job)
-            } catch let error as HardwareIssue {
-                logger.error("stampa fallita reparto=\(department, privacy: .public): \(error.displayMessage, privacy: .public)")
-                failures.append(.init(department: department,
-                                      message: error.displayMessage, job: job))
             } catch {
                 logger.error("stampa fallita reparto=\(department, privacy: .public): \(String(describing: error), privacy: .public)")
                 failures.append(.init(department: department,
-                                      message: error.localizedDescription, job: job))
+                                      message: String(describing: error), job: job))
             }
         }
         return failures

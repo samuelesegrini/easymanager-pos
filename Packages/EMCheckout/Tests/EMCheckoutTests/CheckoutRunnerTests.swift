@@ -1,7 +1,6 @@
 import Foundation
+import EMLoyalty
 import Testing
-import EMCoreDomain
-import EMFiscalIT
 import EMMoney
 @testable import EMCheckout
 

@@ -1,7 +1,7 @@
 internal import Foundation
 public import EMCheckout
-public import EMCoreDomain
 public import EMMoney
+internal import EMOrderTaking
 
 /// Dati deterministici per mostrare la cassa in preview e nella documentazione.
 public struct CheckoutPreviewFixture: Sendable, Equatable {

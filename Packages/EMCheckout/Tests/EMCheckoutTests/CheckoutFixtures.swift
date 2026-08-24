@@ -1,24 +1,19 @@
 import Foundation
-import EMCoreDomain
-import EMHardwareKit
-import EMFiscalIT
 import EMMoney
+import EMLoyalty
+import EMOrderTaking
 @testable import EMCheckout
 
 /// Deterministic fiscal adapter shared by package behavior tests.
-final class FakeFiscalDevice: FiscalDevice, @unchecked Sendable {
-    let id = HardwareDeviceID("test-fake-fiscal")
-    func status() async -> HardwareStatus { .ready }
+final class FakeFiscalDevice: CheckoutFiscalIssuing, @unchecked Sendable {
+    private(set) var receipts: [CheckoutFiscalReceipt] = []
 
-    private(set) var receipts: [FiscalReceipt] = []
-
-    func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
-        receipts.append(receipt)
-        return FiscalOutcome(documentNumber: "DOC-\(receipts.count)")
+    func issue(_ document: CheckoutFiscalDocument) async throws -> CheckoutFiscalIssuance {
+        if case .sale(let receipt) = document {
+            receipts.append(receipt)
+        }
+        return CheckoutFiscalIssuance(documentNumber: "DOC-\(receipts.count)")
     }
-
-    func dailyClose() async throws {}
-    func checkHealth() async throws {}
 }
 
 enum CheckoutFixtures {

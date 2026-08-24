@@ -1,6 +1,3 @@
-internal import EMCoreDomain
-public import EMHardwareKit
-import EMFiscalIT
 public import EMMoney
 
 public extension CheckoutModel {
@@ -106,7 +103,7 @@ public extension CheckoutModel {
     /// (POS manuale) si registra come approvata col riferimento passato.
     /// - Returns: L'esito del terminale, o `.approved` (manuale).
     @discardableResult
-    func takeElectronic(_ amount: Money, manualReference: String? = nil) async -> PaymentOutcome {
+    func takeElectronic(_ amount: Money, manualReference: String? = nil) async -> CheckoutPaymentAuthorization {
         publish(.operationStarted(.electronicPayment))
         // Il lock copre anche l'attesa del terminale: è lunga, e senza di essa un
         // secondo incasso passerebbe mentre la carta è ancora in lettura.
@@ -127,13 +124,10 @@ public extension CheckoutModel {
             return .declined(reason: lastFailure?.displayMessage ?? "importo non valido")
         }
 
-        let outcome: PaymentOutcome
+        let outcome: CheckoutPaymentAuthorization
         if let terminal {
             do {
-                outcome = try await terminal.pay(amount)
-            } catch let error as HardwareIssue {
-                fail(.electronicPayment, with: .hardware(error.displayMessage))
-                return .declined(reason: error.displayMessage)
+                outcome = try await terminal.authorize(amount)
             } catch {
                 let messaggio = String(localized: "Il terminale di pagamento non e' raggiungibile.", bundle: .module)
                 fail(.electronicPayment, with: .hardware(messaggio))
@@ -174,7 +168,7 @@ public extension CheckoutModel {
 
     /// Incassa tutto il residuo con pagamento elettronico.
     @discardableResult
-    func takeRemainingElectronic(manualReference: String? = nil) async -> PaymentOutcome {
+    func takeRemainingElectronic(manualReference: String? = nil) async -> CheckoutPaymentAuthorization {
         await takeElectronic(outstanding, manualReference: manualReference)
     }
 

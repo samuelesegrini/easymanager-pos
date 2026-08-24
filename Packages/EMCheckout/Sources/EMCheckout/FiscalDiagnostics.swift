@@ -1,6 +1,4 @@
 #if FiscalDiagnostics
-import EMHardwareKit
-public import EMFiscalIT
 public import EMMoney
 
 /// Informazioni di controllo su un documento fiscale generato da EMCheckout.
@@ -17,7 +15,7 @@ public struct FiscalReceiptDiagnostics: Sendable, Equatable, CustomDebugStringCo
     public let paymentCount: Int
     public let hasReference: Bool
 
-    public init(receipt: FiscalReceipt) {
+    public init(receipt: CheckoutFiscalReceipt) {
         let total = receipt.total
         let paid = receipt.payments.reduce(Money.zero) { $0 + $1.amount }
         self.receiptTotal = total
@@ -36,7 +34,7 @@ public struct FiscalReceiptDiagnostics: Sendable, Equatable, CustomDebugStringCo
 }
 
 /// Restituisce un riepilogo diagnostico del documento fiscale.
-public func diagnostics(for receipt: FiscalReceipt) -> FiscalReceiptDiagnostics {
+public func diagnostics(for receipt: CheckoutFiscalReceipt) -> FiscalReceiptDiagnostics {
     FiscalReceiptDiagnostics(receipt: receipt)
 }
 #endif

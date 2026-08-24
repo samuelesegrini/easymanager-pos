@@ -1,9 +1,7 @@
 public import Foundation
 public import Observation
-public import EMCoreDomain
-public import EMHardwareKit
-public import EMFiscalIT
 public import EMMoney
+public import EMLoyalty
 
 /// Il modello del conto alla cassa: carica righe e pagamenti, incassa (contanti o
 /// elettronico, con o senza terminale), e al saldo batte UN documento fiscale,
@@ -101,8 +99,8 @@ public final class CheckoutModel {
     let adjustments: (any CheckoutCashierAdjustmentDataStore)?
     /// Lo store degli annulli, se lo store lo dichiara.
     let reversals: (any CheckoutPaymentReversalDataStore)?
-    let fiscal: any FiscalDevice
-    let terminal: (any PaymentDevice)?
+    let fiscal: any CheckoutFiscalIssuing
+    let terminal: (any CheckoutPaymentAuthorizing)?
     let configuration: CheckoutConfiguration
 
     /// Costruisce un modello di checkout da dipendenze data-store esplicite.
@@ -116,8 +114,8 @@ public final class CheckoutModel {
         orders: any CheckoutOrderDataStore,
         checkout: any CheckoutPaymentDataStore,
         loyalty: any CheckoutLoyaltyDataStore,
-        fiscal: any FiscalDevice,
-        terminal: (any PaymentDevice)?,
+        fiscal: any CheckoutFiscalIssuing,
+        terminal: (any CheckoutPaymentAuthorizing)?,
         configuration: CheckoutConfiguration = .standard
     ) {
         self.orderId = orderId

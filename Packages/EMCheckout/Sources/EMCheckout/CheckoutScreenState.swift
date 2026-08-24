@@ -1,8 +1,6 @@
 internal import Foundation
-internal import EMCoreDomain
-internal import EMHardwareKit
-internal import EMFiscalIT
-internal import EMMoney
+public import EMMoney
+public import EMLoyalty
 
 /// Tutto quello che serve a disegnare la cassa una volta sola.
 ///
@@ -20,47 +18,47 @@ internal import EMMoney
 /// volta invece di una per ogni sezione che le legge. Quanto valga in pratica
 /// **non è stato misurato**: nessun profilo è stato preso, e senza quello il
 /// guadagno resta un'aspettativa ragionata, non un numero.
-struct CheckoutState {
-    let session: CheckoutSession
-    let phase: CheckoutPhase
-    let scenario: CheckoutScenario
-    let capabilities: CheckoutCapabilities
-    let registerSummary: CheckoutRegisterSummary
-    let recommendedAction: CheckoutActionRecommendation
-    let settlementReadiness: CheckoutReadiness
-    let suspensionReadiness: CheckoutReadiness
-    let recoveryActions: [CheckoutRecoveryAction]
-    let cashTenderSuggestions: [CheckoutTenderSuggestion]
-    let redeemablePoints: Int
-    let canVoidLastPayment: Bool
-    let hasPayments: Bool
-    let eventLog: [CheckoutEvent]
+public struct CheckoutState {
+    public let session: CheckoutSession
+    public let phase: CheckoutPhase
+    public let scenario: CheckoutScenario
+    public let capabilities: CheckoutCapabilities
+    public let registerSummary: CheckoutRegisterSummary
+    public let recommendedAction: CheckoutActionRecommendation
+    public let settlementReadiness: CheckoutReadiness
+    public let suspensionReadiness: CheckoutReadiness
+    public let recoveryActions: [CheckoutRecoveryAction]
+    public let cashTenderSuggestions: [CheckoutTenderSuggestion]
+    public let redeemablePoints: Int
+    public let canVoidLastPayment: Bool
+    public let hasPayments: Bool
+    public let eventLog: [CheckoutEvent]
     /// L'ultimo fallimento, se l'ultima operazione è caduta.
-    let lastFailure: CheckoutFailure?
-    let maximumVoucherCount: Int
+    public let lastFailure: CheckoutFailure?
+    public let maximumVoucherCount: Int
     /// Sconto attualmente applicato al conto, `.zero` quando non ce n'e'.
-    let discount: Money
+    public let discount: Money
     /// Sconto massimo che questa postazione lascia applicare.
-    let maximumDiscount: Money
+    public let maximumDiscount: Money
     /// Mancia gia' registrata su questo conto. Non entra nel residuo.
-    let tip: Money
+    public let tip: Money
     /// `false` quando lo store non sa applicare sconti ne' registrare mance.
-    let supportsAdjustments: Bool
+    public let supportsAdjustments: Bool
     /// `false` quando la cassa nasconde il log eventi.
-    let showsOperatorDiagnostics: Bool
+    public let showsOperatorDiagnostics: Bool
 
-    var bill: Bill { session.bill }
-    var outstanding: Money { session.outstanding }
-    var customer: CustomerPoints? { session.customer }
-    var isSuspended: Bool { session.isSuspended }
+    public var bill: Bill { session.bill }
+    public var outstanding: Money { session.outstanding }
+    public var customer: CustomerPoints? { session.customer }
+    public var isSuspended: Bool { session.isSuspended }
 
     /// Il messaggio dell'ultimo fallimento, per chi lo mostra.
-    var errorMessage: String? { lastFailure?.displayMessage }
+    public var errorMessage: String? { lastFailure?.displayMessage }
 
     /// I recuperi da proporre: quelli dell'ultimo errore se ce n'è uno, quelli
     /// dello stato corrente altrimenti. Deriva da questo stesso valore, invece
     /// di essere calcolato fuori e portato dentro.
-    var repairSuggestions: [CheckoutRepairSuggestion] {
+    public var repairSuggestions: [CheckoutRepairSuggestion] {
         if let lastFailure {
             return checkoutRepairSuggestions(
                 for: lastFailure,
@@ -77,7 +75,7 @@ extension CheckoutModel {
     /// Era due valori: uno «operativo» e uno «di render», e il secondo
     /// ricopiava il primo campo per campo. Esistevano entrambi solo per
     /// ri-raggruppare ciò che era sparso fra dodici proprietà calcolate.
-    var state: CheckoutState {
+    public var state: CheckoutState {
         let session = session
         let capabilities = checkoutCapabilities(
             for: session,
@@ -135,13 +133,23 @@ extension CheckoutModel {
 /// Isolato al main actor perche' ci vivono le viste e il modello: e' il posto in
 /// cui queste closure vengono create e chiamate, sempre.
 @MainActor
-struct CheckoutActions {
+public struct CheckoutActions {
     /// L'unico ingresso: un comando, e chi lo esegue.
-    var run: (CheckoutCommand) async throws -> Void = { _ in }
-    var settlementPreview: () throws -> CheckoutFiscalPreview? = { nil }
-    var suspensionPreview: () throws -> CheckoutFiscalPreview? = { nil }
+    public var run: (CheckoutCommand) async throws -> Void
+    public var settlementPreview: () throws -> CheckoutFiscalPreview?
+    public var suspensionPreview: () throws -> CheckoutFiscalPreview?
 
-    static func live(_ model: CheckoutModel, scanCard: @escaping () async -> Void,
+    public init(
+        run: @escaping (CheckoutCommand) async throws -> Void = { _ in },
+        settlementPreview: @escaping () throws -> CheckoutFiscalPreview? = { nil },
+        suspensionPreview: @escaping () throws -> CheckoutFiscalPreview? = { nil }
+    ) {
+        self.run = run
+        self.settlementPreview = settlementPreview
+        self.suspensionPreview = suspensionPreview
+    }
+
+    public static func live(_ model: CheckoutModel, scanCard: @escaping () async -> Void,
                      settle: @escaping () async throws -> Void,
                      suspend: @escaping () async throws -> Void) -> CheckoutActions {
         CheckoutActions(

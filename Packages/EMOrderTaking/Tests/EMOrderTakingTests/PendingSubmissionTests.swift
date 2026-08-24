@@ -1,9 +1,9 @@
 import Foundation
 import Testing
-import EMCoreDomain
 import EMHardwareKit
 import EMMoney
 @testable import EMOrderTaking
+@testable import EMOrderTakingUI
 
 /// Un invio fallito non dice se il server ha salvato: queste prove coprono i
 /// modi in cui l'app potrebbe perdere quell'informazione e far uscire la

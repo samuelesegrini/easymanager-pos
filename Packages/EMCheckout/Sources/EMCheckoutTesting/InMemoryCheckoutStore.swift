@@ -1,6 +1,7 @@
 public import Foundation
 public import EMCheckout
-public import EMCoreDomain
+public import EMLoyalty
+public import EMOrderTaking
 internal import EMMoney
 
 /// Una cassa che tiene tutto in memoria.
@@ -184,6 +185,8 @@ extension InMemoryCheckoutStore: CheckoutCashierAdjustmentDataStore {
         tipCents += amountCents
     }
 }
+
+extension InMemoryCheckoutStore: CheckoutPaymentReversalDataStore {}
 
 extension InMemoryCheckoutStore: CheckoutLoyaltyDataStore {
     public func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? {

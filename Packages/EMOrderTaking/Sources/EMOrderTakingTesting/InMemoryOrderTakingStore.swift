@@ -1,5 +1,4 @@
 public import Foundation
-public import EMCoreDomain
 public import EMOrderTaking
 
 /// Una presa comanda che tiene tutto in memoria.
@@ -29,7 +28,7 @@ public actor InMemoryOrderTakingStore {
 
     public init(
         snapshot: OrderCatalogSnapshot = OrderCatalogSnapshot(
-            categories: [], items: [], devices: [],
+            categories: [], menuItems: [], departments: [],
             priceLists: [], comboGroups: [], comboOptions: []
         ),
         overrides: [UUID: [UUID: Int]] = [:],

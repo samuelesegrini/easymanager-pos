@@ -1,4 +1,3 @@
-public import EMCoreDomain
 public import EMMoney
 
 /// Policy operativa per i pagamenti di una sessione di checkout.

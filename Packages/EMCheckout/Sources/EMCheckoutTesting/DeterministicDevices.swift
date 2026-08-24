@@ -1,6 +1,5 @@
-internal import EMCheckout
+public import EMCheckout
 public import EMHardwareKit
-public import EMFiscalIT
 public import EMMoney
 
 /// Registratore fiscale deterministico per test, preview e documentazione.
@@ -8,61 +7,52 @@ public import EMMoney
 /// Registra ogni documento ricevuto e assegna numeri progressivi stabili. Non
 /// simula errori di rete o di carta: per quei casi i test devono usare un doppio
 /// specializzato.
-public actor MockCheckoutFiscalDevice: FiscalDevice {
-    /// Identificativo dell'**istanza**: due doppi nello stesso test sono due
-    /// dispositivi, e l'hub li serializza separatamente.
-    public nonisolated let id: HardwareDeviceID
-    private var receipts: [FiscalReceipt] = []
+public actor MockCheckoutFiscalDevice: CheckoutFiscalIssuing {
+    private var receipts: [CheckoutFiscalReceipt] = []
+    private var refunds: [CheckoutFiscalRefund] = []
     private var nextDocumentNumber: Int
     private let documentPrefix: String
 
     public init(
-        id: HardwareDeviceID = HardwareDeviceID("mock-checkout-fiscal"),
         documentPrefix: String = "DOC",
         firstDocumentNumber: Int = 1
     ) {
-        self.id = id
         self.documentPrefix = documentPrefix
         self.nextDocumentNumber = firstDocumentNumber
     }
 
-    public func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
-        receipts.append(receipt)
+    public func issue(_ document: CheckoutFiscalDocument) async throws -> CheckoutFiscalIssuance {
+        switch document {
+        case .sale(let receipt): receipts.append(receipt)
+        case .refund(let refund): refunds.append(refund)
+        }
         let documentNumber = "\(documentPrefix)-\(nextDocumentNumber)"
         nextDocumentNumber += 1
-        return FiscalOutcome(documentNumber: documentNumber)
+        return CheckoutFiscalIssuance(documentNumber: documentNumber)
     }
 
-    public func dailyClose() async throws {}
-
-    public func checkHealth() async throws {}
-
-    /// Sempre pronto: è un doppio deterministico, non simula guasti.
-    public nonisolated func status() async -> HardwareStatus { .ready }
-
-    public func issuedReceipts() -> [FiscalReceipt] {
+    public func issuedReceipts() -> [CheckoutFiscalReceipt] {
         receipts
+    }
+
+    public func issuedRefunds() -> [CheckoutFiscalRefund] {
+        refunds
     }
 }
 
 /// POS deterministico per test e preview.
-public struct MockCheckoutPaymentDevice: PaymentDevice {
-    public let id: HardwareDeviceID
-    private let outcome: PaymentOutcome
+public struct MockCheckoutPaymentDevice: CheckoutPaymentAuthorizing {
+    private let outcome: CheckoutPaymentAuthorization
 
     public init(
-        id: HardwareDeviceID = HardwareDeviceID("mock-checkout-pos"),
-        outcome: PaymentOutcome = .approved(reference: "POS-PREVIEW")
+        outcome: CheckoutPaymentAuthorization = .approved(reference: "POS-PREVIEW")
     ) {
-        self.id = id
         self.outcome = outcome
     }
 
-    public func pay(_ amount: Money) async throws -> PaymentOutcome {
+    public func authorize(_ amount: Money) async throws -> CheckoutPaymentAuthorization {
         outcome
     }
-
-    public func status() async -> HardwareStatus { .ready }
 }
 
 /// Sorgente barcode deterministica che emette una sequenza finita di codici.

@@ -1,7 +1,4 @@
 internal import Foundation
-public import EMCoreDomain
-public import EMHardwareKit
-internal import EMMoney
 
 /// Il costruttore delle comande di reparto a partire dalle righe di un ordine.
 ///
@@ -17,9 +14,9 @@ public enum OrderPrintBuilder {
     ///   - lines: Le righe autorevoli dell'ordine da stampare.
     /// - Returns: Un dizionario reparto → `PrintDocument`.
     public static func jobs(tableName: String, waiter: String, time: String,
-                            lines: [OrderLine]) -> [String: PrintDocument] {
+                            lines: [OrderLine]) -> [String: OrderPrintTicket] {
         Dictionary(grouping: lines, by: \.department).mapValues { departmentLines in
-            var printed: [PrintDocument.Line] = []
+            var printed: [OrderPrintTicket.Line] = []
             let byCourse = Dictionary(grouping: departmentLines, by: \.course)
             for course in byCourse.keys.sorted() {
                 printed.append(.init(text: courseTitle(course), emphasis: .big))
@@ -35,7 +32,9 @@ public enum OrderPrintBuilder {
                     }
                 }
             }
-            return PrintDocument(title: "TAVOLO \(tableName)",
+            return OrderPrintTicket(
+                            department: departmentLines[0].department,
+                            title: "TAVOLO \(tableName)",
                             subtitle: "\(waiter) · \(time)", lines: printed)
         }
     }

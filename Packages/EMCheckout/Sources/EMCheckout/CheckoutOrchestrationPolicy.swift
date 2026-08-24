@@ -1,4 +1,3 @@
-public import EMCoreDomain
 
 /// Regole di orchestrazione per raccomandazioni e recuperi automatici.
 ///
@@ -15,12 +14,12 @@ public struct CheckoutOrchestrationPolicy: Sendable, Equatable {
     public let automaticallyAttemptsSafeRepairs: Bool
 
     /// Retry budget used only for repairs classified as automatic.
-    public let autoRepairPolicy: AutoRepairPolicy
+    public let autoRepairPolicy: CheckoutAutoRepairPolicy
 
     public init(
         completionPreference: CheckoutCompletionPreference = .settleImmediately,
         automaticallyAttemptsSafeRepairs: Bool = true,
-        autoRepairPolicy: AutoRepairPolicy = .standard
+        autoRepairPolicy: CheckoutAutoRepairPolicy = .standard
     ) {
         self.completionPreference = completionPreference
         self.automaticallyAttemptsSafeRepairs = automaticallyAttemptsSafeRepairs

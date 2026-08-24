@@ -1,7 +1,7 @@
 import Testing
-import EMCoreDomain
 import EMDesignSystem
 @testable import EMKitchenDisplay
+@testable import EMKitchenDisplayUI
 
 struct StatusMappingTests {
     /// Il semaforo dell'attesa: verde, ambra, rosso. È lo stesso vocabolario

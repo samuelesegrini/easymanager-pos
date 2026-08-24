@@ -1,7 +1,4 @@
 public import Foundation
-public import EMCoreDomain
-public import EMHardwareKit
-public import EMFiscalIT
 
 public struct CheckoutStores: Sendable {
     public let bills: any CheckoutOrderDataStore
@@ -18,19 +15,6 @@ public struct CheckoutStores: Sendable {
         self.loyalty = loyalty
     }
 
-    /// Le tre superfici sopra i moduli di dominio di EMCore.
-    public static func emCore(
-        orders: Orders,
-        ledger: CheckoutLedger,
-        loyalty: Loyalty
-    ) -> CheckoutStores {
-        CheckoutStores(
-            bills: EMCoreCheckoutOrderData(orders: orders),
-            payments: EMCoreCheckoutPaymentData(checkout: ledger),
-            loyalty: EMCoreCheckoutLoyaltyData(loyalty: loyalty)
-        )
-    }
-
     /// Costruisce il modello di cassa per un conto.
     ///
     /// È qui perché il costruttore a otto argomenti è un dettaglio della cassa:
@@ -39,8 +23,8 @@ public struct CheckoutStores: Sendable {
     public func model(
         orderID: UUID,
         staffID: UUID?,
-        fiscal: any FiscalDevice,
-        terminal: (any PaymentDevice)?,
+        fiscal: any CheckoutFiscalIssuing,
+        terminal: (any CheckoutPaymentAuthorizing)?,
         configuration: CheckoutConfiguration = .standard
     ) -> CheckoutModel {
         CheckoutModel(

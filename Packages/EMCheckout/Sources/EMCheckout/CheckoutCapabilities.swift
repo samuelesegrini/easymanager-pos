@@ -1,6 +1,3 @@
-public import EMCoreDomain
-import EMHardwareKit
-import EMFiscalIT
 public import EMMoney
 
 /// Le azioni disponibili nella sessione di checkout corrente.
@@ -90,7 +87,7 @@ public struct CheckoutCapabilities: Sendable, Equatable {
 ///
 /// Usa questo helper in flow custom, preview e test che non possiedono
 /// un'istanza viva di ``CheckoutModel``.
-func checkoutCapabilities(
+public func checkoutCapabilities(
     for session: CheckoutSession,
     redeemablePoints: Int,
     scenario: CheckoutScenario = .restaurant,

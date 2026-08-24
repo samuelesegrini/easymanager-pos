@@ -1,8 +1,4 @@
-public import EMCoreDomain
-import EMHardwareKit
-import EMFiscalIT
 public import EMMoney
-internal import EMDesignSystem
 
 /// Suggerimento operativo per recuperare un problema di checkout.
 ///
@@ -111,11 +107,11 @@ public enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
         case .attachCustomer:
             String(localized: "Aggancia un cliente per continuare.", bundle: .module)
         case .collectOutstanding(let amount):
-            String(localized: "Incassa ancora \(EMMoneyFormat.testo(cents: amount.cents)).", bundle: .module)
+            String(localized: "Incassa ancora \(amount.formatted()) €.", bundle: .module)
         case .reduceTenderedAmount(let method, let maximum):
-            String(localized: "Riduci il pagamento \(method.rawValue) a \(EMMoneyFormat.testo(cents: maximum.cents)).", bundle: .module)
+            String(localized: "Riduci il pagamento \(method.rawValue) a \(maximum.formatted()) €.", bundle: .module)
         case .reduceDiscount(let maximum):
-            String(localized: "Riduci lo sconto a \(EMMoneyFormat.testo(cents: maximum.cents)).", bundle: .module)
+            String(localized: "Riduci lo sconto a \(maximum.formatted()) €.", bundle: .module)
         case .useAvailablePaymentMethods(let methods):
             String(localized: "Usa un metodo disponibile: \(methods.map(\.rawValue).joined(separator: ", ")).", bundle: .module)
         case .updatePaymentPolicy(let method):

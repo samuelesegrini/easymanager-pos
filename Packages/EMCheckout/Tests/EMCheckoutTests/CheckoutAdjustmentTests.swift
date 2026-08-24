@@ -1,10 +1,8 @@
 import Foundation
+import EMLoyalty
+import EMOrderTaking
 import Testing
-import EMCoreDomain
 import EMHardwareKit
-import EMHardwareKitTesting
-import EMFiscalITTesting
-import EMFiscalIT
 import EMMoney
 @testable import EMCheckout
 
@@ -26,7 +24,7 @@ final class StoreConRettifiche:
     func makeModel(staffId: UUID? = nil) -> CheckoutModel {
         CheckoutModel(
             orderId: orderId, staffId: staffId, orders: self, checkout: self,
-            loyalty: self, fiscal: MockFiscalDevice(), terminal: nil
+            loyalty: self, fiscal: FakeFiscalDevice(), terminal: nil
         )
     }
 
@@ -125,7 +123,7 @@ struct CheckoutAdjustmentTests {
         let store = StoreConRettifiche()
         let model = CheckoutModel(
             orderId: CheckoutFixtures.orderId, staffId: nil, orders: store, checkout: store,
-            loyalty: store, fiscal: MockFiscalDevice(), terminal: nil,
+            loyalty: store, fiscal: FakeFiscalDevice(), terminal: nil,
             configuration: CheckoutConfiguration(maximumDiscountPercentage: 10)
         )
         await model.load()
@@ -207,7 +205,7 @@ struct CheckoutAdjustmentTests {
     @Test("Uno store senza rettifiche lo dice invece di fallire in silenzio")
     func storesWithoutAdjustmentsSaySo() async throws {
         let store = SuspendingCheckoutStore()
-        let model = store.makeModel(fiscal: MockFiscalDevice())
+        let model = store.makeModel(fiscal: FakeFiscalDevice())
         await model.load()
         #expect(!model.supportsCashierAdjustments)
 
@@ -322,7 +320,7 @@ struct DeclaredCapabilityTests {
         let model = CheckoutModel(
             orderId: UUID(), staffId: nil,
             orders: store, checkout: store, loyalty: SuspendingCheckoutStore(),
-            fiscal: MockFiscalDevice(), terminal: nil
+            fiscal: FakeFiscalDevice(), terminal: nil
         )
         await model.load()
 

@@ -1,8 +1,8 @@
 import Foundation
+import EMLoyalty
+import EMOrderTaking
 import Testing
-import EMCoreDomain
 import EMHardwareKit
-import EMFiscalIT
 import EMMoney
 @testable import EMCheckout
 
@@ -388,7 +388,7 @@ struct CheckoutModelDependencyTests {
             terminal: nil,
             configuration: CheckoutConfiguration(
                 orchestrationPolicy: CheckoutOrchestrationPolicy(
-                    autoRepairPolicy: AutoRepairPolicy(
+                    autoRepairPolicy: CheckoutAutoRepairPolicy(
                         maximumImmediateAttempts: 2,
                         initialDelay: .zero,
                         maximumDelay: .zero
@@ -431,7 +431,7 @@ struct CheckoutModelDependencyTests {
             configuration: CheckoutConfiguration(
                 orchestrationPolicy: CheckoutOrchestrationPolicy(
                     automaticallyAttemptsSafeRepairs: false,
-                    autoRepairPolicy: AutoRepairPolicy(
+                    autoRepairPolicy: CheckoutAutoRepairPolicy(
                         maximumImmediateAttempts: 2,
                         initialDelay: .zero,
                         maximumDelay: .zero
@@ -541,7 +541,7 @@ struct CheckoutModelDependencyTests {
 
     @Test func uncertainPaymentMutationRequiresReconciliationInsteadOfRetry() async throws {
         let orderId = CheckoutFixtures.orderId
-        let uncertain = EMCoreError.cancelled(.mayHaveCommitted)
+        let uncertain = CheckoutDataFailure.mutationMayHaveCommitted("cancelled")
         let stores = FakeCheckoutDataStore(
             order: checkoutOrder(id: orderId, covers: 0, coverChargeCents: 0),
             lines: [CheckoutFixtures.orderLine("Margherita", cents: 800, orderId: orderId)],
@@ -750,35 +750,27 @@ private final class FakeCheckoutDataStore: CheckoutOrderDataStore, CheckoutPayme
     private static func dataFailure(_ error: (any Error)?) -> CheckoutDataFailure? {
         guard let error else { return nil }
         if let failure = error as? CheckoutDataFailure { return failure }
-        if let failure = error as? EMCoreError { return CheckoutDataFailure(failure) }
         return .backend(String(describing: error))
     }
 }
 
-private struct ApprovingPaymentDevice: PaymentDevice {
-    let id = HardwareDeviceID("test-approving-pos")
-    func status() async -> HardwareStatus { .ready }
-
-    func pay(_ amount: Money) async throws -> PaymentOutcome {
+private struct ApprovingPaymentDevice: CheckoutPaymentAuthorizing {
+    func authorize(_ amount: Money) async throws -> CheckoutPaymentAuthorization {
         .approved(reference: "POS-OK")
     }
 }
 
 @MainActor
-private final class SlowFiscalDevice: FiscalDevice {
-    let id = HardwareDeviceID("test-slow-fiscal")
-    func status() async -> HardwareStatus { .ready }
+private final class SlowFiscalDevice: CheckoutFiscalIssuing {
+    private(set) var receipts: [CheckoutFiscalReceipt] = []
 
-    private(set) var receipts: [FiscalReceipt] = []
-
-    func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
+    func issue(_ document: CheckoutFiscalDocument) async throws -> CheckoutFiscalIssuance {
         try await Task.sleep(for: .milliseconds(50))
-        receipts.append(receipt)
-        return FiscalOutcome(documentNumber: "SLOW-\(receipts.count)")
+        if case .sale(let receipt) = document {
+            receipts.append(receipt)
+        }
+        return CheckoutFiscalIssuance(documentNumber: "SLOW-\(receipts.count)")
     }
-
-    func dailyClose() async throws {}
-    func checkHealth() async throws {}
 }
 
 private enum FakeCheckoutDataStoreError: Error, Equatable {

@@ -1,9 +1,5 @@
 import Testing
-import EMCoreDomain
-import EMHardwareKit
-import EMFiscalIT
 import EMMoney
-import EMDesignSystem
 @testable import EMCheckout
 
 /// I buoni pasto: denaro che entra, ma con una regola che il contante non ha —
@@ -87,14 +83,14 @@ struct VoucherTests {
             amount: Money(cents: 700),
             outstanding: Money(cents: 600)
         ).displayMessage == """
-        Pagamento contanti da \(EMMoneyFormat.testo(cents: 700)) rifiutato: \
-        restano \(EMMoneyFormat.testo(cents: 600)).
+        Pagamento contanti da \(Money(cents: 700).formatted()) € rifiutato: \
+        restano \(Money(cents: 600).formatted()) €.
         """)
 
         #expect(CheckoutFailure.invalidPaymentAmount(
             method: .pos,
             amount: .zero
-        ).displayMessage == "Pagamento pos da \(EMMoneyFormat.testo(cents: 0)) rifiutato.")
+        ).displayMessage == "Pagamento pos da \(Money.zero.formatted()) € rifiutato.")
     }
 
     /// Il dettaglio tecnico resta leggibile, ma non passa dallo schermo di cassa.

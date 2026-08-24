@@ -1,5 +1,4 @@
 public import Foundation
-public import EMCoreDomain
 public import EMKitchenDisplay
 
 /// Una cucina che consegna gli aggiornamenti che le si scrivono.

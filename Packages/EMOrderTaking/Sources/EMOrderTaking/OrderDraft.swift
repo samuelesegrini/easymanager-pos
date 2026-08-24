@@ -1,13 +1,11 @@
 public import Foundation
 public import Observation
-public import EMCoreDomain
-internal import EMHardwareKit
 public import EMMoney
 
 /// La bozza di comanda in sala: le righe scelte prima dell'invio.
 ///
 /// Accumula i piatti scelti come ``DraftLine``, sommandone il totale in `Money`
-/// (di `EMHardwareKit`) con controlli di overflow a ogni passo: una quantità
+/// (in `EMMoney`) con controlli di overflow a ogni passo: una quantità
 /// assurda non manda in crash il conto, viene rifiutata. Righe identiche si
 /// fondono in una sola con quantità maggiore.
 ///

@@ -1,10 +1,8 @@
 import Foundation
-import EMCoreDomain
-import EMHardwareKit
-import EMHardwareKitTesting
-import EMFiscalITTesting
-import EMFiscalIT
 import EMMoney
+import EMLoyalty
+import EMOrderTaking
+import EMCheckoutTesting
 @testable import EMCheckout
 
 /// Uno store di cassa che **sospende davvero** su ogni scrittura.
@@ -23,7 +21,7 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
         self.suspended = suspended
     }
 
-    func makeModel(fiscal: any FiscalDevice, terminal: (any PaymentDevice)? = nil) -> CheckoutModel {
+    func makeModel(fiscal: any CheckoutFiscalIssuing, terminal: (any CheckoutPaymentAuthorizing)? = nil) -> CheckoutModel {
         CheckoutModel(
             orderId: orderId, staffId: nil, orders: self, checkout: self,
             loyalty: self, fiscal: fiscal, terminal: terminal
@@ -116,29 +114,22 @@ final class SuspendingCheckoutStore: CheckoutOrderDataStore, CheckoutPaymentData
 
 /// RT che conta i documenti battuti, per dimostrare che non ne escono due.
 @MainActor
-final class CountingFiscalDevice: FiscalDevice {
-    let id = HardwareDeviceID("test-counting-fiscal")
-    func status() async -> HardwareStatus { .ready }
+final class CountingFiscalDevice: CheckoutFiscalIssuing {
+    private(set) var receipts: [CheckoutFiscalReceipt] = []
 
-    private(set) var receipts: [FiscalReceipt] = []
-
-    func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
+    func issue(_ document: CheckoutFiscalDocument) async throws -> CheckoutFiscalIssuance {
         await Task.yield()
-        receipts.append(receipt)
-        return FiscalOutcome(documentNumber: "DOC-\(receipts.count)")
+        if case .sale(let receipt) = document {
+            receipts.append(receipt)
+        }
+        return CheckoutFiscalIssuance(documentNumber: "DOC-\(receipts.count)")
     }
-
-    func dailyClose() async throws {}
-    func checkHealth() async throws {}
 }
 
 /// POS lento: tiene occupata la cassa quanto basta perche' un secondo incasso
 /// possa provare a passare.
-struct SlowPaymentDevice: PaymentDevice {
-    let id = HardwareDeviceID("test-slow-pos")
-    func status() async -> HardwareStatus { .ready }
-
-    func pay(_ amount: Money) async throws -> PaymentOutcome {
+struct SlowPaymentDevice: CheckoutPaymentAuthorizing {
+    func authorize(_ amount: Money) async throws -> CheckoutPaymentAuthorization {
         try await Task.sleep(for: .milliseconds(30))
         return .approved(reference: "POS-SLOW")
     }
@@ -168,7 +159,7 @@ final class RegistroPuntiStore: CheckoutOrderDataStore, CheckoutPaymentDataStore
     func makeModel() -> CheckoutModel {
         CheckoutModel(
             orderId: orderId, staffId: nil, orders: self, checkout: self,
-            loyalty: self, fiscal: MockFiscalDevice(), terminal: nil
+            loyalty: self, fiscal: FakeFiscalDevice(), terminal: nil
         )
     }
 

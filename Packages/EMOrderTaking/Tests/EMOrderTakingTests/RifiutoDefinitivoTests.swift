@@ -1,6 +1,5 @@
 import Testing
 import Foundation
-import EMCoreDomain
 import EMHardwareKit
 import EMMoney
 @testable import EMOrderTaking
@@ -24,18 +23,13 @@ struct RifiutoDefinitivoTests {
     @Test("Un permesso mancante è definitivo, la rete che cade no")
     func classifiesRejections() {
         #expect(OrderSubmissionService.isDefinitiveRejection(
-            EMCoreError.forbidden))
-        #expect(OrderSubmissionService.isDefinitiveRejection(
-            EMCoreError.validation(ValidationFailure(diagnosticCode: "numeric-range"))))
-        #expect(OrderSubmissionService.isDefinitiveRejection(
-            EMCoreError.notFound(ResourceReference(kind: "menu-item"))))
+            OrderTakingDataFailure.rejected(code: "forbidden")))
         #expect(!OrderSubmissionService.isDefinitiveRejection(
-            EMCoreError.connectivity(ConnectivityFailure(
-                disposition: .mayHaveCommitted,
-                diagnosticCode: "timed-out"
-            ))))
+            OrderTakingDataFailure.unavailable))
         #expect(!OrderSubmissionService.isDefinitiveRejection(
-            EMCoreError.backend(BackendFailure(operation: "submit"))))
+            OrderTakingDataFailure.mutationMayHaveCommitted))
+        #expect(!OrderSubmissionService.isDefinitiveRejection(
+            OrderTakingDataFailure.invalidResponse))
     }
 
     @Test("Dopo un rifiuto definitivo il tavolo può inviare di nuovo")

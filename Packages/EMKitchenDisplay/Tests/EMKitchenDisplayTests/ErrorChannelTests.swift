@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-import EMCoreDomain
 @testable import EMKitchenDisplay
 
 /// Il passe non deve mai fallire in silenzio (spec §10).
@@ -89,6 +88,6 @@ private struct ScriptedKitchenData: KitchenData {
 }
 
 @Test func cancelledMutationPreservesUncertainCommitState() {
-    #expect(KitchenDataFailure(EMCoreError.cancelled(.mayHaveCommitted)) == .mutationMayHaveCommitted)
-    #expect(KitchenDataFailure(EMCoreError.cancelled(.notSent)) == .cancelled)
+    #expect(KitchenDataFailure.mutationMayHaveCommitted.mutationDisposition == .mayHaveCommitted)
+    #expect(KitchenDataFailure.cancelled.mutationDisposition == .notSent)
 }

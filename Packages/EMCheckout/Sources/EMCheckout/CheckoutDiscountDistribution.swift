@@ -1,5 +1,3 @@
-internal import EMHardwareKit
-internal import EMFiscalIT
 internal import EMMoney
 
 /// Ripartisce uno sconto di conto fra più basi imponibili, in proporzione al peso

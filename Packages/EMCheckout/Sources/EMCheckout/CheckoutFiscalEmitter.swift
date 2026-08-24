@@ -1,37 +1,5 @@
 public import Foundation
-public import EMCoreDomain
-public import EMFiscalIT
 public import EMMoney
-internal import EMHardwareKit
-
-/// Chi sa battere un documento sulla RT.
-///
-/// È l'interfaccia della cassa, non quella di EMFiscalIT, perché i due
-/// chiamanti la raggiungono in modi diversi e per una ragione: il conto batte
-/// sul dispositivo che gli è stato dato, il reso passa dall'hub, che serializza
-/// la corsia e impedisce a un reso e a uno scontrino di intrecciarsi sulla
-/// stessa stampante.
-public protocol CheckoutFiscalIssuer: Sendable {
-    func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome
-    func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome
-}
-
-/// L'issuer che batte su un dispositivo fiscale preso direttamente.
-public struct CheckoutDeviceIssuer: CheckoutFiscalIssuer {
-    private let device: any FiscalDevice
-
-    public init(device: any FiscalDevice) {
-        self.device = device
-    }
-
-    public func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
-        try await device.receipt(receipt)
-    }
-
-    public func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome {
-        try await device.refund(refund)
-    }
-}
 
 /// Battere un documento fiscale: emetti, timbra, registra, classifica.
 ///
@@ -44,12 +12,12 @@ public struct CheckoutDeviceIssuer: CheckoutFiscalIssuer {
 /// non risponde mostrava il nome di un tipo Swift mentre la RT aveva già
 /// stampato.
 public struct CheckoutFiscalEmitter: Sendable {
-    private let issuer: any CheckoutFiscalIssuer
+    private let issuer: any CheckoutFiscalIssuing
     private let registry: any CheckoutPaymentDataStore
     private let staffID: UUID?
 
     public init(
-        issuer: any CheckoutFiscalIssuer,
+        issuer: any CheckoutFiscalIssuing,
         registry: any CheckoutPaymentDataStore,
         staffID: UUID? = nil
     ) {
@@ -60,13 +28,13 @@ public struct CheckoutFiscalEmitter: Sendable {
 
     /// Batte una vendita e la registra.
     public func emit(
-        _ receipt: FiscalReceipt,
+        _ receipt: CheckoutFiscalReceipt,
         kind: FiscalDocumentKind,
         orderID: UUID?,
         parentDocumentID: UUID? = nil,
         total: Money
     ) async throws(CheckoutFailure) -> FiscalEmissionResult {
-        let outcome = try await print { try await issuer.receipt(receipt) }
+        let outcome = try await print { try await issuer.issue(.sale(receipt)) }
         return await record(
             outcome, kind: kind, orderID: orderID,
             parentDocumentID: parentDocumentID, total: total
@@ -79,11 +47,11 @@ public struct CheckoutFiscalEmitter: Sendable {
     /// stampa, poi il registro. Invertirli riempirebbe il registro di resi mai
     /// usciti dalla stampante.
     public func refund(
-        _ refund: FiscalRefund,
+        _ refund: CheckoutFiscalRefund,
         orderID: UUID?,
         parentDocumentID: UUID?
     ) async throws(CheckoutFailure) -> FiscalEmissionResult {
-        let outcome = try await print { try await issuer.refund(refund) }
+        let outcome = try await print { try await issuer.issue(.refund(refund)) }
         return await record(
             outcome, kind: .reso, orderID: orderID,
             parentDocumentID: parentDocumentID, total: refund.total
@@ -92,12 +60,10 @@ public struct CheckoutFiscalEmitter: Sendable {
 
     /// La stampa: l'unico passo che, fallendo, annulla l'operazione.
     private func print(
-        _ operation: () async throws -> FiscalOutcome
-    ) async throws(CheckoutFailure) -> FiscalOutcome {
+        _ operation: () async throws -> CheckoutFiscalIssuance
+    ) async throws(CheckoutFailure) -> CheckoutFiscalIssuance {
         do {
             return try await operation()
-        } catch let issue as HardwareIssue {
-            throw .hardware(issue.displayMessage)
         } catch {
             // `.hardware` si mostra al cassiere: qui non ci va
             // `String(describing:)`, che stamperebbe il nome di un tipo Swift
@@ -115,7 +81,7 @@ public struct CheckoutFiscalEmitter: Sendable {
     /// riconciliare — che è il fatto vero — invece di un errore che farebbe
     /// credere al cassiere che il documento non sia uscito.
     private func record(
-        _ outcome: FiscalOutcome,
+        _ outcome: CheckoutFiscalIssuance,
         kind: FiscalDocumentKind,
         orderID: UUID?,
         parentDocumentID: UUID?,

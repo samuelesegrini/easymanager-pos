@@ -1,5 +1,4 @@
 public import Foundation
-public import EMCoreDomain
 public import EMReservations
 
 /// Un'agenda che tiene tutto in memoria.

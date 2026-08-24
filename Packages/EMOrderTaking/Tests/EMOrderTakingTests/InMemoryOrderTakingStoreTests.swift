@@ -1,6 +1,5 @@
 import Testing
 import Foundation
-import EMCoreDomain
 import EMOrderTaking
 import EMOrderTakingTesting
 
@@ -14,7 +13,7 @@ struct InMemoryOrderTakingStoreTests {
     func theCatalogArrivesAsOneRead() async throws {
         let store = InMemoryOrderTakingStore(
             snapshot: OrderCatalogSnapshot(
-                categories: [], items: MenuItem.previewList, devices: [],
+                categories: [], menuItems: MenuItem.previewList, departments: [],
                 priceLists: [], comboGroups: [], comboOptions: []
             )
         )
@@ -61,11 +60,11 @@ struct InMemoryOrderTakingStoreTests {
         }
     }
 
-    @Test("Il fallimento parla al cameriere, non al diario")
-    func theFailureSpeaksToTheWaiter() {
-        let incerto = OrderTakingDataFailure.mutationMayHaveCommitted
-
-        #expect(incerto.displayMessage != incerto.diagnosticCode)
-        #expect(incerto.displayMessage.contains("incerto"))
+    @Test("Il fallimento conserva la semantica di mutazione incerta")
+    func theFailurePreservesMutationUncertainty() {
+        #expect(
+            OrderTakingDataFailure.mutationMayHaveCommitted.mutationDisposition
+                == .mayHaveCommitted
+        )
     }
 }

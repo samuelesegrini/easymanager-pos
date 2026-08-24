@@ -1,5 +1,3 @@
-internal import EMHardwareKit
-internal import EMFiscalIT
 internal import EMMoney
 
 extension CheckoutModel {
@@ -28,7 +26,6 @@ extension CheckoutModel {
         if let checkout = error as? CheckoutError { return .checkout(checkout) }
         if let fiscal = error as? FiscalReceiptValidationError { return .fiscal(fiscal) }
         if let input = error as? CheckoutInputError { return .validation(input) }
-        if let hardware = error as? HardwareIssue { return .hardware(hardware.displayMessage) }
         if let data = error as? CheckoutDataFailure {
             if data.mutationDisposition == .mayHaveCommitted {
                 return .mutationOutcomeUncertain(data.diagnosticDetail)

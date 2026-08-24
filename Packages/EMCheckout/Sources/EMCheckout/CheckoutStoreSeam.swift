@@ -1,5 +1,5 @@
 public import Foundation
-public import EMCoreDomain
+public import EMLoyalty
 
 /// La seam della cassa: cosa un archivio deve saper fare perché una
 /// postazione possa incassare, e cosa può dichiarare di saper fare in più.

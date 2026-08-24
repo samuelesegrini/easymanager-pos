@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-import EMCoreDomain
 import EMHardwareKit
 import EMMoney
 @testable import EMOrderTaking
@@ -454,9 +453,16 @@ func databaseFailurePreservesEditsAndRetriesTheSameSubmissionIdentity() async th
 }
 
 @MainActor @Test func reprintReturnsOnlyTheDepartmentsThatFailAgain() async {
-    let job = PrintDocument(title: "TAVOLO 5", lines: [.init(text: "Diavola", quantity: 1)])
     let failures = ["pizzeria", "bar"].map {
-        OrderPrintFailure(department: $0, message: "carta finita", job: job)
+        OrderPrintFailure(
+            department: $0,
+            message: "carta finita",
+            job: OrderPrintTicket(
+                department: $0,
+                title: "TAVOLO 5",
+                lines: [.init(text: "Diavola", quantity: 1)]
+            )
+        )
     }
     let service = OrderSubmissionService(dependencies: .init(
         submit: { _, _, _, _, _ in [] },

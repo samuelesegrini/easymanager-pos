@@ -1,5 +1,4 @@
 public import Foundation
-public import EMCoreDomain
 
 /// Un "ticket" del passe: le righe vive di un singolo ordine — la colonna che il
 /// cuoco legge nella vista a ticket.

@@ -1,6 +1,4 @@
-import Foundation
-import EMHardwareKit
-import EMMoney
+public import EMMoney
 
 /// Lo sconto corrispondente a dei punti, in denaro.
 ///

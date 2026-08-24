@@ -4,15 +4,13 @@ public import Foundation
 ///
 /// Il denaro non passa mai per la virgola mobile: ogni valore è un numero
 /// intero di centesimi, così somme e sottrazioni restano esatte e ripetibili.
-/// La conversione in stringa avviene solo al bordo del sistema — a schermo con
-/// ``formatted()`` (virgola decimale) e nell'XML dei dispositivi con
-/// ``xmlValue`` (punto decimale).
+/// La conversione in stringa avviene solo al bordo del sistema, con
+/// ``formatted()`` per la rappresentazione leggibile.
 ///
 /// ```swift
 /// let prezzo = Money(cents: 1250)   // 12,50 €
 /// let doppio = prezzo + prezzo      // 25,00 €
 /// doppio.formatted()                // "25,00"
-/// doppio.xmlValue                   // "25.00"
 /// ```
 ///
 /// - Note: `Money` è `Comparable`: gli importi si ordinano e si confrontano
@@ -128,14 +126,6 @@ public struct Money: Sendable, Equatable, Hashable, Comparable {
     /// - Returns: L'importo come `"12,50"`, con sempre due cifre decimali.
     public func formatted() -> String {
         rendered(decimalSeparator: ",")
-    }
-
-    /// L'importo nel formato richiesto dai protocolli Epson, con il punto decimale.
-    ///
-    /// Usato dagli attributi XML di `FiscalReceipt` e `PrintDocument` inviati ai
-    /// dispositivi, dove il separatore è sempre il punto (`"12.50"`).
-    public var xmlValue: String {
-        rendered(decimalSeparator: ".")
     }
 
     private static func roundedCentsDecimal(fromEuro euro: Decimal) -> Decimal {

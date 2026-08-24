@@ -1,6 +1,3 @@
-public import EMCoreDomain
-import EMHardwareKit
-import EMFiscalIT
 public import EMMoney
 
 /// Un importo suggerito da mostrare al cassiere per incassare rapidamente.
@@ -8,7 +5,7 @@ public import EMMoney
 /// I suggerimenti distinguono fra importo esatto e importi sopra residuo che
 /// generano resto. Le UI possono usarli per costruire pulsanti rapidi senza
 /// conoscere banconote, arrotondamenti o policy dei pagamenti.
-struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
+public struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
     /// Metodo di pagamento a cui si applica il suggerimento.
     public let method: PaymentMethodDB
     /// Importo che il cliente consegna o che la UI invia al terminale.

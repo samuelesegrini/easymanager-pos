@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-import EMCoreDomain
 @testable import EMOrderTaking
 
 private struct AlternateCatalog: OrderCatalogData {
@@ -29,8 +28,8 @@ private func loadCatalog(from data: any OrderCatalogData) async throws -> OrderC
     )
     let expected = OrderCatalogSnapshot(
         categories: [category],
-        items: [item],
-        devices: [],
+        menuItems: [item],
+        departments: [],
         priceLists: [],
         comboGroups: [],
         comboOptions: []
@@ -48,12 +47,6 @@ private func loadCatalog(from data: any OrderCatalogData) async throws -> OrderC
 }
 
 @Test func sessionMutationTranslationPreservesOutcomeUncertainty() {
-    #expect(
-        EMCoreError.cancelled(.mayHaveCommitted).orderTakingDataFailure
-            == .mutationMayHaveCommitted
-    )
-    #expect(
-        EMCoreError.connectivity(ConnectivityFailure(disposition: .mayHaveCommitted))
-            .orderTakingDataFailure == .mutationMayHaveCommitted
-    )
+    #expect(OrderTakingDataFailure.mutationMayHaveCommitted.mutationDisposition == .mayHaveCommitted)
+    #expect(OrderTakingDataFailure.unavailable.mutationDisposition == .notSent)
 }

@@ -1,7 +1,4 @@
 public import Foundation
-public import EMCoreDomain
-import EMHardwareKit
-import EMFiscalIT
 public import EMMoney
 
 /// L'esito osservabile dell'emissione di un documento fiscale.

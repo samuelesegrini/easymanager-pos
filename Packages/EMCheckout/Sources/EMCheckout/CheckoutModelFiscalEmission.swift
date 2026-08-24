@@ -1,7 +1,4 @@
 internal import Foundation
-internal import EMCoreDomain
-internal import EMHardwareKit
-internal import EMFiscalIT
 internal import EMMoney
 
 public extension CheckoutModel {
@@ -135,7 +132,7 @@ extension CheckoutModel {
     /// dato, e registra sullo stesso store dei pagamenti.
     var fiscalEmitter: CheckoutFiscalEmitter {
         CheckoutFiscalEmitter(
-            issuer: CheckoutDeviceIssuer(device: fiscal),
+            issuer: fiscal,
             registry: checkout,
             staffID: staffId
         )

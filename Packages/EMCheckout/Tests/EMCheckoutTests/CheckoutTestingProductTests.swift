@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 import EMHardwareKit
-import EMFiscalIT
 import EMMoney
 import EMCheckoutTesting
 @testable import EMCheckout
@@ -11,9 +10,9 @@ struct DeterministicDeviceTests {
     @Test("Il registratore mock conserva i documenti emessi")
     func mockCheckoutFiscalDeviceStoresReceipts() async throws {
         let register = MockCheckoutFiscalDevice(documentPrefix: "TEST")
-        let receipt = FiscalReceipt(
+        let receipt = CheckoutFiscalReceipt(
             lines: [
-                try FiscalReceipt.Line(
+                try CheckoutFiscalReceipt.Line(
                     description: "Margherita",
                     quantity: 1,
                     unitPrice: Money(cents: 800),
@@ -21,11 +20,11 @@ struct DeterministicDeviceTests {
                 ),
             ],
             payments: [
-                FiscalReceipt.Payment(method: .contanti, amount: Money(cents: 800)),
+                CheckoutFiscalReceipt.Payment(method: .contanti, amount: Money(cents: 800)),
             ]
         )
 
-        let outcome = try await register.receipt(receipt)
+        let outcome = try await register.issue(.sale(receipt))
 
         #expect(outcome.documentNumber == "TEST-1")
         #expect(await register.issuedReceipts() == [receipt])

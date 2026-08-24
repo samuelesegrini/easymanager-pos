@@ -1,7 +1,4 @@
 internal import Foundation
-public import EMCoreDomain
-import EMHardwareKit
-public import EMFiscalIT
 public import EMMoney
 
 /// La mappa fra aliquote IVA percentuali e reparti configurati sulla RT.
@@ -51,7 +48,7 @@ public func fiscalDepartment(
 }
 
 /// Il metodo persistito (dato) tradotto nel metodo fiscale della RT.
-public func fiscalMethod(_ method: PaymentMethodDB) -> PaymentMethod {
+public func fiscalMethod(_ method: PaymentMethodDB) -> CheckoutFiscalPaymentMethod {
     switch method {
     case .contanti:   .contanti
     case .pos:        .elettronico
@@ -73,9 +70,9 @@ public func buildBalancedFiscalReceipt(
     bill: Bill,
     payments: [Payment],
     unpaid: Money = .zero,
-    reference: FiscalReceipt.Reference? = nil,
+    reference: CheckoutFiscalReceipt.Reference? = nil,
     fiscalProfile: FiscalProfile = .italianRestaurant
-) throws(CheckoutFailure) -> FiscalReceipt {
+) throws(CheckoutFailure) -> CheckoutFiscalReceipt {
     let actual = payments.reduce(unpaid) { addMoney($0, Money(cents: $1.amountCents)) }
     guard actual == bill.total else {
         throw .fiscal(.unbalancedReceipt(expected: bill.total, actual: actual))
@@ -110,9 +107,9 @@ public func buildFiscalReceipt(
     bill: Bill,
     payments: [Payment],
     unpaid: Money = .zero,
-    reference: FiscalReceipt.Reference? = nil,
+    reference: CheckoutFiscalReceipt.Reference? = nil,
     fiscalProfile: FiscalProfile = .italianRestaurant
-) throws(CheckoutFailure) -> FiscalReceipt {
+) throws(CheckoutFailure) -> CheckoutFiscalReceipt {
     do {
         // Le righe si costruiscono attraverso l'inizializzatore che valida: e' lui
         // a possedere l'invariante «un totale di riga sta nella scala di una RT»,
@@ -120,7 +117,7 @@ public func buildFiscalReceipt(
         // comunque davanti al cliente.
         var lines = try bill.lines.map {
             // Le righe di menu portano l'aliquota; alla RT serve il reparto.
-            try FiscalReceipt.Line(
+            try CheckoutFiscalReceipt.Line(
                 description: $0.name,
                 quantity: $0.quantity,
                 unitPrice: $0.unitPrice,
@@ -128,7 +125,7 @@ public func buildFiscalReceipt(
             )
         }
         if bill.coverCharge > .zero {
-            lines.append(try FiscalReceipt.Line(
+            lines.append(try CheckoutFiscalReceipt.Line(
                 description: String(localized: "Coperto", bundle: .module),
                 quantity: bill.covers,
                 unitPrice: Money(cents: bill.coverChargeCents),
@@ -138,18 +135,14 @@ public func buildFiscalReceipt(
         lines.append(contentsOf: try discountLines(for: bill, over: lines))
 
         var righePagamento = payments.map {
-            FiscalReceipt.Payment(method: fiscalMethod($0.method),
+            CheckoutFiscalReceipt.Payment(method: fiscalMethod($0.method),
                                   amount: Money(cents: $0.amountCents))
         }
         if unpaid > .zero {
             // Un sospeso e' una vendita fiscale con un non riscosso esplicito.
-            righePagamento.append(FiscalReceipt.Payment(method: .nonRiscosso, amount: unpaid))
+            righePagamento.append(CheckoutFiscalReceipt.Payment(method: .nonRiscosso, amount: unpaid))
         }
-        return FiscalReceipt(lines: lines, payments: righePagamento, reference: reference)
-    } catch let issue as HardwareIssue {
-        // `HardwareIssue.displayMessage` e' scritto per l'operatore: `.hardware`
-        // e' l'unico caso di ``CheckoutFailure`` la cui stringa si mostra.
-        throw .hardware(issue.displayMessage)
+        return CheckoutFiscalReceipt(lines: lines, payments: righePagamento, reference: reference)
     } catch {
         throw .hardware(String(localized: "Il documento non e' battibile su questo registratore.", bundle: .module))
     }
@@ -172,8 +165,8 @@ public func buildFiscalReceipt(
 /// - Returns: Una riga per reparto scontato; vuoto quando non c'è sconto.
 func discountLines(
     for bill: Bill,
-    over lines: [FiscalReceipt.Line]
-) throws(HardwareIssue) -> [FiscalReceipt.Line] {
+    over lines: [CheckoutFiscalReceipt.Line]
+) throws(CheckoutFiscalValidationFailure) -> [CheckoutFiscalReceipt.Line] {
     let sconto = bill.discount
     guard sconto > .zero, !lines.isEmpty else { return [] }
 
@@ -185,9 +178,9 @@ func discountLines(
 
     let quote = distributeDiscount(sconto, over: reparti.map(\.base))
 
-    var righe: [FiscalReceipt.Line] = []
+    var righe: [CheckoutFiscalReceipt.Line] = []
     for (reparto, quota) in zip(reparti, quote) where quota > .zero {
-        righe.append(try FiscalReceipt.Line(
+        righe.append(try CheckoutFiscalReceipt.Line(
             description: String(localized: "Sconto", bundle: .module),
             quantity: 1,
             unitPrice: Money(cents: -quota.cents),

@@ -14,13 +14,6 @@ import Testing
     #expect(total.cents == 35)
 }
 
-@Test func formatsForXMLWithDotSeparator() {
-    // Il protocollo Epson vuole il punto, la sala vuole la virgola.
-    #expect(Money(cents: 1250).xmlValue == "12.50")
-    #expect(Money(cents: 5).xmlValue == "0.05")
-}
-
 @Test func formatsTheFullIntegerRangeWithoutOverflowing() {
     #expect(Money(cents: Int.min).formatted() == "-92233720368547758,08")
-    #expect(Money(cents: Int.min).xmlValue == "-92233720368547758.08")
 }

@@ -1,7 +1,4 @@
 public import Observation
-public import EMCoreDomain
-import EMHardwareKit
-import EMFiscalIT
 public import EMMoney
 
 public extension CheckoutModel {

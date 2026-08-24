@@ -1,9 +1,5 @@
 public import Foundation
-public import EMCoreDomain
-import EMHardwareKit
-public import EMFiscalIT
 public import EMMoney
-internal import EMDesignSystem
 
 /// Il motivo per cui un'azione di cassa **non si può fare adesso**.
 ///
@@ -69,7 +65,7 @@ public enum CheckoutBlocker: Sendable, Equatable {
         case .invalidBill:
             String(localized: "Il conto contiene dati non validi.", bundle: .module)
         case .notFullyPaid(let amount):
-            String(localized: "Mancano ancora \(EMMoneyFormat.testo(cents: amount.cents)).", bundle: .module)
+            String(localized: "Mancano ancora \(amount.formatted()) €.", bundle: .module)
         case .nothingToSuspend:
             String(localized: "Non c'è residuo da sospendere.", bundle: .module)
         case .noRedeemablePoints:
@@ -103,7 +99,7 @@ public struct CheckoutFiscalPreview: Sendable {
     /// Tipo di documento che verrebbe emesso.
     public let kind: FiscalDocumentKind
     /// Documento commerciale costruito con le stesse regole dell'emissione reale.
-    public let receipt: FiscalReceipt
+    public let receipt: CheckoutFiscalReceipt
     /// Totale del documento.
     public let total: Money
     /// Importo non riscosso, se il documento lascia il conto in sospeso.
@@ -113,7 +109,7 @@ public struct CheckoutFiscalPreview: Sendable {
 
     public init(
         kind: FiscalDocumentKind,
-        receipt: FiscalReceipt,
+        receipt: CheckoutFiscalReceipt,
         total: Money,
         unpaid: Money = .zero,
         parentDocumentId: UUID? = nil
@@ -191,7 +187,7 @@ func previewSettlementFiscalReceipt(
     fiscalProfile: FiscalProfile = .italianRestaurant
 ) throws(CheckoutFailure) -> CheckoutFiscalPreview {
     let reference = originalDocument.map {
-        FiscalReceipt.Reference(documentNumber: $0.docNumber ?? "", date: $0.docDate)
+        CheckoutFiscalReceipt.Reference(documentNumber: $0.docNumber ?? "", date: $0.docDate)
     }
     let receipt = try buildBalancedFiscalReceipt(
         bill: session.bill,
@@ -243,4 +239,3 @@ func checkoutRecoveryActions(
     actions.append(.blockFiscalEmissionUntilReconciled(emission))
     return actions
 }
-

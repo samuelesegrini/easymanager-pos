@@ -1,11 +1,7 @@
-public import EMCoreDomain
-import EMHardwareKit
-import EMFiscalIT
 public import EMMoney
-public import EMDesignSystem
 
 /// Un errore tipizzato dell'esperienza di cassa.
-public enum CheckoutFailure: FallimentoLeggibile, Equatable, Sendable {
+public enum CheckoutFailure: Error, Equatable, Sendable {
     case checkout(CheckoutError)
     case fiscal(FiscalReceiptValidationError)
     /// Guasto di persistenza. La stringa è **diagnostica**, non da mostrare.
@@ -54,7 +50,7 @@ public enum CheckoutFailure: FallimentoLeggibile, Equatable, Sendable {
     public var displayMessage: String {
         switch self {
         case .checkout(.notFullyPaid(let missing)):
-            String(localized: "Mancano ancora \(EMMoneyFormat.testo(cents: missing.cents)).", bundle: .module)
+            String(localized: "Mancano ancora \(missing.formatted()) €.", bundle: .module)
         case .checkout(.noCustomer):
             String(localized: "Aggancia prima un cliente.", bundle: .module)
         case .checkout(.emptyBill):
@@ -93,9 +89,9 @@ public enum CheckoutFailure: FallimentoLeggibile, Equatable, Sendable {
         case .validation(.invalidBill):
             String(localized: "Il conto contiene dati non validi.", bundle: .module)
         case .overpayment(let method, let amount, let outstanding):
-            String(localized: "Pagamento \(method.rawValue) da \(EMMoneyFormat.testo(cents: amount.cents)) rifiutato: restano \(EMMoneyFormat.testo(cents: outstanding.cents)).", bundle: .module)
+            String(localized: "Pagamento \(method.rawValue) da \(amount.formatted()) € rifiutato: restano \(outstanding.formatted()) €.", bundle: .module)
         case .invalidPaymentAmount(let method, let amount):
-            String(localized: "Pagamento \(method.rawValue) da \(EMMoneyFormat.testo(cents: amount.cents)) rifiutato.", bundle: .module)
+            String(localized: "Pagamento \(method.rawValue) da \(amount.formatted()) € rifiutato.", bundle: .module)
         case .paymentMethodDisabled(let method):
             String(localized: "Il metodo \(method.rawValue) non è abilitato su questa cassa.", bundle: .module)
         case .manualElectronicPaymentDisabled:
@@ -105,11 +101,11 @@ public enum CheckoutFailure: FallimentoLeggibile, Equatable, Sendable {
         case .cashierAdjustmentsUnsupported:
             String(localized: "Questa cassa non supporta sconti e mance.", bundle: .module)
         case .invalidDiscount(let amount, let maximum):
-            String(localized: "Sconto di \(EMMoneyFormat.testo(cents: amount.cents)) rifiutato: il massimo e' \(EMMoneyFormat.testo(cents: maximum.cents)).", bundle: .module)
+            String(localized: "Sconto di \(amount.formatted()) € rifiutato: il massimo e' \(maximum.formatted()) €.", bundle: .module)
         case .discountBelowAmountPaid(let paid):
-            String(localized: "Lo sconto scenderebbe sotto i \(EMMoneyFormat.testo(cents: paid.cents)) gia' incassati.", bundle: .module)
+            String(localized: "Lo sconto scenderebbe sotto i \(paid.formatted()) € gia' incassati.", bundle: .module)
         case .invalidTip(let amount):
-            String(localized: "Mancia di \(EMMoneyFormat.testo(cents: amount.cents)) rifiutata: dev'essere positiva.", bundle: .module)
+            String(localized: "Mancia di \(amount.formatted()) € rifiutata: dev'essere positiva.", bundle: .module)
         case .paymentAlreadyFiscalized:
             String(localized: "Il pagamento è già legato a un documento fiscale.", bundle: .module)
         case .noPaymentToVoid:

@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-import EMCoreDomain
 @testable import EMKitchenDisplay
 
 /// Le righe di un menù composto vanno lette sotto il loro contenitore: un cuoco

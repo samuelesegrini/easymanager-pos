@@ -87,7 +87,7 @@ struct DocCCoverageTests {
         let traitGated = [
             "FiscalReceiptDiagnostics",
             "diagnostics(for:)",
-            "MockCheckoutFiscalDevice",
+            "FakeFiscalDevice",
             "MockCheckoutPaymentDevice",
             "MockCheckoutScanDevice",
             "CheckoutPreviewFixture",

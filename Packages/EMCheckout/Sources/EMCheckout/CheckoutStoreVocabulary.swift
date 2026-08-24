@@ -1,8 +1,7 @@
-public import EMDesignSystem
 public import Foundation
-public import EMCoreDomain
-public import EMFiscalIT
+public import EMEssentials
 public import EMMoney
+public import EMOrderTaking
 
 /// Il vocabolario con cui la cassa parla alla propria persistenza:
 /// cosa chiede, cosa consegna, e come dice che non è andata.
@@ -16,13 +15,10 @@ public struct CheckoutBillData: Sendable, Equatable {
         self.lines = lines
     }
 
-    init(_ bill: OrderBill) {
-        self.init(order: bill.order, lines: bill.lines)
-    }
 }
 
 /// Stable persistence failures owned by the checkout feature.
-public enum CheckoutDataFailure: FallimentoLeggibile, Sendable, Equatable {
+public enum CheckoutDataFailure: Error, Sendable, Equatable {
     case cancelled
     case mutationMayHaveCommitted(String?)
     case connectivity(String?)
@@ -37,22 +33,18 @@ public enum CheckoutDataFailure: FallimentoLeggibile, Sendable, Equatable {
         return .notSent
     }
 
-    /// L'esito, nel vocabolario condiviso: le parole stanno in EMDesignSystem,
-    /// il tipo resta di questo pacchetto.
-    public var esito: EsitoDiPersistenza {
+    public var displayMessage: String {
         switch self {
-        case .cancelled: .annullata
-        case .mutationMayHaveCommitted: .esitoIncerto
-        case .connectivity: .serverNonRaggiungibile
-        case .unauthenticated: .sessioneScaduta
-        case .forbidden: .rifiutata("forbidden")
-        case .rejected(let codice): .rifiutata(codice)
-        case .invalidResponse: .rispostaNonValida
-        case .backend: .nonRiuscita
+        case .cancelled: "Operazione annullata."
+        case .mutationMayHaveCommitted: "Esito incerto: rileggi i dati prima di riprovare."
+        case .connectivity: "Server non raggiungibile."
+        case .unauthenticated: "Sessione scaduta."
+        case .forbidden: "Operazione non consentita."
+        case .rejected: "Operazione rifiutata."
+        case .invalidResponse: "Risposta del server non valida."
+        case .backend: "Operazione non riuscita."
         }
     }
-
-    public var displayMessage: String { esito.displayMessage }
 
     public var diagnosticDetail: String? {
         switch self {
@@ -69,34 +61,6 @@ public enum CheckoutDataFailure: FallimentoLeggibile, Sendable, Equatable {
         }
     }
 
-    init(_ error: EMCoreError) {
-        switch error {
-        case .cancelled(.notSent):
-            self = .cancelled
-        case .cancelled(.mayHaveCommitted):
-            self = .mutationMayHaveCommitted("cancelled")
-        case .connectivity(let failure) where failure.disposition == .mayHaveCommitted:
-            self = .mutationMayHaveCommitted(failure.diagnosticCode ?? "connectivity")
-        case .connectivity(let failure):
-            self = .connectivity(failure.diagnosticCode)
-        case .unauthenticated:
-            self = .unauthenticated
-        case .forbidden:
-            self = .forbidden
-        case .configuration(let failure):
-            self = .backend(String(describing: failure))
-        case .validation(let failure):
-            self = .rejected(failure.diagnosticCode)
-        case .notFound(let reference):
-            self = .rejected("not-found:\(reference.kind)")
-        case .conflict(let failure):
-            self = .rejected(failure.diagnosticCode)
-        case .invalidResponse(let failure):
-            self = .invalidResponse(failure.diagnosticCode)
-        case .backend(let failure):
-            self = .backend(failure.diagnosticCode ?? failure.operation)
-        }
-    }
 }
 
 /// Legge il conto da incassare in una lettura sola.
@@ -123,7 +87,7 @@ public struct CheckoutTransmissionOutcome: Sendable, Equatable {
     /// La conversione sta qui e non nei chiamanti: uno stato che la RT non sa
     /// nominare è `.sconosciuto`, e chi lo mappa per conto proprio prima o poi
     /// sceglie un default diverso.
-    public init(_ outcome: FiscalOutcome) {
+    public init(_ outcome: CheckoutFiscalIssuance) {
         self.init(
             status: TransmissionStatus(rawValue: outcome.transmission.rawValue) ?? .sconosciuto,
             detail: outcome.transmissionDetail,

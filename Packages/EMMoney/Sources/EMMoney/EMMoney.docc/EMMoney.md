@@ -10,7 +10,6 @@ Il denaro non passa mai per la virgola mobile: ogni valore è un numero intero d
 let prezzo = Money(cents: 1250)   // 12,50 €
 let doppio = prezzo + prezzo      // 25,00 €
 doppio.formatted()                // "25,00"
-doppio.xmlValue                   // "25.00"
 ```
 
 ### Cosa trappa e cosa no

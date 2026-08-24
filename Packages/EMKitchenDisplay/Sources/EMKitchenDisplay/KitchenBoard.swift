@@ -1,6 +1,5 @@
 public import Foundation
 public import Observation
-public import EMCoreDomain
 
 /// Il modello del Kitchen Display di un reparto: carica le righe vive, resta in
 /// ascolto su Realtime e le tiene fresche, avanza lo stato con un tap.
@@ -95,7 +94,7 @@ public final class KitchenBoard {
             // Il tap non ha avuto effetto: dirlo, e NON ricaricare — così la riga
             // resta dov'era e il cuoco vede che è ancora da fare.
             lastFailure = error
-            lastError = "«\(line.itemName)» non aggiornato: \(error.displayMessage)"
+            lastError = "\(line.itemName): \(String(describing: error))"
             return
         }
         await start()
@@ -115,7 +114,7 @@ public final class KitchenBoard {
             if let snapshot { apply(snapshot.lines) }
             isStale = true
             lastFailure = failure
-            lastError = failure.displayMessage
+            lastError = String(describing: failure)
         }
     }
 

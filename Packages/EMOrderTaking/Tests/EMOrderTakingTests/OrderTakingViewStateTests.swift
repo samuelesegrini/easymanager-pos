@@ -1,7 +1,7 @@
 import Foundation
 import Testing
-import EMCoreDomain
 @testable import EMOrderTaking
+@testable import EMOrderTakingUI
 
 private let antipasti = MenuCategory(id: UUID(), name: "Antipasti", sort: 0)
 private let primi = MenuCategory(id: UUID(), name: "Primi", sort: 1)

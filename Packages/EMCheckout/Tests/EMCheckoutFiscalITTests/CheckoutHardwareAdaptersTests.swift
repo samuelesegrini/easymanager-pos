@@ -1,0 +1,60 @@
+import EMCheckout
+import EMCheckoutFiscalIT
+import EMFiscalIT
+import EMFiscalITTesting
+import EMHardwareKit
+import EMHardwareKitTesting
+import EMMoney
+import Testing
+
+@Suite("Checkout Italian hardware adapters")
+struct CheckoutHardwareAdaptersTests {
+    @Test("Maps payment outcomes from the routed terminal")
+    func mapsPaymentOutcome() async throws {
+        let hub = HardwareHub()
+        try await hub.registerPaymentDevice(
+            MockPaymentDevice(outcome: .approved(reference: "CARD-7"))
+        )
+        let authorizer = HardwareCheckoutPaymentAuthorizer(hub: hub)
+
+        let outcome = try await authorizer.authorize(Money(cents: 1_250))
+
+        #expect(outcome == .approved(reference: "CARD-7"))
+    }
+
+    @Test("Maps a country-neutral sale into the Italian fiscal driver")
+    func mapsFiscalSale() async throws {
+        let hub = HardwareHub()
+        let device = MockFiscalDevice(documentPrefix: "RT")
+        try await hub.registerFiscalDevice(device)
+        let issuer = HardwareCheckoutFiscalIssuer(hub: hub)
+        let receipt = CheckoutFiscalReceipt(
+            lines: [
+                try .init(
+                    description: "Lunch",
+                    quantity: 1,
+                    unitPrice: Money(cents: 1_250),
+                    department: 2
+                ),
+            ],
+            payments: [.init(method: .elettronico, amount: Money(cents: 1_250))]
+        )
+
+        let outcome = try await issuer.issue(.sale(receipt))
+
+        #expect(outcome.documentNumber == "RT-1")
+        #expect(await device.issuedDocuments() == [
+            .sale(FiscalReceipt(
+                lines: [
+                    try .init(
+                        description: "Lunch",
+                        quantity: 1,
+                        unitPrice: Money(cents: 1_250),
+                        department: 2
+                    ),
+                ],
+                payments: [.init(method: .elettronico, amount: Money(cents: 1_250))]
+            )),
+        ])
+    }
+}
