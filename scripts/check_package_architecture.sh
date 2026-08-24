@@ -21,6 +21,9 @@ for incubator_product in EMIntegrationsKit EMDeliverect EMTheFork EMGoogleReserv
   if [[ -f Package.swift ]] && rg -q "name: \"${incubator_product}\"" Package.swift; then
     fail "incubator product appears in the public manifest: ${incubator_product}"
   fi
+  if [[ -d "Packages/${incubator_product}/Sources" || -d "Packages/${incubator_product}/Tests" ]]; then
+    fail "incubator source still lives under Packages: ${incubator_product}"
+  fi
 done
 
 if [[ -f Package.swift ]]; then

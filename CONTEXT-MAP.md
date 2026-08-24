@@ -1,6 +1,7 @@
 # Mappa dei contesti
 
-Il repository ha diciassette pacchetti, e non parlano tutti la stessa lingua: la
+Il repository pubblica un unico pacchetto con prodotti modulari, e non tutti
+parlano la stessa lingua: la
 stessa parola italiana significa cose diverse a seconda di dove la si legge.
 «Reparto» in cassa è un'aliquota IVA configurata sulla RT, in cucina è il posto
 dove si cuoce. «Chiuso» è uno stato di riga per l'ordine, un residuo a zero per
@@ -13,8 +14,8 @@ vocabolario non ancora scritto.
 | Pacchetto | Di cosa parla | Glossario |
 | --- | --- | --- |
 | `EMCheckout` | conto, incassi, sconto, mancia, sospesi, documenti fiscali | [`Packages/EMCheckout/CONTEXT.md`](Packages/EMCheckout/CONTEXT.md) |
-| `EMCoreDomain` | valori di dominio condivisi, moduli di dominio, osservazione tipata, riparazione | — |
-| `EMCore` | il client live e gli adapter Supabase | — |
+| `EMEssentials` | freschezza delle risorse ed esito tecnico delle mutazioni | — |
+| `EMCore` | client e adapter Supabase privati dell'app, fuori da EasyManagerKit | — |
 | `EMMoney` | importi in centesimi interi e loro formati | — |
 | `EMFiscalIT` | documento commerciale, resi, trasmissione all'AdE | — |
 | `EMHardwareKit` | driver, hub dei dispositivi, diagnostica | — |
@@ -24,10 +25,9 @@ vocabolario non ancora scritto.
 | `EMKitchenDisplay` | monitor di cucina, tempi, stati di preparazione | — |
 | `EMReservations` | agenda, prenotazioni, capienza | — |
 | `EMLoyalty` | clienti, punti, tessere | — |
-| `EMInventoryManager` | magazzino, carichi, ricette, costi | — |
-| `EMFloorPlanManager` | sale, tavoli, mappa | — |
-| `EMIntegrationsKit` | portali e delivery, diario delle integrazioni | — |
-| `EMDeliverect`, `EMGoogleReserve`, `EMTheFork` | i singoli provider | — |
+| `EMInventory` | magazzino, carichi, ricette, costi | — |
+| `EMFloorPlan` | sale, tavoli, mappa | — |
+| `Incubator/Integrations` | prototipi non pubblici per portali e delivery | [`Incubator/Integrations/README.md`](Incubator/Integrations/README.md) |
 
 Tre cose che `EMCore` **non** possiede, e che si cercano altrove:
 
@@ -39,10 +39,9 @@ Tre cose che `EMCore` **non** possiede, e che si cercano altrove:
 - la **configurazione**: endpoint, chiavi, App Group, bundle e ambiente li
   risolve l'app e li passa già risolti. `EMCore` non legge niente di globale.
 
-Chi integra `EMCore` vede moduli di dominio e valori; l'adapter Supabase è
-interno al pacchetto e non compare in nessuna dichiarazione pubblica. Le feature
-possiedono le proprie interfacce di persistenza, e l'app le compone in un posto
-solo.
+Chi integra EasyManagerKit vede valori e interfacce posseduti dalle feature.
+L'adapter Supabase resta privato all'app e non compare in nessuna dichiarazione
+pubblica. L'app compone le implementazioni live in un posto solo.
 
 ## Decisioni architetturali
 

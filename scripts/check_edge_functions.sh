@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 CONTAINER="${SUPABASE_DB_CONTAINER:-supabase_db_easymanager}"
 SECRET="segreto-di-prova"
 PORT=54321
-FIXTURES="Packages/EMDeliverect/Tests/EMDeliverectTests/Fixtures"
+FIXTURES="Incubator/Integrations/EMDeliverect/Tests/EMDeliverectTests/Fixtures"
 
 if [ -z "$(docker ps -q --filter "name=^${CONTAINER}$")" ]; then
   echo "ERROR: container '$CONTAINER' non in esecuzione." >&2; exit 1
@@ -99,8 +99,8 @@ code=$(post "$FIXTURES/order_malformed.json" "$(sign "$FIXTURES/order_malformed.
 [ "$code" = "400" ] || fail "payload malformato accettato (HTTP $code)"
 
 # ---- prenotazioni: stessi principi, due portali con forme diverse ----
-TF="Packages/EMTheFork/Tests/EMTheForkTests/Fixtures/reservation.json"
-GR="Packages/EMGoogleReserve/Tests/EMGoogleReserveTests/Fixtures/booking.json"
+TF="Incubator/Integrations/EMTheFork/Tests/EMTheForkTests/Fixtures/reservation.json"
+GR="Incubator/Integrations/EMGoogleReserve/Tests/EMGoogleReserveTests/Fixtures/booking.json"
 
 post_booking() {  # $1 = portale, $2 = file, $3 = firma
   local args=(-s -o /tmp/em_edge_body -w "%{http_code}" -m 20
