@@ -2,7 +2,6 @@ public import SwiftUI
 public import EMCheckout
 internal import EMDesignSystem
 internal import EMMoney
-public import EMHardwareKit
 
 /// Il conto alla cassa: righe, quanto resta, e i modi per incassare. Il "resta" si
 /// aggiorna a ogni pagamento; a saldo zero si batte lo scontrino e il tavolo si libera.
@@ -22,7 +21,7 @@ public struct CheckoutView: View {
     @State private var cashDrawerError: String?
     /// Il lettore per la tessera fedeltà. Senza (simulatore, o lettore assente) il
     /// codice si digita: la strada è la stessa, cambia solo l'ingresso.
-    private let scanner: (any ScanDevice)?
+    private let scanCode: (@Sendable () async -> String?)?
     private let configuration: CheckoutConfiguration
     private let openCashDrawer: (() async throws -> Void)?
 
@@ -32,11 +31,11 @@ public struct CheckoutView: View {
     /// vuole condividere un modello di checkout fra più superfici.
     public init(
         model: CheckoutModel,
-        scanner: (any ScanDevice)? = nil,
+        scanCode: (@Sendable () async -> String?)? = nil,
         openCashDrawer: (() async throws -> Void)? = nil
     ) {
         _model = State(initialValue: model)
-        self.scanner = scanner
+        self.scanCode = scanCode
         self.configuration = model.checkoutConfiguration
         self.openCashDrawer = openCashDrawer
     }
@@ -57,7 +56,7 @@ public struct CheckoutView: View {
                 phase: state.phase,
                 recommendation: state.recommendedAction,
                 actions: actions,
-                scannerAvailable: scanner != nil,
+                scannerAvailable: scanCode != nil,
                 showCardEntry: $showCardEntry
             )
             CheckoutBillSection(bill: state.bill)
@@ -85,7 +84,7 @@ public struct CheckoutView: View {
                 isSuspended: state.isSuspended,
                 actions: actions,
                 pointsToRedeem: $pointsToRedeem,
-                scannerAvailable: scanner != nil,
+                scannerAvailable: scanCode != nil,
                 showCardEntry: $showCardEntry
             )
             CheckoutPaymentSection(
@@ -162,13 +161,8 @@ public struct CheckoutView: View {
 
     /// Legge un codice dal lettore e lo aggancia al conto.
     private func scanCard() async {
-        guard let scanner else { return }
-        // `scan()` apre una sessione: e' un metodo proprio perche' chiamarlo
-        // accende il lettore. Qui ne serve una sola, e si chiude al primo codice.
-        for await code in scanner.scan() {
-            _ = await model.attachCard(code)
-            break
-        }
+        guard let code = await scanCode?() else { return }
+        _ = await model.attachCard(code)
     }
 
     private func attachTypedCard() {

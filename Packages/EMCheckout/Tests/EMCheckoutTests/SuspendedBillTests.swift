@@ -19,7 +19,7 @@ struct SuspendedBillTests {
              covers: covers, coverChargeCents: coperto, discountCents: 0)
     }
 
-    private func pagamento(_ cents: Int, _ metodo: PaymentMethodDB = .contanti) -> Payment {
+    private func pagamento(_ cents: Int, _ metodo: CheckoutPaymentMethod = .contanti) -> Payment {
         Payment(id: UUID(), orderId: UUID(), method: metodo, amountCents: cents,
                 posReference: nil, fiscalDocument: nil, customerId: nil,
                 staffId: nil, createdAt: Date())

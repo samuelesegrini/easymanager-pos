@@ -64,7 +64,7 @@ struct CheckoutRunnerTests {
         await model.load()
         model.operationInProgress = .recordPayment(.contanti)
 
-        await model.attachCustomer(CustomerPoints.previewList.first)
+        await model.attachCustomer(CheckoutFixtures.customer())
 
         #expect(model.customer != nil)
     }

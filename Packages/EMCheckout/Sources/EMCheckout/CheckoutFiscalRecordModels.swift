@@ -3,7 +3,7 @@ public import Foundation
 /// Il tipo di un documento emesso dal registratore telematico.
 ///
 /// Non c'è `fattura`: il locale emette scontrini e resi (decisione del titolare,
-/// 2026-08-03). Aggiungerla vuol dire allargare la `check` sul database e
+/// 2026-08-03). Aggiungerla richiede un nuovo flusso e un adapter capace di
 /// scrivere il documento — non è un caso dimenticato.
 public enum FiscalDocumentKind: String, Codable, Sendable, CaseIterable {
     /// Documento commerciale di vendita.
@@ -22,18 +22,9 @@ public enum FiscalDocumentKind: String, Codable, Sendable, CaseIterable {
     /// momento impositivo IVA è il pagamento (circolare AdE 3/E del 21/02/2020).
     case saldoSospeso = "saldo_sospeso"
 
-    /// L'etichetta da mostrare nel registro.
-    public var etichetta: String {
-        switch self {
-        case .scontrino: String(localized: "Scontrino", bundle: .module)
-        case .reso: String(localized: "Reso", bundle: .module)
-        case .preconto: String(localized: "Preconto", bundle: .module)
-        case .saldoSospeso: String(localized: "Saldo sospeso", bundle: .module)
-        }
-    }
 }
 
-/// L'esito dell'invio telematico all'Agenzia delle Entrate, come sta a database.
+/// L'esito dell'invio telematico all'Agenzia delle Entrate.
 ///
 /// Gemello di `EMHardwareKit.CheckoutFiscalTransmission`, che è la stessa cosa vista dal
 /// dispositivo. Sono due tipi perché i pacchetti non si importano fra loro
@@ -57,11 +48,8 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     public let parentDocumentId: UUID?
     /// Il numero assegnato dalla RT.
     public let docNumber: String?
-    /// La giornata fiscale del documento.
-    ///
-    /// È un `date` di Postgres (`"2026-08-05"`), letto nel fuso del locale: la
-    /// giornata fiscale è quella di Roma, non di UTC.
-    public private(set) var docDate: Date
+    /// La giornata fiscale del documento, già risolta dall'adapter nel fuso del locale.
+    public let docDate: Date
     /// Il totale in centesimi interi.
     public let totalCents: Int
     /// Com'è andato l'invio telematico.
@@ -90,63 +78,4 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
         self.createdAt = createdAt
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case id, kind, orderId, parentDocumentId, docNumber, docDate, totalCents
-        case transmissionStatus, transmissionDetail, createdAt
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        kind = try container.decode(FiscalDocumentKind.self, forKey: .kind)
-        orderId = try container.decodeIfPresent(UUID.self, forKey: .orderId)
-        parentDocumentId = try container.decodeIfPresent(UUID.self, forKey: .parentDocumentId)
-        docNumber = try container.decodeIfPresent(String.self, forKey: .docNumber)
-        let day = try container.decode(String.self, forKey: .docDate)
-        docDate = try CheckoutFiscalDay.date(day)
-        totalCents = try container.decode(Int.self, forKey: .totalCents)
-        transmissionStatus = try container.decode(TransmissionStatus.self, forKey: .transmissionStatus)
-        transmissionDetail = try container.decodeIfPresent(String.self, forKey: .transmissionDetail)
-        createdAt = try container.decode(Date.self, forKey: .createdAt)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(kind, forKey: .kind)
-        try container.encodeIfPresent(orderId, forKey: .orderId)
-        try container.encodeIfPresent(parentDocumentId, forKey: .parentDocumentId)
-        try container.encodeIfPresent(docNumber, forKey: .docNumber)
-        try container.encode(CheckoutFiscalDay.string(docDate), forKey: .docDate)
-        try container.encode(totalCents, forKey: .totalCents)
-        try container.encode(transmissionStatus, forKey: .transmissionStatus)
-        try container.encodeIfPresent(transmissionDetail, forKey: .transmissionDetail)
-        try container.encode(createdAt, forKey: .createdAt)
-    }
-
-
-    /// La giornata fiscale di una data, nella forma che il database si aspetta.
-    public static func day(_ date: Date) -> String { CheckoutFiscalDay.string(date) }
-}
-
-private enum CheckoutFiscalDay {
-    static func date(_ value: String) throws -> Date {
-        guard let date = formatter.date(from: value) else {
-            throw DecodingError.dataCorrupted(
-                .init(codingPath: [], debugDescription: "Invalid fiscal day: \(value)")
-            )
-        }
-        return date
-    }
-
-    static func string(_ date: Date) -> String { formatter.string(from: date) }
-
-    private static var formatter: DateFormatter {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = TimeZone(identifier: "Europe/Rome") ?? .gmt
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }
 }

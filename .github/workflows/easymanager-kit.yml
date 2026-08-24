@@ -16,7 +16,8 @@ concurrency:
 jobs:
   package:
     name: Package and consumers
-    runs-on: macos-latest
+    # The 6.3 manifest features require Xcode 27; macos-latest currently selects Xcode 26.x.
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +38,7 @@ jobs:
 
   documentation:
     name: Documentation
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

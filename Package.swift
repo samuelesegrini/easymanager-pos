@@ -118,7 +118,7 @@ let package = Package(
             exclude: ["EMOrderTaking.docc"], swiftSettings: productionSettings
         ),
         .target(
-            name: "EMOrderTakingUI", dependencies: ["EMOrderTaking", "EMHardwareKit", "EMDesignSystem"],
+            name: "EMOrderTakingUI", dependencies: ["EMOrderTaking", "EMMoney", "EMDesignSystem"],
             path: "Packages/EMOrderTaking/Sources/EMOrderTakingUI",
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
@@ -191,11 +191,10 @@ let package = Package(
             name: "EMCheckout",
             dependencies: ["EMEssentials", "EMOrderTaking", "EMLoyalty", "EMMoney"],
             path: "Packages/EMCheckout/Sources/EMCheckout",
-            exclude: ["EMCheckout.docc"],
-            resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
+            exclude: ["EMCheckout.docc"], swiftSettings: productionSettings
         ),
         .target(
-            name: "EMCheckoutUI", dependencies: ["EMCheckout", "EMLoyalty", "EMHardwareKit", "EMDesignSystem"],
+            name: "EMCheckoutUI", dependencies: ["EMCheckout", "EMLoyalty", "EMMoney", "EMDesignSystem"],
             path: "Packages/EMCheckout/Sources/EMCheckoutUI",
             exclude: ["EMCheckoutUI.docc"],
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
@@ -205,7 +204,7 @@ let package = Package(
             path: "Packages/EMCheckout/Sources/EMCheckoutFiscalIT", swiftSettings: productionSettings
         ),
         .target(
-            name: "EMCheckoutTesting", dependencies: ["EMCheckout", "EMOrderTaking", "EMLoyalty", "EMMoney", "EMHardwareKit"],
+            name: "EMCheckoutTesting", dependencies: ["EMCheckout", "EMOrderTaking", "EMLoyalty", "EMMoney"],
             path: "Packages/EMCheckout/Sources/EMCheckoutTesting", swiftSettings: productionSettings
         ),
 
@@ -246,7 +245,7 @@ let package = Package(
         ),
         .testTarget(
             name: "EMCheckoutTests",
-            dependencies: ["EMCheckout", "EMCheckoutTesting", "EMOrderTaking", "EMLoyalty", "EMMoney", "EMHardwareKit"],
+            dependencies: ["EMCheckout", "EMCheckoutUI", "EMCheckoutTesting", "EMOrderTaking", "EMLoyalty", "EMMoney", "EMHardwareKit", "EMDesignSystem"],
             path: "Packages/EMCheckout/Tests/EMCheckoutTests", swiftSettings: testSettings
         ),
         .testTarget(

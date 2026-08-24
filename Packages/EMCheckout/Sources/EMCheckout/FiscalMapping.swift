@@ -48,7 +48,7 @@ public func fiscalDepartment(
 }
 
 /// Il metodo persistito (dato) tradotto nel metodo fiscale della RT.
-public func fiscalMethod(_ method: PaymentMethodDB) -> CheckoutFiscalPaymentMethod {
+public func fiscalMethod(_ method: CheckoutPaymentMethod) -> CheckoutFiscalPaymentMethod {
     switch method {
     case .contanti:   .contanti
     case .pos:        .elettronico
@@ -126,7 +126,7 @@ public func buildFiscalReceipt(
         }
         if bill.coverCharge > .zero {
             lines.append(try CheckoutFiscalReceipt.Line(
-                description: String(localized: "Coperto", bundle: .module),
+                description: "Coperto",
                 quantity: bill.covers,
                 unitPrice: Money(cents: bill.coverChargeCents),
                 department: fiscalDepartment(forVat: fiscalProfile.coverChargeVatRate, profile: fiscalProfile)
@@ -144,7 +144,7 @@ public func buildFiscalReceipt(
         }
         return CheckoutFiscalReceipt(lines: lines, payments: righePagamento, reference: reference)
     } catch {
-        throw .hardware(String(localized: "Il documento non e' battibile su questo registratore.", bundle: .module))
+        throw .hardware("unsupported-fiscal-document")
     }
 }
 
@@ -181,10 +181,11 @@ func discountLines(
     var righe: [CheckoutFiscalReceipt.Line] = []
     for (reparto, quota) in zip(reparti, quote) where quota > .zero {
         righe.append(try CheckoutFiscalReceipt.Line(
-            description: String(localized: "Sconto", bundle: .module),
+            description: "Sconto",
             quantity: 1,
             unitPrice: Money(cents: -quota.cents),
-            department: reparto.reparto
+            department: reparto.reparto,
+            kind: .discount
         ))
     }
     return righe

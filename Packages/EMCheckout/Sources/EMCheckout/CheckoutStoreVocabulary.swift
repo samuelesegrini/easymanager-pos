@@ -33,19 +33,6 @@ public enum CheckoutDataFailure: Error, Sendable, Equatable {
         return .notSent
     }
 
-    public var displayMessage: String {
-        switch self {
-        case .cancelled: "Operazione annullata."
-        case .mutationMayHaveCommitted: "Esito incerto: rileggi i dati prima di riprovare."
-        case .connectivity: "Server non raggiungibile."
-        case .unauthenticated: "Sessione scaduta."
-        case .forbidden: "Operazione non consentita."
-        case .rejected: "Operazione rifiutata."
-        case .invalidResponse: "Risposta del server non valida."
-        case .backend: "Operazione non riuscita."
-        }
-    }
-
     public var diagnosticDetail: String? {
         switch self {
         case .cancelled:
@@ -102,7 +89,7 @@ public struct CheckoutTransmissionOutcome: Sendable, Equatable {
 /// implementava lo store leggeva la firma e imparava lo schema, non il gesto.
 public struct CheckoutPaymentIntake: Sendable, Equatable {
     public let orderID: UUID
-    public let method: PaymentMethodDB
+    public let method: CheckoutPaymentMethod
     public let amount: Money
     /// Il riferimento della transazione POS, quando elettronico.
     public let posReference: String?
@@ -113,7 +100,7 @@ public struct CheckoutPaymentIntake: Sendable, Equatable {
 
     public init(
         orderID: UUID,
-        method: PaymentMethodDB,
+        method: CheckoutPaymentMethod,
         amount: Money,
         posReference: String? = nil,
         fiscalDocument: String? = nil,

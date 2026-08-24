@@ -186,7 +186,7 @@ mano, e nomina una volta sola un concetto oggi ripetuto in prosa in tre commenti
 
 `OrderModels.swift` sono 604 righe che tengono tre domini distinti: la sala
 (`Room`, `TableStatus`), gli ordini (`Order`, `OrderLine`, `KitchenLine`,
-`NewOrderLine`, le enum di stato) e gli incassi (`PaymentMethodDB`, `Payment`).
+`NewOrderLine`, le enum di stato) e gli incassi (`CheckoutPaymentMethod`, `Payment`).
 Si spezza in `SalaModels` / `OrderModels` / `PaymentModels`.
 
 I 27 file oggi piatti in una sola directory si organizzano:

@@ -98,12 +98,8 @@ public struct ExpiringLot: Codable, Sendable, Identifiable, Equatable {
     public let quantity: Double
     /// Il codice di lotto, se indicato.
     public let lot: String?
-    /// La data di scadenza.
-    ///
-    /// È un `date` di Postgres (`"2026-08-26"`): si legge e si scrive a
-    /// mezzanotte UTC, lo stesso fuso in entrambi i versi, così la scadenza non
-    /// slitta di un giorno.
-    public private(set) var expiry: Date
+    /// La data di scadenza, già risolta dall'adapter senza perdere il giorno civile.
+    public let expiry: Date
 
     public init(id: UUID, productId: UUID, name: String, quantity: Double,
          lot: String?, expiry: Date) {
@@ -115,54 +111,6 @@ public struct ExpiringLot: Codable, Sendable, Identifiable, Equatable {
         self.expiry = expiry
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case id, productId, name, quantity, lot, expiry
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        productId = try container.decode(UUID.self, forKey: .productId)
-        name = try container.decode(String.self, forKey: .name)
-        quantity = try container.decode(Double.self, forKey: .quantity)
-        lot = try container.decodeIfPresent(String.self, forKey: .lot)
-        expiry = try InventoryDay.date(
-            container.decode(String.self, forKey: .expiry)
-        )
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(productId, forKey: .productId)
-        try container.encode(name, forKey: .name)
-        try container.encode(quantity, forKey: .quantity)
-        try container.encodeIfPresent(lot, forKey: .lot)
-        try container.encode(InventoryDay.string(expiry), forKey: .expiry)
-    }
-
-}
-
-private enum InventoryDay {
-    static func date(_ value: String) throws -> Date {
-        guard let date = formatter.date(from: value) else {
-            throw DecodingError.dataCorrupted(
-                .init(codingPath: [], debugDescription: "Invalid inventory day: \(value)")
-            )
-        }
-        return date
-    }
-
-    static func string(_ date: Date) -> String { formatter.string(from: date) }
-
-    private static var formatter: DateFormatter {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .gmt
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }
 }
 
 /// Una voce della lista della spesa (vista `shopping_list`): sotto soglia.
@@ -210,6 +158,20 @@ public struct ProductCost: Codable, Sendable, Identifiable, Equatable {
     /// `nil` vuol dire **non lo so**, ed è un'informazione: uno zero sarebbe una
     /// bugia, e si propagherebbe fino al food cost.
     public let costoUnitarioCents: Int?
+
+    public init(
+        productId: UUID,
+        name: String,
+        giacenza: Double,
+        valoreCents: Int?,
+        costoUnitarioCents: Int?
+    ) {
+        self.productId = productId
+        self.name = name
+        self.giacenza = giacenza
+        self.valoreCents = valoreCents
+        self.costoUnitarioCents = costoUnitarioCents
+    }
 }
 
 /// Il costo di un piatto e quanto se ne sa (vista `dish_cost`).
@@ -231,6 +193,22 @@ public struct DishCost: Codable, Sendable, Identifiable, Equatable {
     public let ingredientiConPrezzo: Int
     /// Il costo degli ingredienti di cui si sa il prezzo, in centesimi.
     public let costoCents: Int?
+
+    public init(
+        menuItemId: UUID,
+        name: String,
+        priceCents: Int,
+        ingredienti: Int,
+        ingredientiConPrezzo: Int,
+        costoCents: Int?
+    ) {
+        self.menuItemId = menuItemId
+        self.name = name
+        self.priceCents = priceCents
+        self.ingredienti = ingredienti
+        self.ingredientiConPrezzo = ingredientiConPrezzo
+        self.costoCents = costoCents
+    }
 
     /// `true` se il costo è calcolato su **tutti** gli ingredienti.
     ///

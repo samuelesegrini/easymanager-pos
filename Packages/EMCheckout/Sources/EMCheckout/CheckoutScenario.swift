@@ -15,21 +15,14 @@
 /// CheckoutConfiguration(scenario: .restaurant)
 /// // ...o il locale che non è nessuno dei tre.
 /// CheckoutConfiguration(scenario: CheckoutScenario(
-///     displayName: "gastronomia",
+///     id: "gastronomia",
 ///     supportsSuspendedBills: true,
 ///     supportsCoverCharge: false
 /// ))
 /// ```
 public struct CheckoutScenario: Sendable, Equatable {
-    /// Il nome dello scenario come lo legge un operatore.
-    ///
-    /// Serve perché lo scenario finisce dentro frasi mostrate in cassa: senza,
-    /// l'interpolazione stampava il nome del `case` — «non disponibili per
-    /// restaurant» — che è una parola inglese in mezzo a una frase italiana.
-    ///
-    /// È già risolto, non una chiave da risolvere: chi costruisce uno scenario
-    /// personalizzato passa la stringa nella lingua del locale.
-    public let displayName: String
+    /// Identificatore stabile dello scenario. La UI decide come localizzarlo.
+    public let id: String
 
     /// Indica se il locale può parcheggiare un conto non pagato per un saldo futuro.
     public let supportsSuspendedBills: Bool
@@ -38,32 +31,32 @@ public struct CheckoutScenario: Sendable, Equatable {
     public let supportsCoverCharge: Bool
 
     public init(
-        displayName: String,
+        id: String,
         supportsSuspendedBills: Bool,
         supportsCoverCharge: Bool
     ) {
-        self.displayName = displayName
+        self.id = id
         self.supportsSuspendedBills = supportsSuspendedBills
         self.supportsCoverCharge = supportsCoverCharge
     }
 
     /// Ristorante: conto al tavolo, coperto, sospesi e saldo successivo.
     public static let restaurant = CheckoutScenario(
-        displayName: String(localized: "ristorante", bundle: .module),
+        id: "restaurant",
         supportsSuspendedBills: true,
         supportsCoverCharge: true
     )
 
     /// Banco veloce: pagamento immediato, niente coperto, niente sospesi.
     public static let quickService = CheckoutScenario(
-        displayName: String(localized: "banco veloce", bundle: .module),
+        id: "quick-service",
         supportsSuspendedBills: false,
         supportsCoverCharge: false
     )
 
     /// Negozio: ogni vendita si chiude subito.
     public static let retail = CheckoutScenario(
-        displayName: String(localized: "negozio", bundle: .module),
+        id: "retail",
         supportsSuspendedBills: false,
         supportsCoverCharge: false
     )

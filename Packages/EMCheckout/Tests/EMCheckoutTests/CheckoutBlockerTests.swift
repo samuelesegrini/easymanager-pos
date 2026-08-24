@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import EMHardwareKit
 import EMMoney
+import EMCheckoutUI
 @testable import EMCheckout
 
 @Suite("Blocchi e scenari")
@@ -64,7 +65,7 @@ struct CheckoutBlockerTests {
     @Test("Uno scenario fuori dai tre preset e' un valore come gli altri")
     func aScenarioOutsideThePresetsIsJustAValue() {
         let gastronomia = CheckoutScenario(
-            displayName: "gastronomia",
+            id: "gastronomia",
             supportsSuspendedBills: true,
             supportsCoverCharge: false
         )

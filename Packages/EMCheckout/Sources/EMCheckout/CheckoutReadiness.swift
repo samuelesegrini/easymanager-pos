@@ -21,7 +21,7 @@ public enum CheckoutBlocker: Sendable, Equatable {
     /// Non c'è un importo residuo da incassare.
     case noOutstandingAmount
     /// Il metodo di pagamento è disabilitato dalla policy della cassa.
-    case paymentMethodDisabled(PaymentMethodDB)
+    case paymentMethodDisabled(CheckoutPaymentMethod)
     /// Il POS manuale è disabilitato dalla policy della cassa.
     case manualElectronicPaymentDisabled
     /// Serve un cliente agganciato per completare l'azione.
@@ -44,38 +44,6 @@ public enum CheckoutBlocker: Sendable, Equatable {
     case alreadyFiscalized(FiscalDocumentKind)
     /// Esiste un documento emesso dalla RT che richiede riconciliazione locale.
     case needsReconciliation(FiscalEmissionResult)
-
-    /// Messaggio breve adatto a tooltip, note di disabilitazione o diagnostica.
-    public var displayMessage: String {
-        switch self {
-        case .noOutstandingAmount:
-            String(localized: "Non resta nulla da incassare.", bundle: .module)
-        case .paymentMethodDisabled(let method):
-            String(localized: "Metodo \(method.rawValue) disabilitato su questa cassa.", bundle: .module)
-        case .manualElectronicPaymentDisabled:
-            String(localized: "POS manuale disabilitato su questa cassa.", bundle: .module)
-        case .missingCustomer:
-            String(localized: "Serve un cliente agganciato.", bundle: .module)
-        case .alreadySuspended:
-            String(localized: "Il conto è già sospeso.", bundle: .module)
-        case .suspendedBillsNotSupported(let scenario):
-            String(localized: "I sospesi non sono abilitati per \(scenario.displayName).", bundle: .module)
-        case .emptyBill:
-            String(localized: "Il conto non contiene righe.", bundle: .module)
-        case .invalidBill:
-            String(localized: "Il conto contiene dati non validi.", bundle: .module)
-        case .notFullyPaid(let amount):
-            String(localized: "Mancano ancora \(amount.formatted()) €.", bundle: .module)
-        case .nothingToSuspend:
-            String(localized: "Non c'è residuo da sospendere.", bundle: .module)
-        case .noRedeemablePoints:
-            String(localized: "Nessun punto riscattabile.", bundle: .module)
-        case .alreadyFiscalized(let kind):
-            String(localized: "Il conto ha già il documento \(kind.rawValue): non si batte due volte.", bundle: .module)
-        case .needsReconciliation(let emission):
-            String(localized: "Riconcilia il documento \(emission.documentNumber) prima di continuare.", bundle: .module)
-        }
-    }
 
 }
 
@@ -132,20 +100,6 @@ public enum CheckoutRecoveryAction: Sendable, Equatable {
     case openFiscalDiagnostics(FiscalEmissionResult)
     /// Blocca nuove emissioni finché il documento non viene riconciliato.
     case blockFiscalEmissionUntilReconciled(FiscalEmissionResult)
-
-    /// Messaggio breve per UI operative.
-    public var title: String {
-        switch self {
-        case .retryFiscalDocumentRegistration:
-            String(localized: "Riprova registrazione documento", bundle: .module)
-        case .retryOrderFiscalStamp:
-            String(localized: "Riprova timbro ordine", bundle: .module)
-        case .openFiscalDiagnostics:
-            String(localized: "Apri diagnostica fiscale", bundle: .module)
-        case .blockFiscalEmissionUntilReconciled:
-            String(localized: "Blocca nuove emissioni", bundle: .module)
-        }
-    }
 
 }
 

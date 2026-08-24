@@ -10,7 +10,7 @@ struct SplitControls: View {
     let outstanding: Money
     let capabilities: CheckoutCapabilities
     @Binding var ways: Int
-    let onPay: (Money, PaymentMethodDB) async -> Void
+    let onPay: (Money, CheckoutPaymentMethod) async -> Void
     @State private var selectedLineIDs = Set<UUID>()
 
     private var quota: Money { splitEqually(outstanding, ways: max(1, ways)).first ?? outstanding }

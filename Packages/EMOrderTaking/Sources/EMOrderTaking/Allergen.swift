@@ -2,8 +2,8 @@
 ///
 /// È un insieme chiuso di proposito: l'elenco è di legge, non una preferenza
 /// del locale, e con il testo libero "glutine" e "Glutine" diventavano due
-/// allergeni diversi. Il `rawValue` è il codice scritto su Postgres (colonna
-/// `menu_items.allergens`, vincolata dallo stesso elenco lato database).
+/// allergeni diversi. Il `rawValue` è il codice stabile per serializzazione e
+/// interoperabilità con gli adapter del consumer.
 public enum Allergen: String, CaseIterable, Codable, Sendable, Identifiable {
     case glutine, crostacei, uova, pesce, arachidi, soia, latte
     case fruttaAGuscio = "frutta_a_guscio"

@@ -57,7 +57,7 @@ public actor HardwareHub {
     ///   dispositivo ha già dichiarato lo stesso ``HardwareDevice/id``.
     ///   Registrare di nuovo lo stesso identificativo lo **sostituisce**: è come
     ///   si ricarica la configurazione senza spegnere l'app.
-    public func register(_ device: any HardwareDevice, key: String? = nil) throws {
+    package func register(_ device: any HardwareDevice, key: String? = nil) throws {
         let id = device.id
         let route = Route(role: device.role, key: key)
 
@@ -113,31 +113,31 @@ public actor HardwareHub {
         }
     }
 
-    // MARK: - Accessori
+    // MARK: - Package extension seam
 
     /// Restituisce la stampante configurata per un reparto.
     ///
     /// - Parameter department: Chiave registrata con ``registerPrintDevice(_:department:)``.
     /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se il reparto non è configurato.
-    public func printDevice(department: String) throws -> any PrintDevice {
+    package func printDevice(department: String) throws -> any PrintDevice {
         try device(role: .productionPrint, key: department)
     }
 
     /// Restituisce il terminale di pagamento principale.
     /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se non è stato registrato.
-    public func payment() throws -> any PaymentDevice {
+    package func payment() throws -> any PaymentDevice {
         try device(role: .payment, key: nil)
     }
 
     /// Restituisce la sorgente scanner principale.
     /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se non è stata registrata.
-    public func scanner() throws -> any ScanDevice {
+    package func scanner() throws -> any ScanDevice {
         try device(role: .scan, key: nil)
     }
 
     /// Restituisce il display cliente della postazione.
     /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se non è stato registrato.
-    public func customerDisplay() throws -> any CustomerDisplayDevice {
+    package func customerDisplay() throws -> any CustomerDisplayDevice {
         try device(role: .customerDisplay, key: nil)
     }
 
@@ -148,9 +148,8 @@ public actor HardwareHub {
 
     /// Il dispositivo registrato per un ruolo e una chiave, tipizzato dal chiamante.
     ///
-    /// Pubblica per la stessa ragione di ``onLane(_:_:)``: un pacchetto che
-    /// aggiunge una categoria di dispositivi deve poter scrivere il proprio
-    /// accessore tipizzato.
+    /// Disponibile agli adapter della distribuzione, ma non ai consumer: un
+    /// driver restituito all'esterno potrebbe essere usato saltando la corsia.
     ///
     /// - Parameters:
     ///   - role: Ruolo cercato.
@@ -158,7 +157,7 @@ public actor HardwareHub {
     /// - Returns: Il driver, già nel contratto stretto richiesto.
     /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se non c'è, o se c'è
     ///   ma non soddisfa il contratto richiesto.
-    public func device<Device>(role: HardwareRole, key: String? = nil) throws -> Device {
+    package func device<Device>(role: HardwareRole, key: String? = nil) throws -> Device {
         guard let id = routes[Route(role: role, key: key)],
               let registration = registrations[id],
               let typed = registration.device as? Device
@@ -175,19 +174,16 @@ public actor HardwareHub {
     /// Due comandi allo stesso dispositivo non si sovrappongono mai; comandi a
     /// dispositivi diversi restano paralleli.
     ///
-    /// È pubblica perché è il punto d'estensione del kit: un pacchetto che
-    /// aggiunge una categoria di dispositivi — `EMFiscalIT` con i registratori
-    /// telematici, domani una bilancia o un cassetto — ci fa passare i propri
-    /// comandi e ottiene la stessa garanzia di serializzazione senza dover
-    /// vivere dentro questo modulo. Chi prende un driver con un accessore e lo
-    /// usa direttamente **salta la corsia**: passa di qui.
+    /// È il punto d'estensione package-scoped della distribuzione: adapter come
+    /// `EMFiscalIT` ci fanno passare i propri comandi senza pubblicare un modo
+    /// per estrarre il driver o saltare la corsia.
     ///
     /// - Parameters:
     ///   - id: Dispositivo su cui serializzare.
     ///   - body: Il comando da eseguire.
     /// - Returns: Ciò che restituisce il comando.
     /// - Throws: L'errore del comando, invariato.
-    public func onLane<T: Sendable>(_ id: HardwareDeviceID, _ body: sending @escaping () async throws -> T) async throws -> T {
+    package func onLane<T: Sendable>(_ id: HardwareDeviceID, _ body: sending @escaping () async throws -> T) async throws -> T {
         let lane = lanes[id] ?? {
             let lane = DeviceLane()
             lanes[id] = lane

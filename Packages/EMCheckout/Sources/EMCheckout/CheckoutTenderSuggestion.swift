@@ -7,7 +7,7 @@ public import EMMoney
 /// conoscere banconote, arrotondamenti o policy dei pagamenti.
 public struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
     /// Metodo di pagamento a cui si applica il suggerimento.
-    public let method: PaymentMethodDB
+    public let method: CheckoutPaymentMethod
     /// Importo che il cliente consegna o che la UI invia al terminale.
     public let tendered: Money
     /// Importo che verrebbe registrato sul conto.
@@ -23,7 +23,7 @@ public struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
     }
 
     public init(
-        method: PaymentMethodDB,
+        method: CheckoutPaymentMethod,
         tendered: Money,
         amountToRecord: Money,
         changeDue: Money = .zero,
@@ -47,7 +47,7 @@ public struct CheckoutTenderSuggestion: Sendable, Equatable, Identifiable {
 ///   - cashRoundings: Tagli o arrotondamenti da proporre per contante.
 /// - Returns: Suggerimenti ordinati per importo consegnato, senza duplicati.
 func checkoutTenderSuggestions(
-    method: PaymentMethodDB,
+    method: CheckoutPaymentMethod,
     outstanding: Money,
     policy: CheckoutPaymentPolicy = .standard,
     cashRoundings: [Money] = CheckoutTenderSuggestionDefaults.cashRoundings
@@ -83,7 +83,7 @@ enum CheckoutTenderSuggestionDefaults {
 }
 
 private func checkoutExactTenderSuggestion(
-    method: PaymentMethodDB,
+    method: CheckoutPaymentMethod,
     outstanding: Money,
     policy: CheckoutPaymentPolicy
 ) -> [CheckoutTenderSuggestion] {

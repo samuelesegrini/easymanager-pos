@@ -6,7 +6,7 @@ public import EMLoyalty
 ///
 /// Le sezioni ricevono fette di questo valore invece del modello vivo, e il
 /// motivo è il riuso: una sezione che dipende dalla classe `@Observable` non si
-/// può disegnare da uno snapshot — niente preview senza Supabase, niente
+/// può disegnare da uno snapshot — niente preview legate a un backend, niente
 /// customer display su una scena separata, niente test di sola vista. Questo è
 /// il motivo che regge da solo, ed è verificabile aprendo una preview.
 ///
@@ -51,9 +51,6 @@ public struct CheckoutState {
     public var outstanding: Money { session.outstanding }
     public var customer: CustomerPoints? { session.customer }
     public var isSuspended: Bool { session.isSuspended }
-
-    /// Il messaggio dell'ultimo fallimento, per chi lo mostra.
-    public var errorMessage: String? { lastFailure?.displayMessage }
 
     /// I recuperi da proporre: quelli dell'ultimo errore se ce n'è uno, quelli
     /// dello stato corrente altrimenti. Deriva da questo stesso valore, invece
@@ -128,7 +125,7 @@ extension CheckoutModel {
 ///
 /// Le sezioni chiamano queste closure invece di parlare al modello: così la
 /// stessa vista serve il flusso reale, una preview con fixture o un test che
-/// registra le chiamate senza toccare Supabase, RT o POS.
+/// registra le chiamate senza toccare persistenza, RT o POS.
 ///
 /// Isolato al main actor perche' ci vivono le viste e il modello: e' il posto in
 /// cui queste closure vengono create e chiamate, sempre.

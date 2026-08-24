@@ -1,7 +1,7 @@
 internal import SwiftUI
 internal import EMCheckout
 
-extension PaymentMethodDB {
+extension CheckoutPaymentMethod {
     var displayTitle: String {
         switch self {
         case .contanti:

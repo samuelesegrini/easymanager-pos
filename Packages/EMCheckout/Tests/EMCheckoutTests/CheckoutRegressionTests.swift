@@ -3,6 +3,7 @@ import EMLoyalty
 import Testing
 import EMHardwareKit
 import EMMoney
+import EMCheckoutUI
 @testable import EMCheckout
 
 /// Regressioni su tre difetti che costavano denaro o bloccavano il conto.

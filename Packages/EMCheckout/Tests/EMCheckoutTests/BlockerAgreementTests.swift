@@ -102,7 +102,7 @@ struct BlockerAgreementTests {
                 discountCents: 0
             ),
             payments: [],
-            customer: CustomerPoints.previewList.first,
+            customer: CheckoutFixtures.customer(),
             outstanding: Money(cents: 1_000),
             isSuspended: false
         )

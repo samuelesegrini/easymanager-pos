@@ -22,7 +22,7 @@ public enum CheckoutActionRecommendation: Sendable, Equatable {
     case noAction
 
     /// Serve incassare il residuo con uno dei metodi disponibili.
-    case collectPayment(amount: Money, methods: [PaymentMethodDB])
+    case collectPayment(amount: Money, methods: [CheckoutPaymentMethod])
 
     /// Conviene agganciare un cliente prima di lasciare un sospeso.
     case attachCustomerForSuspension

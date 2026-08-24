@@ -93,7 +93,7 @@ public struct CheckoutPreviewFixture: Sendable, Equatable {
         )
     }
 
-    private static func payment(cents: Int, method: PaymentMethodDB, id: UUID) -> Payment {
+    private static func payment(cents: Int, method: CheckoutPaymentMethod, id: UUID) -> Payment {
         Payment(
             id: id,
             orderId: stableUUID("000000000001"),

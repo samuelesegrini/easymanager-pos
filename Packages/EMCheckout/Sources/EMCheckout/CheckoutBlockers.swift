@@ -11,7 +11,7 @@ public enum CheckoutIntent: Sendable, Equatable, Hashable {
     /// Riscattare punti fedeltà come pagamento.
     case redeemPoints
     /// Registrare un pagamento con un metodo.
-    case recordPayment(PaymentMethodDB)
+    case recordPayment(CheckoutPaymentMethod)
     /// Digitare a mano il riferimento di una transazione POS.
     case enterManualElectronicReference
     /// Correggere il dovuto: sconto di conto o mancia.

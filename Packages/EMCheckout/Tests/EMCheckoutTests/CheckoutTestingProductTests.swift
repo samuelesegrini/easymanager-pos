@@ -7,6 +7,40 @@ import EMCheckoutTesting
 
 @Suite("Doppi deterministici")
 struct DeterministicDeviceTests {
+    @Test("Una riga fiscale non può diventare una vendita negativa")
+    func fiscalLinesRejectNegativeUnitPrices() {
+        #expect(throws: CheckoutFiscalValidationFailure.unitPriceNegative) {
+            _ = try CheckoutFiscalReceipt.Line(
+                description: "Reso mascherato",
+                quantity: 1,
+                unitPrice: Money(cents: -100),
+                department: 1
+            )
+        }
+    }
+
+    @Test("Una riga sconto richiede un importo strettamente negativo")
+    func discountLinesRequireNegativeUnitPrices() throws {
+        #expect(throws: CheckoutFiscalValidationFailure.discountUnitPriceNotNegative) {
+            _ = try CheckoutFiscalReceipt.Line(
+                description: "Sconto",
+                quantity: 1,
+                unitPrice: .zero,
+                department: 1,
+                kind: .discount
+            )
+        }
+
+        let line = try CheckoutFiscalReceipt.Line(
+            description: "Sconto",
+            quantity: 1,
+            unitPrice: Money(cents: -100),
+            department: 1,
+            kind: .discount
+        )
+        #expect(line.kind == .discount)
+    }
+
     @Test("Il registratore mock conserva i documenti emessi")
     func mockCheckoutFiscalDeviceStoresReceipts() async throws {
         let register = MockCheckoutFiscalDevice(documentPrefix: "TEST")

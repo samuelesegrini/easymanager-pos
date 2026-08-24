@@ -54,7 +54,7 @@ enum CheckoutFixtures {
 
     static func payment(
         cents: Int,
-        method: PaymentMethodDB = .contanti,
+        method: CheckoutPaymentMethod = .contanti,
         orderId: UUID = Self.orderId
     ) -> Payment {
         Payment(
@@ -75,6 +75,9 @@ enum CheckoutFixtures {
         points: Int = 0,
         card: String? = "TESSERA-TEST"
     ) -> CustomerPoints {
-        .preview(name, punti: points, card: card)
+        CustomerPoints(
+            customerId: UUID(), name: name, cardCode: card,
+            contact: "\(name.lowercased())@example.com", punti: points
+        )
     }
 }

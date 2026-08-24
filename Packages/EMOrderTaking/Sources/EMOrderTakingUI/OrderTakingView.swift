@@ -2,7 +2,6 @@ public import EMOrderTaking
 public import Foundation
 public import SwiftUI
 internal import EMDesignSystem
-internal import EMHardwareKit
 internal import EMMoney
 
 enum OrderTakingViewState {

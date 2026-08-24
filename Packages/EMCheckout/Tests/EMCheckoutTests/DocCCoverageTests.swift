@@ -52,7 +52,6 @@ struct CheckoutDocCCoverageTests {
             "diagnostics(for:)",
             "MockCheckoutFiscalDevice",
             "MockCheckoutPaymentDevice",
-            "MockCheckoutScanDevice",
             "CheckoutPreviewFixture",
             "InMemoryCheckoutStore",
         ] {

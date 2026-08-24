@@ -92,7 +92,7 @@ private struct CheckoutRecommendedActionRow: View {
 
 private struct CheckoutCollectPaymentRecommendation: View {
     let amount: Money
-    let methods: [PaymentMethodDB]
+    let methods: [CheckoutPaymentMethod]
     let takeCash: (Money) async -> Void
     let takeElectronic: (Money) async -> Void
 
@@ -113,7 +113,7 @@ private struct CheckoutCollectPaymentRecommendation: View {
 }
 
 private struct CheckoutRecommendedPaymentButton: View {
-    let method: PaymentMethodDB
+    let method: CheckoutPaymentMethod
     let amount: Money
     let takeCash: (Money) async -> Void
     let takeElectronic: (Money) async -> Void

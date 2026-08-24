@@ -40,7 +40,7 @@ add SwiftUI (`EMCheckoutUI`), Italian HardwareHub adapters
 - ``ValidatedBill``
 - ``BillValidationError``
 - ``Payment``
-- ``PaymentMethodDB``
+- ``CheckoutPaymentMethod``
 - ``CheckoutPaymentPolicy``
 - ``CheckoutPaymentQuote``
 - ``CheckoutTenderSuggestion``
@@ -56,6 +56,7 @@ add SwiftUI (`EMCheckoutUI`), Italian HardwareHub adapters
 - ``CheckoutIntent``
 - ``CheckoutRecoveryAction``
 - ``CheckoutRepairSuggestion``
+- ``CheckoutManualReviewReason``
 - ``CheckoutRepairOutcome``
 - ``CheckoutActionRecommendation``
 - ``CheckoutCompletionPreference``
@@ -109,5 +110,5 @@ add SwiftUI (`EMCheckoutUI`), Italian HardwareHub adapters
 Enable the `FiscalDiagnostics` package trait to expose
 `FiscalReceiptDiagnostics` and `diagnostics(for:)`. The separate
 `EMCheckoutTesting` product provides `MockCheckoutFiscalDevice`,
-`MockCheckoutPaymentDevice`, `MockCheckoutScanDevice`,
+`MockCheckoutPaymentDevice`,
 `CheckoutPreviewFixture`, and `InMemoryCheckoutStore`.

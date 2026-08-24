@@ -1,5 +1,54 @@
 public import EMMoney
 
+/// Motivo tipizzato per cui il checkout richiede una decisione dell'operatore.
+public enum CheckoutManualReviewReason: Sendable, Equatable, Identifiable {
+    case emptyBill
+    case alreadySuspended
+    case noOutstandingAmount
+    case nothingToSuspend
+    case suspendedBillsNotSupported
+    case alreadyFiscalized(FiscalDocumentKind)
+    case missingOriginalFiscalDocument
+    case operationAlreadyInProgress
+    case mutationOutcomeUncertain
+    case invalidSplitWays
+    case invalidPaymentAmount(CheckoutPaymentMethod)
+    case cashierAdjustmentsUnsupported
+    case discountBelowAmountPaid
+    case invalidTip
+    case paymentReversalUnsupported
+    case paymentAlreadyFiscalized
+    case noPaymentToVoid
+    case fiscalEmissionAlreadyInProgress
+    case electronicPaymentRecordingFailed
+    case noRedeemablePoints
+
+    public var id: String {
+        switch self {
+        case .emptyBill: "emptyBill"
+        case .alreadySuspended: "alreadySuspended"
+        case .noOutstandingAmount: "noOutstandingAmount"
+        case .nothingToSuspend: "nothingToSuspend"
+        case .suspendedBillsNotSupported: "suspendedBillsNotSupported"
+        case .alreadyFiscalized(let kind): "alreadyFiscalized-\(kind.rawValue)"
+        case .missingOriginalFiscalDocument: "missingOriginalFiscalDocument"
+        case .operationAlreadyInProgress: "operationAlreadyInProgress"
+        case .mutationOutcomeUncertain: "mutationOutcomeUncertain"
+        case .invalidSplitWays: "invalidSplitWays"
+        case .invalidPaymentAmount(let method): "invalidPaymentAmount-\(method.rawValue)"
+        case .cashierAdjustmentsUnsupported: "cashierAdjustmentsUnsupported"
+        case .discountBelowAmountPaid: "discountBelowAmountPaid"
+        case .invalidTip: "invalidTip"
+        case .paymentReversalUnsupported: "paymentReversalUnsupported"
+        case .paymentAlreadyFiscalized: "paymentAlreadyFiscalized"
+        case .noPaymentToVoid: "noPaymentToVoid"
+        case .fiscalEmissionAlreadyInProgress: "fiscalEmissionAlreadyInProgress"
+        case .electronicPaymentRecordingFailed: "electronicPaymentRecordingFailed"
+        case .noRedeemablePoints: "noRedeemablePoints"
+        }
+    }
+}
+
 /// Suggerimento operativo per recuperare un problema di checkout.
 ///
 /// Ogni suggerimento dichiara se puo essere automatizzato senza effetti fiscali o
@@ -16,16 +65,16 @@ public enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
     case collectOutstanding(Money)
 
     /// Riduci l'importo consegnato a quello registrabile sul conto.
-    case reduceTenderedAmount(method: PaymentMethodDB, maximum: Money)
+    case reduceTenderedAmount(method: CheckoutPaymentMethod, maximum: Money)
 
     /// Riduci lo sconto entro il tetto della postazione.
     case reduceDiscount(maximum: Money)
 
     /// Usa uno dei metodi di pagamento ancora abilitati.
-    case useAvailablePaymentMethods([PaymentMethodDB])
+    case useAvailablePaymentMethods([CheckoutPaymentMethod])
 
     /// Abilita o configura un metodo nella policy della cassa.
-    case updatePaymentPolicy(PaymentMethodDB)
+    case updatePaymentPolicy(CheckoutPaymentMethod)
 
     /// Abilita il POS manuale o collega un terminale.
     case configureElectronicPayment
@@ -43,7 +92,7 @@ public enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
     case fixBillData([BillValidationError])
 
     /// Nessun recupero automatico e consigliabile.
-    case manualReview(String)
+    case manualReview(CheckoutManualReviewReason)
 
     /// Identificativo stabile per liste e `ForEach`.
     public var id: String {
@@ -72,8 +121,8 @@ public enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
             "inspectRepository-\(message)"
         case .fixBillData(let errors):
             "fixBillData-\(errors.count)"
-        case .manualReview(let message):
-            "manualReview-\(message)"
+        case .manualReview(let reason):
+            "manualReview-\(reason.id)"
         }
     }
 
@@ -99,44 +148,12 @@ public enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
         }
     }
 
-    /// Testo breve per UI operative e log.
-    public var displayMessage: String {
-        switch self {
-        case .reloadSession:
-            String(localized: "Ricarica il conto e riallinea lo stato della cassa.", bundle: .module)
-        case .attachCustomer:
-            String(localized: "Aggancia un cliente per continuare.", bundle: .module)
-        case .collectOutstanding(let amount):
-            String(localized: "Incassa ancora \(amount.formatted()) €.", bundle: .module)
-        case .reduceTenderedAmount(let method, let maximum):
-            String(localized: "Riduci il pagamento \(method.rawValue) a \(maximum.formatted()) €.", bundle: .module)
-        case .reduceDiscount(let maximum):
-            String(localized: "Riduci lo sconto a \(maximum.formatted()) €.", bundle: .module)
-        case .useAvailablePaymentMethods(let methods):
-            String(localized: "Usa un metodo disponibile: \(methods.map(\.rawValue).joined(separator: ", ")).", bundle: .module)
-        case .updatePaymentPolicy(let method):
-            String(localized: "Abilita o configura il metodo \(method.rawValue) su questa cassa.", bundle: .module)
-        case .configureElectronicPayment:
-            String(localized: "Collega il POS o abilita la registrazione manuale autorizzata.", bundle: .module)
-        case .reconcileFiscalEmission(let emission, _):
-            String(localized: "Riconcilia il documento \(emission.documentNumber) prima di continuare.", bundle: .module)
-        case .inspectHardware(let message):
-            String(localized: "Controlla hardware: \(message).", bundle: .module)
-        case .inspectRepository(let message):
-            String(localized: "Controlla persistenza o rete: \(message).", bundle: .module)
-        case .fixBillData:
-            String(localized: "Correggi i dati del conto prima di proseguire.", bundle: .module)
-        case .manualReview(let message):
-            message
-        }
-    }
-
 }
 
 /// Converte un failure tipizzato in suggerimenti di recupero.
 public func checkoutRepairSuggestions(
     for failure: CheckoutFailure,
-    availableMethods: [PaymentMethodDB] = []
+    availableMethods: [CheckoutPaymentMethod] = []
 ) -> [CheckoutRepairSuggestion] {
     switch failure {
     case .checkout(.notFullyPaid(let missing)):
@@ -144,32 +161,32 @@ public func checkoutRepairSuggestions(
     case .checkout(.noCustomer):
         [.attachCustomer]
     case .checkout(.emptyBill):
-        [.manualReview(String(localized: "Aggiungi almeno una riga al conto prima di emettere.", bundle: .module))]
+        [.manualReview(.emptyBill)]
     case .checkout(.alreadySuspended):
-        [.manualReview(String(localized: "Il conto è già sospeso: saldalo invece di sospenderlo di nuovo.", bundle: .module))]
+        [.manualReview(.alreadySuspended)]
     case .checkout(.noOutstandingAmount):
-        [.manualReview(String(localized: "Il conto è coperto: batti il documento invece di incassare ancora.", bundle: .module))]
+        [.manualReview(.noOutstandingAmount)]
     case .checkout(.nothingToSuspend):
-        [.manualReview(String(localized: "Il conto e gia coperto: procedi al saldo fiscale.", bundle: .module))]
+        [.manualReview(.nothingToSuspend)]
     case .checkout(.suspendedBillsNotSupported):
         availableMethods.isEmpty
-            ? [.manualReview(String(localized: "Chiudi la vendita con un pagamento immediato.", bundle: .module))]
+            ? [.manualReview(.suspendedBillsNotSupported)]
             : [.useAvailablePaymentMethods(availableMethods)]
     case .checkout(.needsReconciliation(let emission)):
         [.reconcileFiscalEmission(emission, actions: checkoutRecoveryActions(for: emission))]
     case .checkout(.alreadyFiscalized(let kind)):
-        [.manualReview(String(localized: "Il documento \(kind.rawValue) e' gia' stato emesso: per rettificare serve un reso.", bundle: .module))]
+        [.manualReview(.alreadyFiscalized(kind))]
     case .checkout(.missingOriginalFiscalDocument):
-        [.reloadSession, .manualReview(String(localized: "Cerca da Documenti lo scontrino originale del sospeso prima di saldarlo.", bundle: .module))]
+        [.reloadSession, .manualReview(.missingOriginalFiscalDocument)]
     case .operationAlreadyInProgress:
-        [.manualReview(String(localized: "Attendi la fine dell'operazione di cassa in corso.", bundle: .module))]
+        [.manualReview(.operationAlreadyInProgress)]
     case .fiscal:
         [.fixBillData([])]
     case .repository(let message):
         [.reloadSession, .inspectRepository(message)]
     case .mutationOutcomeUncertain(let detail):
         [.inspectRepository(detail ?? "uncertain-mutation"),
-         .manualReview(String(localized: "Riconcilia lo stato autorevole prima di ripetere l'operazione.", bundle: .module))]
+         .manualReview(.mutationOutcomeUncertain)]
     case .loyalty(let message):
         [.reloadSession, .inspectRepository(message)]
     case .hardware(let message):
@@ -177,33 +194,33 @@ public func checkoutRepairSuggestions(
     case .validation(.invalidBill(let errors)):
         [.fixBillData(errors)]
     case .validation(.invalidSplitWays):
-        [.manualReview(String(localized: "Scegli un numero di quote positivo.", bundle: .module))]
+        [.manualReview(.invalidSplitWays)]
     case .overpayment(let method, _, let outstanding):
         [.reduceTenderedAmount(method: method, maximum: outstanding)]
     case .invalidPaymentAmount(let method, _):
-        [.manualReview(String(localized: "Inserisci un importo positivo per \(method.rawValue).", bundle: .module))]
+        [.manualReview(.invalidPaymentAmount(method))]
     case .paymentMethodDisabled(let method):
         [.updatePaymentPolicy(method)]
     case .manualElectronicPaymentDisabled:
         [.configureElectronicPayment]
     case .cashierAdjustmentsUnsupported:
-        [.manualReview(String(localized: "Questa cassa non applica sconti ne' registra mance: correggi dal gestionale.", bundle: .module))]
+        [.manualReview(.cashierAdjustmentsUnsupported)]
     case .invalidDiscount(_, let maximum):
         [.reduceDiscount(maximum: maximum)]
     case .discountBelowAmountPaid:
-        [.manualReview(String(localized: "Annulla prima un pagamento, poi riapplica lo sconto.", bundle: .module))]
+        [.manualReview(.discountBelowAmountPaid)]
     case .invalidTip:
-        [.manualReview(String(localized: "Inserisci una mancia positiva.", bundle: .module))]
+        [.manualReview(.invalidTip)]
     case .paymentReversalUnsupported:
-        [.manualReview(String(localized: "Abilita uno store che supporti l'annullo dei pagamenti o correggi dal gestionale.", bundle: .module))]
+        [.manualReview(.paymentReversalUnsupported)]
     case .paymentAlreadyFiscalized:
-        [.manualReview(String(localized: "Dopo lo scontrino serve un flusso di reso o rettifica fiscale.", bundle: .module))]
+        [.manualReview(.paymentAlreadyFiscalized)]
     case .noPaymentToVoid:
-        [.manualReview(String(localized: "Registra un pagamento prima di chiedere l'annullo.", bundle: .module))]
+        [.manualReview(.noPaymentToVoid)]
     case .fiscalEmissionAlreadyInProgress:
-        [.manualReview(String(localized: "Attendi la conclusione dell'emissione fiscale in corso.", bundle: .module))]
+        [.manualReview(.fiscalEmissionAlreadyInProgress)]
     case .electronicPaymentRecordingFailed(_, let reason):
-        [.inspectRepository(reason), .manualReview(String(localized: "Riconcilia il pagamento POS approvato prima di continuare.", bundle: .module))]
+        [.inspectRepository(reason), .manualReview(.electronicPaymentRecordingFailed)]
     }
 }
 
@@ -219,29 +236,29 @@ public func checkoutRepairSuggestions(
     issues.flatMap { issue -> [CheckoutRepairSuggestion] in
         switch issue {
         case .noOutstandingAmount:
-            [.manualReview(String(localized: "Non resta nulla da incassare: procedi al saldo.", bundle: .module))]
+            [.manualReview(.noOutstandingAmount)]
         case .paymentMethodDisabled(let method):
             [.updatePaymentPolicy(method)]
         case .manualElectronicPaymentDisabled:
             [.configureElectronicPayment]
         case .alreadySuspended:
-            [.manualReview(String(localized: "Il conto e' gia' sospeso: da qui si salda, non si sospende di nuovo.", bundle: .module))]
+            [.manualReview(.alreadySuspended)]
         case .noRedeemablePoints:
-            [.manualReview(String(localized: "Il cliente non ha punti riscattabili su questo conto.", bundle: .module))]
+            [.manualReview(.noRedeemablePoints)]
         case .invalidBill(let errors):
             [.fixBillData(errors)]
         case .emptyBill:
-            [.manualReview(String(localized: "Aggiungi almeno una riga vendibile al conto.", bundle: .module))]
+            [.manualReview(.emptyBill)]
         case .notFullyPaid(let amount):
             [.collectOutstanding(amount)]
         case .missingCustomer:
             [.attachCustomer]
         case .suspendedBillsNotSupported:
-            [.manualReview(String(localized: "Questo scenario non supporta conti sospesi: chiudi la vendita subito.", bundle: .module))]
+            [.manualReview(.suspendedBillsNotSupported)]
         case .nothingToSuspend:
-            [.manualReview(String(localized: "Non c'e residuo da sospendere.", bundle: .module))]
+            [.manualReview(.nothingToSuspend)]
         case .alreadyFiscalized(let kind):
-            [.manualReview(String(localized: "Il documento \(kind.rawValue) e' gia' stato emesso: per rettificare serve un reso.", bundle: .module))]
+            [.manualReview(.alreadyFiscalized(kind))]
         case .needsReconciliation(let emission):
             [.reconcileFiscalEmission(emission, actions: checkoutRecoveryActions(for: emission))]
         }
@@ -269,7 +286,7 @@ func checkoutRepairSuggestions(
         return checkoutRepairSuggestions(for: snapshot.suspensionReadiness.issues)
     }
 
-    let paymentMethods = snapshot.capabilities.disabledReasons.compactMap { reason -> PaymentMethodDB? in
+    let paymentMethods = snapshot.capabilities.disabledReasons.compactMap { reason -> CheckoutPaymentMethod? in
         if case .paymentMethodDisabled(let method) = reason { return method }
         return nil
     }

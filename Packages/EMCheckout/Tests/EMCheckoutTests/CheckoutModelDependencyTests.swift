@@ -4,6 +4,7 @@ import EMOrderTaking
 import Testing
 import EMHardwareKit
 import EMMoney
+import EMCheckoutUI
 @testable import EMCheckout
 
 @MainActor
@@ -535,7 +536,9 @@ struct CheckoutModelDependencyTests {
         #expect(model.payments.isEmpty)
         #expect(model.lastFailure == .electronicPaymentRecordingFailed(
             reference: "POS-OK",
-            reason: CheckoutFailure.repository(String(describing: FakeCheckoutDataStoreError.paymentWriteUnavailable)).displayMessage
+            reason: CheckoutFailure.repository(
+                String(describing: FakeCheckoutDataStoreError.paymentWriteUnavailable)
+            ).diagnosticDescription
         ))
     }
 

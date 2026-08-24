@@ -33,7 +33,6 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     /// riscrive i conti già aperti. `0` per asporto, delivery e sale senza
     /// coperto. Il dovuto è ``covers`` × questo valore.
     ///
-    /// Arrivata con la migrazione `00014`: assente significa zero.
     public private(set) var coverChargeCents: Int
     /// Il membro del personale che ha aperto l'ordine.
     public let waiterId: UUID?
@@ -63,7 +62,6 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     /// proporzione a quanto ciascuno pesa, altrimenti l'IVA dichiarata su un
     /// conto ad aliquote miste sarebbe sbagliata.
     ///
-    /// Arrivata con la migrazione `00033`: assente significa zero.
     public private(set) var discountCents: Int
     /// La mancia incassata sul conto, in centesimi. Mai negativa.
     ///
@@ -72,18 +70,12 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
     /// pareggiare il totale fiscale, e una mancia lì dentro farebbe rifiutare
     /// l'emissione. Viaggia accanto al conto, non dentro.
     ///
-    /// Arrivata con la migrazione `00033`: assente significa zero.
     public private(set) var tipCents: Int
-
-    private enum CodingKeys: String, CodingKey {
-        case id, tableId, channel, covers, coverChargeCents, waiterId, priceListId
-        case status, settledCustomerId, openedAt, closedAt, discountCents, tipCents
-    }
 
     /// Costruisce un ordine da valori espliciti.
     ///
     /// Esiste perché un consumatore che vuole provare la propria cassa non
-    /// debba scrivere a mano il JSON che il database produrrebbe: un valore di
+    /// debba scrivere a mano un payload di persistenza: un valore di
     /// dominio si costruisce, non si decodifica.
     public init(
         id: UUID,
@@ -113,40 +105,6 @@ public struct Order: Codable, Sendable, Identifiable, Equatable {
         self.closedAt = closedAt
         self.discountCents = discountCents
         self.tipCents = tipCents
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        tableId = try container.decodeIfPresent(UUID.self, forKey: .tableId)
-        channel = try container.decode(OrderChannel.self, forKey: .channel)
-        covers = try container.decode(Int.self, forKey: .covers)
-        coverChargeCents = try container.decodeIfPresent(Int.self, forKey: .coverChargeCents) ?? 0
-        waiterId = try container.decodeIfPresent(UUID.self, forKey: .waiterId)
-        priceListId = try container.decodeIfPresent(UUID.self, forKey: .priceListId)
-        status = try container.decode(OrderStatus.self, forKey: .status)
-        settledCustomerId = try container.decodeIfPresent(UUID.self, forKey: .settledCustomerId)
-        openedAt = try container.decode(Date.self, forKey: .openedAt)
-        closedAt = try container.decodeIfPresent(Date.self, forKey: .closedAt)
-        discountCents = try container.decodeIfPresent(Int.self, forKey: .discountCents) ?? 0
-        tipCents = try container.decodeIfPresent(Int.self, forKey: .tipCents) ?? 0
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encodeIfPresent(tableId, forKey: .tableId)
-        try container.encode(channel, forKey: .channel)
-        try container.encode(covers, forKey: .covers)
-        try container.encode(coverChargeCents, forKey: .coverChargeCents)
-        try container.encodeIfPresent(waiterId, forKey: .waiterId)
-        try container.encodeIfPresent(priceListId, forKey: .priceListId)
-        try container.encode(status, forKey: .status)
-        try container.encodeIfPresent(settledCustomerId, forKey: .settledCustomerId)
-        try container.encode(openedAt, forKey: .openedAt)
-        try container.encodeIfPresent(closedAt, forKey: .closedAt)
-        try container.encode(discountCents, forKey: .discountCents)
-        try container.encode(tipCents, forKey: .tipCents)
     }
 
 }

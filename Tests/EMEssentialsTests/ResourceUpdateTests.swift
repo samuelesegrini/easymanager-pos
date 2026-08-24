@@ -1,5 +1,5 @@
 import Testing
-@testable import EMEssentials
+import EMEssentials
 
 private enum ExampleFailure: Error, Sendable, Equatable {
     case unavailable

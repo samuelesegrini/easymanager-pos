@@ -6,26 +6,20 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
     case fiscal(FiscalReceiptValidationError)
     /// Guasto di persistenza. La stringa è **diagnostica**, non da mostrare.
     ///
-    /// Ci finiscono gli errori di PostgREST così come arrivano — codici `23514`,
-    /// `42501`, frammenti di JSON. Si leggono da ``diagnosticDetail`` e dal log
-    /// eventi; ``displayMessage`` ne dà una versione per il cassiere.
+    /// Ci finiscono i codici e i payload tecnici dell'adapter. Si leggono da
+    /// ``diagnosticDetail`` e dal log eventi; la UI decide come presentarli.
     case repository(String)
     /// The server may have committed a protected mutation even though its
     /// response was lost or the caller was cancelled. Never retry blindly.
     case mutationOutcomeUncertain(String?)
     /// Guasto sull'anagrafica punti. La stringa è **diagnostica**, non da mostrare.
     case loyalty(String)
-    /// Guasto di un dispositivo, con un messaggio **già scritto per l'operatore**.
-    ///
-    /// A differenza di ``repository(_:)`` e ``loyalty(_:)`` questa stringa si
-    /// mostra: arriva da `HardwareIssue.displayMessage`, che è curato per la UI.
-    /// Chi costruisce il caso da un errore sconosciuto passa una frase
-    /// localizzata, non `String(describing:)`.
+    /// Guasto di un dispositivo, conservato come dettaglio diagnostico.
     case hardware(String)
     case validation(CheckoutInputError)
-    case overpayment(method: PaymentMethodDB, amount: Money, outstanding: Money)
-    case invalidPaymentAmount(method: PaymentMethodDB, amount: Money)
-    case paymentMethodDisabled(PaymentMethodDB)
+    case overpayment(method: CheckoutPaymentMethod, amount: Money, outstanding: Money)
+    case invalidPaymentAmount(method: CheckoutPaymentMethod, amount: Money)
+    case paymentMethodDisabled(CheckoutPaymentMethod)
     case manualElectronicPaymentDisabled
     case paymentReversalUnsupported
     /// Questa cassa non sa applicare sconti né registrare mance.
@@ -47,90 +41,19 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
     case operationAlreadyInProgress(CheckoutOperation)
     case electronicPaymentRecordingFailed(reference: String, reason: String)
 
-    public var displayMessage: String {
-        switch self {
-        case .checkout(.notFullyPaid(let missing)):
-            String(localized: "Mancano ancora \(missing.formatted()) €.", bundle: .module)
-        case .checkout(.noCustomer):
-            String(localized: "Aggancia prima un cliente.", bundle: .module)
-        case .checkout(.emptyBill):
-            String(localized: "Il conto non ha righe da battere.", bundle: .module)
-        case .checkout(.alreadySuspended):
-            String(localized: "Il conto è già in sospeso.", bundle: .module)
-        case .checkout(.noOutstandingAmount):
-            String(localized: "Non resta nulla da incassare.", bundle: .module)
-        case .checkout(.nothingToSuspend):
-            String(localized: "Non c'è niente da lasciare in sospeso.", bundle: .module)
-        case .checkout(.suspendedBillsNotSupported(let scenario)):
-            String(localized: "I sospesi non sono disponibili per \(scenario.displayName).", bundle: .module)
-        case .checkout(.needsReconciliation(let emission)):
-            String(localized: "Riconcilia il documento \(emission.documentNumber) prima di continuare.", bundle: .module)
-        case .checkout(.alreadyFiscalized(let kind)):
-            String(localized: "Il conto ha già il documento \(kind.rawValue): per rettificare serve un reso.", bundle: .module)
-        case .checkout(.missingOriginalFiscalDocument):
-            String(localized: "Manca lo scontrino originale da richiamare nel documento di saldo.", bundle: .module)
-        case .operationAlreadyInProgress:
-            String(localized: "C'è già un'operazione di cassa in corso: attendi che finisca.", bundle: .module)
-        case .fiscal(.unbalancedReceipt):
-            String(localized: "Il documento fiscale non pareggia il totale del conto.", bundle: .module)
-        // Il dettaglio grezzo NON si mostra: e' un errore di PostgREST, e al
-        // cassiere arriverebbe un `23514` o il nome di un tipo Swift. Resta
-        // leggibile in ``diagnosticDetail`` e nel log eventi.
-        case .repository:
-            String(localized: "Il conto non si e' salvato. Riprova; se insiste, controlla la connessione.", bundle: .module)
-        case .mutationOutcomeUncertain:
-            String(localized: "Esito incerto: rileggi e riconcilia il conto prima di ripetere l'operazione.", bundle: .module)
-        case .loyalty:
-            String(localized: "L'operazione sui punti non e' riuscita. Il saldo del cliente non e' cambiato.", bundle: .module)
-        case .hardware(let message):
-            message
-        case .validation(.invalidSplitWays):
-            String(localized: "Il numero di quote deve essere positivo.", bundle: .module)
-        case .validation(.invalidBill):
-            String(localized: "Il conto contiene dati non validi.", bundle: .module)
-        case .overpayment(let method, let amount, let outstanding):
-            String(localized: "Pagamento \(method.rawValue) da \(amount.formatted()) € rifiutato: restano \(outstanding.formatted()) €.", bundle: .module)
-        case .invalidPaymentAmount(let method, let amount):
-            String(localized: "Pagamento \(method.rawValue) da \(amount.formatted()) € rifiutato.", bundle: .module)
-        case .paymentMethodDisabled(let method):
-            String(localized: "Il metodo \(method.rawValue) non è abilitato su questa cassa.", bundle: .module)
-        case .manualElectronicPaymentDisabled:
-            String(localized: "Il POS manuale non è abilitato su questa cassa.", bundle: .module)
-        case .paymentReversalUnsupported:
-            String(localized: "Questa cassa non supporta l'annullo dei pagamenti.", bundle: .module)
-        case .cashierAdjustmentsUnsupported:
-            String(localized: "Questa cassa non supporta sconti e mance.", bundle: .module)
-        case .invalidDiscount(let amount, let maximum):
-            String(localized: "Sconto di \(amount.formatted()) € rifiutato: il massimo e' \(maximum.formatted()) €.", bundle: .module)
-        case .discountBelowAmountPaid(let paid):
-            String(localized: "Lo sconto scenderebbe sotto i \(paid.formatted()) € gia' incassati.", bundle: .module)
-        case .invalidTip(let amount):
-            String(localized: "Mancia di \(amount.formatted()) € rifiutata: dev'essere positiva.", bundle: .module)
-        case .paymentAlreadyFiscalized:
-            String(localized: "Il pagamento è già legato a un documento fiscale.", bundle: .module)
-        case .noPaymentToVoid:
-            String(localized: "Non ci sono pagamenti da annullare.", bundle: .module)
-        case .fiscalEmissionAlreadyInProgress:
-            String(localized: "Emissione fiscale già in corso.", bundle: .module)
-        case .electronicPaymentRecordingFailed(let reference, let reason):
-            String(localized: "Pagamento elettronico approvato (rif. \(reference)) ma non registrato: \(reason)", bundle: .module)
-        }
-    }
-
     /// Il dettaglio tecnico del guasto, quando ce n'e' uno.
     ///
     /// Serve a chi deve capire *cosa* e' successo — supporto, log, schermata di
-    /// diagnostica — e non va mostrato in cassa: ``displayMessage`` esiste per
-    /// quello. Su un guasto di persistenza qui c'e' l'errore di PostgREST
-    /// integrale, che e' l'unica cosa con cui si apre un ticket utile.
+    /// diagnostica — e non va mostrato direttamente in cassa. Su un guasto di
+    /// persistenza conserva il dettaglio integrale con cui aprire un ticket.
     public var diagnosticDetail: String? {
         switch self {
         case .repository(let detail), .loyalty(let detail), .hardware(let detail):
             detail
         case .mutationOutcomeUncertain(let detail):
             detail
-        case .electronicPaymentRecordingFailed(_, let reason):
-            reason
+        case .electronicPaymentRecordingFailed(let reference, let reason):
+            "reference=\(reference); \(reason)"
         case .checkout, .fiscal, .validation, .overpayment, .invalidPaymentAmount,
              .paymentMethodDisabled, .manualElectronicPaymentDisabled,
              .paymentReversalUnsupported, .paymentAlreadyFiscalized, .noPaymentToVoid,
@@ -138,6 +61,40 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
              .fiscalEmissionAlreadyInProgress, .operationAlreadyInProgress:
             nil
         }
+    }
+
+    /// Stable, non-localized identifier suitable for logs, metrics, and
+    /// machine-readable payment-terminal outcomes.
+    public var diagnosticCode: String {
+        switch self {
+        case .checkout: "checkout"
+        case .fiscal: "fiscal"
+        case .repository: "repository"
+        case .mutationOutcomeUncertain: "mutation-outcome-uncertain"
+        case .loyalty: "loyalty"
+        case .hardware: "hardware"
+        case .validation: "validation"
+        case .overpayment: "overpayment"
+        case .invalidPaymentAmount: "invalid-payment-amount"
+        case .paymentMethodDisabled: "payment-method-disabled"
+        case .manualElectronicPaymentDisabled: "manual-electronic-payment-disabled"
+        case .paymentReversalUnsupported: "payment-reversal-unsupported"
+        case .cashierAdjustmentsUnsupported: "cashier-adjustments-unsupported"
+        case .invalidDiscount: "invalid-discount"
+        case .discountBelowAmountPaid: "discount-below-amount-paid"
+        case .invalidTip: "invalid-tip"
+        case .paymentAlreadyFiscalized: "payment-already-fiscalized"
+        case .noPaymentToVoid: "no-payment-to-void"
+        case .fiscalEmissionAlreadyInProgress: "fiscal-emission-already-in-progress"
+        case .operationAlreadyInProgress: "operation-already-in-progress"
+        case .electronicPaymentRecordingFailed: "electronic-payment-recording-failed"
+        }
+    }
+
+    /// Diagnostic text that deliberately avoids presentation and localization.
+    public var diagnosticDescription: String {
+        guard let diagnosticDetail, !diagnosticDetail.isEmpty else { return diagnosticCode }
+        return "\(diagnosticCode): \(diagnosticDetail)"
     }
 }
 

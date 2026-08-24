@@ -68,8 +68,8 @@ public struct CheckoutCapabilities: Sendable, Equatable {
     }
 
     /// Metodi di pagamento attualmente registrabili, nell'ordine proposto dalla cassa.
-    public var availablePaymentMethods: [PaymentMethodDB] {
-        var methods: [PaymentMethodDB] = []
+    public var availablePaymentMethods: [CheckoutPaymentMethod] {
+        var methods: [CheckoutPaymentMethod] = []
         if canTakeCash {
             methods.append(.contanti)
         }

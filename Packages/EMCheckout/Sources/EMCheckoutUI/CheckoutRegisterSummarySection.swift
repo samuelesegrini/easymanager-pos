@@ -10,7 +10,7 @@ struct CheckoutRegisterSummarySection: View {
         if summary.paidTotal > .zero || summary.lastChangeDue > .zero {
             Section(String(localized: "Incassi", bundle: .module)) {
                 CheckoutRegisterTotalRow(title: "Incassato", amount: summary.paidTotal, systemImage: "sum")
-                ForEach(PaymentMethodDB.allCases, id: \.rawValue) { method in
+                ForEach(CheckoutPaymentMethod.allCases, id: \.rawValue) { method in
                     let amount = summary.total(for: method)
                     if amount > .zero {
                         CheckoutRegisterTotalRow(title: method.displayTitle, amount: amount, systemImage: method.systemImage)

@@ -47,7 +47,7 @@ EMFloorPlanUI ----------> EMFloorPlan + EMDesignSystem
 EMFloorPlanTesting -----> EMFloorPlan
 
 EMOrderTaking ----------> EMEssentials + EMMoney
-EMOrderTakingUI --------> EMOrderTaking + EMDesignSystem
+EMOrderTakingUI --------> EMOrderTaking + EMMoney + EMDesignSystem
 EMOrderTakingHardware --> EMOrderTaking + EMHardwareKit
 EMOrderTakingTesting ---> EMOrderTaking
 
@@ -60,7 +60,7 @@ EMInventoryUI ----------> EMInventory + EMDesignSystem + EMHardwareKit + EMMoney
 EMInventoryTesting -----> EMInventory
 
 EMLoyalty --------------> EMEssentials + EMMoney
-EMLoyaltyUI ------------> EMLoyalty + EMDesignSystem + EMHardwareKit
+EMLoyaltyUI ------------> EMLoyalty + EMMoney + EMDesignSystem + EMHardwareKit
 EMLoyaltyTesting -------> EMLoyalty
 
 EMReservations ---------> EMEssentials
@@ -68,10 +68,14 @@ EMReservationsUI -------> EMReservations + EMDesignSystem
 EMReservationsTesting --> EMReservations
 
 EMCheckout -------------> EMEssentials + EMMoney + EMOrderTaking + EMLoyalty
-EMCheckoutUI -----------> EMCheckout + EMDesignSystem
-EMCheckoutFiscalIT -----> EMCheckout + EMHardwareKit + EMFiscalIT
-EMCheckoutTesting ------> EMCheckout
+EMCheckoutUI -----------> EMCheckout + EMLoyalty + EMMoney + EMDesignSystem
+EMCheckoutFiscalIT -----> EMCheckout + EMMoney + EMHardwareKit + EMFiscalIT
+EMCheckoutTesting ------> EMCheckout + EMOrderTaking + EMLoyalty + EMMoney
 ```
+
+Targets declare every module whose types they name directly. These explicit
+edges are intentional under `InternalImportsByDefault`; none grants an engine a
+dependency on UI, raw hardware, a backend SDK, or an app-owned module.
 
 ## Shared kernel
 

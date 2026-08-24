@@ -102,7 +102,7 @@ public extension CheckoutModel {
     }
 
     /// Suggerimenti rapidi per incassare il residuo con un metodo specifico.
-    internal func tenderSuggestions(for method: PaymentMethodDB) -> [CheckoutTenderSuggestion] {
+    internal func tenderSuggestions(for method: CheckoutPaymentMethod) -> [CheckoutTenderSuggestion] {
         checkoutTenderSuggestions(
             method: method,
             outstanding: outstanding,

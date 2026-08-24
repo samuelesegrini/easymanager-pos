@@ -48,9 +48,10 @@ public extension HardwareHub {
         try register(device)
     }
 
-    /// Restituisce il dispositivo fiscale principale.
+    /// Restituisce il dispositivo fiscale principale agli adapter inclusi
+    /// nella distribuzione. I consumer usano i comandi instradati qui sotto.
     /// - Throws: `HardwareIssue/missingDevice(role:key:)` se non è stato registrato.
-    func fiscal() throws -> any FiscalDevice {
+    package func fiscal() throws -> any FiscalDevice {
         try device(role: .fiscal)
     }
 

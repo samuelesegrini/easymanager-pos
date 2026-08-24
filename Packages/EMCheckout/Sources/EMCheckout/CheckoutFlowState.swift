@@ -40,7 +40,7 @@ public enum CheckoutOperation: Sendable, Equatable {
     /// Riscatta punti loyalty come pagamento di checkout.
     case redeemPoints
     /// Registra un pagamento locale con il metodo selezionato.
-    case recordPayment(PaymentMethodDB)
+    case recordPayment(CheckoutPaymentMethod)
     /// Richiede o conferma manualmente un pagamento elettronico.
     case electronicPayment
     /// Annulla l'ultimo pagamento non fiscalizzato.
@@ -94,7 +94,7 @@ public enum CheckoutEvent: Sendable, Equatable {
     /// Un codice tessera letto o digitato non corrisponde ad alcun cliente.
     case cardNotFound
     /// Un pagamento è stato accettato dal modello e persistito dallo store di cassa.
-    case paymentRecorded(method: PaymentMethodDB, amount: Money, session: CheckoutSession)
+    case paymentRecorded(method: CheckoutPaymentMethod, amount: Money, session: CheckoutSession)
     /// Un pagamento non fiscalizzato è stato annullato dallo store di cassa.
     case paymentVoided(Payment, session: CheckoutSession)
     /// Uno sconto di conto è stato applicato o rimosso: l'imponibile è cambiato.

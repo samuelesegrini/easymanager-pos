@@ -111,17 +111,17 @@ public extension CheckoutModel {
             try beginExclusiveOperation(.electronicPayment)
         } catch {
             fail(.electronicPayment, with: error)
-            return .declined(reason: error.displayMessage)
+            return .declined(reason: error.diagnosticDescription)
         }
         defer { operationInProgress = nil }
         if let failure = pendingFiscalReconciliationFailure() {
             fail(.electronicPayment, with: failure)
-            return .declined(reason: failure.displayMessage)
+            return .declined(reason: failure.diagnosticDescription)
         }
         guard canRecordPayment(method: .pos, amount: amount) else {
             let failure = lastFailure ?? .invalidPaymentAmount(method: .pos, amount: amount)
             fail(.electronicPayment, with: failure)
-            return .declined(reason: lastFailure?.displayMessage ?? "importo non valido")
+            return .declined(reason: failure.diagnosticDescription)
         }
 
         let outcome: CheckoutPaymentAuthorization
@@ -129,15 +129,15 @@ public extension CheckoutModel {
             do {
                 outcome = try await terminal.authorize(amount)
             } catch {
-                let messaggio = String(localized: "Il terminale di pagamento non e' raggiungibile.", bundle: .module)
-                fail(.electronicPayment, with: .hardware(messaggio))
-                return .declined(reason: messaggio)
+                let failure = CheckoutFailure.hardware("payment-terminal-unreachable: \(error)")
+                fail(.electronicPayment, with: failure)
+                return .declined(reason: failure.diagnosticDescription)
             }
         } else {
             guard configuration.paymentPolicy.allowsManualElectronicReference else {
                 let failure = CheckoutFailure.manualElectronicPaymentDisabled
                 fail(.electronicPayment, with: failure)
-                return .declined(reason: failure.displayMessage)
+                return .declined(reason: failure.diagnosticDescription)
             }
             outcome = .approved(reference: manualReference ?? "manuale")
         }
@@ -147,10 +147,10 @@ public extension CheckoutModel {
             if case .failed(let failure) = result {
                 let recordingFailure = CheckoutFailure.electronicPaymentRecordingFailed(
                     reference: ref,
-                    reason: failure.displayMessage
+                    reason: failure.diagnosticDescription
                 )
                 fail(.electronicPayment, with: recordingFailure)
-                return .declined(reason: recordingFailure.displayMessage)
+                return .declined(reason: recordingFailure.diagnosticDescription)
             }
         case .declined(let reason):
             // Un rifiuto del terminale non lancia: arriva come esito, e senza
@@ -158,10 +158,7 @@ public extension CheckoutModel {
             // cassiere vedeva la schermata immobile e ribatteva la carta.
             fail(.electronicPayment, with: .hardware(reason))
         case .cancelled:
-            fail(.electronicPayment, with: .hardware(String(
-                localized: "Pagamento annullato sul terminale.",
-                bundle: .module
-            )))
+            fail(.electronicPayment, with: .hardware("payment-terminal-cancelled"))
         }
         return outcome
     }
@@ -204,7 +201,7 @@ public extension CheckoutModel {
 
 extension CheckoutModel {
     /// Registra un pagamento prendendo il lock delle operazioni di cassa.
-    func record(method: PaymentMethodDB, amount: Money, posReference: String?) async -> CheckoutActionResult {
+    func record(method: CheckoutPaymentMethod, amount: Money, posReference: String?) async -> CheckoutActionResult {
         let result = await perform(
             .recordPayment(method),
             intent: .recordPayment(method),
@@ -222,7 +219,7 @@ extension CheckoutModel {
     /// registrazione — l'incasso elettronico attraverso l'attesa del POS, il
     /// riscatto punti attraverso la scalata del saldo — perché rilasciarlo e
     /// riprenderlo riaprirebbe la finestra che il lock serve a chiudere.
-    func recordLocked(method: PaymentMethodDB, amount: Money, posReference: String?) async -> CheckoutActionResult {
+    func recordLocked(method: CheckoutPaymentMethod, amount: Money, posReference: String?) async -> CheckoutActionResult {
         let result = await perform(
             .recordPayment(method),
             intent: .recordPayment(method),
@@ -236,7 +233,7 @@ extension CheckoutModel {
 
     /// Ciò che registrare un pagamento fa davvero: quota, scrive, rilegge.
     private func recordPaymentEffect(
-        method: PaymentMethodDB,
+        method: CheckoutPaymentMethod,
         amount: Money,
         posReference: String?
     ) async throws -> CheckoutPaymentQuote {
@@ -261,7 +258,7 @@ extension CheckoutModel {
 
     private func finishRecording(
         _ result: Result<CheckoutPaymentQuote, CheckoutFailure>,
-        method: PaymentMethodDB
+        method: CheckoutPaymentMethod
     ) -> CheckoutActionResult {
         switch result {
         case .success(let quote):
@@ -275,7 +272,7 @@ extension CheckoutModel {
         }
     }
 
-    func canRecordPayment(method: PaymentMethodDB, amount: Money) -> Bool {
+    func canRecordPayment(method: CheckoutPaymentMethod, amount: Money) -> Bool {
         do {
             _ = try quotePayment(
                 method: method,

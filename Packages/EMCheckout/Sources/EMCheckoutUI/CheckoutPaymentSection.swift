@@ -13,7 +13,7 @@ struct CheckoutPaymentSection: View {
     @Binding var numeroBuoni: Int
     @State private var manualAmount = ""
     @State private var manualReference = ""
-    @State private var manualMethod: PaymentMethodDB = .contanti
+    @State private var manualMethod: CheckoutPaymentMethod = .contanti
 
     var body: some View {
         let capabilities = state.capabilities
@@ -59,9 +59,9 @@ private struct CheckoutManualPaymentControls: View {
     let capabilities: CheckoutCapabilities
     @Binding var amountText: String
     @Binding var referenceText: String
-    @Binding var selectedMethod: PaymentMethodDB
+    @Binding var selectedMethod: CheckoutPaymentMethod
 
-    private var methods: [PaymentMethodDB] {
+    private var methods: [CheckoutPaymentMethod] {
         capabilities.availablePaymentMethods
     }
 
@@ -109,7 +109,7 @@ private struct CheckoutManualPaymentSubmitButton: View {
     let paymentPolicy: CheckoutPaymentPolicy
     let actions: CheckoutActions
     let amount: Money
-    let method: PaymentMethodDB
+    let method: CheckoutPaymentMethod
     let reference: String
     let reset: () -> Void
 

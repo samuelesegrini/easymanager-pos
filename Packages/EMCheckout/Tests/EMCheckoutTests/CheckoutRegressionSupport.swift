@@ -149,7 +149,7 @@ final class RegistroPuntiStore: CheckoutOrderDataStore, CheckoutPaymentDataStore
     private(set) var movimenti: [Int] = []
     private(set) var payments: [Payment] = []
     private let orderId = CheckoutFixtures.orderId
-    private lazy var cliente = CustomerPoints.preview("Rossi", punti: 0)
+    private lazy var cliente = CheckoutFixtures.customer(name: "Rossi")
 
     var puntiCliente: Int { movimenti.reduce(0, +) }
     var clienteId: UUID { cliente.customerId }
@@ -208,7 +208,7 @@ final class RegistroPuntiStore: CheckoutOrderDataStore, CheckoutPaymentDataStore
 
     func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? { try await byId(clienteId) }
     func byId(_ id: UUID) async throws(CheckoutDataFailure) -> CustomerPoints? {
-        CustomerPoints.preview("Rossi", punti: puntiCliente)
+        CheckoutFixtures.customer(name: "Rossi", points: puntiCliente)
     }
     func settings() async throws(CheckoutDataFailure) -> LoyaltySettings { .standard }
 

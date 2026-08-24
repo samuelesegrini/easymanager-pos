@@ -64,12 +64,51 @@ for source_root in "${headless_roots[@]}"; do
     rg -n '^(public |internal |package )?import (SwiftUI|EMDesignSystem|EMCoreDomain|EMFiscalIT|Supabase)$' \
       "$source_root" --glob '*.swift' || true
   )
+
+  while IFS= read -r violation; do
+    fail "localized presentation leaked into a headless engine: ${violation}"
+  done < <(
+    rg -n 'String\(localized:|localized:' "$source_root" --glob '*.swift' || true
+  )
+
+  if [[ -f "${source_root}/Localizable.xcstrings" ]]; then
+    fail "localization catalog belongs in a UI target: ${source_root}/Localizable.xcstrings"
+  fi
+
+  while IFS= read -r violation; do
+    fail "debug-only preview fixture leaked into a headless engine: ${violation}"
+  done < <(
+    rg -n '^#if DEBUG$' "$source_root" --glob '*.swift' || true
+  )
 done
+
+while IFS= read -r violation; do
+  fail "backend storage vocabulary leaked into a public engine: ${violation}"
+done < <(
+  rg -n -i '\b(PaymentMethodDB|CheckoutFiscalDay|InventoryDay|Supabase|PostgREST|Postgres)\b' \
+    "${headless_roots[@]}" --glob '*.swift' || true
+)
+
+while IFS= read -r violation; do
+  fail "checkout test-support product exposes raw hardware: ${violation}"
+done < <(
+  rg -n '^(public |internal |package )?import EMHardwareKit$' \
+    Packages/EMCheckout/Sources/EMCheckoutTesting --glob '*.swift' || true
+)
 
 while IFS= read -r violation; do
   fail "Epson vocabulary leaked into EMMoney: ${violation}"
 done < <(
   rg -n -i 'epson|xml' Packages/EMMoney/Sources/EMMoney --glob '*.swift' || true
+)
+
+while IFS= read -r violation; do
+  fail "public raw-device escape hatch bypasses HardwareHub lanes: ${violation}"
+done < <(
+  rg -n 'public (func|var) (printDevice|payment|scanner|customerDisplay|device|onLane|fiscal)\b' \
+    Packages/EMHardwareKit/Sources/EMHardwareKit \
+    Packages/EMFiscalIT/Sources/EMFiscalIT \
+    --glob '*.swift' || true
 )
 
 if ((${#failures[@]})); then

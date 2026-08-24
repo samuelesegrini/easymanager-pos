@@ -27,7 +27,7 @@ struct BlockerTableTests {
                 discountCents: 0
             ),
             payments: [],
-            customer: customer ? CustomerPoints.previewList.first : nil,
+            customer: customer ? CheckoutFixtures.customer() : nil,
             outstanding: Money(cents: outstanding),
             isSuspended: isSuspended,
             emittedFiscalKinds: emitted
@@ -119,7 +119,7 @@ struct BlockerTableTests {
     @Test("Senza residuo nessun metodo incassa")
     func noOutstandingBlocksEveryMethod() {
         let ctx = context(session(outstanding: 0))
-        for method in [PaymentMethodDB.contanti, .pos, .buonoPasto] {
+        for method in [CheckoutPaymentMethod.contanti, .pos, .buonoPasto] {
             #expect(checkoutBlockers(for: .recordPayment(method), in: ctx)
                 == [.noOutstandingAmount])
         }

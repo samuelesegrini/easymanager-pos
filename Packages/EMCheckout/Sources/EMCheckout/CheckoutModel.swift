@@ -69,14 +69,11 @@ public final class CheckoutModel {
     /// più, perché il documento fiscale non pareggia.
     var operationInProgress: CheckoutOperation?
 
-    /// Testo pronto per la UI, derivato dallo stato tipizzato.
-    public var lastError: String? { lastFailure?.displayMessage }
-
     /// Policy di produzione usata da questa sessione di checkout.
     public var checkoutConfiguration: CheckoutConfiguration { configuration }
 
     /// Il cliente loyalty agganciato al conto: i pagamenti lo portano con sé, così
-    /// i punti maturano sul database senza che la cassa debba ricordarsene.
+    /// l'adapter loyalty possa attribuire correttamente l'operazione.
     public internal(set) var customer: CustomerPoints?
     /// Le regole punti configurate, per sapere quanto vale un punto in sconto.
     public internal(set) var loyaltySettings: LoyaltySettings = .standard
@@ -107,7 +104,7 @@ public final class CheckoutModel {
     ///
     /// Usa questo inizializzatore quando l'app host richiede persistenza custom,
     /// repository offline-first, test deterministici o un adapter che avvolge
-    /// Supabase con logging, retry o comportamento specifico del tenant.
+    /// un backend remoto con logging, retry o comportamento specifico.
     public init(
         orderId: UUID,
         staffId: UUID?,

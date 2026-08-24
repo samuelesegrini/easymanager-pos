@@ -22,9 +22,9 @@ public enum CheckoutFiscalPaymentMethod: String, Sendable, Equatable, CaseIterab
 
 /// A sale receipt expressed without an Italian fiscal-driver dependency.
 public struct CheckoutFiscalReceipt: Sendable, Equatable {
-    public var lines: [Line]
-    public var payments: [Payment]
-    public var reference: Reference?
+    public let lines: [Line]
+    public let payments: [Payment]
+    public let reference: Reference?
 
     public init(lines: [Line], payments: [Payment], reference: Reference? = nil) {
         self.lines = lines
@@ -33,8 +33,8 @@ public struct CheckoutFiscalReceipt: Sendable, Equatable {
     }
 
     public struct Reference: Sendable, Equatable {
-        public var documentNumber: String
-        public var date: Date
+        public let documentNumber: String
+        public let date: Date
 
         public init(documentNumber: String, date: Date) {
             self.documentNumber = documentNumber
@@ -43,21 +43,37 @@ public struct CheckoutFiscalReceipt: Sendable, Equatable {
     }
 
     public struct Line: Sendable, Equatable {
-        public var description: String
-        public var quantity: Int
-        public var unitPrice: Money
-        public var department: Int
+        /// Fiscal meaning of the row. Negative values require an explicit
+        /// discount row; they cannot masquerade as ordinary sales.
+        public enum Kind: Sendable, Equatable {
+            case item
+            case discount
+        }
+
+        public let kind: Kind
+        public let description: String
+        public let quantity: Int
+        public let unitPrice: Money
+        public let department: Int
 
         public init(
             description: String,
             quantity: Int,
             unitPrice: Money,
-            department: Int
+            department: Int,
+            kind: Kind = .item
         ) throws(CheckoutFiscalValidationFailure) {
             guard quantity >= 0 else { throw .quantityNegative }
+            switch kind {
+            case .item:
+                guard unitPrice >= .zero else { throw .unitPriceNegative }
+            case .discount:
+                guard unitPrice < .zero else { throw .discountUnitPriceNotNegative }
+            }
             guard let total = unitPrice.multiplied(by: quantity),
                   total.cents.magnitude <= UInt(CheckoutFiscalReceipt.maxDocumentCents)
             else { throw .lineTotalOutOfRange }
+            self.kind = kind
             self.description = description
             self.quantity = quantity
             self.unitPrice = unitPrice
@@ -68,8 +84,8 @@ public struct CheckoutFiscalReceipt: Sendable, Equatable {
     }
 
     public struct Payment: Sendable, Equatable {
-        public var method: CheckoutFiscalPaymentMethod
-        public var amount: Money
+        public let method: CheckoutFiscalPaymentMethod
+        public let amount: Money
 
         public init(method: CheckoutFiscalPaymentMethod, amount: Money) {
             self.method = method
@@ -83,13 +99,15 @@ public struct CheckoutFiscalReceipt: Sendable, Equatable {
 
 public enum CheckoutFiscalValidationFailure: Error, Sendable, Equatable {
     case quantityNegative
+    case unitPriceNegative
+    case discountUnitPriceNotNegative
     case lineTotalOutOfRange
 }
 
 public struct CheckoutFiscalRefund: Sendable, Equatable {
-    public var lines: [CheckoutFiscalReceipt.Line]
-    public var originalDocumentNumber: String
-    public var originalDate: Date
+    public let lines: [CheckoutFiscalReceipt.Line]
+    public let originalDocumentNumber: String
+    public let originalDate: Date
 
     public init(
         lines: [CheckoutFiscalReceipt.Line],
@@ -117,11 +135,11 @@ public enum CheckoutFiscalTransmission: String, Sendable, Equatable, CaseIterabl
 }
 
 public struct CheckoutFiscalIssuance: Sendable, Equatable {
-    public var documentNumber: String
-    public var zNumber: String?
-    public var transmission: CheckoutFiscalTransmission
-    public var transmissionDetail: String?
-    public var rawResponse: String?
+    public let documentNumber: String
+    public let zNumber: String?
+    public let transmission: CheckoutFiscalTransmission
+    public let transmissionDetail: String?
+    public let rawResponse: String?
 
     public init(
         documentNumber: String,

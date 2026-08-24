@@ -55,7 +55,7 @@ struct HardwareHubRoutingTests {
     @Test func missingDepartmentIsATypedHardwareIssue() async {
         let hub = HardwareHub()
         await #expect(throws: HardwareIssue.self) {
-            _ = try await hub.printDevice(department: "pasticceria")
+            try await hub.print(document("ordine"), department: "pasticceria")
         }
     }
 
@@ -117,21 +117,49 @@ struct HardwareHubDiagnosticsTests {
 
 /// Stampante che dichiara quando entra e quando esce, per vedere se due comandi
 /// si sovrappongono.
+actor GlobalOverlapProbe {
+    private var current = 0
+    private(set) var maximum = 0
+
+    func begin() {
+        current += 1
+        maximum = max(maximum, current)
+    }
+
+    func end() {
+        current -= 1
+    }
+}
+
 actor OverlapDetectingPrintDevice: PrintDevice {
     private(set) var maxConcurrent = 0
+    private(set) var completed = 0
     private var current = 0
+    private let globalProbe: GlobalOverlapProbe?
 
     nonisolated let id: HardwareDeviceID
 
-    init(id: HardwareDeviceID) { self.id = id }
+    init(id: HardwareDeviceID, globalProbe: GlobalOverlapProbe? = nil) {
+        self.id = id
+        self.globalProbe = globalProbe
+    }
 
     func print(_ document: PrintDocument) async throws {
         current += 1
         maxConcurrent = max(maxConcurrent, current)
+        await globalProbe?.begin()
         // Una vera stampante ci mette del tempo: senza attesa non ci sarebbe
         // finestra in cui sovrapporsi, e il test passerebbe anche senza corsia.
-        try? await Task.sleep(for: .milliseconds(20))
+        do {
+            try await Task.sleep(for: .milliseconds(50))
+        } catch {
+            await globalProbe?.end()
+            current -= 1
+            throw error
+        }
+        await globalProbe?.end()
         current -= 1
+        completed += 1
     }
 
     nonisolated func status() async -> HardwareStatus { .ready }
@@ -145,37 +173,41 @@ struct HardwareHubLaneTests {
         let hub = HardwareHub()
         try await hub.registerPrintDevice(printer, department: "cucina")
 
-        await withTaskGroup(of: Void.self) { group in
+        try await withThrowingTaskGroup(of: Void.self) { group in
             for index in 0..<6 {
                 group.addTask {
-                    try? await hub.print(document("comanda \(index)"), department: "cucina")
+                    try await hub.print(document("comanda \(index)"), department: "cucina")
                 }
             }
+            try await group.waitForAll()
         }
 
         #expect(await printer.maxConcurrent == 1, "due comandi si sono sovrapposti sulla stessa stampante")
+        #expect(await printer.completed == 6, "non tutti i comandi hanno attraversato la corsia")
     }
 
     @Test("Stampanti diverse restano parallele")
     func commandsToDifferentDevicesStayParallel() async throws {
         let hub = HardwareHub()
-        let cucina = OverlapDetectingPrintDevice(id: HardwareDeviceID("cucina"))
-        let bar = OverlapDetectingPrintDevice(id: HardwareDeviceID("bar"))
+        let overlap = GlobalOverlapProbe()
+        let cucina = OverlapDetectingPrintDevice(
+            id: HardwareDeviceID("cucina"), globalProbe: overlap
+        )
+        let bar = OverlapDetectingPrintDevice(
+            id: HardwareDeviceID("bar"), globalProbe: overlap
+        )
         try await hub.registerPrintDevice(cucina, department: "cucina")
         try await hub.registerPrintDevice(bar, department: "bar")
 
-        let clock = ContinuousClock()
-        let elapsed = await clock.measure {
-            await withTaskGroup(of: Void.self) { group in
-                group.addTask { try? await hub.print(document("c"), department: "cucina") }
-                group.addTask { try? await hub.print(document("b"), department: "bar") }
-            }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask { try await hub.print(document("c"), department: "cucina") }
+            group.addTask { try await hub.print(document("b"), department: "bar") }
+            try await group.waitForAll()
         }
 
-        // Serializzate sarebbero 40 ms; in parallelo circa 20. Il margine è
-        // largo perché il test gira anche su macchine cariche: qui interessa
-        // che non siano *in fila*, non quanto siano veloci.
-        #expect(elapsed < .milliseconds(35), "cucina e bar si aspettano a vicenda")
+        #expect(await overlap.maximum == 2, "cucina e bar si aspettano a vicenda")
+        #expect(await cucina.completed == 1)
+        #expect(await bar.completed == 1)
     }
 }
 
@@ -190,7 +222,7 @@ actor SequenceRecordingPrintDevice: PrintDevice {
         received.append(document.title)
         // Fra un comando e il successivo di una stessa sessione c'è un'attesa:
         // è esattamente la finestra in cui, senza sessione, un altro entrerebbe.
-        try? await Task.sleep(for: .milliseconds(10))
+        try await Task.sleep(for: .milliseconds(10))
     }
 
     nonisolated func status() async -> HardwareStatus { .ready }
@@ -204,16 +236,17 @@ struct HardwareHubSessionTests {
         let hub = HardwareHub()
         try await hub.registerPrintDevice(printer, department: "cucina")
 
-        await withTaskGroup(of: Void.self) { group in
+        try await withThrowingTaskGroup(of: Void.self) { group in
             for etichetta in ["A", "B"] {
                 group.addTask {
-                    try? await hub.withPrintDevice(department: "cucina") { device in
+                    try await hub.withPrintDevice(department: "cucina") { device in
                         for passo in 1...3 {
                             try await device.print(document("\(etichetta)\(passo)"))
                         }
                     }
                 }
             }
+            try await group.waitForAll()
         }
 
         let ricevuti = await printer.received
@@ -235,14 +268,15 @@ extension HardwareHubSessionTests {
         let hub = HardwareHub()
         try await hub.registerPrintDevice(printer, department: "cucina")
 
-        await withTaskGroup(of: Void.self) { group in
+        try await withThrowingTaskGroup(of: Void.self) { group in
             for etichetta in ["A", "B"] {
                 group.addTask {
                     for passo in 1...3 {
-                        try? await hub.print(document("\(etichetta)\(passo)"), department: "cucina")
+                        try await hub.print(document("\(etichetta)\(passo)"), department: "cucina")
                     }
                 }
             }
+            try await group.waitForAll()
         }
 
         let ricevuti = await printer.received

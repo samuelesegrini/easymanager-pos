@@ -1,5 +1,4 @@
 public import EMCheckout
-public import EMHardwareKit
 public import EMMoney
 
 /// Registratore fiscale deterministico per test, preview e documentazione.
@@ -53,34 +52,4 @@ public struct MockCheckoutPaymentDevice: CheckoutPaymentAuthorizing {
     public func authorize(_ amount: Money) async throws -> CheckoutPaymentAuthorization {
         outcome
     }
-}
-
-/// Sorgente barcode deterministica che emette una sequenza finita di codici.
-public struct MockCheckoutScanDevice: ScanDevice {
-    public let id: HardwareDeviceID
-    private let codes: [String]
-
-    public init(
-        id: HardwareDeviceID = HardwareDeviceID("mock-checkout-scan"),
-        codes: [String]
-    ) {
-        self.id = id
-        self.codes = codes
-    }
-
-    /// Apre una sessione che emette i codici configurati e finisce.
-    ///
-    /// È un metodo e non una proprietà perché aprirla ha un effetto: ogni
-    /// chiamata è una sessione indipendente, e due lettori non si rubano i
-    /// codici a vicenda.
-    public func scan() -> AsyncStream<String> {
-        AsyncStream { continuation in
-            for code in codes {
-                continuation.yield(code)
-            }
-            continuation.finish()
-        }
-    }
-
-    public func status() async -> HardwareStatus { .ready }
 }
