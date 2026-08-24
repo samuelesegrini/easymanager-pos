@@ -28,6 +28,12 @@ The release gate checks the architecture, all root tests and traits, a release
 build, public consumer fixtures, UI policy, and DocC. Private backend harnesses
 are opt-in with `EM_IT=1`.
 
+Release verification also scans the complete Git history for credentials with
+[Gitleaks](https://github.com/gitleaks/gitleaks). Install it with
+`brew install gitleaks` before running the gate locally. Reviewed deterministic
+fixtures are documented by exact fingerprint in `.gitleaksignore`; never add a
+broad path or rule exclusion.
+
 Use imperative commit subjects and call out intentional source-breaking changes
 with `!` when appropriate. Do not include credentials, customer data, or real
 partner payloads in tests.

@@ -11,7 +11,9 @@ acceptable.
 
 Project maintainers may remove, edit, or reject contributions and may
 temporarily or permanently ban participants whose behavior is inappropriate.
-Report conduct issues privately through the repository's maintainer contact or
-GitHub reporting tools. Reports will be handled as confidentially as practical.
+For a confidential conduct report, use the repository's private **Report a
+vulnerability** form in the Security tab and prefix the title with
+`[Code of Conduct]`. For a non-confidential concern, open a GitHub issue. Reports
+will be handled as confidentially as practical.
 
 This policy is based on the [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).

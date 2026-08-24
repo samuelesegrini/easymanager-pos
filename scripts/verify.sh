@@ -2,6 +2,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo "== Repository secret history =="
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "gitleaks is required for release verification (brew install gitleaks)" >&2
+  exit 1
+fi
+gitleaks git --redact --no-banner
+
 echo "== Package architecture =="
 ./scripts/check_package_architecture.sh
 

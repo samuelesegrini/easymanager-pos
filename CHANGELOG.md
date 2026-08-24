@@ -6,11 +6,9 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
+No changes yet.
 
-- The private EasyManager app has not yet migrated to the new public package API.
-
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-08-24
 
 ### Added
 
@@ -24,10 +22,14 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ### Changed
 
+- This is a clean-slate first release. It intentionally provides no source or
+  behavioral compatibility with the repository's pre-release local packages.
 - Floor Plan and Inventory products use the concise names `EMFloorPlan` and
   `EMInventory`.
 - SwiftUI presentation is distributed separately from headless feature engines.
 - Epson XML encoding is owned by `EMEpsonEPOS`, not `EMMoney`.
+- The private EasyManager app has not yet migrated to this public package API;
+  app migration is explicitly outside the 0.1.0 release.
 
 ### Removed
 

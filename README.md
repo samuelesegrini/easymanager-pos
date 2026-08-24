@@ -8,8 +8,9 @@ The repository also contains the private EasyManager app and its Supabase
 backend. They are downstream consumers, not dependencies of the public package.
 The app is intentionally not source-compatible with the clean-slate 0.1 API yet.
 
-> **Release status:** `0.1.0` is being prepared. Until the tag exists, depend on
-> an explicit commit. APIs may change incompatibly throughout the 0.x series.
+> **Latest release:** `0.1.0`. This is a clean-slate API with no compatibility
+> promise for the repository's pre-release package layout. APIs may continue to
+> change incompatibly throughout the 0.x series.
 
 ## Requirements
 

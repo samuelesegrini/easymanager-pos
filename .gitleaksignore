@@ -1,0 +1,13 @@
+# Reviewed false positives for the public Supabase local-development anon token.
+e2e0d52eda75dc7b77fb7b4d9615a6ecd2e0ff50:App/Application/EMCoreHostConfiguration.swift:jwt:60
+e2e0d52eda75dc7b77fb7b4d9615a6ecd2e0ff50:Packages/EMInventoryManager/Tests/EMInventoryManagerTests/InventoryModelIntegrationTests.swift:jwt:16
+ae95f50298bbc418756e205d781bdeb63b7a9216:Packages/EMKitchenDisplay/Tests/EMKitchenDisplayTests/KitchenBoardIntegrationTests.swift:jwt:17
+88d395794031ee0d72f99c62509556f28f72dfd7:Packages/EMCheckout/Tests/EMCheckoutTests/CheckoutModelIntegrationTests.swift:jwt:33
+f7d9040dae9d2c1280d8450877db1de707d8ae8c:Packages/EMCore/Tests/EMCoreIntegrationTests/IntegrationFixtures.swift:jwt:13
+cc954f886ebe783bac4bbed15fbddc39a838ad72:scripts/check_postazioni_edge.sh:jwt:14
+9c7148799878749bbf8deddb2fbd036396c4e6bb:Packages/EMCore/Sources/EMCore/SupabaseConfig.swift:jwt:16
+f470263d3e9d19e6dc0410f206258fb62bc2fe84:docs/superpowers/plans/2026-07-19-easymanager-plan-1-fondamenta.md:jwt:566
+
+# Reviewed false positives for the same deterministic UUID wire-format fixture.
+71b9035d8b70da81531a5a40b7d6350b6c679a17:Packages/EMCore/Tests/EMCoreTests/WireFormatTests.swift:generic-api-key:312
+ded78496c730d97e443d1c59fb5f71c6ee2fc1b0:docs/superpowers/plans/2026-08-06-refactor-emcore.md:generic-api-key:616
