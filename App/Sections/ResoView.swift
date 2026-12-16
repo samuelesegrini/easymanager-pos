@@ -15,7 +15,7 @@ import EMCheckout
 /// cui in tutta l'app non esiste un bottone «annulla scontrino».
 struct ResoView: View {
     @State private var model: ResoModel
-    private let documento: FiscalDocument
+    private let documento: EMCoreDomain.FiscalDocument
     @Environment(\.dismiss) private var dismiss
 
     /// - Parameter checkout: le superfici della cassa: il reso registra dove
@@ -24,7 +24,7 @@ struct ResoView: View {
         checkout: CheckoutStores,
         devices: any HardwareAdminData,
         register: any RegisterData,
-        documento: FiscalDocument,
+        documento: EMCoreDomain.FiscalDocument,
         staffId: UUID?
     ) {
         self.documento = documento

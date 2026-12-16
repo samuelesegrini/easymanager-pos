@@ -2,10 +2,10 @@ import SwiftUI
 import EMCore
 import EMCoreDomain
 import EMDesignSystem
-import EMInventoryManager
-import EMKitchenDisplay
-import EMLoyalty
-import EMReservations
+import EMInventoryUI
+import EMKitchenDisplayUI
+import EMLoyaltyUI
+import EMReservationsUI
 
 /// Le sezioni di lavoro di una postazione, secondo il suo ruolo.
 ///
@@ -175,6 +175,7 @@ struct RoleShellView: View {
             floorPlan: data.floorPlan,
             orderTaking: data.orderTaking,
             delivery: model.orderDelivery,
+            hardware: data.hardware,
             staff: staff,
             repairDelivery: { await model.repairOrderDelivery() }
         )
@@ -204,7 +205,7 @@ struct RoleShellView: View {
                 // da lì al checkout. Il legame fra EMLoyalty ed EMCheckout lo fa
                 // qui l'app, che è l'unico compositore (spec §4).
                 .navigationDestination(for: UUID.self) { customerId in
-                    SospesiDiClienteView(loyalty: data.loyalty, devices: data.hardware,
+                    SospesiDiClienteView(register: data.register, devices: data.hardware,
                                          checkout: data.checkout,
                                          customerId: customerId, staff: staff)
                 }

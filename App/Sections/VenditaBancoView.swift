@@ -3,10 +3,11 @@ import EMCore
 import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
-import EMFiscalIT
 import EMMoney
 import EMCheckout
+import EMCheckoutUI
 import EMOrderTaking
+import EMOrderTakingUI
 
 /// La vendita al banco: entra qualcuno, chiede una bottiglia d'acqua, paga e se
 /// ne va.
@@ -25,10 +26,11 @@ struct VenditaBancoView: View {
     let orderTaking: OrderTakingStores
     let checkout: CheckoutStores
     let delivery: OrderDelivery
+    let hardware: any HardwareAdminData
     let staff: Staff
     let slot: TableStatus
-    let fiscal: (any FiscalDevice)?
-    let terminal: (any PaymentDevice)?
+    let fiscal: (any CheckoutFiscalIssuing)?
+    let terminal: (any CheckoutPaymentAuthorizing)?
     let repairDelivery: @MainActor @Sendable () async -> Void
 
     @State private var flow: SalaFlowModel
@@ -38,12 +40,14 @@ struct VenditaBancoView: View {
     @State private var daIncassare: UUID?
     @State private var avviso: String?
     init(orderTaking: OrderTakingStores, checkout: CheckoutStores,
-         delivery: OrderDelivery, staff: Staff, slot: TableStatus,
-         fiscal: (any FiscalDevice)?, terminal: (any PaymentDevice)?,
+         delivery: OrderDelivery, hardware: any HardwareAdminData,
+         staff: Staff, slot: TableStatus,
+         fiscal: (any CheckoutFiscalIssuing)?, terminal: (any CheckoutPaymentAuthorizing)?,
          repairDelivery: @escaping @MainActor @Sendable () async -> Void) {
         self.orderTaking = orderTaking
         self.checkout = checkout
         self.delivery = delivery
+        self.hardware = hardware
         self.staff = staff
         self.slot = slot
         self.fiscal = fiscal
@@ -54,6 +58,7 @@ struct VenditaBancoView: View {
             dependencies: .live(
                 orderTaking: orderTaking,
                 delivery: delivery,
+                devices: hardware,
                 buildRegistry: { rows in await HardwareComposer.buildRegistry(from: rows) })))
     }
 
@@ -84,7 +89,7 @@ struct VenditaBancoView: View {
                     priceLists: flow.priceLists,
                     currentPriceListID: flow.currentPriceListId,
                     onPriceListChange: { nuovo in
-                        Task { await flow.changePriceList(nuovo, table: slot, covers: 1) }
+                        Task { await flow.changePriceList(nuovo, table: TavoloServito(slot), covers: 1) }
                     },
                     comboGroups: flow.comboGroups,
                     comboOptions: flow.comboOptions
@@ -96,7 +101,7 @@ struct VenditaBancoView: View {
         }
         .task {
             await flow.load()
-            await flow.prepareTable(slot)
+            await flow.prepareTable(TavoloServito(slot))
         }
     }
 
@@ -114,7 +119,7 @@ struct VenditaBancoView: View {
     /// Se l'invio non è andato a buon fine non si passa al conto — incassare un
     /// ordine che il server non ha salvato darebbe uno scontrino senza righe.
     private func inviaEIncassa() async {
-        let salvata = await flow.send(draft: draft, table: slot, covers: 1)
+        let salvata = await flow.send(draft: draft, table: TavoloServito(slot), covers: 1)
         await repairDelivery()
         guard salvata else { return }
         guard flow.lastDelivery?.isAuthoritativelyDelivered == true else {

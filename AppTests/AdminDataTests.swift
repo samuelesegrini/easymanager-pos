@@ -65,7 +65,7 @@ struct AdminDataTests {
         }
         await expect(expected) { try await EMCoreHardwareAdminData(devices: client.devices).all() }
         await expect(expected) { try await EMCoreWorkforceAdminData(workforce: client.workforce).all() }
-        await expect(expected) { try await EMCoreRegisterData(orders: client.orders).todayRevenueCents() }
+        await expect(expected) { try await EMCoreRegisterData(orders: client.orders, loyalty: client.loyalty).todayRevenueCents() }
         await expect(expected) { try await EMCoreRecipeData(inventory: client.inventory).sheet(menuItemID: UUID()) }
         await expect(expected) {
             try await EMCoreIntegrationLogData(integrations: client.integrations).recent(limit: 10)

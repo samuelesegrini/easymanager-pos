@@ -5,10 +5,12 @@ import EMDesignSystem
 import EMHardwareKit
 import EMFiscalIT
 import EMMoney
-import EMIntegrationsKit
-import EMInventoryManager
+import EMInventory
+import EMInventoryUI
 import EMKitchenDisplay
+import EMKitchenDisplayUI
 import EMReservations
+import EMReservationsUI
 @testable import EasyManager
 
 /// L'invariante di **tutti** i vocabolari di stato, in un posto solo.
@@ -36,7 +38,6 @@ import EMReservations
             ReservationStatus.difetti(),
             TransmissionStatus.difetti(),
             OrderStatus.difetti(),
-            ExternalOrderState.difetti(),
             FiscalTransmission.difetti(),
         ].flatMap { $0 }
 
@@ -52,7 +53,6 @@ import EMReservations
         #expect(ReservationStatus.allCases.count == 4)
         #expect(TransmissionStatus.allCases.count == 3)
         #expect(OrderStatus.allCases.count == 3)
-        #expect(ExternalOrderState.allCases.count == 3)
         #expect(FiscalTransmission.allCases.count == 3)
     }
 

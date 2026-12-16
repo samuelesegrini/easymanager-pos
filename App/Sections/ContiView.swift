@@ -3,9 +3,9 @@ import EMCore
 import EMCoreDomain
 import EMDesignSystem
 import EMHardwareKit
-import EMFiscalIT
 import EMMoney
 import EMCheckout
+import EMCheckoutUI
 import EMOrderTaking
 
 /// I conti aperti visti dalla cassa: gli scontrini parcheggiati al banco in
@@ -117,6 +117,7 @@ struct ContiView: View {
                 orderTaking: orderTaking,
                 checkout: checkout,
                 delivery: delivery,
+                hardware: devices,
                 staff: staff,
                 slot: slot,
                 fiscal: model.fiscal,

@@ -74,7 +74,7 @@ struct DocumentiView: View {
             }
         }
         .navigationTitle("Documenti")
-        .navigationDestination(for: FiscalDocument.self) { doc in
+        .navigationDestination(for: EMCoreDomain.FiscalDocument.self) { doc in
             ResoView(checkout: checkout, devices: devices, register: register,
                      documento: doc, staffId: staff.id)
         }
@@ -98,7 +98,7 @@ struct DocumentiView: View {
 
 /// Una riga del registro: tipo e numero, giornata, esito di trasmissione, totale.
 private struct RigaDocumento: View {
-    let documento: FiscalDocument
+    let documento: EMCoreDomain.FiscalDocument
 
     var body: some View {
         HStack(spacing: 12) {

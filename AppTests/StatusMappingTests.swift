@@ -5,10 +5,9 @@ import EMDesignSystem
 import EMHardwareKit
 import EMFiscalIT
 import EMMoney
-import EMIntegrationsKit
 @testable import EasyManager
 
-/// I quattro vocabolari che l'app traduce per conto di pacchetti che non
+/// I tre vocabolari che l'app traduce per conto di pacchetti che non
 /// conoscono il design system.
 struct AppStatusMappingTests {
     @Test func aFailedTransmissionIsUrgentAndAnUnknownOneIsNot() {
@@ -18,11 +17,6 @@ struct AppStatusMappingTests {
         // interpretabile, e colorarlo di rosso manderebbe la cassa a cercare un
         // guasto che non c'è.
         #expect(EMStatus(transmission: .sconosciuto).role == .neutro)
-    }
-
-    @Test func aDeliveryOrderReadyForPickupCallsForSomeone() {
-        #expect(EMStatus(external: .ready).role == .richiamo)
-        #expect(EMStatus(external: .rejected).role == .urgenza)
     }
 
     @Test func closedAndCancelledLookAlikeButNotIdentical() {

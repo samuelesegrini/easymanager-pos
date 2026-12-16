@@ -2,7 +2,8 @@ import SwiftUI
 import EMCore
 import EMCoreDomain
 import EMDesignSystem
-import EMFloorPlanManager
+import EMFloorPlan
+import EMFloorPlanUI
 
 /// Le comande aperte: i tavoli occupati, con i coperti e da quanto sono aperti.
 ///
@@ -28,7 +29,8 @@ struct ComandeAperteView: View {
 
     var body: some View {
         List(shown) { table in
-            let stato = EMStatus(table: table)
+            // Lo stesso vocabolario della mappa: la riga dice ciò che dice il tavolo.
+            let stato = EMStatus(table: FloorTable(table))
             HStack {
                 EMStatusBadge(stato, size: .riga)
                 VStack(alignment: .leading, spacing: 2) {

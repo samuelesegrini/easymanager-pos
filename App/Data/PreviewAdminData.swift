@@ -179,6 +179,7 @@ struct PreviewFiscalDocumentData: FiscalDocumentData {
 struct PreviewRegisterData: RegisterData {
     var revenueCents = 123_450
     var lines: [OrderLine] = []
+    var suspended: [Order] = []
     var failure: AdminDataFailure?
 
     func todayRevenueCents() async throws(AdminDataFailure) -> Int {
@@ -193,6 +194,11 @@ struct PreviewRegisterData: RegisterData {
 
     func cancelOrder(_ orderID: UUID) async throws(AdminDataFailure) {
         if let failure { throw failure }
+    }
+
+    func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order] {
+        if let failure { throw failure }
+        return suspended
     }
 }
 

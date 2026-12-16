@@ -4,11 +4,10 @@ import EMDesignSystem
 import EMHardwareKit
 import EMFiscalIT
 import EMMoney
-import EMIntegrationsKit
 
 // Le conversioni dei vocabolari che nascono in pacchetti senza design system.
 //
-// `EMCore`, `EMHardwareKit` ed `EMIntegrationsKit` non conoscono EMDesignSystem
+// `EMCore`, `EMHardwareKit` e i pacchetti headless non conoscono EMDesignSystem
 // e non devono iniziare adesso: EMCore e' il livello dei dati, e la stessa
 // ragione per cui non ha un catalogo di stringhe vale per i colori. L'app e' il
 // compositore, quindi la traduzione sta qui.
@@ -86,24 +85,10 @@ extension EMStatus {
         }
     }
 
-    /// Lo stato di un ordine arrivato da un portale esterno.
-    init(external: ExternalOrderState) {
-        switch external {
-        case .accepted:
-            self.init(role: .corso, symbol: "checkmark",
-                      label: String(localized: "Accettato"))
-        case .rejected:
-            self.init(role: .urgenza, symbol: "xmark",
-                      label: String(localized: "Rifiutato"))
-        case .ready:
-            self.init(role: .richiamo, symbol: "bag.badge.checkmark",
-                      label: String(localized: "Pronto per il ritiro"))
-        }
-    }
 }
 
 
-// Le conformanze dei quattro vocabolari che l'app traduce. Stanno qui per la
+// Le conformanze dei tre vocabolari che l'app traduce. Stanno qui per la
 // stessa ragione delle conversioni: i tipi nascono in pacchetti che il design
 // system non lo conoscono, e l'app e' il compositore.
 extension TransmissionStatus: @retroactive VocabolarioDiStato {
@@ -112,10 +97,6 @@ extension TransmissionStatus: @retroactive VocabolarioDiStato {
 
 extension OrderStatus: @retroactive VocabolarioDiStato {
     public var status: EMStatus { EMStatus(order: self) }
-}
-
-extension ExternalOrderState: @retroactive VocabolarioDiStato {
-    public var status: EMStatus { EMStatus(external: self) }
 }
 
 extension FiscalTransmission: @retroactive VocabolarioDiStato {

@@ -1,12 +1,11 @@
 import SwiftUI
 import EMCore
 import EMCoreDomain
-import EMLoyalty
 import EMDesignSystem
 import EMHardwareKit
-import EMFiscalIT
 import EMMoney
 import EMCheckout
+import EMCheckoutUI
 
 /// I conti che un cliente ha lasciato in sospeso: uno per riga, un tap per
 /// saldarlo.
@@ -18,15 +17,15 @@ import EMCheckout
 /// Il checkout che si apre **non batte un secondo scontrino**: quello è già
 /// uscito il giorno del pasto, con l'importo non riscosso.
 struct SospesiDiClienteView: View {
-    let loyalty: any LoyaltyData
+    let register: any RegisterData
     let devices: any HardwareAdminData
     let checkout: CheckoutStores
     let customerId: UUID
     let staff: Staff
 
     @State private var ordini: [Order] = []
-    @State private var fiscal: (any FiscalDevice)?
-    @State private var terminal: (any PaymentDevice)?
+    @State private var fiscal: (any CheckoutFiscalIssuing)?
+    @State private var terminal: (any CheckoutPaymentAuthorizing)?
     @State private var caricamento = false
 
     var body: some View {
@@ -74,12 +73,11 @@ struct SospesiDiClienteView: View {
     private func carica() async {
         caricamento = true
         defer { caricamento = false }
-        ordini = (try? await loyalty
-            .suspendedOrders(customerID: customerId)) ?? []
+        ordini = (try? await register.suspendedOrders(customerID: customerId)) ?? []
         if let rows = try? await devices.active() {
-            let registry = await HardwareComposer.buildRegistry(from: rows)
-            fiscal = try? await registry.fiscal()
-            terminal = try? await registry.payment()
+            let porte = await CheckoutHardware.from(await HardwareComposer.buildRegistry(from: rows))
+            fiscal = porte.fiscal
+            terminal = porte.terminal
         }
     }
 }

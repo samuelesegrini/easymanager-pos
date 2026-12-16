@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 import EMCoreDomain
-import EMFiscalIT
+import EMCheckout
 import EMHardwareKit
 
 /// I conti aperti e gli slot di banco, come stato che si può guidare.
@@ -9,8 +9,8 @@ import EMHardwareKit
 @MainActor
 final class ContiModel {
     private(set) var tavoli: [TableStatus] = []
-    private(set) var fiscal: (any FiscalDevice)?
-    private(set) var terminal: (any PaymentDevice)?
+    private(set) var fiscal: (any CheckoutFiscalIssuing)?
+    private(set) var terminal: (any CheckoutPaymentAuthorizing)?
     private(set) var caricamento = false
     var avviso: String?
 
@@ -44,9 +44,9 @@ final class ContiModel {
         defer { caricamento = false }
         if let s = try? await floor.openTables() { tavoli = s }
         if let rows = try? await devices.active() {
-            let hub = await registro(rows)
-            fiscal = try? await hub.fiscal()
-            terminal = try? await hub.payment()
+            let porte = await CheckoutHardware.from(await registro(rows))
+            fiscal = porte.fiscal
+            terminal = porte.terminal
         }
     }
 
