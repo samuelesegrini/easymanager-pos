@@ -6,6 +6,10 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.2.0] - 2026-12-16
+
 ### Added
 
 - `FiscalDevice.interimReport()` (rapporto X), with the `fiscalInterimReport`
@@ -66,5 +70,6 @@ All notable changes to EasyManagerKit are documented here. The format follows
   under `Incubator/Integrations`.
 - All compatibility promises for the pre-0.1 local package layout.
 
-[Unreleased]: https://github.com/samuelesegrini/easymanager-pos/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/samuelesegrini/easymanager-pos/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/samuelesegrini/easymanager-pos/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/samuelesegrini/easymanager-pos/releases/tag/v0.1.0
