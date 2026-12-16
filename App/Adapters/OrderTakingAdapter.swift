@@ -75,6 +75,17 @@ struct EMCoreOrderSessionData: OrderSessionData {
             throw OrderTakingDataFailure(error)
         }
     }
+
+    func setOrderChannel(
+        orderID: UUID, channel: EMOrderTaking.OrderChannel
+    ) async throws(OrderTakingDataFailure) -> UUID? {
+        do {
+            return try await orders.setChannel(orderId: orderID,
+                                               channel: EMCoreDomain.OrderChannel(channel))
+        } catch {
+            throw OrderTakingDataFailure(error)
+        }
+    }
 }
 
 /// Il trasporto della coda comande: consegna a EMCore un invio idempotente.

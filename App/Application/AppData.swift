@@ -95,6 +95,7 @@ struct AppData: Sendable {
     let integrationLog: any IntegrationLogData
     let reports: any ReportData
     let actionLog: any ActionLogData
+    let reservationCapacity: any ReservationCapacityData
 
     // Interfacce possedute dai pacchetti, già adattate su EMCore.
     let checkout: CheckoutStores
@@ -121,7 +122,8 @@ struct AppData: Sendable {
         recipes: (any RecipeData)? = nil,
         integrationLog: (any IntegrationLogData)? = nil,
         reports: (any ReportData)? = nil,
-        actionLog: (any ActionLogData)? = nil
+        actionLog: (any ActionLogData)? = nil,
+        reservationCapacity: (any ReservationCapacityData)? = nil
     ) {
         self.menuAdmin = menuAdmin ?? EMCoreMenuAdminData(menu: client.menu)
         self.floor = floor ?? EMCoreFloorAdminData(tables: client.tables, menu: client.menu)
@@ -133,6 +135,8 @@ struct AppData: Sendable {
         self.integrationLog = integrationLog ?? EMCoreIntegrationLogData(integrations: client.integrations)
         self.reports = reports ?? EMCoreReportData(reports: client.reports)
         self.actionLog = actionLog ?? EMCoreActionLogData(workforce: client.workforce)
+        self.reservationCapacity = reservationCapacity
+            ?? EMCoreReservationCapacityData(reservations: client.reservations)
         checkout = .emCore(
             orders: client.orders,
             ledger: client.checkout,
@@ -245,7 +249,8 @@ extension AppData {
             recipes: PreviewRecipeData(),
             integrationLog: PreviewIntegrationLogData(),
             reports: PreviewReportData(),
-            actionLog: PreviewActionLogData()
+            actionLog: PreviewActionLogData(),
+            reservationCapacity: PreviewReservationCapacityData()
         )
     }
 
@@ -263,7 +268,8 @@ extension AppData {
             recipes: PreviewRecipeData(failure: failure),
             integrationLog: PreviewIntegrationLogData(failure: failure),
             reports: PreviewReportData(failure: failure),
-            actionLog: PreviewActionLogData(failure: failure)
+            actionLog: PreviewActionLogData(failure: failure),
+            reservationCapacity: PreviewReservationCapacityData(failure: failure)
         )
     }
 }

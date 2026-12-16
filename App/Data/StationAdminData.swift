@@ -86,6 +86,11 @@ struct EMCoreWorkforceAdminData: WorkforceAdminData {
 /// La superficie del diario delle integrazioni posseduta dall'app.
 protocol IntegrationLogData: Sendable {
     func recent(limit: Int) async throws(AdminDataFailure) -> [IntegrationEvent]
+    /// I codici dei portali che hanno fatto fallire un ordine e non sono mappati.
+    func itemsToMap() async throws(AdminDataFailure) -> [ExternalItemToMap]
+    func map(_ item: ExternalItemToMap, to menuItemID: UUID) async throws(AdminDataFailure)
+    /// Riprova un evento fallito; l'esito torna come valore.
+    func retry(eventID: UUID) async throws(AdminDataFailure) -> RetryOutcome
 }
 
 struct EMCoreIntegrationLogData: IntegrationLogData {
@@ -93,5 +98,40 @@ struct EMCoreIntegrationLogData: IntegrationLogData {
 
     func recent(limit: Int) async throws(AdminDataFailure) -> [IntegrationEvent] {
         try await admin { try await integrations.recentEvents(limit: limit) }
+    }
+
+    func itemsToMap() async throws(AdminDataFailure) -> [ExternalItemToMap] {
+        try await admin { try await integrations.itemsToMap() }
+    }
+
+    func map(_ item: ExternalItemToMap, to menuItemID: UUID) async throws(AdminDataFailure) {
+        try await admin {
+            try await integrations.mapItem(source: item.source, externalRef: item.externalRef,
+                                           menuItemId: menuItemID)
+        }
+    }
+
+    func retry(eventID: UUID) async throws(AdminDataFailure) -> RetryOutcome {
+        try await admin { try await integrations.retry(eventId: eventID) }
+    }
+}
+
+/// La capienza delle prenotazioni: il massimo di coperti prenotabili nello
+/// stesso momento. Legge chiunque prenoti, scrive solo l'admin (`00037`).
+protocol ReservationCapacityData: Sendable {
+    /// `nil` = nessun limite.
+    func capacity() async throws(AdminDataFailure) -> Int?
+    func setCapacity(_ maxCovers: Int?) async throws(AdminDataFailure)
+}
+
+struct EMCoreReservationCapacityData: ReservationCapacityData {
+    let reservations: Reservations
+
+    func capacity() async throws(AdminDataFailure) -> Int? {
+        try await admin { try await reservations.capacity() }
+    }
+
+    func setCapacity(_ maxCovers: Int?) async throws(AdminDataFailure) {
+        try await admin { try await reservations.setCapacity(maxCovers) }
     }
 }

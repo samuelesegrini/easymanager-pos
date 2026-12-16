@@ -96,12 +96,33 @@ struct VenditaBancoView: View {
                 ) {
                     Task { await inviaEIncassa() }
                 }
+                .safeAreaInset(edge: .top) { sceltaCanale }
                 .overlay(alignment: .bottom) { banner }
             }
         }
         .task {
             await flow.load()
             await flow.prepareTable(TavoloServito(slot))
+        }
+    }
+
+    /// Al banco o da portare via: si sceglie prima di battere, perché cambia
+    /// listino e coperto. Dopo il primo invio il canale è fissato.
+    /// Su un conto ripreso da Conti il canale è già deciso e non si mostra.
+    @ViewBuilder
+    private var sceltaCanale: some View {
+        if slot.orderId == nil {
+        Picker("Canale", selection: Binding(
+            get: { flow.channel },
+            set: { nuovo in Task { await flow.changeChannel(nuovo, table: TavoloServito(slot)) } }
+        )) {
+            Text("Al banco").tag(EMOrderTaking.OrderChannel.sala)
+            Text("Asporto").tag(EMOrderTaking.OrderChannel.asporto)
+        }
+        .pickerStyle(.segmented)
+        .disabled(flow.sending || flow.lastDelivery != nil)
+        .padding(.horizontal)
+        .padding(.vertical, 6)
         }
     }
 

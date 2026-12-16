@@ -224,11 +224,49 @@ struct PreviewRecipeData: RecipeData {
 
 struct PreviewIntegrationLogData: IntegrationLogData {
     var events = IntegrationEvent.previewList
+    var toMap = [ExternalItemToMap(source: "deliverect", externalRef: "SKU-9",
+                                   externalName: "Pizza del giorno", eventi: 2, ultimo: Date())]
+    var retryOutcome = RetryOutcome(ok: true, id: UUID(), error: nil)
     var failure: AdminDataFailure?
 
     func recent(limit: Int) async throws(AdminDataFailure) -> [IntegrationEvent] {
         if let failure { throw failure }
         return Array(events.prefix(limit))
     }
+
+    func itemsToMap() async throws(AdminDataFailure) -> [ExternalItemToMap] {
+        if let failure { throw failure }
+        return toMap
+    }
+
+    func map(_ item: ExternalItemToMap, to menuItemID: UUID) async throws(AdminDataFailure) {
+        if let failure { throw failure }
+    }
+
+    func retry(eventID: UUID) async throws(AdminDataFailure) -> RetryOutcome {
+        if let failure { throw failure }
+        return retryOutcome
+    }
 }
+final class PreviewReservationCapacityData: ReservationCapacityData, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Int?
+    let failure: AdminDataFailure?
+
+    init(maxCovers: Int? = 80, failure: AdminDataFailure? = nil) {
+        stored = maxCovers
+        self.failure = failure
+    }
+
+    func capacity() async throws(AdminDataFailure) -> Int? {
+        if let failure { throw failure }
+        return lock.withLock { stored }
+    }
+
+    func setCapacity(_ maxCovers: Int?) async throws(AdminDataFailure) {
+        if let failure { throw failure }
+        lock.withLock { stored = maxCovers }
+    }
+}
+
 #endif

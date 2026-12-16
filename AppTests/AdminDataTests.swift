@@ -71,6 +71,12 @@ struct AdminDataTests {
             try await EMCoreIntegrationLogData(integrations: client.integrations).recent(limit: 10)
         }
         await expect(expected) {
+            try await EMCoreIntegrationLogData(integrations: client.integrations).itemsToMap()
+        }
+        await expect(expected) {
+            try await EMCoreReservationCapacityData(reservations: client.reservations).capacity()
+        }
+        await expect(expected) {
             try await EMCoreFiscalDocumentData(ledger: client.checkout)
                 .documents(from: .distantPast, to: .distantFuture)
         }

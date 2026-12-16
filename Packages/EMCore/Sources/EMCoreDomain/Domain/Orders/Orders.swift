@@ -35,6 +35,7 @@ package protocol OrdersBackend: Sendable {
         priceListId: UUID?,
         staffId: UUID?
     ) async throws(EMCoreError)
+    func setChannel(orderId: UUID, channel: OrderChannel) async throws(EMCoreError) -> UUID?
 }
 
 /// Order lifecycle and coherent order reads.
@@ -115,5 +116,16 @@ public struct Orders: Sendable {
             priceListId: priceListId,
             staffId: staffId
         )
+    }
+
+    /// Cambia il canale di un conto appena aperto e ancora vuoto
+    /// (`set_order_channel`, migrazione `00037`): è l'asporto preso al banco.
+    ///
+    /// Il server risolve il listino del canale nuovo e lo restituisce, così chi
+    /// chiama riprezza il menù senza un secondo giro; l'asporto non ha coperto.
+    /// Rifiuta (`23514`) un conto che ha già righe e il canale `delivery`.
+    @discardableResult
+    public func setChannel(orderId: UUID, channel: OrderChannel) async throws(EMCoreError) -> UUID? {
+        try await backend.setChannel(orderId: orderId, channel: channel)
     }
 }

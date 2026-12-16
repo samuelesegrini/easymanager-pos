@@ -77,6 +77,9 @@ extension ScriptedBackend: DevicesBackend {
 
 extension ScriptedBackend: IntegrationsBackend {
     package func recentEvents(limit: Int) async throws(EMCoreError) -> [IntegrationEvent] { throw Self.failure }
+    package func itemsToMap() async throws(EMCoreError) -> [ExternalItemToMap] { throw Self.failure }
+    package func mapItem(source: String, externalRef: String, menuItemId: UUID) async throws(EMCoreError) { throw Self.failure }
+    package func retry(eventId: UUID) async throws(EMCoreError) -> RetryOutcome { throw Self.failure }
 }
 
 extension ScriptedBackend: InventoryBackend {
@@ -146,6 +149,7 @@ extension ScriptedBackend: OrdersBackend {
     package func todayRevenueCents(timeZone: String) async throws(EMCoreError) -> Int { throw Self.failure }
     package func cancelOrder(_ orderId: UUID) async throws(EMCoreError) { throw Self.failure }
     package func setPriceList( orderId: UUID, priceListId: UUID?, staffId: UUID? ) async throws(EMCoreError) { throw Self.failure }
+    package func setChannel(orderId: UUID, channel: OrderChannel) async throws(EMCoreError) -> UUID? { throw Self.failure }
 }
 
 extension ScriptedBackend: ReservationsBackend {
@@ -154,6 +158,8 @@ extension ScriptedBackend: ReservationsBackend {
     package func save( id: UUID?, customerName: String, phone: String?, startsAt: Date, endsAt: Date, covers: Int, tableId: UUID?, note: String?, customerId: UUID? ) async throws(EMCoreError) -> UUID { throw Self.failure }
     package func setStatus(_ id: UUID, _ status: ReservationStatus) async throws(EMCoreError) { throw Self.failure }
     package func seat(_ id: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID { throw Self.failure }
+    package func capacity() async throws(EMCoreError) -> Int? { throw Self.failure }
+    package func setCapacity(_ maxCovers: Int?) async throws(EMCoreError) { throw Self.failure }
 }
 
 extension ScriptedBackend: StationSessionBackend {

@@ -20,6 +20,8 @@ public actor InMemoryOrderTakingStore {
     public private(set) var openedTables: [(tableID: UUID, covers: Int, waiterID: UUID?)] = []
     /// I listini assegnati a un ordine.
     public private(set) var assignedLists: [(orderID: UUID, priceListID: UUID?)] = []
+    /// I canali assegnati a un ordine.
+    public private(set) var assignedChannels: [(orderID: UUID, channel: OrderChannel)] = []
 
     /// Quando è valorizzato, ogni operazione fallisce così.
     public var failure: OrderTakingDataFailure?
@@ -100,6 +102,12 @@ extension InMemoryOrderTakingStore {
         ) async throws(OrderTakingDataFailure) -> UUID? {
             try await store.resolve(channel: channel)
         }
+
+        public func setOrderChannel(
+            orderID: UUID, channel: OrderChannel
+        ) async throws(OrderTakingDataFailure) -> UUID? {
+            try await store.assign(orderID: orderID, channel: channel)
+        }
     }
 
     func readSnapshot() throws(OrderTakingDataFailure) -> OrderCatalogSnapshot {
@@ -129,6 +137,14 @@ extension InMemoryOrderTakingStore {
         try guardFailure()
         assignedLists.append((orderID, priceListID))
         ordersToLists[orderID] = priceListID
+    }
+
+    func assign(orderID: UUID, channel: OrderChannel) throws(OrderTakingDataFailure) -> UUID? {
+        try guardFailure()
+        assignedChannels.append((orderID, channel))
+        let listino = resolvedLists[channel]
+        ordersToLists[orderID] = listino
+        return listino
     }
 
     func resolve(channel: OrderChannel) throws(OrderTakingDataFailure) -> UUID? {

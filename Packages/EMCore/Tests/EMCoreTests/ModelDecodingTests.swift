@@ -105,3 +105,19 @@ import Testing
     #expect(entries[0].detail["nota"] == nil)
     #expect(entries[1].staffId == nil)
 }
+
+@Test func decodesItemsToMapAndRetryOutcome() throws {
+    let items = try EMJSON.decoder.decode([ExternalItemToMap].self, from: Data("""
+    [{"source":"deliverect","external_ref":"SKU-9","external_name":null,"eventi":3,
+      "ultimo":"2026-12-16T20:10:00+00:00"}]
+    """.utf8))
+    #expect(items.first?.id == "deliverect:SKU-9")
+    #expect(items.first?.eventi == 3)
+    #expect(items.first?.externalName == nil)
+
+    let fallita = try EMJSON.decoder.decode(RetryOutcome.self, from: Data("""
+    {"ok":false,"id":null,"error":"piatto esterno non mappato: SKU-9"}
+    """.utf8))
+    #expect(!fallita.ok)
+    #expect(fallita.error?.contains("SKU-9") == true)
+}

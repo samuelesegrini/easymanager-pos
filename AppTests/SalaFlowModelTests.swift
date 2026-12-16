@@ -564,3 +564,81 @@ private actor SalaFlowPrinterState {
     private(set) var isFailing = true
     func stopFailing() { isFailing = false }
 }
+
+// MARK: - Canale del banco (Piano 17)
+
+private actor ChannelRecorder {
+    private(set) var calls: [String] = []
+    func append(_ call: String) { calls.append(call) }
+}
+
+private struct ChannelSessionStub: OrderSessionData {
+    let recorder: ChannelRecorder
+    let orderID: UUID
+    let priceList: UUID?
+    var failure: OrderTakingDataFailure?
+
+    func orderPriceList(orderID: UUID) async throws(OrderTakingDataFailure) -> UUID? { nil }
+    func openOrder(
+        tableID: UUID, covers: Int, waiterID: UUID?
+    ) async throws(OrderTakingDataFailure) -> UUID {
+        await recorder.append("open:\(covers)")
+        return orderID
+    }
+    func setOrderPriceList(
+        orderID: UUID, priceListID: UUID?, staffID: UUID?
+    ) async throws(OrderTakingDataFailure) {}
+    func resolvePriceList(channel: OrderChannel) async throws(OrderTakingDataFailure) -> UUID? { nil }
+    func setOrderChannel(
+        orderID: UUID, channel: OrderChannel
+    ) async throws(OrderTakingDataFailure) -> UUID? {
+        if let failure { throw failure }
+        await recorder.append("channel:\(orderID == self.orderID):\(channel.rawValue)")
+        return priceList
+    }
+}
+
+@MainActor
+private func channelModel(session: ChannelSessionStub, overrides: [UUID: Int] = [:]) -> SalaFlowModel {
+    SalaFlowModel(staff: makeStaff(), dependencies: .init(
+        catalog: SalaCatalogStub(load: { emptyCatalog() }, overrides: { _ in overrides }),
+        session: session,
+        submission: SalaSubmissionStub(service: OrderSubmissionService(dependencies: .init(
+            submit: { _, _, _, _, _ in [] }, print: { _, _ in }))),
+        now: Date.init,
+        timeZone: { .current }
+    ))
+}
+
+@MainActor @Test
+func asportoOpensTheOrderAndAppliesTheReturnedPriceList() async {
+    let recorder = ChannelRecorder()
+    let listino = UUID()
+    let model = channelModel(session: ChannelSessionStub(recorder: recorder, orderID: UUID(), priceList: listino))
+    let free = TavoloServito(tableId: UUID(), name: "Banco 1", orderId: nil, covers: nil)
+
+    await model.changeChannel(.asporto, table: free)
+
+    #expect(model.channel == .asporto)
+    #expect(model.currentPriceListId == listino)
+    #expect(model.lastError == nil)
+    #expect(await recorder.calls == ["open:1", "channel:true:asporto"])
+}
+
+@MainActor @Test
+func sameChannelDoesNothingAndARejectionKeepsTheOldOne() async {
+    let recorder = ChannelRecorder()
+    var session = ChannelSessionStub(recorder: recorder, orderID: UUID(), priceList: nil)
+    let free = TavoloServito(tableId: UUID(), name: "Banco 1", orderId: UUID(), covers: 1)
+    let quiet = channelModel(session: session)
+
+    await quiet.changeChannel(.sala, table: free)
+    #expect(await recorder.calls.isEmpty)
+
+    session.failure = .rejected(code: "22023")
+    let model = channelModel(session: session)
+    await model.changeChannel(.asporto, table: free)
+
+    #expect(model.channel == .sala)
+    #expect(model.lastError?.hasPrefix("Canale non cambiato") == true)
+}

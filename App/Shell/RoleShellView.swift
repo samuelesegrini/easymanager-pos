@@ -202,7 +202,10 @@ struct RoleShellView: View {
             staff: staff,
             repairDelivery: { await model.repairOrderDelivery() }
         )
-        case .agenda: AgendaView(data: data.reservations, staffID: staff.id)
+        case .agenda:
+            AgendaView(data: data.reservations, staffID: staff.id)
+                .modifier(CapienzaButton(data: data.reservationCapacity,
+                                         visibile: station.role == .admin))
         case .clienti:
             ClientiView(data: data.loyalty,
                         scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
@@ -218,7 +221,7 @@ struct RoleShellView: View {
                                        checkout: data.checkout,
                                        devices: data.hardware,
                                        register: data.register, staff: staff)
-        case .integrazioni: IntegrazioniView(integrations: data.integrationLog)
+        case .integrazioni: IntegrazioniView(integrations: data.integrationLog, menu: data.menuAdmin)
         case .registro: RegistroView(data: data.actionLog)
         case .cucina:
             KitchenBoardView(data: data.kitchen,
