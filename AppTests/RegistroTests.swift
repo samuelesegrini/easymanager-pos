@@ -60,6 +60,7 @@ struct RegistroTests {
     }
 
     @Test("I permessi applicati dal server sono tutti assegnabili")
+    @MainActor
     func permessiAssegnabili() {
         for permesso in ["titolare", "cassiere", "sconto", "annulla_conto", "reso", "prezzo_libero"] {
             #expect(PersonaleEditorView.assegnabili.contains(permesso))
