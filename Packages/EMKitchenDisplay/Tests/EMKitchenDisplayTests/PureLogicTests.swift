@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMKitchenDisplay
+import EMKitchenDisplayTesting
 
 struct WaitLevelTests {
     @Test func escalatesAtThresholds() {

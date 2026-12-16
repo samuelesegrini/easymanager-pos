@@ -1,6 +1,10 @@
 public import EMFloorPlan
 public import SwiftUI
 internal import EMDesignSystem
+#if DEBUG
+// Le preview usano le fixture pubbliche del prodotto di test.
+internal import EMFloorPlanTesting
+#endif
 
 /// La mappa della sala: una griglia di tavoli per la sala selezionata.
 ///

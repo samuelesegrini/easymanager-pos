@@ -103,7 +103,7 @@ let package = Package(
             exclude: ["EMFloorPlan.docc"], swiftSettings: productionSettings
         ),
         .target(
-            name: "EMFloorPlanUI", dependencies: ["EMFloorPlan", "EMDesignSystem"],
+            name: "EMFloorPlanUI", dependencies: ["EMFloorPlan", "EMFloorPlanTesting", "EMDesignSystem"],
             path: "Packages/EMFloorPlan/Sources/EMFloorPlanUI",
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
@@ -118,7 +118,7 @@ let package = Package(
             exclude: ["EMOrderTaking.docc"], swiftSettings: productionSettings
         ),
         .target(
-            name: "EMOrderTakingUI", dependencies: ["EMOrderTaking", "EMMoney", "EMDesignSystem"],
+            name: "EMOrderTakingUI", dependencies: ["EMOrderTaking", "EMOrderTakingTesting", "EMMoney", "EMDesignSystem"],
             path: "Packages/EMOrderTaking/Sources/EMOrderTakingUI",
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
@@ -136,7 +136,7 @@ let package = Package(
             path: "Packages/EMKitchenDisplay/Sources/EMKitchenDisplay", swiftSettings: productionSettings
         ),
         .target(
-            name: "EMKitchenDisplayUI", dependencies: ["EMKitchenDisplay", "EMDesignSystem"],
+            name: "EMKitchenDisplayUI", dependencies: ["EMKitchenDisplay", "EMKitchenDisplayTesting", "EMDesignSystem"],
             path: "Packages/EMKitchenDisplay/Sources/EMKitchenDisplayUI",
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
@@ -164,7 +164,7 @@ let package = Package(
             path: "Packages/EMLoyalty/Sources/EMLoyalty", swiftSettings: productionSettings
         ),
         .target(
-            name: "EMLoyaltyUI", dependencies: ["EMLoyalty", "EMDesignSystem", "EMHardwareKit", "EMMoney"],
+            name: "EMLoyaltyUI", dependencies: ["EMLoyalty", "EMLoyaltyTesting", "EMDesignSystem", "EMHardwareKit", "EMMoney"],
             path: "Packages/EMLoyalty/Sources/EMLoyaltyUI",
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
@@ -178,7 +178,7 @@ let package = Package(
             path: "Packages/EMReservations/Sources/EMReservations", swiftSettings: productionSettings
         ),
         .target(
-            name: "EMReservationsUI", dependencies: ["EMReservations", "EMDesignSystem"],
+            name: "EMReservationsUI", dependencies: ["EMReservations", "EMReservationsTesting", "EMDesignSystem"],
             path: "Packages/EMReservations/Sources/EMReservationsUI",
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),

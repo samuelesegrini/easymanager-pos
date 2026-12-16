@@ -91,6 +91,10 @@ for source_root in "${headless_roots[@]}"; do
   )
 done
 
+while IFS= read -r fixture; do
+  fail "preview fixtures belong in the feature's Testing product: ${fixture}"
+done < <(find Packages -path '*/Sources/*UI/*' -name '*PreviewFixtures.swift' -print | sort)
+
 while IFS= read -r violation; do
   fail "backend storage vocabulary leaked into a public engine: ${violation}"
 done < <(

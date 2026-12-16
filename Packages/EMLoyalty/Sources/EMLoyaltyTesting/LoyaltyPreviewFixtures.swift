@@ -1,8 +1,8 @@
-#if DEBUG
 internal import Foundation
-package import EMLoyalty
+public import EMLoyalty
 
-package extension CustomerPoints {
+/// Clienti dimostrativi per preview, test e documentazione.
+public extension CustomerPoints {
     static func preview(_ name: String, punti: Int, card: String? = "TESSERA-1") -> CustomerPoints {
         CustomerPoints(customerId: UUID(), name: name, cardCode: card,
                        contact: "\(name.lowercased())@example.com", punti: punti)
@@ -14,4 +14,3 @@ package extension CustomerPoints {
         .preview("Luca Neri", punti: 0, card: nil),
     ]
 }
-#endif

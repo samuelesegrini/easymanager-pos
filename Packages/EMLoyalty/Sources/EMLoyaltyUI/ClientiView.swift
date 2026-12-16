@@ -3,6 +3,10 @@ public import SwiftUI
 import EMDesignSystem
 public import EMHardwareKit
 import EMMoney
+#if DEBUG
+// Le preview usano le fixture pubbliche del prodotto di test.
+internal import EMLoyaltyTesting
+#endif
 
 /// L'anagrafica clienti con il saldo punti: si cerca, si scansiona una tessera,
 /// si crea un cliente nuovo. Alla cassa il riscatto avviene sul conto (Checkout);
