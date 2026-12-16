@@ -3,7 +3,8 @@ import EMCore
 import EMCoreDomain
 import EMDesignSystem
 
-/// Le sale e i tavoli del locale: crearli, rinominarli, cambiare i posti.
+/// Le sale e i tavoli del locale: crearli, rinominarli, cambiare i posti, e
+/// sistemarli sulla pianta trascinandoli (``MappaSalaView``).
 ///
 /// È la metà che mancava del Piano 3, che prometteva un «editor mappa» e aveva
 /// consegnato solo la parte che legge. Fino a qui la mappa arrivava dalle 86
@@ -47,6 +48,14 @@ struct SalaEditorView: View {
                     HStack {
                         Text(sala.name)
                         Spacer()
+                        NavigationLink {
+                            MappaSalaView(tables: tables, sala: sala, tavoli: model.tavoli(di: sala))
+                                .onDisappear { Task { await model.carica() } }
+                        } label: {
+                            Label("Pianta", systemImage: "square.grid.3x3.topleft.filled")
+                        }
+                        .font(.caption)
+                        .disabled(model.tavoli(di: sala).isEmpty)
                         Button("Rinomina") { salaInModifica = sala }
                             .font(.caption)
                     }
@@ -151,7 +160,7 @@ private struct TavoloEditorView: View {
             } header: {
                 Text("Posizione sulla mappa")
             } footer: {
-                Text("Dove il tavolo si disegna. Non deve somigliare alla pianta vera al centimetro: basta che chi guarda riconosca la sala.")
+                Text("Dove il tavolo si disegna. Si fa prima dalla Pianta della sala, trascinandolo; qui c'è il valore preciso.")
             }
 
             if model.esistente {
