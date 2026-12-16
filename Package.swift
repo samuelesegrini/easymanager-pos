@@ -2,7 +2,7 @@
 import PackageDescription
 
 let productionSettings: [SwiftSetting] = [
-    .swiftLanguageMode(.version("6.3")),
+    .swiftLanguageMode(.v6),
     .strictMemorySafety(),
     .enableExperimentalFeature("DebugDescriptionMacro"),
     .enableUpcomingFeature("InternalImportsByDefault"),
@@ -10,7 +10,7 @@ let productionSettings: [SwiftSetting] = [
 ]
 
 let testSettings: [SwiftSetting] = [
-    .swiftLanguageMode(.version("6.3")),
+    .swiftLanguageMode(.v6),
     .enableExperimentalFeature("DebugDescriptionMacro"),
     .enableUpcomingFeature("InternalImportsByDefault"),
     .treatAllWarnings(as: .error),
