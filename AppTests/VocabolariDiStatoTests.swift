@@ -32,10 +32,10 @@ import EMReservationsUI
     /// lo stesso stato.
     @Test func ogniVocabolarioSiLeggeSenzaColore() {
         let difetti = [
-            OrderLineStatus.difetti(),
+            EMKitchenDisplay.OrderLineStatus.difetti(),
             WaitLevel.difetti(),
             ExpiryLevel.difetti(),
-            ReservationStatus.difetti(),
+            EMReservations.ReservationStatus.difetti(),
             TransmissionStatus.difetti(),
             OrderStatus.difetti(),
             FiscalTransmission.difetti(),
@@ -47,10 +47,10 @@ import EMReservationsUI
     /// Il controllo di cui sopra sarebbe vuoto e verde anche se qualcuno
     /// togliesse le conformanze: qui si pretende che i casi ci siano davvero.
     @Test func nessunVocabolarioEVuoto() {
-        #expect(OrderLineStatus.allCases.count == 4)
+        #expect(EMKitchenDisplay.OrderLineStatus.allCases.count == 4)
         #expect(WaitLevel.allCases.count == 3)
         #expect(ExpiryLevel.allCases.count == 3)
-        #expect(ReservationStatus.allCases.count == 4)
+        #expect(EMReservations.ReservationStatus.allCases.count == 4)
         #expect(TransmissionStatus.allCases.count == 3)
         #expect(OrderStatus.allCases.count == 3)
         #expect(FiscalTransmission.allCases.count == 3)
