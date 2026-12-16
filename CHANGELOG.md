@@ -6,7 +6,11 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ## [Unreleased]
 
-No changes yet.
+### Fixed
+
+- The manifest uses the Swift 6 language mode instead of the invalid `6.3`
+  value, so the package builds with a Swift 6.3 toolchain as documented.
+- README local-development path keeps the `easymanager-pos` package identity.
 
 ## [0.1.0] - 2026-08-24
 
