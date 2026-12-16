@@ -42,7 +42,9 @@ targets: [
 ]
 ```
 
-For local development, use `.package(path: "../easymanager")`.
+For local development, point at a checkout whose folder is named
+`easymanager-pos`, so the package identity still matches:
+`.package(path: "../easymanager-pos")`.
 
 ## Product model
 
