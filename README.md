@@ -9,7 +9,7 @@ backend. They are downstream consumers, not dependencies of the public package.
 The app consumes the 0.1 API from the root package and translates the private
 EMCore domain into each feature's own vocabulary in `App/Adapters`.
 
-> **Latest release:** `0.1.0`. This is a clean-slate API with no compatibility
+> **Latest release:** `0.2.0`. This is a clean-slate API with no compatibility
 > promise for the repository's pre-release package layout. APIs may continue to
 > change incompatibly throughout the 0.x series.
 
@@ -29,7 +29,7 @@ Add the package in Xcode, or declare only the products your module needs:
 dependencies: [
     .package(
         url: "https://github.com/samuelesegrini/easymanager-pos.git",
-        from: "0.1.0"
+        from: "0.2.0"
     ),
 ],
 targets: [
