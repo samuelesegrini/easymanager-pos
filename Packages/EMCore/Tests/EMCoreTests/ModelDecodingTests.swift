@@ -86,3 +86,22 @@ import Testing
     #expect(period[0].collected(by: .pos) == 500)
     #expect(period[0].collected(by: .contanti) == 0)
 }
+
+@Test func decodesActionLogEntryFromActionLogBetween() throws {
+    let json = Data("""
+    [{"id":7,"at":"2026-12-16T21:15:03.123456+00:00","action":"riscatto_punti",
+      "staff_id":"c0a80121-7ac0-4e1c-9b6d-000000000001","staff_name":"Anna",
+      "station_role":"cassa","order_id":null,"amount_cents":500,
+      "detail":{"cliente":"c0a80121-7ac0-4e1c-9b6d-000000000002","punti":50,"nota":null}},
+     {"id":6,"at":"2026-12-16T21:10:00+00:00","action":"pin_errato",
+      "staff_id":null,"staff_name":null,"station_role":"sala","order_id":null,
+      "amount_cents":null,"detail":{}}]
+    """.utf8)
+    let entries = try EMJSON.decoder.decode([ActionLogEntry].self, from: json)
+    #expect(entries.map(\.action) == [.riscattoPunti, .pinErrato])
+    #expect(entries[0].staffName == "Anna")
+    #expect(entries[0].amountCents == 500)
+    #expect(entries[0].detail["punti"] == "50")
+    #expect(entries[0].detail["nota"] == nil)
+    #expect(entries[1].staffId == nil)
+}

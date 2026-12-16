@@ -14,6 +14,7 @@ package protocol StationSessionBackend: Sendable {
     func restore() async throws(EMCoreError) -> Station
     func configure(_ credentials: StationCredentials) async throws(EMCoreError) -> Station
     func verifyPIN(staffID: UUID, pin: String) async throws(EMCoreError) -> Bool
+    func endShift() async throws(EMCoreError)
     func updateFeedback(
         soundEnabled: Bool,
         hapticsEnabled: Bool,
@@ -44,6 +45,16 @@ public struct StationSession: Sendable {
         pin: String
     ) async throws(EMCoreError) -> Bool {
         try await backend.verifyPIN(staffID: staffID, pin: pin)
+    }
+
+    /// Chiude il turno aperto sulla postazione (`end_staff_session`).
+    ///
+    /// Dalla migrazione `00036` un PIN corretto apre un turno lato server, e le
+    /// operazioni sensibili prendono la persona da lì. Chiuderlo a fine turno
+    /// impedisce che un iPad lasciato sul bancone agisca a nome di chi se n'è
+    /// andato.
+    public func endShift() async throws(EMCoreError) {
+        try await backend.endShift()
     }
 
     public func updateFeedback(

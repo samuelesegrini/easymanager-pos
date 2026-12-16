@@ -160,6 +160,7 @@ extension ScriptedBackend: StationSessionBackend {
     package func restore() async throws(EMCoreError) -> Station { throw Self.failure }
     package func configure(_ credentials: StationCredentials) async throws(EMCoreError) -> Station { throw Self.failure }
     package func verifyPIN(staffID: UUID, pin: String) async throws(EMCoreError) -> Bool { throw Self.failure }
+    package func endShift() async throws(EMCoreError) { throw Self.failure }
     package func updateFeedback( soundEnabled: Bool, hapticsEnabled: Bool, volume: Int ) async throws(EMCoreError) { throw Self.failure }
 }
 
@@ -188,6 +189,7 @@ extension ScriptedBackend: WorkforceBackend {
     package func createStaff( name: String, pin: String, permissions: [String] ) async throws(EMCoreError) -> UUID { throw Self.failure }
     package func setPin(staffId: UUID, pin: String) async throws(EMCoreError) { throw Self.failure }
     package func updateStaff( id: UUID, name: String, permissions: [String], active: Bool ) async throws(EMCoreError) { throw Self.failure }
+    package func actionLog(from: Date, to: Date) async throws(EMCoreError) -> [ActionLogEntry] { throw Self.failure }
 }
 
 extension ScriptedBackend: ReportsBackend {

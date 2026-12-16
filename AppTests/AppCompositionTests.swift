@@ -16,6 +16,8 @@ private struct ScriptedStationSession: AppSession {
 
     func verifyPIN(staffID: UUID, pin: String) async throws(AdminDataFailure) -> Bool { true }
 
+    func endShift() async throws(AdminDataFailure) {}
+
     func updateFeedback(
         soundEnabled: Bool,
         hapticsEnabled: Bool,

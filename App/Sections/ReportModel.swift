@@ -73,7 +73,7 @@ final class ReportModel {
     }
 
     /// Il calendario di Roma: «ieri» si conta nel fuso della giornata fiscale.
-    static var calendario: Calendar {
+    nonisolated static var calendario: Calendar {
         var calendario = Calendar(identifier: .gregorian)
         calendario.timeZone = TimeZone(identifier: "Europe/Rome") ?? .gmt
         return calendario

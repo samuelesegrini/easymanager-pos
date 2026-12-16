@@ -25,6 +25,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     case personale = "personale"
     case magazzino = "magazzino"
     case integrazioni = "integrazioni"
+    case registro = "registro"
     // ruolo cassa (e admin): il report del titolare. Il valore grezzo resta
     // "incasso", il nome della sezione che sostituisce: e' un contratto dei
     // deep link.
@@ -49,6 +50,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .personale: "Personale"
         case .magazzino: "Magazzino"
         case .integrazioni: "Integrazioni"
+        case .registro: "Registro"
         case .incasso: "Report"
         case .conti: "Conti"
         case .agenda: "Agenda"
@@ -68,6 +70,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .personale: "person.2"
         case .magazzino: "shippingbox"
         case .integrazioni: "antenna.radiowaves.left.and.right"
+        case .registro: "list.bullet.clipboard"
         case .incasso: "chart.bar.xaxis"
         case .conti: "creditcard"
         case .agenda: "calendar"
@@ -86,7 +89,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     static func forRole(_ role: StationRole) -> [RoleSection] {
         switch role {
         case .sala: [.sala, .comandeAperte, .cerca]
-        case .admin: [.hardware, .menu, .personale, .magazzino, .incasso, .agenda, .clienti, .documenti, .integrazioni, .cerca]
+        case .admin: [.hardware, .menu, .personale, .magazzino, .incasso, .registro, .agenda, .clienti, .documenti, .integrazioni, .cerca]
         case .cassa: [.incasso, .conti, .documenti, .agenda, .clienti]
         case .cucina: [.cucina]
         }
@@ -216,6 +219,7 @@ struct RoleShellView: View {
                                        devices: data.hardware,
                                        register: data.register, staff: staff)
         case .integrazioni: IntegrazioniView(integrations: data.integrationLog)
+        case .registro: RegistroView(data: data.actionLog)
         case .cucina:
             KitchenBoardView(data: data.kitchen,
                              department: station.department ?? "cucina")

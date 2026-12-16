@@ -30,6 +30,8 @@ struct UnavailableClientTests {
         await expectUnavailable { _ = try await client.loyalty.overview() }
         await expectUnavailable { _ = try await client.inventory.overview() }
         await expectUnavailable { _ = try await client.workforce.allStaff() }
+        await expectUnavailable { _ = try await client.workforce.actionLog(from: Date(), to: Date()) }
+        await expectUnavailable { try await client.station.endShift() }
         await expectUnavailable { _ = try await client.devices.devices() }
         await expectUnavailable { _ = try await client.integrations.recentEvents() }
         await expectUnavailable { _ = try await client.reservations.agenda(day: Date()) }

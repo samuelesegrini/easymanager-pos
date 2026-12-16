@@ -18,6 +18,9 @@ struct PinService: Sendable {
     /// - Parameters:
     ///   - staffId: Il membro del personale (``Staff/id``) che si sta sbloccando.
     ///   - pin: Il PIN digitato.
+    /// Dalla migrazione `00036`, su una postazione autenticata un PIN corretto
+    /// apre anche il turno lato server (e chiude quello di prima). Ripetere la
+    /// chiamata dopo un errore di rete è innocuo: vince l'ultimo turno aperto.
     /// - Returns: `true` se il PIN è corretto.
     /// - Throws: Un errore di rete o dell'RPC se la verifica non può essere eseguita.
     func verify(staffId: UUID, pin: String) async throws -> Bool {

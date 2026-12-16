@@ -28,7 +28,9 @@ insert into staff (name, pin_hash, permissions) values
   -- deroga al listino, e senza qualcuno che ce l'abbia la feature non si prova.
   ('Titolare', crypt('9999', gen_salt('bf')), '{titolare,cassiere,cameriere,prezzo_libero}'),
   ('Mario',    crypt('1111', gen_salt('bf')), '{cameriere}'),
-  ('Anna',     crypt('2222', gen_salt('bf')), '{cassiere,cameriere}');
+  -- `sconto`, `annulla_conto` e `reso` dalla 00036, che li da' a chi era gia'
+  -- cassiere: il seed gira dopo le migrazioni, quindi li scrive da se'.
+  ('Anna',     crypt('2222', gen_salt('bf')), '{annulla_conto,cameriere,cassiere,reso,sconto}');
 
 insert into menu_categories (name, sort) values ('Antipasti', 0), ('Pizze', 1), ('Bar', 2);
 

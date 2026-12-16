@@ -69,6 +69,10 @@ enum AdminDataFailure: FallimentoLeggibile, Sendable, Equatable {
             String(localized: "Sessione scaduta: accedi di nuovo.")
         case .notFound(let kind):
             String(localized: "Non trovato: \(kind).")
+        // Dalla 00036 il server rifiuta anche per la persona, non solo per la
+        // postazione: chi legge deve sapere che cosa fare, non un codice.
+        case .rejected("forbidden"):
+            String(localized: "Operazione non permessa: il tuo profilo non ha questo permesso, o il turno va riaperto con il PIN.")
         case .rejected(let code):
             String(localized: "Operazione rifiutata (\(code)).")
         case .invalidResponse:

@@ -70,6 +70,8 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_combo_db.sh
   echo "== Report DB harness =="
   ./scripts/check_report_db.sh
+  echo "== Permessi DB harness =="
+  ./scripts/check_permessi_db.sh
   echo "== Feedback DB harness =="
   ./scripts/check_feedback_db.sh
   echo "== Edge Functions =="

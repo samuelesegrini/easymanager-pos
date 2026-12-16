@@ -19,12 +19,12 @@ struct PersonaleEditorView: View {
 
     /// I permessi che il locale può assegnare.
     ///
-    /// Uno solo è applicato dal server oggi (`prezzo_libero`, che autorizza la
-    /// deroga al listino): gli altri descrivono il mestiere e basta. È scritto
-    /// nel footer della sezione invece che nascosto, perché un permesso che
-    /// sembra proteggere e non protegge è peggio di nessun permesso.
-    private static let assegnabili = [
-        "titolare", "cassiere", "cameriere", "cuoco", "prezzo_libero",
+    /// Dalla migrazione `00036` il server li applica tutti tranne `cameriere`
+    /// e `cuoco`, che descrivono il mestiere. Lo dice il footer, perché un
+    /// permesso che sembra proteggere e non protegge è peggio di nessun permesso.
+    static let assegnabili = [
+        "titolare", "cassiere", "sconto", "annulla_conto", "reso", "prezzo_libero",
+        "cameriere", "cuoco",
     ]
 
 
@@ -53,7 +53,7 @@ struct PersonaleEditorView: View {
 
             Section {
                 ForEach(Self.assegnabili, id: \.self) { permesso in
-                    Toggle(etichetta(permesso), isOn: Binding(
+                    Toggle(Self.etichetta(permesso), isOn: Binding(
                         get: { model.permessi.contains(permesso) },
                         set: { acceso in
                             if acceso { model.permessi.insert(permesso) }
@@ -64,7 +64,7 @@ struct PersonaleEditorView: View {
             } header: {
                 Text("Permessi")
             } footer: {
-                Text("Oggi il server applica solo **prezzo libero**, che autorizza la deroga al listino. Gli altri descrivono il mestiere e non impediscono niente.")
+                Text("**Titolare** può tutto. **Cassiere** incassa, registra mance e riscatta punti; **sconto**, **annulla conto** e **reso** sbloccano quelle tre azioni; **prezzo libero** autorizza la deroga al listino. Cameriere e cuoco descrivono il mestiere e non sbloccano niente. Ogni azione sensibile finisce nel registro con il nome di chi l'ha fatta.")
             }
 
             Section {
@@ -99,9 +99,11 @@ struct PersonaleEditorView: View {
         .onChange(of: model.chiusa) { _, chiusa in if chiusa { dismiss() } }
     }
 
-    private func etichetta(_ permesso: String) -> String {
-        permesso == "prezzo_libero"
-            ? String(localized: "Prezzo libero")
-            : permesso.capitalized
+    static func etichetta(_ permesso: String) -> String {
+        switch permesso {
+        case "prezzo_libero": String(localized: "Prezzo libero")
+        case "annulla_conto": String(localized: "Annulla conto")
+        default: permesso.capitalized
+        }
     }
 }
