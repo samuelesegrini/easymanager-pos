@@ -1,14 +1,15 @@
-#if DEBUG
 internal import Foundation
-package import EMOrderTaking
+public import EMOrderTaking
 
-package extension MenuCategory {
+/// Categorie dimostrative per preview, test e documentazione.
+public extension MenuCategory {
     static let previewAntipasti = MenuCategory(id: UUID(), name: "Antipasti", sort: 0)
     static let previewPrimi = MenuCategory(id: UUID(), name: "Primi", sort: 1)
     static let previewList = [previewAntipasti, previewPrimi]
 }
 
-package extension MenuItem {
+/// Piatti dimostrativi, con e senza varianti e uno esaurito.
+public extension MenuItem {
     static let previewList: [MenuItem] = [
         MenuItem(
             id: UUID(), categoryId: MenuCategory.previewAntipasti.id,
@@ -40,4 +41,3 @@ package extension MenuItem {
     static var previewWithVariants: MenuItem { previewList[2] }
     static var previewPlain: MenuItem { previewList[0] }
 }
-#endif

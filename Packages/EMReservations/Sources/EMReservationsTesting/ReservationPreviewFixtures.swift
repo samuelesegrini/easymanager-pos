@@ -1,8 +1,8 @@
-#if DEBUG
-package import Foundation
-package import EMReservations
+public import Foundation
+public import EMReservations
 
-package extension Reservation {
+/// Prenotazioni dimostrative per preview, test e documentazione.
+public extension Reservation {
     static func preview(_ name: String, at start: Date, hours: Double = 2,
                         covers: Int = 2, table: String? = "1",
                         status: ReservationStatus = .attesa) -> Reservation {
@@ -25,4 +25,3 @@ package extension Reservation {
         ]
     }
 }
-#endif

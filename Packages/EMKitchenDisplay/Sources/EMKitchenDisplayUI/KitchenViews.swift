@@ -1,6 +1,10 @@
 public import EMKitchenDisplay
 import SwiftUI
 import EMDesignSystem
+#if DEBUG
+// Le preview usano le fixture pubbliche del prodotto di test.
+internal import EMKitchenDisplayTesting
+#endif
 
 /// "3m 05s" o "45s": l'attesa in forma compatta.
 func waitText(_ seconds: TimeInterval) -> String {

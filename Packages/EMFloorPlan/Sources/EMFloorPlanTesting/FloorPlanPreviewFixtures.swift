@@ -1,13 +1,15 @@
-#if DEBUG
-package import Foundation
-package import EMFloorPlan
+public import Foundation
+public import EMFloorPlan
 
-package extension Room {
+/// Sale dimostrative per preview, test e documentazione.
+public extension Room {
     static let previewSala = Room(id: UUID(), name: "Sala", sort: 0)
     static let previewDehors = Room(id: UUID(), name: "Dehors", sort: 1)
 }
 
-package extension FloorTable {
+/// Tavoli dimostrativi: `preview(_:seats:occupied:)` ne costruisce uno, `previewMix`
+/// è una sala con tavoli liberi e occupati.
+public extension FloorTable {
     static func preview(
         _ name: String,
         seats: Int,
@@ -35,4 +37,3 @@ package extension FloorTable {
         .preview("5", seats: 2, occupied: false),
     ]
 }
-#endif

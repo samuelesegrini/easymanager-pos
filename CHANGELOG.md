@@ -6,6 +6,15 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Preview fixtures (`FloorTable.previewMix`, `KitchenLine.preview(_:)`,
+  `MenuItem.previewList`, `CustomerPoints.previewList`,
+  `Reservation.previewSera` and their companions) move from debug-only
+  package API in the `*UI` targets to public API in the matching `*Testing`
+  products, so host apps and tests can reuse them in any build configuration.
+  The `*UI` targets depend on their `*Testing` product for previews only.
+
 ### Fixed
 
 - The manifest uses the Swift 6 language mode instead of the invalid `6.3`
