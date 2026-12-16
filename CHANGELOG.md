@@ -6,6 +6,21 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `FiscalDevice.interimReport()` (rapporto X), with the `fiscalInterimReport`
+  capability and readiness requirement and the routed
+  `HardwareHub.interimReport()`. The default implementation refuses, so drivers
+  that cannot print it say so.
+- `FiscalDeviceProfile`: payment codes, labels, operator and reference texts of
+  a fiscal-register brand as data. `FiscalDeviceProfile.epsonFP` carries the
+  values that were hard-coded in the Epson driver.
+- `EMRCHPrintF`, a second fiscal driver for RCH Print!F / Onda RT registers
+  (sale and daily close; refund, X report and settlement are refused). Written
+  from public, non-official sources and not yet tested on a real register.
+- `EpsonFiscalDevice` prints the X report and accepts a profile.
+- `MockFiscalDevice` counts daily closes and X reports.
+
 ### Fixed
 
 - The manifest uses the Swift 6 language mode instead of the invalid `6.3`

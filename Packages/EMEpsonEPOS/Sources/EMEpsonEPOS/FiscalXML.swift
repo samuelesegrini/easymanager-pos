@@ -8,61 +8,34 @@ import EMMoney
 /// Struttura di uno scontrino: apertura, una riga per prodotto, i pagamenti,
 /// chiusura. Usato da ``EpsonFiscalDevice``.
 public enum FiscalXML {
-    /// Codici pagamento della RT: tipo e indice del descrittore.
-    ///
-    /// La tabella delle RT italiane, per intero:
-    /// `0` contanti · `1` assegni · `2` pagamento elettronico · `3` ticket ·
-    /// `4` ticket con numero · `5` **non riscosso** · `6` sconto a pagare.
-    ///
-    /// L'`index` sceglie *quale* descrittore dentro quel tipo, fra quelli
-    /// configurati sul dispositivo.
-    ///
-    /// - Important: il non riscosso è `5`. Fino al 2026-08-05 questo codice
-    ///   diceva `3`, che è il **ticket**: un conto lasciato in sospeso sarebbe
-    ///   finito nella memoria fiscale come incassato in buoni pasto invece che
-    ///   come corrispettivo non riscosso — soldi dichiarati entrati che non
-    ///   erano entrati. Lo stesso valeva per lo sconto punti, che passa di qui.
-    ///
-    /// Le due fonti che concordano: la tabella Epson per l'Italia, e il progetto
-    /// `easymanager` del 2023 (`PrinterViewModel.swift`), che girava su una
-    /// FP-81 vera e usava `2`/index 1 per l'elettronico e `3`/index 1 per il
-    /// ticket.
-    ///
-    // ponytail: l'indice resta la manopola di taratura, come la mappa dei
-    // reparti IVA in EMCheckout/FiscalMapping: dipende da come è configurato il
-    // dispositivo del locale. I tipi no, quelli sono di legge. Si verifica da
-    // Hardware ▸ Diagnostica RT prima del go-live.
-    static func paymentCode(_ method: PaymentMethod) -> (type: Int, index: Int) {
-        switch method {
-        case .contanti: (0, 0)
-        case .elettronico: (2, 1)
-        case .nonRiscosso: (5, 0)
-        case .buonoPasto: (3, 1)
-        }
-    }
-
-    static func label(_ method: PaymentMethod) -> String {
-        switch method {
-        case .contanti: "Contante"
-        case .elettronico: "Elettronico"
-        case .nonRiscosso: "Non riscosso"
-        case .buonoPasto: "Buono pasto"
-        }
-    }
-
-    /// Serializza uno scontrino fiscale nell'XML Fiscal ePOS-Print.
+    /// Serializza uno scontrino fiscale nell'XML Fiscal ePOS-Print, con il
+    /// profilo di una FP.
     /// - Parameters:
     ///   - receipt: Le righe e i pagamenti del documento.
     ///   - operatorID: L'identificativo operatore configurato sulla RT; `"1"` di default.
     /// - Returns: Il corpo XML pronto per il POST al registratore.
     public static func receipt(_ receipt: FiscalReceipt, operatorID: String = "1") -> String {
+        // Il profilo FP conosce tutti i mezzi di pagamento (lo verifica un
+        // test): qui il rifiuto non può arrivare.
+        try! self.receipt(receipt, profile: .epsonFP.withOperator(operatorID))
+    }
+
+    /// Serializza uno scontrino fiscale nell'XML Fiscal ePOS-Print.
+    /// - Parameters:
+    ///   - receipt: Le righe e i pagamenti del documento.
+    ///   - profile: Codici di pagamento, operatore e testi dei richiami.
+    /// - Returns: Il corpo XML pronto per il POST al registratore.
+    /// - Throws: `HardwareIssue/rejected(code:message:)` se un pagamento usa un
+    ///   mezzo che il profilo non prevede.
+    public static func receipt(_ receipt: FiscalReceipt, profile: FiscalDeviceProfile) throws -> String {
+        let operatorID = profile.operatorID
         var rows = "<beginFiscalReceipt operator=\"\(operatorID)\" />"
         // Il saldo di un corrispettivo non riscosso richiama il documento che
         // ha registrato l'operazione: senza il richiamo sarebbe una seconda
         // vendita, e il venduto risulterebbe doppio.
         if let riferimento = receipt.reference {
-            let giorno = dataDocumento.string(from: riferimento.date)
-            let testo = escape("SALDO DOC \(riferimento.documentNumber) DEL \(giorno)")
+            let testo = escape(profile.settlementMessage(documentNumber: riferimento.documentNumber,
+                                                         date: riferimento.date))
             rows += "<printRecMessage operator=\"\(operatorID)\" messageType=\"4\""
                 + " message=\"\(testo)\" />"
         }
@@ -74,9 +47,9 @@ public enum FiscalXML {
                 + " department=\"\(line.department)\" justification=\"1\" />"
         }
         for payment in receipt.payments {
-            let codice = paymentCode(payment.method)
+            let codice = try code(payment.method, in: profile)
             rows += "<printRecTotal operator=\"\(operatorID)\""
-                + " description=\"\(escape(label(payment.method)))\""
+                + " description=\"\(escape(codice.label))\""
                 + " payment=\"\(payment.amount.epsonXMLValue)\""
                 + " paymentType=\"\(codice.type)\""
                 + " index=\"\(codice.index)\" justification=\"1\" />"
@@ -93,20 +66,17 @@ public enum FiscalXML {
         """
     }
 
-    /// La data del documento originale nel formato che la RT si aspetta.
-    ///
-    /// Formattatore fisso (`en_US_POSIX`, gregoriano, fuso del locale): con la
-    /// lingua di sistema un iPad inglese scriverebbe `8/1/2026` e la RT
-    /// rifiuterebbe il riferimento. È la stessa ragione per cui
-    /// `SalaFlowModel.hhmm` fissa il proprio.
-    static let dataDocumento: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.calendar = Calendar(identifier: .gregorian)
-        f.timeZone = TimeZone(identifier: "Europe/Rome") ?? .current
-        f.dateFormat = "dd/MM/yyyy"
-        return f
-    }()
+    /// Il codice di un mezzo di pagamento, o il rifiuto se il profilo non lo
+    /// prevede: ripiegare su un altro codice dichiarerebbe all'AdE un incasso
+    /// diverso da quello avvenuto.
+    static func code(_ method: PaymentMethod,
+                     in profile: FiscalDeviceProfile) throws -> FiscalDeviceProfile.PaymentCode {
+        guard let codice = profile.paymentCode(for: method) else {
+            throw HardwareIssue.rejected(code: "payment-not-configured",
+                                         message: "pagamento \(method.rawValue) non previsto dal profilo della RT")
+        }
+        return codice
+    }
 
     /// Serializza un documento di reso nell'XML Fiscal ePOS-Print.
     ///
@@ -122,8 +92,22 @@ public enum FiscalXML {
     ///   - operatorID: L'identificativo operatore; `"1"` di default.
     /// - Returns: Il corpo XML pronto per il POST al registratore.
     public static func refund(_ refund: FiscalRefund, operatorID: String = "1") -> String {
-        let giorno = dataDocumento.string(from: refund.originalDate)
-        let riferimento = escape("RESO DOC \(refund.originalDocumentNumber) DEL \(giorno)")
+        // Il reso si rimborsa in contanti, che il profilo FP prevede sempre.
+        try! self.refund(refund, profile: .epsonFP.withOperator(operatorID))
+    }
+
+    /// Serializza un documento di reso nell'XML Fiscal ePOS-Print.
+    /// - Parameters:
+    ///   - refund: Le righe rese e il riferimento all'originale.
+    ///   - profile: Codici di pagamento, operatore e testi dei richiami.
+    /// - Returns: Il corpo XML pronto per il POST al registratore.
+    /// - Throws: `HardwareIssue/rejected(code:message:)` se il profilo non
+    ///   prevede il contante, con cui si rimborsa.
+    public static func refund(_ refund: FiscalRefund, profile: FiscalDeviceProfile) throws -> String {
+        let operatorID = profile.operatorID
+        let riferimento = escape(profile.refundMessage(documentNumber: refund.originalDocumentNumber,
+                                                       date: refund.originalDate))
+        let contanti = try code(.contanti, in: profile)
 
         var rows = "<beginFiscalReceipt operator=\"\(operatorID)\" />"
         rows += "<printRecMessage operator=\"\(operatorID)\" messageType=\"4\""
@@ -136,10 +120,10 @@ public enum FiscalXML {
                 + " department=\"\(line.department)\" justification=\"1\" />"
         }
         rows += "<printRecTotal operator=\"\(operatorID)\""
-            + " description=\"\(escape(label(.contanti)))\""
+            + " description=\"\(escape(contanti.label))\""
             + " payment=\"\(refund.total.epsonXMLValue)\""
-            + " paymentType=\"\(paymentCode(.contanti).type)\""
-            + " index=\"\(paymentCode(.contanti).index)\""
+            + " paymentType=\"\(contanti.type)\""
+            + " index=\"\(contanti.index)\""
             + " justification=\"1\" />"
         rows += "<endFiscalReceipt operator=\"\(operatorID)\" />"
 
@@ -184,6 +168,21 @@ public enum FiscalXML {
         <Service>
         <printerFiscalReport>
         <printZReport operator="\(operatorID)" />
+        </printerFiscalReport>
+        </Service>
+        """
+    }
+
+    /// Genera l'XML per il rapporto X, la lettura intermedia che non chiude
+    /// la giornata.
+    /// - Parameter operatorID: L'identificativo operatore; `"1"` di default.
+    /// - Returns: Il corpo XML pronto per il POST al registratore.
+    public static func xReport(operatorID: String = "1") -> String {
+        """
+        <?xml version="1.0" encoding="utf-8"?>
+        <Service>
+        <printerFiscalReport>
+        <printXReport operator="\(operatorID)" />
         </printerFiscalReport>
         </Service>
         """

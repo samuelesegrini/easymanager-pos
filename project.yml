@@ -54,6 +54,8 @@ targets:
       - package: EasyManagerKit
         product: EMEpsonEPOS
       - package: EasyManagerKit
+        product: EMRCHPrintF
+      - package: EasyManagerKit
         product: EMFloorPlan
       - package: EasyManagerKit
         product: EMFloorPlanUI

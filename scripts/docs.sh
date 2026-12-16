@@ -15,6 +15,7 @@ modules=(
   EMFiscalIT
   EMFiscalITTesting
   EMEpsonEPOS
+  EMRCHPrintF
   EMDesignSystem
   EMFloorPlan
   EMFloorPlanUI
@@ -47,6 +48,7 @@ catalog_for() {
     EMHardwareKit) echo "Packages/EMHardwareKit/Sources/EMHardwareKit/EMHardwareKit.docc" ;;
     EMFiscalIT) echo "Packages/EMFiscalIT/Sources/EMFiscalIT/EMFiscalIT.docc" ;;
     EMEpsonEPOS) echo "Packages/EMEpsonEPOS/Sources/EMEpsonEPOS/EMEpsonEPOS.docc" ;;
+    EMRCHPrintF) echo "Packages/EMRCHPrintF/Sources/EMRCHPrintF/EMRCHPrintF.docc" ;;
     EMDesignSystem) echo "Packages/EMDesignSystem/Sources/EMDesignSystem/EMDesignSystem.docc" ;;
     EMFloorPlan) echo "Packages/EMFloorPlan/Sources/EMFloorPlan/EMFloorPlan.docc" ;;
     EMOrderTaking) echo "Packages/EMOrderTaking/Sources/EMOrderTaking/EMOrderTaking.docc" ;;

@@ -20,6 +20,7 @@ vocabolario non ancora scritto.
 | `EMFiscalIT` | documento commerciale, resi, trasmissione all'AdE | — |
 | `EMHardwareKit` | driver, hub dei dispositivi, diagnostica | — |
 | `EMEpsonEPOS` | protocollo Epson per RT e stampanti | — |
+| `EMRCHPrintF` | protocollo RCH (Print!F) per RT | — |
 | `EMDesignSystem` | componenti e vocabolari di stato dell'interfaccia | — |
 | `EMOrderTaking` | comande, invii, righe d'ordine, consegna durevole | — |
 | `EMKitchenDisplay` | monitor di cucina, tempi, stati di preparazione | — |

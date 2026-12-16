@@ -53,7 +53,7 @@ struct DiagnosticaFiscaleView: View {
                 }.disabled(model.inCorso || model.registratore == nil)
                 if model.registratore == nil {
                     EMNotice(EMNoticeState(.avviso, String(
-                        localized: "Nessun model.registratore fiscale fra i dispositivi")))
+                        localized: "Nessun registratore fiscale fra i dispositivi")))
                 }
             } header: {
                 Text("1 · Esito trasmissione all'Agenzia delle Entrate")

@@ -86,6 +86,15 @@ struct DocumentiView: View {
                 .pickerStyle(.segmented)
             }
             ToolbarItem(placement: .primaryAction) {
+                // La chiusura sta qui perché è il posto dove poi si controlla
+                // se l'invio dei corrispettivi è andato.
+                NavigationLink {
+                    ChiusuraGiornataView(devices: devices)
+                } label: {
+                    Label("Chiusura giornata", systemImage: "lock.doc")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Button("Verifica invio", systemImage: "antenna.radiowaves.left.and.right") {
                     Task { await model.verificaInvio() }
                 }

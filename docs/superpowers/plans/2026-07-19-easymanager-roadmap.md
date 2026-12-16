@@ -59,6 +59,12 @@ vincolanti.
 
 ### Piano 12 — quello che il Piano 10 ha scoperto e non ha chiuso
 
+> **Stato (2026-12-16):** fatto sul branch `piano-12-chiusura-fiscale`. L'app ha
+> la schermata *Documenti ▸ Chiusura giornata* (rapporto X e chiusura Z con
+> conferma); il dialetto è un `FiscalDeviceProfile`; il secondo driver è
+> `EMRCHPrintF`. Resta da provare su RT vere: rapporto X Epson
+> (`printXReport`), e l'intero driver RCH.
+
 Rimandato per scelta (2026-08-05): si fa insieme al supporto multi-marca, perché
 farlo due volte — prima solo per Epson, poi di nuovo per gli altri — sarebbe
 lavoro buttato.

@@ -28,6 +28,7 @@ let package = Package(
         .library(name: "EMFiscalIT", targets: ["EMFiscalIT"]),
         .library(name: "EMFiscalITTesting", targets: ["EMFiscalITTesting"]),
         .library(name: "EMEpsonEPOS", targets: ["EMEpsonEPOS"]),
+        .library(name: "EMRCHPrintF", targets: ["EMRCHPrintF"]),
         .library(name: "EMDesignSystem", targets: ["EMDesignSystem"]),
 
         .library(name: "EMFloorPlan", targets: ["EMFloorPlan"]),
@@ -89,6 +90,11 @@ let package = Package(
             name: "EMEpsonEPOS", dependencies: ["EMHardwareKit", "EMFiscalIT", "EMMoney"],
             path: "Packages/EMEpsonEPOS/Sources/EMEpsonEPOS",
             exclude: ["EMEpsonEPOS.docc"], swiftSettings: productionSettings
+        ),
+        .target(
+            name: "EMRCHPrintF", dependencies: ["EMHardwareKit", "EMFiscalIT", "EMMoney"],
+            path: "Packages/EMRCHPrintF/Sources/EMRCHPrintF",
+            exclude: ["EMRCHPrintF.docc"], swiftSettings: productionSettings
         ),
         .target(
             name: "EMDesignSystem", dependencies: ["EMMoney"],
@@ -213,6 +219,7 @@ let package = Package(
         .testTarget(name: "EMHardwareKitTests", dependencies: ["EMHardwareKit", "EMHardwareKitTesting"], path: "Packages/EMHardwareKit/Tests/EMHardwareKitTests", swiftSettings: testSettings),
         .testTarget(name: "EMFiscalITTests", dependencies: ["EMFiscalIT", "EMFiscalITTesting"], path: "Packages/EMFiscalIT/Tests/EMFiscalITTests", swiftSettings: testSettings),
         .testTarget(name: "EMEpsonEPOSTests", dependencies: ["EMEpsonEPOS"], path: "Packages/EMEpsonEPOS/Tests/EMEpsonEPOSTests", swiftSettings: testSettings),
+        .testTarget(name: "EMRCHPrintFTests", dependencies: ["EMRCHPrintF", "EMFiscalIT", "EMHardwareKit", "EMMoney"], path: "Packages/EMRCHPrintF/Tests/EMRCHPrintFTests", swiftSettings: testSettings),
         .testTarget(name: "EMDesignSystemTests", dependencies: ["EMDesignSystem"], path: "Packages/EMDesignSystem/Tests/EMDesignSystemTests", swiftSettings: testSettings),
         .testTarget(
             name: "EMFloorPlanTests", dependencies: ["EMFloorPlan", "EMFloorPlanUI", "EMFloorPlanTesting"],

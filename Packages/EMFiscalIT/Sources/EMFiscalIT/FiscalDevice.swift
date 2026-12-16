@@ -14,6 +14,12 @@ public protocol FiscalDevice: HardwareDevice {
     func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome
     /// Esegue chiusura giornaliera o rapporto Z.
     func dailyClose() async throws
+    /// Stampa il rapporto X: la lettura intermedia dei totali della giornata,
+    /// senza chiuderla. È il documento del cambio turno.
+    ///
+    /// Non tutti i driver lo sanno fare: chi lo implementa lo dichiara con la
+    /// capability `fiscalInterimReport`. Il default rifiuta.
+    func interimReport() async throws
     /// Interroga l'esito dell'ultima trasmissione telematica.
     func transmissionReport() async throws -> FiscalOutcome
 }
@@ -46,6 +52,12 @@ public extension FiscalDevice {
     /// Default esplicito per driver che non supportano resi.
     func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome {
         throw HardwareIssue.rejected(code: "no-refund", message: "questo dispositivo non emette resi")
+    }
+
+    /// Default esplicito per driver che non sanno stampare il rapporto X.
+    func interimReport() async throws {
+        throw HardwareIssue.rejected(code: "no-x-report",
+                                     message: "questo dispositivo non stampa il rapporto X")
     }
 
     /// Default conservativo: sconosciuto non significa trasmissione riuscita.
