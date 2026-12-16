@@ -39,6 +39,7 @@ di estensione pubblico (vedi ADR-0001).
 - ``Devices``
 - ``Integrations``
 - ``Reservations``
+- ``Reports``
 
 ### Errori e osservazione
 

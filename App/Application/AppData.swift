@@ -87,6 +87,7 @@ struct AppData: Sendable {
     let register: any RegisterData
     let recipes: any RecipeData
     let integrationLog: any IntegrationLogData
+    let reports: any ReportData
 
     // Interfacce possedute dai pacchetti, già adattate su EMCore.
     let checkout: CheckoutStores
@@ -111,7 +112,8 @@ struct AppData: Sendable {
         fiscalDocuments: (any FiscalDocumentData)? = nil,
         register: (any RegisterData)? = nil,
         recipes: (any RecipeData)? = nil,
-        integrationLog: (any IntegrationLogData)? = nil
+        integrationLog: (any IntegrationLogData)? = nil,
+        reports: (any ReportData)? = nil
     ) {
         self.menuAdmin = menuAdmin ?? EMCoreMenuAdminData(menu: client.menu)
         self.floor = floor ?? EMCoreFloorAdminData(tables: client.tables, menu: client.menu)
@@ -121,6 +123,7 @@ struct AppData: Sendable {
         self.register = register ?? EMCoreRegisterData(orders: client.orders, loyalty: client.loyalty)
         self.recipes = recipes ?? EMCoreRecipeData(inventory: client.inventory)
         self.integrationLog = integrationLog ?? EMCoreIntegrationLogData(integrations: client.integrations)
+        self.reports = reports ?? EMCoreReportData(reports: client.reports)
         checkout = .emCore(
             orders: client.orders,
             ledger: client.checkout,
@@ -227,7 +230,8 @@ extension AppData {
             fiscalDocuments: PreviewFiscalDocumentData(),
             register: PreviewRegisterData(),
             recipes: PreviewRecipeData(),
-            integrationLog: PreviewIntegrationLogData()
+            integrationLog: PreviewIntegrationLogData(),
+            reports: PreviewReportData()
         )
     }
 
@@ -243,7 +247,8 @@ extension AppData {
             fiscalDocuments: PreviewFiscalDocumentData(failure: failure),
             register: PreviewRegisterData(failure: failure),
             recipes: PreviewRecipeData(failure: failure),
-            integrationLog: PreviewIntegrationLogData(failure: failure)
+            integrationLog: PreviewIntegrationLogData(failure: failure),
+            reports: PreviewReportData(failure: failure)
         )
     }
 }

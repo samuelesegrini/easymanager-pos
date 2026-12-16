@@ -25,7 +25,9 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     case personale = "personale"
     case magazzino = "magazzino"
     case integrazioni = "integrazioni"
-    // ruolo cassa
+    // ruolo cassa (e admin): il report del titolare. Il valore grezzo resta
+    // "incasso", il nome della sezione che sostituisce: e' un contratto dei
+    // deep link.
     case incasso = "incasso"
     case conti = "conti"
     case agenda = "agenda"
@@ -47,7 +49,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .personale: "Personale"
         case .magazzino: "Magazzino"
         case .integrazioni: "Integrazioni"
-        case .incasso: "Incasso"
+        case .incasso: "Report"
         case .conti: "Conti"
         case .agenda: "Agenda"
         case .clienti: "Clienti"
@@ -66,7 +68,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .personale: "person.2"
         case .magazzino: "shippingbox"
         case .integrazioni: "antenna.radiowaves.left.and.right"
-        case .incasso: "eurosign.circle"
+        case .incasso: "chart.bar.xaxis"
         case .conti: "creditcard"
         case .agenda: "calendar"
         case .clienti: "person.text.rectangle"
@@ -84,7 +86,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     static func forRole(_ role: StationRole) -> [RoleSection] {
         switch role {
         case .sala: [.sala, .comandeAperte, .cerca]
-        case .admin: [.hardware, .menu, .personale, .magazzino, .agenda, .clienti, .documenti, .integrazioni, .cerca]
+        case .admin: [.hardware, .menu, .personale, .magazzino, .incasso, .agenda, .clienti, .documenti, .integrazioni, .cerca]
         case .cassa: [.incasso, .conti, .documenti, .agenda, .clienti]
         case .cucina: [.cucina]
         }
@@ -186,7 +188,7 @@ struct RoleShellView: View {
         case .magazzino:
             MagazzinoView(data: data.inventory, staffID: staff.id,
                           scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
-        case .incasso: IncassoView(orders: data.register)
+        case .incasso: ReportView(data: data.reports)
         case .conti: ContiView(
             floor: data.floor,
             devices: data.hardware,

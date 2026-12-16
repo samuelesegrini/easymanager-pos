@@ -27,3 +27,62 @@ import Testing
     let s = try EMJSON.decoder.decode(Station.self, from: json)
     #expect(s.role == .cassa)
 }
+
+@Test func decodesDayReportFromReportDay() throws {
+    // La forma di `report_day` dopo la 00035, presa dall'harness check_report_db.sh.
+    let json = Data("""
+    {"giornata":"2001-03-10","venduto_cents":1720,"incassato_cents":1320,
+     "conti":2,"coperti":3,"scontrino_medio_cents":860,"sconti_cents":100,
+     "mance_cents":50,"resi_cents":300,
+     "settimana_prima":{"giornata":"2001-03-03","venduto_cents":120,
+                        "incassato_cents":120,"conti":1,"coperti":1},
+     "per_metodo":[{"metodo":"contanti","totale_cents":1000,"movimenti":1},
+                   {"metodo":"buono_pasto","totale_cents":120,"movimenti":1}],
+     "per_ora":[{"ora":21,"venduto_cents":1720,"conti":2}],
+     "piatti":[{"nome":"Bruschetta","pezzi":2,"venduto_cents":1300}],
+     "camerieri":[{"nome":"Mario","conti":1,"coperti":2,"venduto_cents":1600},
+                  {"nome":null,"conti":1,"coperti":1,"venduto_cents":120}],
+     "tempi":[{"reparto":"cucina","righe":2,"attesa_secondi":600,
+               "preparazione_secondi":null,"attesa_massima_secondi":900}]}
+    """.utf8)
+    let report = try EMJSON.decoder.decode(DayReport.self, from: json)
+    #expect(Reports.dayString(report.day) == "2001-03-10")
+    #expect(report.soldCents == 1720)
+    #expect(report.collectedCents == 1320)
+    #expect(report.averageBillCents == 860)
+    #expect(report.refundsCents == 300)
+    #expect(report.previousWeek?.soldCents == 120)
+    #expect(report.byMethod.map(\.method) == [.contanti, .buonoPasto])
+    #expect(report.byMethod.last?.totalCents == 120)
+    #expect(report.byHour.first?.hour == 21)
+    #expect(report.topItems.first?.pieces == 2)
+    #expect(report.waiters.last?.name == nil)
+    #expect(report.prepTimes.first?.prepSeconds == nil)
+    #expect(report.prepTimes.first?.maxWaitSeconds == 900)
+}
+
+@Test func decodesDayReportFromTheOlderReportDay() throws {
+    // Un database alla 00030: niente sconti, mance, resi, confronto, camerieri.
+    let json = Data("""
+    {"giornata":"2026-08-05","venduto_cents":0,"incassato_cents":0,"conti":0,
+     "coperti":0,"scontrino_medio_cents":null,"per_metodo":[],"per_ora":[],
+     "piatti":[],"tempi":[]}
+    """.utf8)
+    let report = try EMJSON.decoder.decode(DayReport.self, from: json)
+    #expect(report.averageBillCents == nil)
+    #expect(report.previousWeek == nil)
+    #expect(report.waiters.isEmpty)
+    #expect(report.tipsCents == 0)
+}
+
+@Test func decodesPeriodFromReportRange() throws {
+    let json = Data("""
+    [{"giornata":"2001-03-10","venduto_cents":1720,"incassato_cents":1320,
+      "conti":2,"coperti":3,"resi_cents":300,
+      "per_metodo":[{"metodo":"pos","totale_cents":500,"movimenti":1}]}]
+    """.utf8)
+    let period = try EMJSON.decoder.decode([PeriodDay].self, from: json)
+    #expect(period.count == 1)
+    #expect(period[0].collected(by: .pos) == 500)
+    #expect(period[0].collected(by: .contanti) == 0)
+}

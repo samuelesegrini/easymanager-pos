@@ -17,6 +17,7 @@ public struct EMCoreClient: Sendable {
     public let devices: Devices
     public let integrations: Integrations
     public let reservations: Reservations
+    public let reports: Reports
 }
 
 public extension EMCoreClient {
@@ -38,7 +39,8 @@ public extension EMCoreClient {
             station: StationSession(client: client),
             devices: Devices(client: client),
             integrations: Integrations(client: client),
-            reservations: Reservations(client: client)
+            reservations: Reservations(client: client),
+            reports: Reports(client: client)
         )
     }
 }

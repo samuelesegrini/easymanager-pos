@@ -18,6 +18,8 @@ package struct ScriptedBackend: Sendable {
     package var recipeSheet: RecipeSheet?
     package var loyaltyOverview: LoyaltyOverview?
     package var floorSnapshot: TableSnapshot?
+    package var dayReport: DayReport?
+    package var period: [PeriodDay]?
 
     package init(
         orderingCatalog: OrderingCatalog? = nil,
@@ -26,7 +28,9 @@ package struct ScriptedBackend: Sendable {
         inventoryOverview: InventoryOverview? = nil,
         recipeSheet: RecipeSheet? = nil,
         loyaltyOverview: LoyaltyOverview? = nil,
-        floorSnapshot: TableSnapshot? = nil
+        floorSnapshot: TableSnapshot? = nil,
+        dayReport: DayReport? = nil,
+        period: [PeriodDay]? = nil
     ) {
         self.orderingCatalog = orderingCatalog
         self.bill = bill
@@ -35,6 +39,8 @@ package struct ScriptedBackend: Sendable {
         self.recipeSheet = recipeSheet
         self.loyaltyOverview = loyaltyOverview
         self.floorSnapshot = floorSnapshot
+        self.dayReport = dayReport
+        self.period = period
     }
 
     /// Ciò che non è stato scritto non si raggiunge, e la disposizione è
@@ -182,4 +188,9 @@ extension ScriptedBackend: WorkforceBackend {
     package func createStaff( name: String, pin: String, permissions: [String] ) async throws(EMCoreError) -> UUID { throw Self.failure }
     package func setPin(staffId: UUID, pin: String) async throws(EMCoreError) { throw Self.failure }
     package func updateStaff( id: UUID, name: String, permissions: [String], active: Bool ) async throws(EMCoreError) { throw Self.failure }
+}
+
+extension ScriptedBackend: ReportsBackend {
+    package func day(_ day: Date?) async throws(EMCoreError) -> DayReport { try scripted(dayReport) }
+    package func period(from: Date, through: Date) async throws(EMCoreError) -> [PeriodDay] { try scripted(period) }
 }

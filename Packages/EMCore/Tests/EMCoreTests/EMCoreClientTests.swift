@@ -53,5 +53,6 @@ struct EMCoreClientTests {
         _ = client.devices
         _ = client.integrations
         _ = client.reservations
+        _ = client.reports
     }
 }

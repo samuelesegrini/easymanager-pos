@@ -46,7 +46,7 @@ amministrare.
 |---|-------|----------------------|-------|
 | 13 | **Il magazzino che dice la verità** (`2026-08-07-piano-13-magazzino-design.md`) | Editor ricette (il motore del Piano 6 finalmente acceso) + costo sui movimenti + residuo FIFO che sistema scadenze e valore + food cost che non finge + la cucina registra lo spreco + `@AliquotaIVA` | **fatto** |
 | 14 | Il locale si configura da solo | CRUD personale con `set_pin` e permessi, dispositivi, postazioni, editor mappa sala/tavoli, regole punti, `deleteCategory` | **fatto** (anagrafiche l'8 agosto; la pianta trascinabile il 16 dicembre) |
-| 15 | I numeri del titolare | Viste + `report_day` con soli aggregati, `ReportView` con Swift Charts al posto di `IncassoView`, venduto vs incassato separati, aggregati per metodo (buoni pasto), export CSV | da fare |
+| 15 | I numeri del titolare | Viste + `report_day` con soli aggregati, `ReportView` con Swift Charts al posto di `IncassoView`, venduto vs incassato separati, aggregati per metodo (buoni pasto), export CSV | **fatto** (database il 9 agosto, `00030`; schermata, resa per cameriere, confronto settimanale, periodo e CSV il 16 dicembre, `00035`) |
 | 16 | Identità, permessi e registro delle azioni | `staff_sessions` + `has_permission`, le RPC sensibili derivano l'identità server-side, `cancel_order` che sa chi, registro delle azioni sensibili | da fare, **dopo il 14** |
 | 17 | Le rifiniture che sbloccano il venduto | Canale asporto in `open_order`, capienza prenotazioni + legame cliente, mappatura menù esterno + retry, topic realtime univoco, `unique` su `price_list_items` | da fare |
 

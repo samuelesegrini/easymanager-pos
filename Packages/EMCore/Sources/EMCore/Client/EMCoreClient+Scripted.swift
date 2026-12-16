@@ -34,7 +34,8 @@ extension EMCoreClient {
             station: StationSession(backend: backend),
             devices: Devices(backend: backend),
             integrations: Integrations(backend: backend),
-            reservations: Reservations(backend: backend)
+            reservations: Reservations(backend: backend),
+            reports: Reports(backend: backend)
         )
     }
 }

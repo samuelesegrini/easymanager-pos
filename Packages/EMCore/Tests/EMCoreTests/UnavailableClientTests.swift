@@ -33,6 +33,8 @@ struct UnavailableClientTests {
         await expectUnavailable { _ = try await client.devices.devices() }
         await expectUnavailable { _ = try await client.integrations.recentEvents() }
         await expectUnavailable { _ = try await client.reservations.agenda(day: Date()) }
+        await expectUnavailable { _ = try await client.reports.day() }
+        await expectUnavailable { _ = try await client.reports.period(from: Date(), through: Date()) }
         await expectUnavailable { _ = try await client.station.restore() }
         await expectUnavailable { _ = try await client.kitchen.activeLines(department: "cucina") }
     }
