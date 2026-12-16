@@ -72,10 +72,12 @@ struct MappaSalaView: View {
         let lato = Self.lato * scala
         return ZStack {
             forma(tavolo.shape)
-                .fill(model.modificati.contains(tavolo.tableId)
-                      ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.15))
+                // Un tavolo spostato e non ancora salvato si distingue da
+                // quelli fermi: è il promemoria di premere «Salva».
+                .fill(EMPalette.fondo(model.modificati.contains(tavolo.tableId) ? .corso : .quiete))
             forma(tavolo.shape)
-                .stroke(inMano ? Color.accentColor : Color.secondary, lineWidth: inMano ? 3 : 1)
+                .stroke(inMano ? AnyShapeStyle(EMPalette.accento(.corso)) : AnyShapeStyle(Color.secondary),
+                        lineWidth: inMano ? 3 : 1)
             VStack(spacing: 2) {
                 Text(tavolo.name).font(.headline)
                 Text("\(tavolo.seats) posti").font(.caption2).foregroundStyle(.secondary)
