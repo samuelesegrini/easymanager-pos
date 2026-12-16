@@ -16,6 +16,14 @@ extension HardwareHub {
     func hasDevice(role: HardwareRole) async -> Bool {
         await diagnosticSnapshot(refreshing: false).entries.contains { $0.role == role }
     }
+
+    /// Cosa sanno fare i dispositivi registrati con un ruolo: una RT che non
+    /// stampa il rapporto X non deve offrire il pulsante.
+    func capabilities(role: HardwareRole) async -> Set<HardwareCapability> {
+        await diagnosticSnapshot(refreshing: false).entries
+            .filter { $0.role == role }
+            .reduce(into: []) { $0.formUnion($1.capabilities) }
+    }
 }
 
 /// Le porte hardware della cassa, ricavate da un hub.

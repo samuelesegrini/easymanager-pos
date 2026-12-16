@@ -12,6 +12,8 @@ import EMMoney
 public struct EpsonFiscalDevice: FiscalDevice {
     let host: String
     let timeout: TimeInterval
+    /// Codici di pagamento, operatore e testi dei richiami.
+    public let profile: FiscalDeviceProfile
 
     /// Identificativo derivato dall'indirizzo, non dal nome del tipo.
     public var id: HardwareDeviceID { HardwareDeviceID("epson-fiscal-\(host)") }
@@ -23,9 +25,16 @@ public struct EpsonFiscalDevice: FiscalDevice {
     /// - Parameters:
     ///   - host: L'indirizzo come `"ip"` oppure `"ip:porta"`.
     ///   - timeout: Il timeout di rete in secondi; 15 di default, la RT è più lenta.
-    public init(host: String, timeout: TimeInterval = 15) {
+    ///   - profile: Il dialetto della RT; quello delle FP di default.
+    public init(host: String, timeout: TimeInterval = 15, profile: FiscalDeviceProfile = .epsonFP) {
         self.host = host
         self.timeout = timeout
+        self.profile = profile
+    }
+
+    /// Il contratto fiscale completo, rapporto X compreso.
+    public var capabilities: Set<HardwareCapability> {
+        [.fiscalSale, .fiscalRefund, .fiscalDailyClose, .fiscalTransmissionReport, .fiscalInterimReport]
     }
 
     var serviceURL: URL? {
@@ -39,7 +48,7 @@ public struct EpsonFiscalDevice: FiscalDevice {
     ///   la RT non riporta il numero di documento, un altro caso se rifiuta o
     ///   non risponde.
     public func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
-        let body = try await send(FiscalXML.receipt(receipt))
+        let body = try await send(FiscalXML.receipt(receipt, profile: profile))
         // Senza numero di documento l'incasso non e' tracciabile: meglio un
         // errore in cassa che uno scontrino fantasma dato per buono.
         guard let number = element("fiscalReceiptNumber", in: body) else {
@@ -51,7 +60,13 @@ public struct EpsonFiscalDevice: FiscalDevice {
     /// Esegue la chiusura giornaliera stampando il rapporto Z.
     /// - Throws: Un `HardwareIssue` se la chiusura non va a buon fine.
     public func dailyClose() async throws {
-        _ = try await send(FiscalXML.zReport())
+        _ = try await send(FiscalXML.zReport(operatorID: profile.operatorID))
+    }
+
+    /// Stampa il rapporto X, senza chiudere la giornata.
+    /// - Throws: Un `HardwareIssue` se la RT rifiuta o non risponde.
+    public func interimReport() async throws {
+        _ = try await send(FiscalXML.xReport(operatorID: profile.operatorID))
     }
 
     /// Interroga la RT senza emettere alcun documento.
@@ -88,7 +103,7 @@ public struct EpsonFiscalDevice: FiscalDevice {
     ///   numero — un reso senza numero non è tracciabile, esattamente come uno
     ///   scontrino — un altro caso se rifiuta o non risponde.
     public func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome {
-        let body = try await send(FiscalXML.refund(refund))
+        let body = try await send(FiscalXML.refund(refund, profile: profile))
         guard let number = element("fiscalReceiptNumber", in: body) else {
             throw HardwareIssue.malformedResponse("manca fiscalReceiptNumber")
         }
@@ -103,7 +118,7 @@ public struct EpsonFiscalDevice: FiscalDevice {
     ///   perché qui non si sta emettendo niente.
     /// - Throws: Un `HardwareIssue` se la RT non risponde o rifiuta la domanda.
     public func transmissionReport() async throws -> FiscalOutcome {
-        let body = try await send(FiscalXML.transmissionQuery())
+        let body = try await send(FiscalXML.transmissionQuery(operatorID: profile.operatorID))
         let (esito, dettaglio) = Self.transmission(from: body)
         return FiscalOutcome(documentNumber: "", zNumber: element("zRepNumber", in: body),
                              transmission: esito, transmissionDetail: dettaglio,

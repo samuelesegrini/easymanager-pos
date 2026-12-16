@@ -22,6 +22,8 @@ public extension HardwareCapability {
     static let fiscalDailyClose = HardwareCapability("fiscalDailyClose")
     /// Interroga l'esito dell'ultima trasmissione telematica.
     static let fiscalTransmissionReport = HardwareCapability("fiscalTransmissionReport")
+    /// Stampa il rapporto X, la lettura intermedia che non chiude la giornata.
+    static let fiscalInterimReport = HardwareCapability("fiscalInterimReport")
 }
 
 public extension HardwareReadinessRequirement {
@@ -33,6 +35,8 @@ public extension HardwareReadinessRequirement {
     static let fiscalDailyClose = Self(role: .fiscal, capability: .fiscalDailyClose)
     /// Requisito per interrogare l'esito della trasmissione telematica.
     static let fiscalTransmissionReport = Self(role: .fiscal, capability: .fiscalTransmissionReport)
+    /// Requisito per stampare il rapporto X.
+    static let fiscalInterimReport = Self(role: .fiscal, capability: .fiscalInterimReport)
 }
 
 /// Registrazione e comandi fiscali instradati attraverso `HardwareHub`.
@@ -89,6 +93,16 @@ public extension HardwareHub {
     func dailyClose() async throws {
         let device = try fiscal()
         try await onLane(device.id) { try await device.dailyClose() }
+    }
+
+    /// Stampa il rapporto X sul dispositivo fiscale principale.
+    ///
+    /// - Throws: `HardwareIssue/missingDevice(role:key:)` se manca il dispositivo
+    ///   fiscale, `HardwareIssue/rejected(code:message:)` se il driver non sa
+    ///   stamparlo, oppure l'errore emesso dal driver.
+    func interimReport() async throws {
+        let device = try fiscal()
+        try await onLane(device.id) { try await device.interimReport() }
     }
 
     /// Interroga l'esito dell'ultima trasmissione telematica del dispositivo fiscale.

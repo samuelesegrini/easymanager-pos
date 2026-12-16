@@ -37,6 +37,10 @@ L'identificativo lo derivano dall'**host** e non dal nome del tipo, altrimenti d
 stampanti in due reparti risponderebbero lo stesso `HardwareDeviceID` — e con la
 corsia seriale dell'hub quella collisione sarebbe uno stallo fra cucina e bar.
 
+### Il dialetto come profilo
+
+Codici di pagamento, operatore e testi dei richiami non sono più cablati nel driver: ``EpsonFiscalDevice`` riceve un profilo di `EMFiscalIT`, e quello delle FP (`FiscalDeviceProfile.epsonFP`) è il default. Tarare un indice di pagamento diverso sulla RT del locale è cambiare un valore, non il driver.
+
 ## Topics
 
 ### Approfondimenti

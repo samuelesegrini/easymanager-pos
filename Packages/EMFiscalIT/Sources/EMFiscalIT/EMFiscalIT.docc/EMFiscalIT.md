@@ -19,6 +19,12 @@ let scontrino = FiscalReceipt(
 let esito = try await hub.receipt(scontrino)
 ```
 
+### Una marca è un profilo più un trasporto
+
+Codici di pagamento, etichette e testi dei richiami cambiano da marca a marca. ``FiscalDeviceProfile`` li tiene come dato: il driver sa *come* parlare al dispositivo, il profilo sa *cosa* dire. Un mezzo di pagamento che il profilo non prevede non si batte: il driver rifiuta invece di ripiegare su un codice a caso.
+
+La chiusura giornaliera (``FiscalDevice/dailyClose()``) è obbligatoria per tutti; il rapporto X (``FiscalDevice/interimReport()``) no, e chi lo sa stampare lo dichiara con la capability `fiscalInterimReport`.
+
 ### Perché i nomi restano in italiano
 
 ``PaymentMethod/nonRiscosso`` e ``PaymentMethod/buonoPasto`` sono **categorie di legge**, non parole. Tradurle in `unpaid` e `mealVoucher` non le renderebbe più chiare: le renderebbe più facili da riusare dove non valgono.
@@ -49,6 +55,7 @@ Un documento commerciale non è un comando: è aprire, mandare le righe, mandare
 ### Dispositivo
 
 - ``FiscalDevice``
+- ``FiscalDeviceProfile``
 
 ### Approfondimenti
 

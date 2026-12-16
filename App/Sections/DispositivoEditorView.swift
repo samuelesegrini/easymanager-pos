@@ -37,7 +37,7 @@ struct DispositivoEditorView: View {
             } header: {
                 Text("Dispositivo")
             } footer: {
-                Text("Il model.driver è il pacchetto che lo pilota: oggi l'unico è **epson_epos**.")
+                Text("Il driver è il pacchetto che lo pilota: **epson_epos** per le stampanti, **epson_fiscal** o **rch_printf** per il registratore telematico.")
             }
 
             Section {
