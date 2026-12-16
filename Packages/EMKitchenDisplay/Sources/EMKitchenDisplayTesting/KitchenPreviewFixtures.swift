@@ -1,8 +1,8 @@
-#if DEBUG
-package import Foundation
-package import EMKitchenDisplay
+public import Foundation
+public import EMKitchenDisplay
 
-package extension KitchenLine {
+/// Righe di cucina dimostrative per preview, test e documentazione.
+public extension KitchenLine {
     static func preview(
         _ item: String,
         qty: Int = 1,
@@ -30,4 +30,3 @@ package extension KitchenLine {
         .preview("Frittura", qty: 3, ageSeconds: 950, table: "7"),
     ]
 }
-#endif

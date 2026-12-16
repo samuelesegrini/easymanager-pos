@@ -48,12 +48,12 @@ struct DiagnosticaFiscaleView: View {
     var body: some View {
         List {
             Section {
-                EMButton(model.inCorso ? "Attendere…" : "Chiedi l'model.esito alla RT") {
+                EMButton(model.inCorso ? "Attendere…" : "Chiedi l'esito alla RT") {
                     Task { await model.interroga() }
                 }.disabled(model.inCorso || model.registratore == nil)
                 if model.registratore == nil {
                     EMNotice(EMNoticeState(.avviso, String(
-                        localized: "Nessun model.registratore fiscale fra i dispositivi")))
+                        localized: "Nessun registratore fiscale fra i dispositivi")))
                 }
             } header: {
                 Text("1 · Esito trasmissione all'Agenzia delle Entrate")
@@ -84,7 +84,7 @@ struct DiagnosticaFiscaleView: View {
             }
 
             Section {
-                XMLBlock(titolo: "Domanda sull'model.esito di trasmissione",
+                XMLBlock(titolo: "Domanda sull'esito di trasmissione",
                          xml: FiscalXML.transmissionQuery())
                 XMLBlock(titolo: "Reso di una riga",
                          xml: FiscalXML.refund(FiscalRefund(

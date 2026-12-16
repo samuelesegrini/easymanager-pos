@@ -28,6 +28,7 @@ let package = Package(
         .library(name: "EMFiscalIT", targets: ["EMFiscalIT"]),
         .library(name: "EMFiscalITTesting", targets: ["EMFiscalITTesting"]),
         .library(name: "EMEpsonEPOS", targets: ["EMEpsonEPOS"]),
+        .library(name: "EMRCHPrintF", targets: ["EMRCHPrintF"]),
         .library(name: "EMDesignSystem", targets: ["EMDesignSystem"]),
 
         .library(name: "EMFloorPlan", targets: ["EMFloorPlan"]),
@@ -91,6 +92,11 @@ let package = Package(
             exclude: ["EMEpsonEPOS.docc"], swiftSettings: productionSettings
         ),
         .target(
+            name: "EMRCHPrintF", dependencies: ["EMHardwareKit", "EMFiscalIT", "EMMoney"],
+            path: "Packages/EMRCHPrintF/Sources/EMRCHPrintF",
+            exclude: ["EMRCHPrintF.docc"], swiftSettings: productionSettings
+        ),
+        .target(
             name: "EMDesignSystem", dependencies: ["EMMoney"],
             path: "Packages/EMDesignSystem/Sources/EMDesignSystem",
             exclude: ["EMDesignSystem.docc"],
@@ -103,7 +109,7 @@ let package = Package(
             exclude: ["EMFloorPlan.docc"], swiftSettings: productionSettings
         ),
         .target(
-            name: "EMFloorPlanUI", dependencies: ["EMFloorPlan", "EMDesignSystem"],
+            name: "EMFloorPlanUI", dependencies: ["EMFloorPlan", "EMFloorPlanTesting", "EMDesignSystem"],
             path: "Packages/EMFloorPlan/Sources/EMFloorPlanUI",
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
@@ -118,7 +124,7 @@ let package = Package(
             exclude: ["EMOrderTaking.docc"], swiftSettings: productionSettings
         ),
         .target(
-            name: "EMOrderTakingUI", dependencies: ["EMOrderTaking", "EMMoney", "EMDesignSystem"],
+            name: "EMOrderTakingUI", dependencies: ["EMOrderTaking", "EMOrderTakingTesting", "EMMoney", "EMDesignSystem"],
             path: "Packages/EMOrderTaking/Sources/EMOrderTakingUI",
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
@@ -136,7 +142,7 @@ let package = Package(
             path: "Packages/EMKitchenDisplay/Sources/EMKitchenDisplay", swiftSettings: productionSettings
         ),
         .target(
-            name: "EMKitchenDisplayUI", dependencies: ["EMKitchenDisplay", "EMDesignSystem"],
+            name: "EMKitchenDisplayUI", dependencies: ["EMKitchenDisplay", "EMKitchenDisplayTesting", "EMDesignSystem"],
             path: "Packages/EMKitchenDisplay/Sources/EMKitchenDisplayUI",
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
@@ -164,7 +170,7 @@ let package = Package(
             path: "Packages/EMLoyalty/Sources/EMLoyalty", swiftSettings: productionSettings
         ),
         .target(
-            name: "EMLoyaltyUI", dependencies: ["EMLoyalty", "EMDesignSystem", "EMHardwareKit", "EMMoney"],
+            name: "EMLoyaltyUI", dependencies: ["EMLoyalty", "EMLoyaltyTesting", "EMDesignSystem", "EMHardwareKit", "EMMoney"],
             path: "Packages/EMLoyalty/Sources/EMLoyaltyUI",
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
@@ -178,7 +184,7 @@ let package = Package(
             path: "Packages/EMReservations/Sources/EMReservations", swiftSettings: productionSettings
         ),
         .target(
-            name: "EMReservationsUI", dependencies: ["EMReservations", "EMDesignSystem"],
+            name: "EMReservationsUI", dependencies: ["EMReservations", "EMReservationsTesting", "EMDesignSystem"],
             path: "Packages/EMReservations/Sources/EMReservationsUI",
             resources: [.process("Localizable.xcstrings")], swiftSettings: productionSettings
         ),
@@ -213,6 +219,7 @@ let package = Package(
         .testTarget(name: "EMHardwareKitTests", dependencies: ["EMHardwareKit", "EMHardwareKitTesting"], path: "Packages/EMHardwareKit/Tests/EMHardwareKitTests", swiftSettings: testSettings),
         .testTarget(name: "EMFiscalITTests", dependencies: ["EMFiscalIT", "EMFiscalITTesting"], path: "Packages/EMFiscalIT/Tests/EMFiscalITTests", swiftSettings: testSettings),
         .testTarget(name: "EMEpsonEPOSTests", dependencies: ["EMEpsonEPOS"], path: "Packages/EMEpsonEPOS/Tests/EMEpsonEPOSTests", swiftSettings: testSettings),
+        .testTarget(name: "EMRCHPrintFTests", dependencies: ["EMRCHPrintF", "EMFiscalIT", "EMHardwareKit", "EMMoney"], path: "Packages/EMRCHPrintF/Tests/EMRCHPrintFTests", swiftSettings: testSettings),
         .testTarget(name: "EMDesignSystemTests", dependencies: ["EMDesignSystem"], path: "Packages/EMDesignSystem/Tests/EMDesignSystemTests", swiftSettings: testSettings),
         .testTarget(
             name: "EMFloorPlanTests", dependencies: ["EMFloorPlan", "EMFloorPlanUI", "EMFloorPlanTesting"],

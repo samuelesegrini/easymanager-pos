@@ -6,7 +6,8 @@ adapters, and deterministic testing products from one versioned distribution.
 
 The repository also contains the private EasyManager app and its Supabase
 backend. They are downstream consumers, not dependencies of the public package.
-The app is intentionally not source-compatible with the clean-slate 0.1 API yet.
+The app consumes the 0.1 API from the root package and translates the private
+EMCore domain into each feature's own vocabulary in `App/Adapters`.
 
 > **Latest release:** `0.1.0`. This is a clean-slate API with no compatibility
 > promise for the repository's pre-release package layout. APIs may continue to
@@ -54,7 +55,7 @@ presentation, device adapters, and test support point toward the engine.
 | Family | Public products |
 | --- | --- |
 | Foundations | `EMEssentials`, `EMMoney` |
-| Devices and fiscal | `EMHardwareKit`, `EMFiscalIT`, `EMEpsonEPOS` |
+| Devices and fiscal | `EMHardwareKit`, `EMFiscalIT`, `EMEpsonEPOS`, `EMRCHPrintF` |
 | Feature engines | `EMFloorPlan`, `EMOrderTaking`, `EMKitchenDisplay`, `EMInventory`, `EMLoyalty`, `EMReservations`, `EMCheckout` |
 | SwiftUI | `EMDesignSystem` and the matching `*UI` products |
 | Hardware adapters | `EMOrderTakingHardware`, `EMCheckoutFiscalIT` |

@@ -9,6 +9,8 @@ import EMMoney
 /// readiness e gestione errori senza hardware fisico.
 public actor MockFiscalDevice: FiscalDevice {
     private var documents: [HardwareFiscalDocument] = []
+    private var closes = 0
+    private var interimReports = 0
     private let documentPrefix: String
     private let configuredStatus: HardwareStatus
 
@@ -46,9 +48,31 @@ public actor MockFiscalDevice: FiscalDevice {
         try await issueReadyDocument(.refund(refund))
     }
 
+    /// Capability del contratto fiscale completo, rapporto X compreso.
+    public nonisolated var capabilities: Set<HardwareCapability> {
+        [.fiscalSale, .fiscalRefund, .fiscalDailyClose, .fiscalTransmissionReport, .fiscalInterimReport]
+    }
+
     /// Esegue una chiusura giornaliera simulata, fallendo se il mock non e' pronto.
     public func dailyClose() async throws {
         try throwIfUnavailable()
+        closes += 1
+    }
+
+    /// Stampa un rapporto X simulato, fallendo se il mock non e' pronto.
+    public func interimReport() async throws {
+        try throwIfUnavailable()
+        interimReports += 1
+    }
+
+    /// Quante chiusure giornaliere sono andate a buon fine.
+    public func dailyCloseCount() -> Int {
+        closes
+    }
+
+    /// Quanti rapporti X sono andati a buon fine.
+    public func interimReportCount() -> Int {
+        interimReports
     }
 
     /// Documenti fiscali ricevuti, nell'ordine di emissione.

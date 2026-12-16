@@ -3,9 +3,9 @@ import Observation
 import EMCore
 import EMCoreDomain
 import EMHardwareKit
-import EMFiscalIT
 import EMMoney
 import EMOrderTaking
+import EMOrderTakingHardware
 
 /// Lo stato osservabile del flusso di sala: menù, dispositivi e invio comande.
 ///
@@ -18,21 +18,26 @@ import EMOrderTaking
 @Observable
 @MainActor
 final class SalaFlowModel {
-    /// Builds the submission service after the coherent catalog snapshot has
-    /// supplied the active hardware configuration.
+    /// Costruisce il servizio d'invio al momento di inviare, con le stampanti
+    /// attive in quel momento.
+    ///
+    /// Fino alla 0.1 i dispositivi arrivavano col catalogo del menù; ora il
+    /// catalogo della presa comande non sa nulla di hardware, e le stampanti le
+    /// legge chi compone il servizio.
     protocol SubmissionBuilding: Sendable {
-        func makeService(devices: [DeviceConfiguration]) async -> OrderSubmissionService
+        func makeService() async -> OrderSubmissionService
     }
 
     struct LiveSubmissionBuilder: SubmissionBuilding {
         let delivery: any OrderDelivering
+        let activeDevices: @Sendable () async -> [DeviceConfiguration]
         let buildRegistry: @Sendable ([DeviceConfiguration]) async -> HardwareHub
 
-        func makeService(devices: [DeviceConfiguration]) async -> OrderSubmissionService {
-            let registry = await buildRegistry(devices)
-            return OrderSubmissionService(dependencies: .live(
+        func makeService() async -> OrderSubmissionService {
+            let hub = await buildRegistry(await activeDevices())
+            return OrderSubmissionService(dependencies: OrderSubmissionDependencies(
                 delivery: delivery,
-                registry: registry
+                printer: HardwareOrderPrinter(hub: hub)
             ))
         }
     }
@@ -64,6 +69,7 @@ final class SalaFlowModel {
         static func live(
             orderTaking: OrderTakingStores,
             delivery: any OrderDelivering,
+            devices: any HardwareAdminData,
             buildRegistry: @escaping @Sendable ([DeviceConfiguration]) async -> HardwareHub
         ) -> Self {
             Self(
@@ -71,6 +77,9 @@ final class SalaFlowModel {
                 session: orderTaking.session,
                 submission: LiveSubmissionBuilder(
                     delivery: delivery,
+                    // Una postazione che non legge i dispositivi invia lo
+                    // stesso: la comanda conta più della carta.
+                    activeDevices: { (try? await devices.active()) ?? [] },
                     buildRegistry: buildRegistry
                 ),
                 now: Date.init,
@@ -79,15 +88,14 @@ final class SalaFlowModel {
         }
     }
 
-    private(set) var categories: [MenuCategory] = []
-    private(set) var items: [MenuItem] = []
-    private(set) var devices: [DeviceConfiguration] = []
+    private(set) var categories: [EMOrderTaking.MenuCategory] = []
+    private(set) var items: [EMOrderTaking.MenuItem] = []
     /// I listini fra cui la sala può scegliere.
-    private(set) var priceLists: [PriceList] = []
+    private(set) var priceLists: [EMOrderTaking.PriceList] = []
     /// I gruppi di scelta dei menù composti, per tutto il menù.
-    private(set) var comboGroups: [ComboGroup] = []
+    private(set) var comboGroups: [EMOrderTaking.ComboGroup] = []
     /// Le opzioni di quei gruppi.
-    private(set) var comboOptions: [ComboOption] = []
+    private(set) var comboOptions: [EMOrderTaking.ComboOption] = []
     /// Il listino in vigore sul tavolo che si sta servendo; `nil` = prezzi di menù.
     private(set) var currentPriceListId: UUID?
     /// Il menù con i prezzi del listino in vigore applicati.
@@ -95,7 +103,7 @@ final class SalaFlowModel {
     /// È quello che la presa comanda deve mostrare: se il tasto dicesse il
     /// prezzo di menù e il conto quello di listino, il cameriere annuncerebbe al
     /// cliente una cifra che poi non è quella da pagare.
-    private(set) var pricedItems: [MenuItem] = []
+    private(set) var pricedItems: [EMOrderTaking.MenuItem] = []
     private(set) var sending = false
     private(set) var lastPrintFailures: [OrderPrintFailure] = []
     private(set) var lastDelivery: DeliveryOutcome?
@@ -111,14 +119,13 @@ final class SalaFlowModel {
         self.dependencies = dependencies
     }
 
-    /// Carica menù e dispositivi in parallelo; in caso di errore aggiorna ``lastError``.
+    /// Carica il menù; in caso di errore aggiorna ``lastError``.
     func load() async {
         do {
             let snapshot = try await dependencies.catalog.snapshot()
             categories = snapshot.categories
             items = snapshot.items
             pricedItems = snapshot.items
-            devices = snapshot.devices
             priceLists = snapshot.priceLists
             comboGroups = snapshot.comboGroups
             comboOptions = snapshot.comboOptions
@@ -137,7 +144,7 @@ final class SalaFlowModel {
     /// chiede al server quale listino applicherebbe adesso, perché è lui che lo
     /// deciderà fra un attimo in `open_order`.
     /// - Parameter table: Il tavolo che si sta per servire.
-    func prepareTable(_ table: TableStatus) async {
+    func prepareTable(_ table: TavoloServito) async {
         let listino: UUID?
         if let orderId = table.orderId {
             listino = try? await dependencies.session.orderPriceList(orderID: orderId)
@@ -157,7 +164,7 @@ final class SalaFlowModel {
     ///   - listId: Il nuovo listino, o `nil` per i prezzi di menù.
     ///   - table: Il tavolo servito.
     ///   - covers: I coperti da usare se il tavolo va aperto adesso.
-    func changePriceList(_ listId: UUID?, table: TableStatus, covers: Int) async {
+    func changePriceList(_ listId: UUID?, table: TavoloServito, covers: Int) async {
         do {
             let orderId: UUID
             if let existing = table.orderId {
@@ -185,7 +192,7 @@ final class SalaFlowModel {
         currentPriceListId = listId
         guard let listId else { pricedItems = items; return }
         let overrides = (try? await dependencies.catalog.priceOverrides(listID: listId)) ?? [:]
-        pricedItems = EMCoreDomain.applyPriceList(overrides, to: items)
+        pricedItems = EMOrderTaking.applyPriceList(overrides, to: items)
     }
 
     /// Invia la bozza per un tavolo e traduce l'esito in messaggi per la sala.
@@ -202,7 +209,7 @@ final class SalaFlowModel {
     ///     invio, quindi sui successivi vale quello già registrato sull'ordine.
     /// - Returns: `true` se l'invio è stato tentato e la comanda risulta salvata.
     @discardableResult
-    func send(draft: OrderDraft, table: TableStatus, covers: Int) async -> Bool {
+    func send(draft: OrderDraft, table: TavoloServito, covers: Int) async -> Bool {
         guard !sending, !draft.isEmpty else { return false }
         sending = true
         lastError = nil
@@ -211,7 +218,7 @@ final class SalaFlowModel {
         lastDelivery = nil
         defer { sending = false }
 
-        let service = await dependencies.submission.makeService(devices: devices)
+        let service = await dependencies.submission.makeService()
         reprintService = service
         do {
             let outcome = try await service.send(
@@ -243,10 +250,10 @@ final class SalaFlowModel {
                     : "Comanda inviata; pulizia locale in attesa."
             case .deliveredPendingCleanup, .delivered:
                 lastPrintFailures = outcome.printFailures
+                // Il dettaglio del driver resta nei log: al cameriere serve
+                // sapere quale reparto non ha la comanda, non perché.
                 lastError = "Comanda salvata, ma stampa fallita — "
-                    + outcome.printFailures
-                        .map { "\($0.department): \($0.message)" }
-                        .joined(separator: "; ")
+                    + outcome.printFailures.map(\.department).joined(separator: ", ")
                     + (hasRemainingDraft ? ". Restano righe da inviare." : "")
             }
             return true
@@ -283,8 +290,7 @@ final class SalaFlowModel {
             lastMessage = "Comanda ristampata."
         } else {
             lastError = "Ristampa fallita — "
-                + stillFailing.map { "\($0.department): \($0.message)" }
-                    .joined(separator: "; ")
+                + stillFailing.map(\.department).joined(separator: ", ")
         }
     }
 

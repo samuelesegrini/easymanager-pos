@@ -3,6 +3,10 @@ public import Foundation
 public import SwiftUI
 internal import EMDesignSystem
 internal import EMMoney
+#if DEBUG
+// Le preview usano le fixture pubbliche del prodotto di test.
+internal import EMOrderTakingTesting
+#endif
 
 enum OrderTakingViewState {
     static let sendingAnnouncement = "Invio comanda in corso"

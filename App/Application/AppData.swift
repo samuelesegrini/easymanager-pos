@@ -3,9 +3,9 @@ import EMCheckout
 import EMCore
 import EMCoreDomain
 import EMFiscalIT
-import EMFloorPlanManager
+import EMFloorPlan
 import EMHardwareKit
-import EMInventoryManager
+import EMInventory
 import EMKitchenDisplay
 import EMLoyalty
 import EMOrderTaking
@@ -118,7 +118,7 @@ struct AppData: Sendable {
         self.hardware = hardware ?? EMCoreHardwareAdminData(devices: client.devices)
         self.staff = staff ?? EMCoreWorkforceAdminData(workforce: client.workforce)
         self.fiscalDocuments = fiscalDocuments ?? EMCoreFiscalDocumentData(ledger: client.checkout)
-        self.register = register ?? EMCoreRegisterData(orders: client.orders)
+        self.register = register ?? EMCoreRegisterData(orders: client.orders, loyalty: client.loyalty)
         self.recipes = recipes ?? EMCoreRecipeData(inventory: client.inventory)
         self.integrationLog = integrationLog ?? EMCoreIntegrationLogData(integrations: client.integrations)
         checkout = .emCore(

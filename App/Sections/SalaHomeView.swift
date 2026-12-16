@@ -2,8 +2,10 @@ import SwiftUI
 import EMCore
 import EMCoreDomain
 import EMDesignSystem
-import EMFloorPlanManager
+import EMFloorPlan
+import EMFloorPlanUI
 import EMOrderTaking
+import EMOrderTakingUI
 
 enum SalaHomeNavigation {
     static func shouldDismissOrder(saved: Bool, draftIsEmpty: Bool) -> Bool {
@@ -15,30 +17,34 @@ struct SalaHomeView: View {
     let floorPlan: any FloorPlanData
     let orderTaking: OrderTakingStores
     let delivery: OrderDelivery
+    let hardware: any HardwareAdminData
     let staff: Staff
     let repairDelivery: @MainActor @Sendable () async -> Void
 
     @State private var floor = FloorPlanModel()
     @State private var flow: SalaFlowModel
     @State private var draft = OrderDraft()
-    @State private var selected: TableStatus?
+    @State private var selected: TavoloServito?
     /// Le comande che aspettano la rete: se ce ne sono, la sala lo deve vedere.
     @State private var pendingOrders = 0
     init(
         floorPlan: any FloorPlanData,
         orderTaking: OrderTakingStores,
         delivery: OrderDelivery,
+        hardware: any HardwareAdminData,
         staff: Staff,
         repairDelivery: @escaping @MainActor @Sendable () async -> Void
     ) {
         self.floorPlan = floorPlan
         self.orderTaking = orderTaking
         self.delivery = delivery
+        self.hardware = hardware
         self.staff = staff
         self.repairDelivery = repairDelivery
         let dependencies = SalaFlowModel.Dependencies.live(
             orderTaking: orderTaking,
             delivery: delivery,
+            devices: hardware,
             buildRegistry: { rows in
                 await HardwareComposer.buildRegistry(from: rows)
             }
@@ -49,7 +55,7 @@ struct SalaHomeView: View {
         ))
     }
 
-    @State private var daAprire: TableStatus?
+    @State private var daAprire: FloorTable?
     @State private var copertiProposti = 1
 
     var body: some View {
@@ -61,7 +67,7 @@ struct SalaHomeView: View {
                 copertiProposti = table.seats
                 daAprire = table
             } else {
-                selected = table
+                selected = TavoloServito(table)
             }
         }
         .alert(String(localized: "Quanti coperti?"), isPresented: .constant(daAprire != nil)) {
@@ -71,7 +77,7 @@ struct SalaHomeView: View {
                 #endif
             Button(String(localized: "Annulla"), role: .cancel) { daAprire = nil }
             Button(String(localized: "Apri")) {
-                selected = daAprire
+                selected = daAprire.map(TavoloServito.init)
                 daAprire = nil
             }
         } message: {
@@ -234,6 +240,7 @@ struct OrderStatusBanner: View {
             floorPlan: model.data.floorPlan,
             orderTaking: model.data.orderTaking,
             delivery: model.orderDelivery,
+            hardware: model.data.hardware,
             staff: .previewMario,
             repairDelivery: {}
         )

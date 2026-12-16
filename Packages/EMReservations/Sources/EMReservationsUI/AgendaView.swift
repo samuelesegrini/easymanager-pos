@@ -2,6 +2,10 @@ public import EMReservations
 public import Foundation
 public import SwiftUI
 import EMDesignSystem
+#if DEBUG
+// Le preview usano le fixture pubbliche del prodotto di test.
+internal import EMReservationsTesting
+#endif
 
 /// L'agenda del giorno: si sceglie la data, si vedono le prenotazioni per fascia,
 /// e da lì si conferma, si segna un no show o si fa accomodare il cliente.

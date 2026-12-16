@@ -3,8 +3,8 @@ import EMCoreDomain
 import EMEpsonEPOS
 import EMFiscalIT
 import EMHardwareKit
-import EMFiscalIT
 import EMMoney
+import EMRCHPrintF
 
 /// Traduce le righe di `devices` in driver concreti. È l'unico punto dell'app
 /// che conosce i nomi dei driver: aggiungere una marca significa aggiungere un
@@ -39,6 +39,8 @@ enum HardwareComposer {
                                                       department: department)
                 case ("fiscal_register", "epson_fiscal"):
                     try await hub.registerFiscalDevice(EpsonFiscalDevice(host: row.host))
+                case ("fiscal_register", "rch_printf"):
+                    try await hub.registerFiscalDevice(RCHFiscalDevice(host: row.host))
                 default:
                     continue  // driver sconosciuto: resta non configurato, non si finge
                 }

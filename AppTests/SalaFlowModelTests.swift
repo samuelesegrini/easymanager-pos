@@ -1,9 +1,11 @@
 import Foundation
 import Testing
-import EMCore
-import EMCoreDomain
+// Dal vocabolario di EMCore servono tre tipi soli: il resto (menù, righe,
+// canali) è quello della presa comande, che porta gli stessi nomi.
+import struct EMCoreDomain.DeviceConfiguration
+import struct EMCoreDomain.Staff
+import struct EMCoreDomain.TableStatus
 import EMHardwareKit
-import EMFiscalIT
 import EMMoney
 @testable import EMOrderTaking
 @testable import EasyManager
@@ -22,14 +24,14 @@ private enum SalaFlowStubError: LocalizedError {
 
 private actor SalaFlowRecorder {
     private(set) var events: [String] = []
-    private(set) var jobs: [PrintDocument] = []
+    private(set) var jobs: [OrderPrintTicket] = []
 
-    func append(_ event: String, job: PrintDocument? = nil) {
+    func append(_ event: String, job: OrderPrintTicket? = nil) {
         events.append(event)
         if let job { jobs.append(job) }
     }
 
-    func snapshot() -> (events: [String], jobs: [PrintDocument]) {
+    func snapshot() -> (events: [String], jobs: [OrderPrintTicket]) {
         (events, jobs)
     }
 }
@@ -129,18 +131,17 @@ private struct SalaSessionStub: OrderSessionData {
 private struct SalaSubmissionStub: SalaFlowModel.SubmissionBuilding {
     let service: OrderSubmissionService
 
-    func makeService(devices: [DeviceConfiguration]) async -> OrderSubmissionService { service }
+    func makeService() async -> OrderSubmissionService { service }
 }
 
 private func emptyCatalog(
     categories: [MenuCategory] = [],
-    items: [MenuItem] = [],
-    devices: [DeviceConfiguration] = []
+    items: [MenuItem] = []
 ) -> OrderCatalogSnapshot {
     OrderCatalogSnapshot(
         categories: categories,
-        items: items,
-        devices: devices,
+        menuItems: items,
+        departments: [],
         priceLists: [],
         comboGroups: [],
         comboOptions: []
@@ -176,12 +177,12 @@ private func makeStaff() -> Staff {
 }
 
 @MainActor
-private func makeTable() -> TableStatus {
-    TableStatus(
+private func makeTable() -> TavoloServito {
+    TavoloServito(TableStatus(
         tableId: UUID(uuidString: "00000000-0000-0000-0000-000000000222")!,
         roomId: UUID(), name: "1", seats: 4, posX: 0, posY: 0,
         shape: "square", orderId: nil, covers: 2, openedAt: nil, occupied: false
-    )
+    ))
 }
 
 @MainActor
@@ -272,7 +273,7 @@ func printFailureReturnsTrueAndShowsSavedButNotPrintedError() async {
 
     #expect(saved)
     #expect(model.lastMessage == nil)
-    #expect(model.lastError == "Comanda salvata, ma stampa fallita — pizzeria: printer offline")
+    #expect(model.lastError == "Comanda salvata, ma stampa fallita — pizzeria")
     #expect(draft.isEmpty)
 }
 
@@ -359,13 +360,37 @@ func emptyDraftIsRejectedBeforeSubmissionStarts() async {
 }
 
 @MainActor @Test
-func loadPublishesMenuAndDeviceData() async throws {
+func loadPublishesMenu() async throws {
     let category = MenuCategory(id: UUID(), name: "Pizze", sort: 1)
     let item = MenuItem(
         id: UUID(), categoryId: category.id, name: "Margherita", priceCents: 800,
         vatRate: 10, department: "pizzeria", variants: [], allergens: [],
         soldOut: false, sort: 1
     )
+    let service = OrderSubmissionService(dependencies: .init(
+        submit: { _, _, _, _, _ in [makeAuthoritativeLine()] }, print: { _, _ in }
+    ))
+    let model = SalaFlowModel(
+        staff: makeStaff(),
+        dependencies: salaDependencies(
+            service: service,
+            catalog: SalaCatalogStub(load: {
+                emptyCatalog(categories: [category], items: [item])
+            })
+        )
+    )
+
+    await model.load()
+
+    #expect(model.categories == [category])
+    #expect(model.items == [item])
+    #expect(model.lastError == nil)
+}
+
+/// Le stampanti si leggono quando si invia, non quando si apre la sala: una
+/// stampante aggiunta a servizio iniziato deve ricevere la comanda successiva.
+@Test
+func liveSubmissionReadsActiveDevicesWhenItBuildsTheService() async {
     let devices = [DeviceConfiguration(
         id: UUID(uuidString: "00000000-0000-0000-0000-000000000333")!,
         name: "Pizzeria",
@@ -375,25 +400,19 @@ func loadPublishesMenuAndDeviceData() async throws {
         department: "pizzeria",
         active: true
     )]
-    let service = OrderSubmissionService(dependencies: .init(
-        submit: { _, _, _, _, _ in [makeAuthoritativeLine()] }, print: { _, _ in }
-    ))
-    let model = SalaFlowModel(
-        staff: makeStaff(),
-        dependencies: salaDependencies(
-            service: service,
-            catalog: SalaCatalogStub(load: {
-                emptyCatalog(categories: [category], items: [item], devices: devices)
-            })
-        )
+    let composed = SalaFlowRecorder()
+    let builder = SalaFlowModel.LiveSubmissionBuilder(
+        delivery: OrderDelivery.preview,
+        activeDevices: { devices },
+        buildRegistry: { rows in
+            await composed.append(rows.map(\.name).joined(separator: ","))
+            return HardwareHub()
+        }
     )
 
-    await model.load()
+    _ = await builder.makeService()
 
-    #expect(model.categories == [category])
-    #expect(model.items == [item])
-    #expect(model.devices == devices)
-    #expect(model.lastError == nil)
+    #expect(await composed.events == ["Pizzeria"])
 }
 
 @MainActor @Test

@@ -45,7 +45,7 @@ amministrare.
 | # | Piano | Consegna verificabile | Stato |
 |---|-------|----------------------|-------|
 | 13 | **Il magazzino che dice la verità** (`2026-08-07-piano-13-magazzino-design.md`) | Editor ricette (il motore del Piano 6 finalmente acceso) + costo sui movimenti + residuo FIFO che sistema scadenze e valore + food cost che non finge + la cucina registra lo spreco + `@AliquotaIVA` | **fatto** |
-| 14 | Il locale si configura da solo | CRUD personale con `set_pin` e permessi, dispositivi, postazioni, editor mappa sala/tavoli, regole punti, `deleteCategory` | da fare |
+| 14 | Il locale si configura da solo | CRUD personale con `set_pin` e permessi, dispositivi, postazioni, editor mappa sala/tavoli, regole punti, `deleteCategory` | **fatto** (anagrafiche l'8 agosto; la pianta trascinabile il 16 dicembre) |
 | 15 | I numeri del titolare | Viste + `report_day` con soli aggregati, `ReportView` con Swift Charts al posto di `IncassoView`, venduto vs incassato separati, aggregati per metodo (buoni pasto), export CSV | da fare |
 | 16 | Identità, permessi e registro delle azioni | `staff_sessions` + `has_permission`, le RPC sensibili derivano l'identità server-side, `cancel_order` che sa chi, registro delle azioni sensibili | da fare, **dopo il 14** |
 | 17 | Le rifiniture che sbloccano il venduto | Canale asporto in `open_order`, capienza prenotazioni + legame cliente, mappatura menù esterno + retry, topic realtime univoco, `unique` su `price_list_items` | da fare |
@@ -58,6 +58,12 @@ Fatta prima di tutti, da sola: la **migrazione 00025**, i tre timestamp su
 vincolanti.
 
 ### Piano 12 — quello che il Piano 10 ha scoperto e non ha chiuso
+
+> **Stato (2026-12-16):** fatto sul branch `piano-12-chiusura-fiscale`. L'app ha
+> la schermata *Documenti ▸ Chiusura giornata* (rapporto X e chiusura Z con
+> conferma); il dialetto è un `FiscalDeviceProfile`; il secondo driver è
+> `EMRCHPrintF`. Resta da provare su RT vere: rapporto X Epson
+> (`printXReport`), e l'intero driver RCH.
 
 Rimandato per scelta (2026-08-05): si fa insieme al supporto multi-marca, perché
 farlo due volte — prima solo per Epson, poi di nuovo per gli altri — sarebbe

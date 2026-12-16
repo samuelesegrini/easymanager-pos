@@ -8,18 +8,13 @@ import EMHardwareKit
 @testable import EasyManager
 
 /// Una RT che risponde come le si dice, e ricorda cosa le è stato chiesto di battere.
-private final class RTDoppia: CheckoutFiscalIssuer, @unchecked Sendable {
-    var esito = FiscalOutcome(documentNumber: "0001-0042")
+private final class RTDoppia: CheckoutFiscalIssuing, @unchecked Sendable {
+    var esito = CheckoutFiscalIssuance(documentNumber: "0001-0042", transmission: .accepted)
     var guasto: Error?
-    private(set) var resi: [FiscalRefund] = []
+    private(set) var resi: [CheckoutFiscalRefund] = []
 
-    func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
-        if let guasto { throw guasto }
-        return esito
-    }
-
-    func refund(_ refund: FiscalRefund) async throws -> FiscalOutcome {
-        resi.append(refund)
+    func issue(_ document: CheckoutFiscalDocument) async throws -> CheckoutFiscalIssuance {
+        if case .refund(let refund) = document { resi.append(refund) }
         if let guasto { throw guasto }
         return esito
     }
@@ -30,7 +25,7 @@ private final class RegistroDoppio: CheckoutPaymentDataStore, @unchecked Sendabl
     var storeCapabilities: CheckoutStoreCapabilities { CheckoutStoreCapabilities() }
     private(set) var registrati: [CheckoutFiscalRecord] = []
 
-    func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] { [] }
+    func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [EMCheckout.Payment] { [] }
     func recordPayment(_ payment: CheckoutPaymentIntake) async throws(CheckoutDataFailure) -> UUID {
         UUID()
     }
@@ -42,7 +37,7 @@ private final class RegistroDoppio: CheckoutPaymentDataStore, @unchecked Sendabl
         registrati.append(document)
         return UUID()
     }
-    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [FiscalDocument] { [] }
+    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [EMCheckout.FiscalDocument] { [] }
 }
 
 private struct DispositiviDoppio: HardwareAdminData {
@@ -62,6 +57,7 @@ private struct ContoDoppio: RegisterData {
     func todayRevenueCents() async throws(AdminDataFailure) -> Int { 0 }
     func lines(orderID: UUID) async throws(AdminDataFailure) -> [OrderLine] { righe }
     func cancelOrder(_ orderID: UUID) async throws(AdminDataFailure) {}
+    func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order] { [] }
 }
 
 private func riga(
@@ -77,8 +73,8 @@ private func riga(
 
 private func documento(
     orderID: UUID? = UUID(), numero: String? = "0001-0007"
-) -> FiscalDocument {
-    FiscalDocument(
+) -> EMCoreDomain.FiscalDocument {
+    EMCoreDomain.FiscalDocument(
         id: UUID(), kind: .scontrino, orderId: orderID, parentDocumentId: nil,
         docNumber: numero, docDate: Date(timeIntervalSince1970: 1_000_000),
         totalCents: 2_000, transmissionStatus: .ok,
@@ -96,7 +92,7 @@ private func documento(
 struct ResoModelTests {
     private func modello(
         righe: [OrderLine] = [],
-        documento doc: FiscalDocument = documento(),
+        documento doc: EMCoreDomain.FiscalDocument = documento(),
         dispositivi: DispositiviDoppio = DispositiviDoppio(),
         registro: RegistroDoppio = RegistroDoppio(),
         rt: RTDoppia = RTDoppia()

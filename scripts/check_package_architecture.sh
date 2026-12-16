@@ -32,9 +32,12 @@ elif rg -n --pcre2 'package: "(?!easymanager-pos")' Fixtures/Consumers/Package.s
   fail "public consumer products must use the remote package identity easymanager-pos"
 fi
 
+# EMCore e' il pacchetto PRIVATO dell'app (Supabase): non entra nel manifest
+# pubblico e ha bisogno del proprio, che project.yml referenzia. La regola vale
+# per i pacchetti pubblici.
 while IFS= read -r manifest; do
   fail "nested public manifest is forbidden: $manifest"
-done < <(find Packages -mindepth 2 -maxdepth 2 -name Package.swift -print | sort)
+done < <(find Packages -mindepth 2 -maxdepth 2 -name Package.swift -not -path 'Packages/EMCore/*' -print | sort)
 
 for incubator_product in EMIntegrationsKit EMDeliverect EMTheFork EMGoogleReserve; do
   if [[ -f Package.swift ]] && rg -q "name: \"${incubator_product}\"" Package.swift; then
@@ -90,6 +93,10 @@ for source_root in "${headless_roots[@]}"; do
     rg -n '^#if DEBUG$' "$source_root" --glob '*.swift' || true
   )
 done
+
+while IFS= read -r fixture; do
+  fail "preview fixtures belong in the feature's Testing product: ${fixture}"
+done < <(find Packages -path '*/Sources/*UI/*' -name '*PreviewFixtures.swift' -print | sort)
 
 while IFS= read -r violation; do
   fail "backend storage vocabulary leaked into a public engine: ${violation}"

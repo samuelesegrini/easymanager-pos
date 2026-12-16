@@ -45,12 +45,13 @@ final class DiagnosticaFiscaleModel {
         inCorso = true
         defer { inCorso = false }
         avviso = nil
-        guard let rt = try? await registro(dispositivi).fiscal() else {
+        let hub = await registro(dispositivi)
+        guard await hub.hasDevice(role: .fiscal) else {
             avviso = String(localized: "Nessun registratore fiscale configurato in Hardware.")
             return
         }
         do {
-            esito = try await rt.transmissionReport()
+            esito = try await hub.transmissionReport()
         } catch {
             avviso = error.messaggioPerOperatore
         }

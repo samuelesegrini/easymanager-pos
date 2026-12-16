@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import EMCheckout
 import EMCoreDomain
 import EMFiscalIT
 import EMHardwareKit
@@ -90,18 +89,19 @@ final class DocumentiModel {
             avviso = String(localized: "Dispositivi non raggiungibili.")
             return
         }
-        guard let rt = try? await registro(rows).fiscal() else {
+        let hub = await registro(rows)
+        guard await hub.hasDevice(role: .fiscal) else {
             avviso = String(localized: "Nessun registratore fiscale configurato in Hardware.")
             return
         }
         do {
-            // Come è andata la trasmissione lo dice la cassa, con la stessa
-            // conversione che usa quando batte: uno stato che la RT non sa
-            // nominare è `.sconosciuto`, e non un default scelto qui.
-            let esito = CheckoutTransmissionOutcome(try await rt.transmissionReport())
-            let stato = esito.status
+            // Come è andata la trasmissione lo dice la RT, con la stessa
+            // conversione che usa la cassa quando batte: uno stato che la RT non
+            // sa nominare è `.sconosciuto`, e non un default scelto qui.
+            let esito = try await hub.transmissionReport()
+            let stato = TransmissionStatus(esito.transmission)
             let quanti = try await fiscalLedger.setTransmission(
-                day: adesso(), status: stato, detail: esito.detail, raw: esito.rawResponse
+                day: adesso(), status: stato, detail: esito.transmissionDetail, raw: esito.rawResponse
             )
             avviso = stato == .sconosciuto
                 ? String(localized: """

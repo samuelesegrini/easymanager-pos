@@ -17,40 +17,14 @@ schemes:
       region: IT
       targets: [EasyManagerTests]
 packages:
+  # Il pacchetto pubblico, dalla radice del repository: un solo manifest,
+  # EasyManagerKit 0.1. L'app lo consuma dal disco e non dal tag, perché i
+  # piani che seguono cambiano pacchetti e app nello stesso branch.
+  EasyManagerKit:
+    path: .
+  # Il dominio e il driver Supabase restano privati e fuori dal kit.
   EMCore:
     path: Packages/EMCore
-  EMDesignSystem:
-    path: Packages/EMDesignSystem
-  EMMoney:
-    path: Packages/EMMoney
-  EMHardwareKit:
-    path: Packages/EMHardwareKit
-  EMFiscalIT:
-    path: Packages/EMFiscalIT
-  EMEpsonEPOS:
-    path: Packages/EMEpsonEPOS
-  EMFloorPlanManager:
-    path: Packages/EMFloorPlanManager
-  EMOrderTaking:
-    path: Packages/EMOrderTaking
-  EMKitchenDisplay:
-    path: Packages/EMKitchenDisplay
-  EMCheckout:
-    path: Packages/EMCheckout
-  EMReservations:
-    path: Packages/EMReservations
-  EMLoyalty:
-    path: Packages/EMLoyalty
-  EMIntegrationsKit:
-    path: Packages/EMIntegrationsKit
-  EMDeliverect:
-    path: Packages/EMDeliverect
-  EMTheFork:
-    path: Packages/EMTheFork
-  EMGoogleReserve:
-    path: Packages/EMGoogleReserve
-  EMInventoryManager:
-    path: Packages/EMInventoryManager
 targets:
   EasyManager:
     type: application
@@ -64,22 +38,55 @@ targets:
         product: EMCoreDomain
       - package: EMCore
         product: EMCore
-      - package: EMDesignSystem
-      - package: EMMoney
-      - package: EMHardwareKit
-      - package: EMFiscalIT
-      - package: EMEpsonEPOS
-      - package: EMFloorPlanManager
-      - package: EMOrderTaking
-      - package: EMKitchenDisplay
-      - package: EMCheckout
-      - package: EMReservations
-      - package: EMLoyalty
-      - package: EMIntegrationsKit
-      - package: EMDeliverect
-      - package: EMTheFork
-      - package: EMGoogleReserve
-      - package: EMInventoryManager
+      # EasyManagerKit: il motore di ogni funzionalità, la sua interfaccia
+      # SwiftUI e, dove serve, l'adattatore hardware. Il ponte verso EMCore
+      # lo scrive l'app, in App/Adapters.
+      - package: EasyManagerKit
+        product: EMEssentials
+      - package: EasyManagerKit
+        product: EMMoney
+      - package: EasyManagerKit
+        product: EMDesignSystem
+      - package: EasyManagerKit
+        product: EMHardwareKit
+      - package: EasyManagerKit
+        product: EMFiscalIT
+      - package: EasyManagerKit
+        product: EMEpsonEPOS
+      - package: EasyManagerKit
+        product: EMRCHPrintF
+      - package: EasyManagerKit
+        product: EMFloorPlan
+      - package: EasyManagerKit
+        product: EMFloorPlanUI
+      - package: EasyManagerKit
+        product: EMOrderTaking
+      - package: EasyManagerKit
+        product: EMOrderTakingUI
+      - package: EasyManagerKit
+        product: EMOrderTakingHardware
+      - package: EasyManagerKit
+        product: EMKitchenDisplay
+      - package: EasyManagerKit
+        product: EMKitchenDisplayUI
+      - package: EasyManagerKit
+        product: EMInventory
+      - package: EasyManagerKit
+        product: EMInventoryUI
+      - package: EasyManagerKit
+        product: EMLoyalty
+      - package: EasyManagerKit
+        product: EMLoyaltyUI
+      - package: EasyManagerKit
+        product: EMReservations
+      - package: EasyManagerKit
+        product: EMReservationsUI
+      - package: EasyManagerKit
+        product: EMCheckout
+      - package: EasyManagerKit
+        product: EMCheckoutUI
+      - package: EasyManagerKit
+        product: EMCheckoutFiscalIT
       - target: EasyManagerWidgets
     info:
       path: App/Resources/Info.plist

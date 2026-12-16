@@ -76,10 +76,16 @@ protocol RegisterData: Sendable {
     func todayRevenueCents() async throws(AdminDataFailure) -> Int
     func lines(orderID: UUID) async throws(AdminDataFailure) -> [OrderLine]
     func cancelOrder(_ orderID: UUID) async throws(AdminDataFailure)
+    /// I conti che un cliente ha lasciato in sospeso, da saldare.
+    ///
+    /// Stava nella superficie di `EMLoyalty`; dalla 0.1 il pacchetto clienti
+    /// non conosce gli ordini, e il legame fra cliente e conto lo tiene l'app.
+    func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order]
 }
 
 struct EMCoreRegisterData: RegisterData {
     let orders: Orders
+    let loyalty: Loyalty
 
     func todayRevenueCents() async throws(AdminDataFailure) -> Int {
         try await admin { try await orders.todayRevenueCents() }
@@ -91,6 +97,10 @@ struct EMCoreRegisterData: RegisterData {
 
     func cancelOrder(_ orderID: UUID) async throws(AdminDataFailure) {
         try await admin { try await orders.cancelOrder(orderID) }
+    }
+
+    func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order] {
+        try await admin { try await loyalty.suspendedOrders(customerId: customerID) }
     }
 }
 

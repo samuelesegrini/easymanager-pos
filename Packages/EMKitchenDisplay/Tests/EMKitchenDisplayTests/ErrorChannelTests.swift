@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMKitchenDisplay
+import EMKitchenDisplayTesting
 
 /// Il passe non deve mai fallire in silenzio (spec §10).
 ///

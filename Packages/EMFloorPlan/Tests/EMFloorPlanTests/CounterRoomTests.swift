@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMFloorPlan
+import EMFloorPlanTesting
 
 /// La mappa di sala non disegna il banco: i suoi "tavoli" sono gli slot dove la
 /// cassa parcheggia gli scontrini, e in sala sarebbero solo rumore.

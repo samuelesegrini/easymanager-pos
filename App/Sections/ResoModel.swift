@@ -1,9 +1,10 @@
 import Foundation
 import Observation
 import EMCheckout
+import EMCheckoutFiscalIT
+import EMCheckoutUI
 import EMCore
 import EMCoreDomain
-import EMFiscalIT
 import EMHardwareKit
 import EMMoney
 
@@ -25,9 +26,9 @@ final class ResoModel {
     private let registry: any CheckoutPaymentDataStore
     private let devices: any HardwareAdminData
     private let register: any RegisterData
-    private let documento: FiscalDocument
+    private let documento: EMCoreDomain.FiscalDocument
     private let staffID: UUID?
-    private let issuer: (@MainActor ([DeviceConfiguration]) async -> any CheckoutFiscalIssuer)
+    private let issuer: (@MainActor ([DeviceConfiguration]) async -> any CheckoutFiscalIssuing)
 
     /// - Parameter registry: il registro dei documenti. È la superficie stretta
     ///   della cassa, non le tre insieme: un reso registra, non incassa.
@@ -35,10 +36,10 @@ final class ResoModel {
         registry: any CheckoutPaymentDataStore,
         devices: any HardwareAdminData,
         register: any RegisterData,
-        documento: FiscalDocument,
+        documento: EMCoreDomain.FiscalDocument,
         staffID: UUID?,
-        issuer: @escaping @MainActor ([DeviceConfiguration]) async -> any CheckoutFiscalIssuer
-            = { rows in HubFiscalIssuer(hub: await HardwareComposer.buildRegistry(from: rows)) }
+        issuer: @escaping @MainActor ([DeviceConfiguration]) async -> any CheckoutFiscalIssuing
+            = { rows in HardwareCheckoutFiscalIssuer(hub: await HardwareComposer.buildRegistry(from: rows)) }
     ) {
         self.registry = registry
         self.devices = devices
@@ -74,11 +75,11 @@ final class ResoModel {
         inCorso = true
         defer { inCorso = false }
 
-        let daRendere: [FiscalReceipt.Line]
+        let daRendere: [CheckoutFiscalReceipt.Line]
         do {
             daRendere = try righeFiscali()
         } catch {
-            avviso = error.displayMessage
+            avviso = Self.messaggio(error)
             return
         }
         guard !daRendere.isEmpty else { return }
@@ -97,7 +98,7 @@ final class ResoModel {
         )
         do {
             let esito = try await emitter.refund(
-                FiscalRefund(
+                CheckoutFiscalRefund(
                     lines: daRendere,
                     originalDocumentNumber: documento.docNumber ?? "",
                     originalDate: documento.docDate
@@ -125,13 +126,13 @@ final class ResoModel {
     /// Una riga può rifiutarsi di nascere: la quantità la digita l'operatore, e
     /// una fuori scala non è un caso da ignorare — è una cosa da dire, prima di
     /// provare a battere il reso.
-    private func righeFiscali() throws(HardwareIssue) -> [FiscalReceipt.Line] {
-        var fiscali: [FiscalReceipt.Line] = []
+    private func righeFiscali() throws(CheckoutFiscalValidationFailure) -> [CheckoutFiscalReceipt.Line] {
+        var fiscali: [CheckoutFiscalReceipt.Line] = []
         for riga in righe {
             let quantity = quantita[riga.id] ?? 0
             guard quantity > 0 else { continue }
             fiscali.append(
-                try FiscalReceipt.Line(
+                try CheckoutFiscalReceipt.Line(
                     description: riga.itemName,
                     quantity: quantity,
                     unitPrice: Money(cents: riga.unitPriceCents),
@@ -140,5 +141,18 @@ final class ResoModel {
             )
         }
         return fiscali
+    }
+
+    /// Cosa dire quando una riga del reso non si puo' battere.
+    ///
+    /// La quantita' la digita l'operatore: l'unico caso che puo' davvero
+    /// capitare e' un totale fuori scala, gli altri sono difese della cassa.
+    private static func messaggio(_ failure: CheckoutFiscalValidationFailure) -> String {
+        switch failure {
+        case .lineTotalOutOfRange:
+            String(localized: "Quantità troppo alta per un solo documento.")
+        case .quantityNegative, .unitPriceNegative, .discountUnitPriceNotNegative:
+            String(localized: "Riga non valida: controlla quantità e prezzo.")
+        }
     }
 }

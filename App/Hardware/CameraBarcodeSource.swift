@@ -7,7 +7,7 @@ import UIKit
 import VisionKit
 
 /// La fotocamera come ``ScanDevice``: VisionKit legge i codici e li consegna
-/// come flusso, così il pacchetto `InventoryManager` non sa nulla di UIKit.
+/// come flusso, così il pacchetto `EMInventory` non sa nulla di UIKit.
 ///
 /// Vive nell'app perché VisionKit è solo iOS; il magazzino vede solo il protocollo.
 /// Chiamare ``scan()`` **apre** lo scanner: la vista lo fa quando l'operatore tocca

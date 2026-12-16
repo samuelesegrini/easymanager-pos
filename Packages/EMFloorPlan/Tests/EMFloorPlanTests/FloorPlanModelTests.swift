@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import EMFloorPlan
+import EMFloorPlanTesting
 
 func table(_ name: String, room: UUID, occupied: Bool) -> FloorTable {
     FloorTable(
