@@ -57,6 +57,8 @@ struct DaRegolarizzareView: View {
                                 if let motivo = documento.transmissionDetail { Text(motivo) }
                             }
                         }
+                        // Il colore dei pulsanti renderebbe il motivo illeggibile.
+                        .tint(.primary)
                         .disabled(model.inCorso)
                     }
                 } header: {

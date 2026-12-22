@@ -79,7 +79,7 @@ public extension CheckoutFailure {
         case .fiscal(.unbalancedReceipt):
             String(localized: "Il documento fiscale non pareggia il totale del conto.", bundle: .module)
         case .repository:
-            String(localized: "Il conto non si e' salvato. Riprova; se insiste, controlla la connessione.", bundle: .module)
+            String(localized: "Il conto non si è letto o salvato. Riprova; se insiste, controlla la connessione.", bundle: .module)
         case .mutationOutcomeUncertain:
             String(localized: "Esito incerto: rileggi e riconcilia il conto prima di ripetere l'operazione.", bundle: .module)
         case .loyalty:
@@ -274,8 +274,8 @@ public extension CheckoutRepairSuggestion {
             String(localized: "Riconcilia il documento \(emission.documentNumber) prima di continuare.", bundle: .module)
         case .inspectHardware(let message):
             String(localized: "Controlla hardware: \(message).", bundle: .module)
-        case .inspectRepository(let message):
-            String(localized: "Controlla persistenza o rete: \(message).", bundle: .module)
+        case .inspectRepository:
+            String(localized: "Controlla la connessione e riprova.", bundle: .module)
         case .fixBillData:
             String(localized: "Correggi i dati del conto prima di proseguire.", bundle: .module)
         case .manualReview(let reason):

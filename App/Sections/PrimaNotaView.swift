@@ -79,7 +79,11 @@ struct PrimaNotaView: View {
         } header: {
             Text("Nel cassetto")
         } footer: {
-            Text("Aperta alle \(sessione.openedAt, format: .dateTime.hour().minute()) da \(model.nome(sessione.openedBy) ?? "—").")
+            if let nome = model.nome(sessione.openedBy) {
+                Text("Aperta alle \(sessione.openedAt, format: .dateTime.hour().minute()) da \(nome).")
+            } else {
+                Text("Aperta alle \(sessione.openedAt, format: .dateTime.hour().minute()).")
+            }
         }
         Section {
             riga("Sul POS", totali.expectedPosCents)
@@ -153,8 +157,14 @@ private struct RigaQuadratura: View {
             Differenza(titolo: "Chiusura Z", cents: sessione.fiscalDifferenceCents)
             if let nota = sessione.note { Text(nota).font(.footnote) }
             if let chiusa = sessione.closedAt {
-                Text("Contata da \(contataDa ?? "—") alle \(chiusa, format: .dateTime.hour().minute())")
-                    .font(.caption).foregroundStyle(.secondary)
+                Group {
+                    if let contataDa {
+                        Text("Contata da \(contataDa) alle \(chiusa, format: .dateTime.hour().minute())")
+                    } else {
+                        Text("Contata alle \(chiusa, format: .dateTime.hour().minute())")
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
