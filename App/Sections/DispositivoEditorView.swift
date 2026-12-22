@@ -34,7 +34,7 @@ struct DispositivoEditorView: View {
                     ForEach(DispositivoEditorModel.generi, id: \.self) { Text(etichetta($0)).tag($0) }
                 }
                 Picker("Modello", selection: $model.driver) {
-                    ForEach(model.driverProposti, id: \.self) { Text(modello($0)).tag($0) }
+                    ForEach(model.driverProposti, id: \.self) { Text(DispositivoEditorModel.modello($0)).tag($0) }
                 }
             } header: {
                 Text("Dispositivo")
@@ -87,14 +87,20 @@ struct DispositivoEditorView: View {
 
             if model.ePOS {
                 Section {
-                    TextField("Codice terminale (TID)", text: $model.terminale)
-                        #if os(iOS)
-                        .keyboardType(.numberPad)
-                        #endif
-                    TextField("Numero della cassa", text: $model.cassa)
-                        #if os(iOS)
-                        .keyboardType(.numberPad)
-                        #endif
+                    LabeledContent("Codice terminale (TID)") {
+                        TextField("12345678", text: $model.terminale)
+                            .multilineTextAlignment(.trailing)
+                            #if os(iOS)
+                            .keyboardType(.numberPad)
+                            #endif
+                    }
+                    LabeledContent("Numero della cassa") {
+                        TextField("1", text: $model.cassa)
+                            .multilineTextAlignment(.trailing)
+                            #if os(iOS)
+                            .keyboardType(.numberPad)
+                            #endif
+                    }
                     Picker("Controllo LRC", selection: $model.lrc) {
                         Text("Standard").tag("std")
                         Text("Con STX").tag("stx")
@@ -135,16 +141,6 @@ struct DispositivoEditorView: View {
         }
         .onChange(of: model.chiusa) { _, chiusa in if chiusa { dismiss() } }
         .navigationTitle(model.nuovo ? "Nuovo dispositivo" : (dispositivo?.name ?? ""))
-    }
-
-    private func modello(_ driver: String) -> String {
-        switch driver {
-        case "epson_epos": String(localized: "Epson TM (ePOS)")
-        case "epson_fiscal": String(localized: "Epson RT")
-        case "rch_printf": String(localized: "RCH (sperimentale)")
-        case "ecr17": String(localized: "Protocollo 17 (sperimentale)")
-        default: driver
-        }
     }
 
     private func etichetta(_ genere: String) -> String {

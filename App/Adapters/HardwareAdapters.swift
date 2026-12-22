@@ -8,24 +8,6 @@ import EMHardwareKit
 // cassa le riceve attraverso le sue due porte (`CheckoutFiscalIssuing`,
 // `CheckoutPaymentAuthorizing`). Qui l'app decide quali porte aprire.
 
-extension HardwareHub {
-    /// Se nell'hub c'e' un dispositivo per quel ruolo, che risponda o no.
-    ///
-    /// Una RT spenta resta una RT configurata: la cassa deve provarci e dire
-    /// perche' non va, non fingere che il registratore non esista.
-    func hasDevice(role: HardwareRole) async -> Bool {
-        await diagnosticSnapshot(refreshing: false).entries.contains { $0.role == role }
-    }
-
-    /// Cosa sanno fare i dispositivi registrati con un ruolo: una RT che non
-    /// stampa il rapporto X non deve offrire il pulsante.
-    func capabilities(role: HardwareRole) async -> Set<HardwareCapability> {
-        await diagnosticSnapshot(refreshing: false).entries
-            .filter { $0.role == role }
-            .reduce(into: []) { $0.formUnion($1.capabilities) }
-    }
-}
-
 /// Le porte hardware della cassa, ricavate da un hub.
 struct CheckoutHardware: Sendable {
     /// Il registratore fiscale, se configurato: senza non si batte.

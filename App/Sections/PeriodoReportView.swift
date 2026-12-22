@@ -108,19 +108,25 @@ struct PeriodoReportView: View {
         LabeledContent {
             EMMoneyText(cents: voce.netCents)
         } label: {
-            if let aliquota = voce.rate {
-                Text("IVA \(ReportCSV.aliquota(aliquota))%")
-            } else {
-                Text("Aliquota non nota")
-            }
-            if let imponibile = voce.taxableCents, let imposta = voce.vatCents {
-                Text("Imponibile \(EMMoneyFormat.testo(cents: imponibile)), IVA \(EMMoneyFormat.testo(cents: imposta))")
-            }
-            if voce.refundsCents > 0 {
-                Text("Resi \(EMMoneyFormat.testo(cents: voce.refundsCents))")
-            }
-            if voce.toRegularizeCents > 0 {
-                Text("Da regolarizzare \(EMMoneyFormat.testo(cents: voce.toRegularizeCents))")
+            VStack(alignment: .leading, spacing: 2) {
+                if let aliquota = voce.rate {
+                    Text("IVA \(ReportCSV.aliquota(aliquota))%")
+                } else {
+                    Text("Aliquota non nota")
+                }
+                Group {
+                    if let imponibile = voce.taxableCents, let imposta = voce.vatCents {
+                        Text("Imponibile \(EMMoneyFormat.testo(cents: imponibile)), IVA \(EMMoneyFormat.testo(cents: imposta))")
+                    }
+                    if voce.refundsCents > 0 {
+                        Text("Resi \(EMMoneyFormat.testo(cents: voce.refundsCents))")
+                    }
+                    if voce.toRegularizeCents > 0 {
+                        Text("Da regolarizzare \(EMMoneyFormat.testo(cents: voce.toRegularizeCents))")
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
         }
     }

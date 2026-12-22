@@ -55,6 +55,9 @@ struct KitchenTicketBoard: View {
             }
             .padding()
         }
+        // Lo scroll orizzontale è alto quanto i ticket: senza riempire lo spazio,
+        // con poche comande tutta la schermata scivola a metà.
+        .frame(maxHeight: .infinity, alignment: .top)
         .overlay {
             if tickets.isEmpty {
                 ContentUnavailableView(String(localized: "Nessuna comanda", bundle: .module), systemImage: "checkmark.circle")
