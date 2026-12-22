@@ -48,6 +48,11 @@ struct DeviceRecord: Codable, Sendable {
         lrcMode = domain.lrcMode
     }
 
+    private enum CodingKeys: String, CodingKey {
+        case id, name, kind, driver, host, department, active
+        case printsBill, opensDrawer, terminalId, cashRegisterId, lrcMode
+    }
+
     /// Le cinque colonne della `00042`: assenti significa «non configurate».
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
