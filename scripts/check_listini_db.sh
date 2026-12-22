@@ -266,8 +266,8 @@ end \$\$;
 rollback;"
 
 # Il listino si scrive solo dalla RPC. Qui non serve nemmeno arrivare alla RLS:
-# `authenticated` ha la update per COLONNA su orders (solo status e closed_at,
-# dal 00003), quindi Postgres nega la tabella prima ancora di valutare la policy.
+# dalla 00038 `authenticated` non ha nessuna update su orders, quindi Postgres
+# nega la tabella prima ancora di valutare la policy.
 assert_sql_fails_with 42501 "il listino dell'ordine non si scrive con una update diretta" "
 begin;
 set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';

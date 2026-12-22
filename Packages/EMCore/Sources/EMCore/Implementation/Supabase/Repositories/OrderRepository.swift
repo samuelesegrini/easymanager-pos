@@ -161,31 +161,6 @@ struct SupabaseOrders: OrdersBackend {
         }
     }
 
-    /// Chiude un ordine, marcandolo `chiuso` con l'istante corrente.
-    /// - Parameter orderId: L'ordine da chiudere.
-    /// - Throws: Un errore di rete se l'aggiornamento fallisce.
-    func closeOrder(_ orderId: UUID) async throws(EMCoreError) {
-        try await SupabaseFailureTranslation.call(
-            operation: "orders.closeOrder",
-            disposition: .mayHaveCommitted
-        ) {
-            // `closedAt` e non `closed_at`: con `convertToSnakeCase` attiva esce lo
-            // stesso come `closed_at`, ed è Swift idiomatico.
-            struct Patch: Encodable {
-                let status: String
-                let closedAt: String
-            }
-            _ = try await client.from("orders")
-                .update(Patch(status: "chiuso", closedAt: Self.iso.format(Date())))
-                .eq("id", value: orderId).execute()
-        }
-    }
-
-    /// Statico: costruire un formatter costa, e questa chiusura avviene a ogni
-    /// conto incassato. `Date.ISO8601FormatStyle` perché è `Sendable`, al
-    /// contrario di `ISO8601DateFormatter`, e produce la stessa stringa.
-    private static let iso = Date.ISO8601FormatStyle()
-
     /// L'incasso di oggi in centesimi: la somma delle righe degli ordini chiusi
     /// nella giornata locale.
     ///
@@ -224,6 +199,40 @@ struct SupabaseOrders: OrdersBackend {
                 "order_id": orderId,
             ]))
                 .execute()
+        }
+    }
+
+    /// Storna `quantity` pezzi di una riga (RPC `void_order_line`).
+    /// - Throws: `42501` senza turno o permesso, `23514` se il conto che resta
+    ///   non copre lo sconto o quanto è già stato incassato.
+    func voidLine(
+        _ lineId: UUID, quantity: Int, reason: String
+    ) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "orders.voidLine",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.rpc("void_order_line", params: RPCParams.postgres([
+                "line_id": lineId,
+                "quantity": quantity,
+                "reason": reason,
+            ])).execute()
+        }
+    }
+
+    /// Sposta o unisce un conto (RPC `move_order`).
+    func moveOrder(
+        _ orderId: UUID, toTable tableId: UUID, merging: Bool
+    ) async throws(EMCoreError) -> UUID {
+        try await SupabaseFailureTranslation.call(
+            operation: "orders.moveOrder",
+            disposition: .mayHaveCommitted
+        ) {
+            try await client.rpc("move_order", params: RPCParams.postgres([
+                "order_id": orderId,
+                "table_id": tableId,
+                "merge": merging,
+            ])).execute().value
         }
     }
 

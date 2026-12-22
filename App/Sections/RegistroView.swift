@@ -77,7 +77,12 @@ private struct RigaRegistro: View {
     private var dettaglio: String? {
         let parti = [
             voce.detail["motivo"],
-            voce.detail["piatto"],
+            voce.detail["piatto"].map { piatto in
+                voce.detail["quantita"].map { "\($0)x \(piatto)" } ?? piatto
+            },
+            voce.detail["da"].flatMap { da in
+                voce.detail["a"].map { String(localized: "da \(da) a \($0)") }
+            },
             voce.detail["punti"].map { String(localized: "\($0) punti") },
             voce.stationRole.map { String(localized: "postazione \($0)") },
         ].compactMap { $0 }

@@ -37,6 +37,7 @@ add SwiftUI (`EMCheckoutUI`), Italian HardwareHub adapters
 
 - ``Bill``
 - ``BillItem``
+- ``ItemSplit``
 - ``ValidatedBill``
 - ``BillValidationError``
 - ``Payment``

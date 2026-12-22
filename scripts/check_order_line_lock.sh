@@ -106,7 +106,7 @@ if docker exec -i "$CONTAINER" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgre
   set local lock_timeout = '250ms';
   set local request.jwt.claims = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
   set local role authenticated;
-  update orders set status = 'chiuso', closed_at = now() where id = '$order_id';
+  select cancel_order('$order_id');
   commit;" >"$close_output" 2>&1; then
   echo "FAIL: chiusura concorrente non bloccata dall'inserimento riga." >&2
   wait "$line_pid" || true

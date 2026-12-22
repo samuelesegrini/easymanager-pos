@@ -196,6 +196,17 @@ struct PreviewRegisterData: RegisterData {
         if let failure { throw failure }
     }
 
+    func voidLine(_ lineID: UUID, quantity: Int, reason: String) async throws(AdminDataFailure) {
+        if let failure { throw failure }
+    }
+
+    func moveOrder(
+        _ orderID: UUID, toTable tableID: UUID, merging: Bool
+    ) async throws(AdminDataFailure) -> UUID {
+        if let failure { throw failure }
+        return orderID
+    }
+
     func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order] {
         if let failure { throw failure }
         return suspended

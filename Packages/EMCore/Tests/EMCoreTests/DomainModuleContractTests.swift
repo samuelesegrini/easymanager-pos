@@ -34,16 +34,22 @@ private struct ScriptedOrders: OrdersBackend {
         try billResult.get().lines
     }
 
-    func closeOrder(_ orderId: UUID) async throws(EMCoreError) {
-        try unavailableVoid()
-    }
-
     func todayRevenueCents(timeZone: String) async throws(EMCoreError) -> Int {
         try unavailable()
     }
 
     func cancelOrder(_ orderId: UUID) async throws(EMCoreError) {
         try unavailableVoid()
+    }
+
+    func voidLine(_ lineId: UUID, quantity: Int, reason: String) async throws(EMCoreError) {
+        try unavailableVoid()
+    }
+
+    func moveOrder(
+        _ orderId: UUID, toTable tableId: UUID, merging: Bool
+    ) async throws(EMCoreError) -> UUID {
+        try unavailable()
     }
 
     func setPriceList(

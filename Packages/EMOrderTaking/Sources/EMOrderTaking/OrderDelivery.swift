@@ -135,6 +135,10 @@ public actor OrderDelivery: OrderDelivering {
     private let outbox: any OrderOutbox
     private let transport: any OrderSubmissionTransport
     private var drainTask: Task<Result<OrderDrainReport, OrderDeliveryFailure>, Never>?
+    /// Intents `deliver` is sending right now. A replay leaves them alone: the
+    /// sender prints on its own confirmation, and a second dispatch would
+    /// report the same order twice.
+    private var sending: Set<UUID> = []
 
     public init(
         outbox: any OrderOutbox,
@@ -151,6 +155,8 @@ public actor OrderDelivery: OrderDelivering {
         guard !intent.lines.isEmpty, intent.lines.allSatisfy({ $0.quantity > 0 }) else {
             throw .invalidInput(code: "lines")
         }
+        sending.insert(intent.id)
+        defer { sending.remove(intent.id) }
         do {
             try await outbox.persist(intent)
         } catch {
@@ -210,6 +216,7 @@ public actor OrderDelivery: OrderDelivering {
         var incidents = load.incidents
         for intent in load.intents {
             guard !Task.isCancelled else { break }
+            guard !sending.contains(intent.id) else { continue }
             let outcome = try await dispatch(intent)
             outcomes.append(outcome)
             if case .deliveredPendingCleanup(_, let incident) = outcome {

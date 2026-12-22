@@ -13,12 +13,22 @@ All notable changes to EasyManagerKit are documented here. The format follows
   now applies. The requirement has a default implementation that throws
   `.rejected(code: "unsupported")`, so existing conformances keep compiling.
 - `InMemoryOrderTakingStore` records channel changes in `assignedChannels`.
+- `ItemSplit`: who pays what when a bill is split by dish. It splits a line by
+  units, includes covers, spreads the discount proportionally and never charges
+  the same dish twice; the shares always add up to the amount due.
+
+### Changed
+
+- The checkout's split by line becomes a split by dish built on `ItemSplit`:
+  quantities can be split, covers can be chosen and paid dishes leave the list.
 
 ### Fixed
 
 - `ReservationsModel` explains a double booking (`23P01`) and a reservation
   over the capacity limit (`EMCAP`) in plain words instead of showing the raw
   database error.
+- `OrderDelivery.drain()` skips orders that `deliver(_:)` is still sending, so
+  a replay running at the same moment can no longer send and report them twice.
 
 ## [0.2.0] - 2026-12-16
 

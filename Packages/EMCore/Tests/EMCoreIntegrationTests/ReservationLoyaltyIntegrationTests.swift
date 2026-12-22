@@ -69,7 +69,7 @@ struct ReservationLoyaltyIntegrationTests {
         // prenotazione resta `arrivata` e continua a occupare la finestra, così il
         // run successivo urterebbe il vincolo anti-sovrapposizione (che è giusto:
         // è il test a doversi ripulire, non il vincolo ad allentarsi).
-        try await Orders(client: client).closeOrder(orderId)
+        try await Orders(client: client).cancelOrder(orderId)
         try await repo.setStatus(id, .noShow)
     }
 

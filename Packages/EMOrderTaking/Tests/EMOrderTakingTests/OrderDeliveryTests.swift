@@ -265,3 +265,49 @@ private actor RemoveFailingOutbox: OrderOutbox {
         try await delivery.drain()
     }
 }
+
+/// Holds the first dispatch until the test lets it go.
+private actor GatedTransport: OrderSubmissionTransport {
+    private var gate: CheckedContinuation<Void, Never>?
+    private var started: CheckedContinuation<Void, Never>?
+    private(set) var attempts = 0
+
+    func submit(
+        _ intent: OrderSubmissionIntent
+    ) async throws(OrderTransportFailure) -> OrderSubmissionReceipt {
+        attempts += 1
+        await withCheckedContinuation { continuation in
+            gate = continuation
+            started?.resume()
+            started = nil
+        }
+        return OrderSubmissionReceipt(orderID: UUID(), lines: [])
+    }
+
+    func waitUntilSending() async {
+        guard gate == nil else { return }
+        await withCheckedContinuation { started = $0 }
+    }
+
+    func release() {
+        gate?.resume()
+        gate = nil
+    }
+}
+
+@Test func aReplayLeavesAloneTheOrderBeingSent() async throws {
+    let outbox = MemoryOrderOutbox(trace: DeliveryTrace())
+    let transport = GatedTransport()
+    let delivery = OrderDelivery(outbox: outbox, transport: transport)
+    let intent = deliveryIntent()
+
+    async let sent = delivery.deliver(intent)
+    await transport.waitUntilSending()
+    let replay = try await delivery.drain()
+    await transport.release()
+    _ = try await sent
+
+    #expect(replay.outcomes.isEmpty)
+    #expect(await transport.attempts == 1)
+    #expect(try await delivery.pendingCount() == 0)
+}

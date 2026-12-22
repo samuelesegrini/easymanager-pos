@@ -57,6 +57,10 @@ private struct ContoDoppio: RegisterData {
     func todayRevenueCents() async throws(AdminDataFailure) -> Int { 0 }
     func lines(orderID: UUID) async throws(AdminDataFailure) -> [OrderLine] { righe }
     func cancelOrder(_ orderID: UUID) async throws(AdminDataFailure) {}
+    func voidLine(_ lineID: UUID, quantity: Int, reason: String) async throws(AdminDataFailure) {}
+    func moveOrder(
+        _ orderID: UUID, toTable tableID: UUID, merging: Bool
+    ) async throws(AdminDataFailure) -> UUID { orderID }
     func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order] { [] }
 }
 
