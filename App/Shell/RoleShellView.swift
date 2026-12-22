@@ -98,6 +98,15 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         }
     }
 
+    /// Lo sfondo della schermata, da continuare dietro agli avvisi dello shell:
+    /// sala e cucina sono griglie su fondo pieno, le altre elenchi raggruppati.
+    var sfondo: Color {
+        switch self {
+        case .sala, .cucina: Color(.systemBackground)
+        default: Color(.systemGroupedBackground)
+        }
+    }
+
     /// La sezione da aprire, dato quanto ripristinato dalla scena e il ruolo della
     /// postazione. Ciò che non è ripristinabile — mai salvato, o salvato quando la
     /// postazione aveva un altro ruolo — decade sulla prima sezione del ruolo.
@@ -145,6 +154,7 @@ struct RoleShellView: View {
         // servizio coprirebbe la barra e il menu operatore.
         VStack(spacing: 0) {
             AvvisiDelloShell(model: model)
+                .background(selection.wrappedValue.sfondo)
             sezioni
         }
         // Le impostazioni di avviso della postazione valgono per tutto lo shell:
@@ -272,12 +282,16 @@ private struct AvvisiDelloShell: View {
     let model: AppModel
 
     var body: some View {
-        VStack(spacing: 8) {
+        // Lo spazio sta sotto ogni avviso e non fra l'uno e l'altro: l'ultimo non
+        // deve toccare la schermata, e senza avvisi non deve restarne.
+        VStack(spacing: 0) {
             if let richiesta = model.requiredVersion {
                 AvvisoVersione(richiesta: richiesta)
+                    .padding(.bottom, 8)
             }
             if model.isOffline {
                 EMNotice(EMNoticeState(.avviso, String(localized: "Senza rete: le comande partono appena torna. Incassi, storni e sconti aspettano.")))
+                    .padding(.bottom, 8)
             }
             OrderDeliveryLifecycleBanner(model: model)
         }
@@ -322,6 +336,7 @@ private struct OrderDeliveryLifecycleBanner: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(.regularMaterial, in: Capsule())
+        .padding(.bottom, 8)
     }
 }
 
