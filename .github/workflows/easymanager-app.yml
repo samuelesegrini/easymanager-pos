@@ -72,3 +72,5 @@ jobs:
         run: ./scripts/check_emcore_integration.sh
       - name: Backup and restore
         run: EM_AZZERA_LOCALE=1 ./scripts/check_backup.sh
+      - name: First installation
+        run: EM_AZZERA_LOCALE=1 ./scripts/check_prima_installazione.sh
