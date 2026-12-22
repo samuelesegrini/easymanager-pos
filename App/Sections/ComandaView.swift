@@ -3,7 +3,7 @@ import EMCoreDomain
 import EMDesignSystem
 import EMOrderTaking
 
-/// La comanda di un tavolo: le righe già inviate, lo storno di un piatto, lo
+/// La comanda di un tavolo: le righe già inviate, la chiamata delle portate, lo storno di un piatto, lo
 /// spostamento del conto.
 struct ComandaView: View {
     @State private var model: ComandaModel
@@ -29,17 +29,37 @@ struct ComandaView: View {
             if let conferma = model.conferma {
                 Section { EMNotice(EMNoticeState(.conferma, conferma)) }
             }
-            Section {
-                ForEach(model.voci) { voce in riga(voce) }
-            } footer: {
-                if !model.puoStornare {
-                    Text("Per stornare serve il permesso di annullare un conto.")
+            if let prossima = model.prossimaPortata {
+                Section {
+                    Button {
+                        Task { await model.chiama(portata: prossima) }
+                    } label: {
+                        Label("Via: \(ComandaModel.nome(portata: prossima))",
+                              systemImage: "bell.and.waves.left.and.right")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .emTapTarget(.riga, allargaInLarghezza: true)
+                    .disabled(model.inCorso)
+                } footer: {
+                    Text("La cucina vede già i piatti, ma aspetta la chiamata per cominciare.")
+                }
+            }
+            ForEach(model.portate) { portata in
+                Section {
+                    ForEach(portata.voci) { voce in riga(voce) }
+                } header: {
+                    Text(ComandaModel.nome(portata: portata.numero))
                 }
             }
             if !model.voci.isEmpty {
                 Section {
                     LabeledContent("Totale righe") {
                         EMMoneyText(cents: model.totaleRigheCents, stile: .totale)
+                    }
+                } footer: {
+                    if !model.puoStornare {
+                        Text("Per stornare serve il permesso di annullare un conto.")
                     }
                 }
             }
@@ -102,7 +122,8 @@ struct ComandaView: View {
                 if let note = voce.riga.note {
                     Text(note).font(.caption).foregroundStyle(.secondary)
                 }
-                Text(voce.riga.status.nome).font(.caption).foregroundStyle(.secondary)
+                Text(voce.riga.held == true ? String(localized: "Aspetta la chiamata") : voce.riga.status.nome)
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             EMMoneyText(cents: voce.riga.unitPriceCents * voce.riga.quantity)

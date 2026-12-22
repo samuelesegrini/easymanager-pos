@@ -44,6 +44,50 @@ struct MenuEditorTests {
         #expect(MenuEditorModel.validate(draft) == .varianteSenzaNome)
     }
 
+    @Test("Un gruppo che non si può soddisfare non è salvabile")
+    func rejectsUnsatisfiableGroup() {
+        var draft = MenuItemInput.sample
+        draft.variants = [.init(name: "Al sangue", priceDeltaCents: 0, group: "Cottura")]
+        draft.variantGroups = [.init(name: "Cottura")]
+        #expect(MenuEditorModel.validate(draft) == nil)
+        draft.variantGroups = [.init(name: "Cottura", minChoices: 2, maxChoices: 2)]
+        #expect(MenuEditorModel.validate(draft) == .gruppoSenzaScelte("Cottura"))
+        draft.variantGroups = [.init(name: "Cottura"), .init(name: "Contorno", minChoices: 0)]
+        #expect(MenuEditorModel.validate(draft) == .gruppoSenzaScelte("Contorno"))
+    }
+
+    @Test("Con i gruppi due varianti omonime non si distinguono")
+    func rejectsHomonymsWithGroups() {
+        var draft = MenuItemInput.sample
+        draft.variants = [.init(name: "Media", priceDeltaCents: 0, group: "Cottura"),
+                          .init(name: "Media ", priceDeltaCents: 0)]
+        #expect(MenuEditorModel.validate(draft) == nil)
+        draft.variantGroups = [.init(name: "Cottura")]
+        #expect(MenuEditorModel.validate(draft) == .variantiOmonime)
+    }
+
+    @Test("Rinominare un gruppo porta con sé le varianti, eliminarlo le libera")
+    @MainActor func groupsAndVariantsStayTogether() {
+        var draft = MenuItemInput.sample
+        draft.variants = [.init(name: "Media", priceDeltaCents: 0, group: "Cotura"),
+                          .init(name: "Senza sale", priceDeltaCents: 0)]
+        draft.variantGroups = [.init(name: "Cotura")]
+        let model = MenuEditorModel(menu: MenuDoppio(), draft: draft)
+
+        model.aggiungiGruppo("Contorno")
+        model.rinominaGruppo("Cotura", in: "Contorno")
+        #expect(model.avviso != nil)
+        #expect(model.draft.variantGroups.map(\.name) == ["Cotura", "Contorno"])
+
+        model.rinominaGruppo("Cotura", in: " Cottura ")
+        #expect(model.avviso == nil)
+        #expect(model.draft.variants.map(\.group) == ["Cottura", nil])
+
+        model.eliminaGruppo("Cottura")
+        #expect(model.draft.variants.map(\.group) == [nil, nil])
+        #expect(model.draft.variantGroups.map(\.name) == ["Contorno"])
+    }
+
     @Test("Un piatto completo passa")
     func acceptsValid() {
         #expect(MenuEditorModel.validate(.sample) == nil)

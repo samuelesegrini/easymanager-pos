@@ -50,7 +50,7 @@ import EMReservationsUI
         #expect(EMKitchenDisplay.OrderLineStatus.allCases.count == 4)
         #expect(WaitLevel.allCases.count == 3)
         #expect(ExpiryLevel.allCases.count == 3)
-        #expect(EMReservations.ReservationStatus.allCases.count == 4)
+        #expect(EMReservations.ReservationStatus.allCases.count == 5)
         #expect(TransmissionStatus.allCases.count == 3)
         #expect(OrderStatus.allCases.count == 3)
         #expect(FiscalTransmission.allCases.count == 3)

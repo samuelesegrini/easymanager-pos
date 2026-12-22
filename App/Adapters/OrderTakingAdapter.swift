@@ -201,7 +201,8 @@ extension EMOrderTaking.ComboChoice {
     init(_ value: EMCoreDomain.ComboChoice) {
         self.init(
             groupId: value.groupId,
-            menuItemId: value.menuItemId
+            menuItemId: value.menuItemId,
+            variants: value.chosenVariants.map { EMOrderTaking.OrderVariant($0) }
         )
     }
 }
@@ -210,7 +211,8 @@ extension EMCoreDomain.ComboChoice {
     init(_ value: EMOrderTaking.ComboChoice) {
         self.init(
             groupId: value.groupId,
-            menuItemId: value.menuItemId
+            menuItemId: value.menuItemId,
+            variants: value.chosenVariants.map { EMCoreDomain.OrderVariant($0) }
         )
     }
 }
@@ -262,7 +264,10 @@ extension EMOrderTaking.MenuItem {
             allergens: value.allergens.map { EMOrderTaking.Allergen($0) },
             soldOut: value.soldOut,
             soldOutAt: value.soldOutAt,
-            sort: value.sort
+            sort: value.sort,
+            variantGroups: value.variantGroups.map {
+                .init(name: $0.name, minChoices: $0.minChoices, maxChoices: $0.maxChoices)
+            }
         )
     }
 }
@@ -352,7 +357,8 @@ extension EMOrderTaking.OrderLine {
             course: value.course,
             status: EMOrderTaking.OrderLineStatus(value.status),
             createdAt: value.createdAt,
-            parentLineId: value.parentLineId
+            parentLineId: value.parentLineId,
+            isHeld: value.held ?? false
         )
     }
 }
@@ -424,7 +430,8 @@ extension EMOrderTaking.MenuItem.Variant {
     init(_ value: EMCoreDomain.MenuItem.Variant) {
         self.init(
             name: value.name,
-            priceDeltaCents: value.priceDeltaCents
+            priceDeltaCents: value.priceDeltaCents,
+            group: value.group
         )
     }
 }
