@@ -15,6 +15,10 @@ try await hub.registerFiscalDevice(rt)
 
 Vendita e chiusura giornaliera. Reso, rapporto X, esito di trasmissione e saldo di un non riscosso **non** sono nel protocollo pubblico: il driver non li dichiara fra le capability e li rifiuta, invece di inventare comandi per un dispositivo fiscale. Lo stesso vale per i mezzi di pagamento che il profilo non prevede.
 
+### Il numero del documento
+
+La RT riporta l'ultimo documento emesso. Il driver legge il contatore prima e dopo lo scontrino e dà il numero solo se è avanzato di uno; altrimenti lo lascia vuoto.
+
 ### Da confermare sul dispositivo
 
 Le fonti sono pubbliche ma non ufficiali, e il driver non è stato provato su una RT RCH vera. Prima del go-live si confrontano i comandi con il manuale RCH del dispositivo: in particolare il codice del pagamento elettronico e la sequenza di chiusura.

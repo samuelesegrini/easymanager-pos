@@ -59,19 +59,48 @@ public struct RCHFiscalDevice: FiscalDevice {
 
     /// Batte uno scontrino.
     ///
-    /// Il protocollo pubblico non riporta il numero del documento nella
-    /// risposta: l'esito ha numero vuoto e trasmissione `sconosciuto`, e
-    /// conserva il grezzo. È la risposta onesta — il documento è uscito
-    /// (`errorCode` 0), il suo numero si legge sullo scontrino.
+    /// La risposta della RT porta l'ultima chiusura e l'ultimo documento, ma non
+    /// dice se il documento è quello appena chiesto. Si legge il contatore prima
+    /// e dopo: il numero si dà solo se è avanzato di uno. Altrimenti resta vuoto,
+    /// e si legge sullo scontrino: un numero sbagliato farebbe richiamare a un
+    /// reso il documento di un altro cliente.
     /// - Parameter receipt: Le righe e i pagamenti del documento.
-    /// - Returns: L'esito, con la risposta grezza della RT.
+    /// - Returns: L'esito, con il numero nella forma `0042-0007` se si conosce.
     /// - Throws: `HardwareIssue` se il documento non è battibile su RCH, se la
     ///   RT è occupata, lo rifiuta o non risponde.
     public func receipt(_ receipt: FiscalReceipt) async throws -> FiscalOutcome {
-        let body = try await send(RCHCommands.receipt(receipt, profile: profile))
-        return FiscalOutcome(documentNumber: "", transmission: .sconosciuto,
-                             transmissionDetail: "numero documento non riportato dalla RT RCH",
-                             rawResponse: body)
+        let commands = try RCHCommands.receipt(receipt, profile: profile)
+        let before = Counter(try await send([]))
+        let body = try await send(commands)
+        var after = Counter(body)
+        if let before, after == before {
+            after = (try? await send([])).flatMap(Counter.init)
+        }
+        guard let before, let after, after.close == before.close, after.document == before.document + 1 else {
+            return FiscalOutcome(documentNumber: "", transmission: .sconosciuto,
+                                 transmissionDetail: "numero documento non riportato dalla RT RCH",
+                                 rawResponse: body)
+        }
+        return FiscalOutcome(documentNumber: after.documentNumber, zNumber: String(after.close + 1), rawResponse: body)
+    }
+
+    /// I contatori della RT: l'ultima chiusura fatta e l'ultimo documento emesso.
+    struct Counter: Equatable {
+        var close: Int
+        var document: Int
+
+        init?(_ xml: String) {
+            guard let close = RCHFiscalDevice.value("lastZ", in: xml).flatMap(Int.init),
+                  let document = RCHFiscalDevice.value("lastDocF", in: xml).flatMap(Int.init) else { return nil }
+            self.close = close
+            self.document = document
+        }
+
+        /// Il documento appartiene alla giornata che si chiuderà con la prossima.
+        var documentNumber: String {
+            [close + 1, document].map { String(repeating: "0", count: max(0, 4 - "\($0)".count)) + "\($0)" }
+                .joined(separator: "-")
+        }
     }
 
     /// Esegue la chiusura giornaliera, che invia anche i corrispettivi.
