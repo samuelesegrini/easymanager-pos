@@ -31,7 +31,7 @@ struct HardwareAdminView: View {
                     } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(row.name).font(.headline)
-                        Text("\(row.driver) · \(row.host)" + (row.department.map { " · \($0)" } ?? ""))
+                        Text(HardwareAdminModel.descrizione(row))
                             .font(.caption).foregroundStyle(.secondary)
                         if let state = model.stato(di: row) {
                             switch state {

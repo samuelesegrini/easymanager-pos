@@ -35,6 +35,10 @@ All notable changes to EasyManagerKit are documented here. The format follows
 - `FloorTable.billRequestedAt`: a table that asked for the bill says so on the
   floor plan.
 
+- `HardwareHub.hasDevice(role:)` and `HardwareHub.capabilities(role:)` answer from
+  the configuration, without asking the devices over the network.
+- `CheckoutView` accepts a `title`.
+
 ### Changed
 
 - The checkout's split by line becomes a split by dish built on `ItemSplit`:
@@ -42,6 +46,8 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ### Fixed
 
+- The recommended cash and electronic buttons in the checkout are separate
+  controls: they shared a list row, where one tap could trigger both.
 - `ReservationsModel` explains a double booking (`23P01`) and a reservation
   over the capacity limit (`EMCAP`) in plain words instead of showing the raw
   database error.

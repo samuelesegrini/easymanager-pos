@@ -44,6 +44,17 @@ final class HardwareAdminModel {
         row.department ?? (row.printsBill ? HardwareComposer.preconti : nil)
     }
 
+    /// Modello, indirizzo e compiti, su una riga: chi fa i preconti e chi apre il
+    /// cassetto si deve vedere senza aprire ogni scheda.
+    static func descrizione(_ row: DeviceConfiguration) -> String {
+        [
+            DispositivoEditorModel.modello(row.driver), row.host, row.department,
+            row.printsBill ? String(localized: "preconti") : nil,
+            row.opensDrawer ? String(localized: "cassetto") : nil,
+            row.active ? nil : String(localized: "fuori servizio"),
+        ].compactMap(\.self).joined(separator: " · ")
+    }
+
     /// Lo stato di un dispositivo dopo la verifica, se è stato interrogato.
     func stato(di row: DeviceConfiguration) -> HardwareStatus? {
         guard row.active else { return nil }

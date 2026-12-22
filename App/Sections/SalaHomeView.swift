@@ -151,8 +151,8 @@ struct SalaHomeView: View {
         .sheet(item: $daIncassare, onDismiss: { selected = nil }) { conto in
             NavigationStack {
                 CassaView(checkout: checkout, devices: hardware, orderID: conto.id,
-                          staff: staff, primaNota: nil)
-                    .navigationTitle("Tavolo \(conto.tavolo)")
+                          staff: staff, primaNota: nil,
+                          titolo: String(localized: "Tavolo \(conto.tavolo)"))
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Chiudi") { daIncassare = nil }

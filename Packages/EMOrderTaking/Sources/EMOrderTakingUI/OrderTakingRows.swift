@@ -43,6 +43,7 @@ struct MenuDishGrid: View {
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                         }
+                        .padding(8)
                         .frame(maxWidth: .infinity, minHeight: 90)
                         .background(EMPalette.fondo(.neutro))
                         .clipShape(RoundedRectangle(cornerRadius: EMTheme.cornerRadius))

@@ -20,6 +20,8 @@ struct CassaView: View {
     /// `nil` dove il cassetto non si offre: in sala il cassetto non c'è, e il
     /// database non accetterebbe la riga che dice chi l'ha aperto.
     let primaNota: (any PrimaNotaData)?
+    /// Il titolo della schermata; `nil` per «Cassa».
+    var titolo: String?
 
     @State private var hardware: CheckoutHardware?
     @State private var errore: String?
@@ -36,7 +38,8 @@ struct CassaView: View {
                         terminal: hardware.terminal,
                         configuration: hardware.configurazione
                     ),
-                    openCashDrawer: apriCassetto(hardware)
+                    openCashDrawer: apriCassetto(hardware),
+                    title: titolo
                 )
             } else if let errore {
                 ContentUnavailableView {

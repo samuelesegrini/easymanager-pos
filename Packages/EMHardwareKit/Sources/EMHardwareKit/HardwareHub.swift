@@ -132,6 +132,21 @@ public actor HardwareHub {
         return device
     }
 
+    /// Se c'è un dispositivo registrato per quel ruolo, che risponda o no.
+    ///
+    /// Non interroga la rete: un registratore spento resta un registratore
+    /// configurato, e chi apre la cassa non deve aspettarne il timeout.
+    public func hasDevice(role: HardwareRole) -> Bool {
+        registrations.values.contains { $0.device.role == role }
+    }
+
+    /// Cosa sanno fare i dispositivi registrati con un ruolo, senza interrogarli.
+    public func capabilities(role: HardwareRole) -> Set<HardwareCapability> {
+        registrations.values
+            .filter { $0.device.role == role }
+            .reduce(into: []) { $0.formUnion($1.device.capabilities) }
+    }
+
     /// L'identificativo del terminale di pagamento, se configurato.
     public var paymentDeviceID: HardwareDeviceID? {
         routes[Route(role: .payment, key: nil)]

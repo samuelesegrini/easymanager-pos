@@ -25,20 +25,29 @@ public struct CheckoutView: View {
     private let scanCode: (@Sendable () async -> String?)?
     private let configuration: CheckoutConfiguration
     private let openCashDrawer: (() async throws -> Void)?
+    private let title: String?
 
     /// Costruisce la UI standard di checkout intorno a un modello posseduto dal chiamante.
     ///
     /// Usa questo inizializzatore quando l'app host fornisce data store custom o
     /// vuole condividere un modello di checkout fra più superfici.
+    ///
+    /// - Parameters:
+    ///   - model: Il conto da incassare.
+    ///   - scanCode: Legge la tessera del cliente; `nil` se non c'è uno scanner.
+    ///   - openCashDrawer: Apre il cassetto; `nil` se non ce n'è uno.
+    ///   - title: Il titolo della schermata, per esempio il tavolo; `nil` per «Cassa».
     public init(
         model: CheckoutModel,
         scanCode: (@Sendable () async -> String?)? = nil,
-        openCashDrawer: (() async throws -> Void)? = nil
+        openCashDrawer: (() async throws -> Void)? = nil,
+        title: String? = nil
     ) {
         _model = State(initialValue: model)
         self.scanCode = scanCode
         self.configuration = model.checkoutConfiguration
         self.openCashDrawer = openCashDrawer
+        self.title = title
     }
 
     public var body: some View {
@@ -134,7 +143,7 @@ public struct CheckoutView: View {
                 CheckoutEventLogSection(events: state.eventLog)
             }
         }
-        .navigationTitle(String(localized: "Cassa", bundle: .module))
+        .navigationTitle(title ?? String(localized: "Cassa", bundle: .module))
         .task(name: "EMCheckout.CheckoutView.load") { await model.load() }
         .task(id: cardCodeToAttach, name: "EMCheckout.CheckoutView.attachCard") {
             guard let code = cardCodeToAttach else { return }

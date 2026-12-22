@@ -112,6 +112,17 @@ final class DispositivoEditorModel {
         }
     }
 
+    /// Il nome di un driver come lo riconosce chi ha l'apparecchio davanti.
+    nonisolated static func modello(_ driver: String) -> String {
+        switch driver {
+        case "epson_epos": String(localized: "Epson TM (ePOS)")
+        case "epson_fiscal": String(localized: "Epson RT")
+        case "rch_printf": String(localized: "RCH (sperimentale)")
+        case "ecr17": String(localized: "Protocollo 17 (sperimentale)")
+        default: driver
+        }
+    }
+
     /// Quelli da proporre: i conosciuti, più quello già salvato se è un altro.
     var driverProposti: [String] {
         let noti = Self.driver(per: genere)
