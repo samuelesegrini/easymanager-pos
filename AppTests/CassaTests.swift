@@ -255,8 +255,8 @@ struct PrimaNotaModelTests {
 struct DaRegolarizzareModelTests {
     private static let giorno = Date(timeIntervalSince1970: 1_766_358_000)
 
-    private func documento(_ parti: [VATAmount], id: UUID = UUID()) -> FiscalDocument {
-        FiscalDocument(id: id, kind: .emergenza, orderId: UUID(), parentDocumentId: nil,
+    private func documento(_ parti: [VATAmount], id: UUID = UUID()) -> EMCoreDomain.FiscalDocument {
+        EMCoreDomain.FiscalDocument(id: id, kind: .emergenza, orderId: UUID(), parentDocumentId: nil,
                        docNumber: nil, docDate: Self.giorno,
                        totalCents: parti.reduce(0) { $0 + $1.grossCents },
                        transmissionStatus: .sconosciuto, transmissionDetail: nil,
