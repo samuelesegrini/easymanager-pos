@@ -20,6 +20,7 @@
 // aperta con scritto «entrate».
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { chiaveDiServizio, chiavePubblica } from "../_shared/chiavi.ts";
 import { json } from "../_shared/verify.ts";
 
 const RUOLI = ["cassa", "sala", "cucina", "admin"] as const;
@@ -37,8 +38,8 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "usa POST" });
 
   const url = Deno.env.get("SUPABASE_URL")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const serviceKey = chiaveDiServizio();
+  const anonKey = chiavePubblica();
 
   // 1. CHI CHIAMA DEVE ESSERE UNA POSTAZIONE ADMIN.
   //

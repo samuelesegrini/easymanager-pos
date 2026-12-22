@@ -49,6 +49,8 @@ struct UnlockView: View {
     }
 }
 
+// I dati di prova delle anteprime esistono solo in Debug.
+#if DEBUG
 #Preview("Postazione bloccata") {
     UnlockView(model: .preview(.locked(.previewCassa)),
                station: .previewCassa,
@@ -68,3 +70,4 @@ struct UnlockView: View {
                staffList: Staff.previewList)
         .environment(\.dynamicTypeSize, .accessibility3)
 }
+#endif
