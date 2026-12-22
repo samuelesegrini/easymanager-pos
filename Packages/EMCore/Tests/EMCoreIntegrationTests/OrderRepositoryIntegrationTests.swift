@@ -8,6 +8,8 @@ struct OrderRepositoryIntegrationTests {
     func loggedClient() async throws -> SupabaseClient {
         let client = makeTestVendorClient()
         _ = try await client.auth.signIn(email: "sala1@dev.local", password: "dev-password")
+        // I test si ripuliscono annullando il conto, e per quello serve un turno.
+        try await enterShift(client)
         return client
     }
 
@@ -30,7 +32,7 @@ struct OrderRepositoryIntegrationTests {
         var cleanupError: (any Error)?
         for orderID in Set([a, b]) {
             do {
-                try await repo.closeOrder(orderID)
+                try await repo.cancelOrder(orderID)
             } catch {
                 cleanupError = cleanupError ?? error
             }
@@ -78,7 +80,7 @@ struct OrderRepositoryIntegrationTests {
         #expect(line.variants == [OrderVariant(name: "Bufala", priceDeltaCents: 250)])
         #expect(line.note == "ben cotta")
         #expect(line.status == .inviata)
-        try await repo.closeOrder(line.orderId)
+        try await repo.cancelOrder(line.orderId)
     }
 
     @Test func failedLineRollsBackOrderSubmissionAndEarlierLines() async throws {
@@ -107,7 +109,7 @@ struct OrderRepositoryIntegrationTests {
         )
         let line = try #require(retry.first)
         #expect(retry.count == 1)
-        try await repo.closeOrder(line.orderId)
+        try await repo.cancelOrder(line.orderId)
         #expect(try await tableRepo.tableStatus().first { $0.name == "D1" }?.occupied == false)
     }
 
@@ -142,6 +144,6 @@ struct OrderRepositoryIntegrationTests {
         let served = try await kitchen.activeLines(department: line.department)
         #expect(served.first { $0.id == line.id } == nil)
 
-        try await repo.closeOrder(line.orderId)
+        try await repo.cancelOrder(line.orderId)
     }
 }

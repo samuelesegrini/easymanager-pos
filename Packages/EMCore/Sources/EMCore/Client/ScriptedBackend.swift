@@ -145,7 +145,6 @@ extension ScriptedBackend: OrdersBackend {
     package func order(id: UUID) async throws(EMCoreError) -> Order { throw Self.failure }
     package func lines(orderId: UUID) async throws(EMCoreError) -> [OrderLine] { throw Self.failure }
     package func bill(orderID: UUID) async throws(EMCoreError) -> OrderBill { try scripted(bill) }
-    package func closeOrder(_ orderId: UUID) async throws(EMCoreError) { throw Self.failure }
     package func todayRevenueCents(timeZone: String) async throws(EMCoreError) -> Int { throw Self.failure }
     package func cancelOrder(_ orderId: UUID) async throws(EMCoreError) { throw Self.failure }
     package func setPriceList( orderId: UUID, priceListId: UUID?, staffId: UUID? ) async throws(EMCoreError) { throw Self.failure }

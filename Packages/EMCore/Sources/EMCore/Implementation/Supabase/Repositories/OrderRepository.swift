@@ -161,31 +161,6 @@ struct SupabaseOrders: OrdersBackend {
         }
     }
 
-    /// Chiude un ordine, marcandolo `chiuso` con l'istante corrente.
-    /// - Parameter orderId: L'ordine da chiudere.
-    /// - Throws: Un errore di rete se l'aggiornamento fallisce.
-    func closeOrder(_ orderId: UUID) async throws(EMCoreError) {
-        try await SupabaseFailureTranslation.call(
-            operation: "orders.closeOrder",
-            disposition: .mayHaveCommitted
-        ) {
-            // `closedAt` e non `closed_at`: con `convertToSnakeCase` attiva esce lo
-            // stesso come `closed_at`, ed è Swift idiomatico.
-            struct Patch: Encodable {
-                let status: String
-                let closedAt: String
-            }
-            _ = try await client.from("orders")
-                .update(Patch(status: "chiuso", closedAt: Self.iso.format(Date())))
-                .eq("id", value: orderId).execute()
-        }
-    }
-
-    /// Statico: costruire un formatter costa, e questa chiusura avviene a ogni
-    /// conto incassato. `Date.ISO8601FormatStyle` perché è `Sendable`, al
-    /// contrario di `ISO8601DateFormatter`, e produce la stessa stringa.
-    private static let iso = Date.ISO8601FormatStyle()
-
     /// L'incasso di oggi in centesimi: la somma delle righe degli ordini chiusi
     /// nella giornata locale.
     ///

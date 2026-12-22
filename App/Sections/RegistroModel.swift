@@ -67,6 +67,7 @@ final class RegistroModel {
         case .prezzoLibero: String(localized: "Prezzo libero")
         case .cambioListino: String(localized: "Cambio listino")
         case .riscattoPunti: String(localized: "Punti riscattati")
+        case .sospeso: String(localized: "Conto in sospeso")
         }
     }
 
@@ -81,6 +82,7 @@ final class RegistroModel {
         case .prezzoLibero: "pencil.and.list.clipboard"
         case .cambioListino: "list.bullet.rectangle"
         case .riscattoPunti: "star.circle"
+        case .sospeso: "clock.badge.exclamationmark"
         }
     }
 
@@ -89,7 +91,7 @@ final class RegistroModel {
     nonisolated static func ruolo(_ azione: ActionKind) -> EMStatusRole {
         switch azione {
         case .annullamento, .pinErrato: .urgenza
-        case .sconto, .reso, .prezzoLibero, .cambioListino: .attesa
+        case .sconto, .reso, .prezzoLibero, .cambioListino, .sospeso: .attesa
         case .riscattoPunti: .corso
         case .turnoAperto, .turnoChiuso: .neutro
         }

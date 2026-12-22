@@ -27,7 +27,6 @@ package protocol OrdersBackend: Sendable {
     func order(id: UUID) async throws(EMCoreError) -> Order
     func lines(orderId: UUID) async throws(EMCoreError) -> [OrderLine]
     func bill(orderID: UUID) async throws(EMCoreError) -> OrderBill
-    func closeOrder(_ orderId: UUID) async throws(EMCoreError)
     func todayRevenueCents(timeZone: String) async throws(EMCoreError) -> Int
     func cancelOrder(_ orderId: UUID) async throws(EMCoreError)
     func setPriceList(
@@ -88,12 +87,6 @@ public struct Orders: Sendable {
     /// Reads the order and its frozen lines as one coherent bill input.
     public func bill(orderID: UUID) async throws(EMCoreError) -> OrderBill {
         try await backend.bill(orderID: orderID)
-    }
-
-
-
-    public func closeOrder(_ orderId: UUID) async throws(EMCoreError) {
-        try await backend.closeOrder(orderId)
     }
 
     public func todayRevenueCents(

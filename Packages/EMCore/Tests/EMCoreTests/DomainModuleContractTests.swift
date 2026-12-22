@@ -34,10 +34,6 @@ private struct ScriptedOrders: OrdersBackend {
         try billResult.get().lines
     }
 
-    func closeOrder(_ orderId: UUID) async throws(EMCoreError) {
-        try unavailableVoid()
-    }
-
     func todayRevenueCents(timeZone: String) async throws(EMCoreError) -> Int {
         try unavailable()
     }

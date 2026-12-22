@@ -261,4 +261,45 @@ assert 0 "le RPC spostate non sono piu' esposte" "
 select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
  where n.nspname = 'interno' and has_function_privilege('authenticated', p.oid, 'execute')"
 
+# 7. LO STATO DEL CONTO LO CAMBIANO SOLO LE RPC (00038) -----------------------
+
+for stato in chiuso annullato; do
+  assert_sql_fails_with 42501 "una PATCH diretta non mette un conto in '$stato'" "
+begin;
+$(conto_aperto)
+$(come sala)
+$(entra Mario 1111)
+update orders set status = '$stato', closed_at = now() - interval '3 days' where id = $ORDINE;
+rollback;"
+done
+
+assert_sql_fails_with 42501 "una postazione senza turno non lascia in sospeso" "
+begin;
+$(conto_aperto)
+insert into customers (name) values ('Habitue 38');
+$(come cassa)
+select suspend_order($ORDINE, (select id from customers where name = 'Habitue 38'));
+rollback;"
+
+assert_sql_fails_with 42501 "un cameriere non lascia in sospeso" "
+begin;
+$(conto_aperto)
+insert into customers (name) values ('Habitue 38');
+$(come cassa)
+$(entra Mario 1111)
+select suspend_order($ORDINE, (select id from customers where name = 'Habitue 38'));
+rollback;"
+
+assert "Anna|1300" "la cassiera lascia in sospeso, e il registro sa chi e quanto" "
+begin;
+$(conto_aperto)
+insert into customers (name) values ('Habitue 38');
+$(come cassa)
+$(entra Anna 2222)
+$(fai "suspend_order($ORDINE, (select id from customers where name = 'Habitue 38'))")
+reset role;
+select s.name || '|' || l.amount_cents from action_log l join staff s on s.id = l.staff_id
+ where l.action = 'sospeso' and l.order_id = $ORDINE;
+rollback;"
+
 echo "OK: identita', permessi e registro"
