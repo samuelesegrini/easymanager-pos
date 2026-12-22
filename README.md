@@ -55,7 +55,7 @@ presentation, device adapters, and test support point toward the engine.
 | Family | Public products |
 | --- | --- |
 | Foundations | `EMEssentials`, `EMMoney` |
-| Devices and fiscal | `EMHardwareKit`, `EMFiscalIT`, `EMEpsonEPOS`, `EMRCHPrintF`, `EMECR17` |
+| Devices and fiscal | `EMHardwareKit`, `EMFiscalIT`, `EMEpsonEPOS`, `EMRCHPrintF`, `EMCustomRT`, `EMXonXoff`, `EMESCPOS`, `EMECR17` |
 | Feature engines | `EMFloorPlan`, `EMOrderTaking`, `EMKitchenDisplay`, `EMInventory`, `EMLoyalty`, `EMReservations`, `EMCheckout` |
 | SwiftUI | `EMDesignSystem` and the matching `*UI` products |
 | Hardware adapters | `EMOrderTakingHardware`, `EMCheckoutFiscalIT` |

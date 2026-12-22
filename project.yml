@@ -64,6 +64,12 @@ targets:
       - package: EasyManagerKit
         product: EMRCHPrintF
       - package: EasyManagerKit
+        product: EMCustomRT
+      - package: EasyManagerKit
+        product: EMXonXoff
+      - package: EasyManagerKit
+        product: EMESCPOS
+      - package: EasyManagerKit
         product: EMECR17
       - package: EasyManagerKit
         product: EMFloorPlan
