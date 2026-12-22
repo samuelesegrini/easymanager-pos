@@ -25,7 +25,10 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     case personale = "personale"
     case magazzino = "magazzino"
     case integrazioni = "integrazioni"
-    // ruolo cassa
+    case registro = "registro"
+    // ruolo cassa (e admin): il report del titolare. Il valore grezzo resta
+    // "incasso", il nome della sezione che sostituisce: e' un contratto dei
+    // deep link.
     case incasso = "incasso"
     case conti = "conti"
     case agenda = "agenda"
@@ -47,7 +50,8 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .personale: "Personale"
         case .magazzino: "Magazzino"
         case .integrazioni: "Integrazioni"
-        case .incasso: "Incasso"
+        case .registro: "Registro"
+        case .incasso: "Report"
         case .conti: "Conti"
         case .agenda: "Agenda"
         case .clienti: "Clienti"
@@ -66,7 +70,8 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .personale: "person.2"
         case .magazzino: "shippingbox"
         case .integrazioni: "antenna.radiowaves.left.and.right"
-        case .incasso: "eurosign.circle"
+        case .registro: "list.bullet.clipboard"
+        case .incasso: "chart.bar.xaxis"
         case .conti: "creditcard"
         case .agenda: "calendar"
         case .clienti: "person.text.rectangle"
@@ -84,7 +89,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     static func forRole(_ role: StationRole) -> [RoleSection] {
         switch role {
         case .sala: [.sala, .comandeAperte, .cerca]
-        case .admin: [.hardware, .menu, .personale, .magazzino, .agenda, .clienti, .documenti, .integrazioni, .cerca]
+        case .admin: [.hardware, .menu, .personale, .magazzino, .incasso, .registro, .agenda, .clienti, .documenti, .integrazioni, .cerca]
         case .cassa: [.incasso, .conti, .documenti, .agenda, .clienti]
         case .cucina: [.cucina]
         }
@@ -186,7 +191,7 @@ struct RoleShellView: View {
         case .magazzino:
             MagazzinoView(data: data.inventory, staffID: staff.id,
                           scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
-        case .incasso: IncassoView(orders: data.register)
+        case .incasso: ReportView(data: data.reports)
         case .conti: ContiView(
             floor: data.floor,
             devices: data.hardware,
@@ -197,7 +202,10 @@ struct RoleShellView: View {
             staff: staff,
             repairDelivery: { await model.repairOrderDelivery() }
         )
-        case .agenda: AgendaView(data: data.reservations, staffID: staff.id)
+        case .agenda:
+            AgendaView(data: data.reservations, staffID: staff.id)
+                .modifier(CapienzaButton(data: data.reservationCapacity,
+                                         visibile: station.role == .admin))
         case .clienti:
             ClientiView(data: data.loyalty,
                         scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
@@ -213,7 +221,8 @@ struct RoleShellView: View {
                                        checkout: data.checkout,
                                        devices: data.hardware,
                                        register: data.register, staff: staff)
-        case .integrazioni: IntegrazioniView(integrations: data.integrationLog)
+        case .integrazioni: IntegrazioniView(integrations: data.integrationLog, menu: data.menuAdmin)
+        case .registro: RegistroView(data: data.actionLog)
         case .cucina:
             KitchenBoardView(data: data.kitchen,
                              department: station.department ?? "cucina")

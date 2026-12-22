@@ -119,6 +119,32 @@ struct SupabaseReservations: ReservationsBackend {
     }
 }
 
+extension SupabaseReservations {
+    private struct Impostazioni: Codable { let maxCovers: Int? }
+
+    func capacity() async throws(EMCoreError) -> Int? {
+        try await SupabaseFailureTranslation.read(client: client, operation: "reservations.capacity") {
+            let righe: [Impostazioni] = try await client.from("reservation_settings")
+                .select("max_covers").limit(1).execute().value
+            return righe.first?.maxCovers
+        }
+    }
+
+    func setCapacity(_ maxCovers: Int?) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "reservations.setCapacity",
+            disposition: .mayHaveCommitted
+        ) {
+            // `update` senza filtro non passa da PostgREST: la riga e' una sola
+            // e la chiave e' `true`.
+            _ = try await client.from("reservation_settings")
+                .update(RPCParams(["max_covers": maxCovers]))
+                .eq("id", value: true)
+                .execute()
+        }
+    }
+}
+
 extension Reservations {
     init(client: SupabaseClient) {
         self.init(backend: SupabaseReservations(client: client))

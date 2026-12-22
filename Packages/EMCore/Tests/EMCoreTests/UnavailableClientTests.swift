@@ -30,9 +30,17 @@ struct UnavailableClientTests {
         await expectUnavailable { _ = try await client.loyalty.overview() }
         await expectUnavailable { _ = try await client.inventory.overview() }
         await expectUnavailable { _ = try await client.workforce.allStaff() }
+        await expectUnavailable { _ = try await client.workforce.actionLog(from: Date(), to: Date()) }
+        await expectUnavailable { try await client.station.endShift() }
         await expectUnavailable { _ = try await client.devices.devices() }
         await expectUnavailable { _ = try await client.integrations.recentEvents() }
         await expectUnavailable { _ = try await client.reservations.agenda(day: Date()) }
+        await expectUnavailable { _ = try await client.reports.day() }
+        await expectUnavailable { _ = try await client.integrations.itemsToMap() }
+        await expectUnavailable { _ = try await client.integrations.retry(eventId: UUID()) }
+        await expectUnavailable { _ = try await client.reservations.capacity() }
+        await expectUnavailable { _ = try await client.orders.setChannel(orderId: UUID(), channel: .asporto) }
+        await expectUnavailable { _ = try await client.reports.period(from: Date(), through: Date()) }
         await expectUnavailable { _ = try await client.station.restore() }
         await expectUnavailable { _ = try await client.kitchen.activeLines(department: "cucina") }
     }

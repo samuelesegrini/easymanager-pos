@@ -94,6 +94,19 @@ struct SupabaseWorkforce: WorkforceBackend {
     }
 }
 
+extension SupabaseWorkforce {
+    /// Chiama `action_log_between` (migrazione `00036`).
+    func actionLog(from: Date, to: Date) async throws(EMCoreError) -> [ActionLogEntry] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "workforce.actionLog") {
+            try await client.rpc("action_log_between", params: RPCParams.postgres([
+                "from": Date.ISO8601FormatStyle().format(from),
+                "to": Date.ISO8601FormatStyle().format(to),
+            ]))
+                .execute().value
+        }
+    }
+}
+
 extension Workforce {
     init(client: SupabaseClient) {
         self.init(backend: SupabaseWorkforce(client: client))

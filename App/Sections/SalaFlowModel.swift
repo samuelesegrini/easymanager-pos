@@ -98,6 +98,8 @@ final class SalaFlowModel {
     private(set) var comboOptions: [EMOrderTaking.ComboOption] = []
     /// Il listino in vigore sul tavolo che si sta servendo; `nil` = prezzi di menù.
     private(set) var currentPriceListId: UUID?
+    /// Il canale dell'ordine che si sta battendo: al banco può essere asporto.
+    private(set) var channel: EMOrderTaking.OrderChannel = .sala
     /// Il menù con i prezzi del listino in vigore applicati.
     ///
     /// È quello che la presa comanda deve mostrare: se il tasto dicesse il
@@ -185,6 +187,35 @@ final class SalaFlowModel {
             lastError = nil
         } catch {
             lastError = "Listino non cambiato: \(error.displayMessage)"
+        }
+    }
+
+    /// Passa l'ordine del banco ad asporto, o lo riporta al banco.
+    ///
+    /// Il canale decide due cose che il cliente paga: il listino (quello
+    /// dell'asporto, se c'è) e il coperto, che per chi porta via non si conta.
+    /// Va scelto prima di battere: il server rifiuta il cambio su un ordine
+    /// che ha già righe, perché le righe hanno già il prezzo del canale di
+    /// prima. Come per il listino, l'ordine si apre adesso se non c'è.
+    /// - Parameters:
+    ///   - nuovo: Il canale scelto.
+    ///   - table: Lo slot del banco.
+    func changeChannel(_ nuovo: EMOrderTaking.OrderChannel, table: TavoloServito) async {
+        guard nuovo != channel else { return }
+        do {
+            let orderId: UUID
+            if let existing = table.orderId {
+                orderId = existing
+            } else {
+                orderId = try await dependencies.session.openOrder(
+                    tableID: table.tableId, covers: 1, waiterID: staff.id)
+            }
+            let listino = try await dependencies.session.setOrderChannel(orderID: orderId, channel: nuovo)
+            channel = nuovo
+            await applyPriceList(listino)
+            lastError = nil
+        } catch {
+            lastError = "Canale non cambiato: \(error.displayMessage)"
         }
     }
 

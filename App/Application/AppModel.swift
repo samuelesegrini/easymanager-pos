@@ -153,8 +153,16 @@ final class AppModel {
     }
 
     /// Riblocca la postazione a fine turno, tornando a ``Phase/locked(_:)``.
+    ///
+    /// La postazione si blocca subito; il turno lato server si chiude dietro.
+    /// Se la chiusura non arriva (rete giù) non si trattiene nessuno: il
+    /// prossimo PIN chiude comunque il turno di prima, e dopo sedici ore il
+    /// server non lo considera più.
     func lock() {
-        if case .ready(let station, _) = phase { phase = .locked(station) }
+        guard case .ready(let station, _) = phase else { return }
+        phase = .locked(station)
+        let session = session
+        Task { try? await session.endShift() }
     }
 
     /// Restores or retries the durable order pipeline at the executable

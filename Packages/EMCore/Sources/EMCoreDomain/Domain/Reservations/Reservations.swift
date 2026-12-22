@@ -27,6 +27,8 @@ package protocol ReservationsBackend: Sendable {
     ) async throws(EMCoreError) -> UUID
     func setStatus(_ id: UUID, _ status: ReservationStatus) async throws(EMCoreError)
     func seat(_ id: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID
+    func capacity() async throws(EMCoreError) -> Int?
+    func setCapacity(_ maxCovers: Int?) async throws(EMCoreError)
 }
 
 /// Reservation agenda and reservation lifecycle.
@@ -83,5 +85,19 @@ public struct Reservations: Sendable {
         waiterId: UUID?
     ) async throws(EMCoreError) -> UUID {
         try await backend.seat(id, waiterId: waiterId)
+    }
+
+    /// I coperti che la sala regge insieme; `nil` = nessun limite.
+    ///
+    /// Dalla migrazione `00037` `save_reservation` rifiuta con `EMCAP` una
+    /// prenotazione che lo supererebbe. Le prenotazioni dei portali entrano lo
+    /// stesso: il portale le ha già confermate al cliente.
+    public func capacity() async throws(EMCoreError) -> Int? {
+        try await backend.capacity()
+    }
+
+    /// Imposta la capienza (solo admin); `nil` la toglie.
+    public func setCapacity(_ maxCovers: Int?) async throws(EMCoreError) {
+        try await backend.setCapacity(maxCovers)
     }
 }

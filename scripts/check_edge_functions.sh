@@ -87,6 +87,10 @@ n=$(db_query "select count(*) from orders where external_source='deliverect' and
 n=$(db_query "select count(*) from order_lines l join orders o on o.id=l.order_id
               where o.external_ref='GLOVO-8871' and l.unit_price_cents > 0")
 [ "$n" = "2" ] || fail "righe importate errate (attese 2 con prezzo congelato, trovate $n)"
+# La richiesta tradotta resta sull'evento, per riprovarlo dall'app (00037).
+n=$(db_query "select jsonb_array_length(import_request->'p_lines') from webhook_events
+              where source='deliverect' and external_id='GLOVO-8871'")
+[ "$n" = "2" ] || fail "richiesta d'import non registrata sull'evento ($n)"
 
 # 4. Lo stesso evento due volte non duplica (i portali riprovano).
 code=$(post "$FIXTURES/order_simple.json" "$(sign "$FIXTURES/order_simple.json")")

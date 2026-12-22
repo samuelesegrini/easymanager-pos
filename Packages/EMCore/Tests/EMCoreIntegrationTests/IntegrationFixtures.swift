@@ -1,5 +1,6 @@
 import Foundation
 import Supabase
+import Testing
 @testable import EMCore
 @testable import EMCoreDomain
 
@@ -24,4 +25,18 @@ func makeTestVendorClient() -> SupabaseClient {
 /// `supabase start`.
 func signInAdmin(_ client: SupabaseClient) async throws {
     try await client.auth.signIn(email: "admin@dev.local", password: "dev-password")
+}
+
+/// Apre il turno del Titolare del seed (PIN `9999`) sulla postazione già
+/// autenticata: dalla 00036 le RPC sensibili prendono la persona dal turno, e
+/// una postazione senza turno non incassa né annulla.
+func enterShift(_ client: SupabaseClient) async throws {
+    struct Persona: Decodable { let id: UUID }
+    let titolare: [Persona] = try await client.from("staff").select("id")
+        .eq("name", value: "Titolare").execute().value
+    let id = try #require(titolare.first?.id)
+    let aperto: Bool = try await client.rpc("verify_pin", params: RPCParams.postgres([
+        "staff_id": id, "pin": "9999",
+    ])).execute().value
+    #expect(aperto)
 }

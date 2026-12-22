@@ -44,6 +44,43 @@ struct SupabaseIntegrations: IntegrationsBackend {
     }
 }
 
+extension SupabaseIntegrations {
+    func itemsToMap() async throws(EMCoreError) -> [ExternalItemToMap] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "integrations.itemsToMap") {
+            try await client.from("external_items_to_map")
+                .select("source,external_ref,external_name,eventi,ultimo")
+                .order("eventi", ascending: false)
+                .execute().value
+        }
+    }
+
+    func mapItem(source: String, externalRef: String, menuItemId: UUID) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "integrations.mapItem",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.from("external_menu_map")
+                .upsert(RPCParams([
+                    "source": source,
+                    "external_ref": externalRef,
+                    "menu_item_id": menuItemId,
+                ]), onConflict: "source,external_ref")
+                .execute()
+        }
+    }
+
+    func retry(eventId: UUID) async throws(EMCoreError) -> RetryOutcome {
+        try await SupabaseFailureTranslation.call(
+            operation: "integrations.retry",
+            disposition: .mayHaveCommitted
+        ) {
+            try await client.rpc("retry_webhook_event", params: RPCParams.postgres([
+                "event_id": eventId,
+            ])).execute().value
+        }
+    }
+}
+
 extension Integrations {
     init(client: SupabaseClient) {
         self.init(backend: SupabaseIntegrations(client: client))

@@ -18,6 +18,8 @@ package struct ScriptedBackend: Sendable {
     package var recipeSheet: RecipeSheet?
     package var loyaltyOverview: LoyaltyOverview?
     package var floorSnapshot: TableSnapshot?
+    package var dayReport: DayReport?
+    package var period: [PeriodDay]?
 
     package init(
         orderingCatalog: OrderingCatalog? = nil,
@@ -26,7 +28,9 @@ package struct ScriptedBackend: Sendable {
         inventoryOverview: InventoryOverview? = nil,
         recipeSheet: RecipeSheet? = nil,
         loyaltyOverview: LoyaltyOverview? = nil,
-        floorSnapshot: TableSnapshot? = nil
+        floorSnapshot: TableSnapshot? = nil,
+        dayReport: DayReport? = nil,
+        period: [PeriodDay]? = nil
     ) {
         self.orderingCatalog = orderingCatalog
         self.bill = bill
@@ -35,6 +39,8 @@ package struct ScriptedBackend: Sendable {
         self.recipeSheet = recipeSheet
         self.loyaltyOverview = loyaltyOverview
         self.floorSnapshot = floorSnapshot
+        self.dayReport = dayReport
+        self.period = period
     }
 
     /// Ciò che non è stato scritto non si raggiunge, e la disposizione è
@@ -71,6 +77,9 @@ extension ScriptedBackend: DevicesBackend {
 
 extension ScriptedBackend: IntegrationsBackend {
     package func recentEvents(limit: Int) async throws(EMCoreError) -> [IntegrationEvent] { throw Self.failure }
+    package func itemsToMap() async throws(EMCoreError) -> [ExternalItemToMap] { throw Self.failure }
+    package func mapItem(source: String, externalRef: String, menuItemId: UUID) async throws(EMCoreError) { throw Self.failure }
+    package func retry(eventId: UUID) async throws(EMCoreError) -> RetryOutcome { throw Self.failure }
 }
 
 extension ScriptedBackend: InventoryBackend {
@@ -140,6 +149,7 @@ extension ScriptedBackend: OrdersBackend {
     package func todayRevenueCents(timeZone: String) async throws(EMCoreError) -> Int { throw Self.failure }
     package func cancelOrder(_ orderId: UUID) async throws(EMCoreError) { throw Self.failure }
     package func setPriceList( orderId: UUID, priceListId: UUID?, staffId: UUID? ) async throws(EMCoreError) { throw Self.failure }
+    package func setChannel(orderId: UUID, channel: OrderChannel) async throws(EMCoreError) -> UUID? { throw Self.failure }
 }
 
 extension ScriptedBackend: ReservationsBackend {
@@ -148,12 +158,15 @@ extension ScriptedBackend: ReservationsBackend {
     package func save( id: UUID?, customerName: String, phone: String?, startsAt: Date, endsAt: Date, covers: Int, tableId: UUID?, note: String?, customerId: UUID? ) async throws(EMCoreError) -> UUID { throw Self.failure }
     package func setStatus(_ id: UUID, _ status: ReservationStatus) async throws(EMCoreError) { throw Self.failure }
     package func seat(_ id: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID { throw Self.failure }
+    package func capacity() async throws(EMCoreError) -> Int? { throw Self.failure }
+    package func setCapacity(_ maxCovers: Int?) async throws(EMCoreError) { throw Self.failure }
 }
 
 extension ScriptedBackend: StationSessionBackend {
     package func restore() async throws(EMCoreError) -> Station { throw Self.failure }
     package func configure(_ credentials: StationCredentials) async throws(EMCoreError) -> Station { throw Self.failure }
     package func verifyPIN(staffID: UUID, pin: String) async throws(EMCoreError) -> Bool { throw Self.failure }
+    package func endShift() async throws(EMCoreError) { throw Self.failure }
     package func updateFeedback( soundEnabled: Bool, hapticsEnabled: Bool, volume: Int ) async throws(EMCoreError) { throw Self.failure }
 }
 
@@ -182,4 +195,10 @@ extension ScriptedBackend: WorkforceBackend {
     package func createStaff( name: String, pin: String, permissions: [String] ) async throws(EMCoreError) -> UUID { throw Self.failure }
     package func setPin(staffId: UUID, pin: String) async throws(EMCoreError) { throw Self.failure }
     package func updateStaff( id: UUID, name: String, permissions: [String], active: Bool ) async throws(EMCoreError) { throw Self.failure }
+    package func actionLog(from: Date, to: Date) async throws(EMCoreError) -> [ActionLogEntry] { throw Self.failure }
+}
+
+extension ScriptedBackend: ReportsBackend {
+    package func day(_ day: Date?) async throws(EMCoreError) -> DayReport { try scripted(dayReport) }
+    package func period(from: Date, through: Date) async throws(EMCoreError) -> [PeriodDay] { try scripted(period) }
 }

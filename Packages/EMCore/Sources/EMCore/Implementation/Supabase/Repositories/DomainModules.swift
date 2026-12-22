@@ -88,6 +88,15 @@ struct SupabaseStationSession: StationSessionBackend {
         }
     }
 
+    func endShift() async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "station.endShift",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.rpc("end_staff_session").execute()
+        }
+    }
+
     func updateFeedback(
         soundEnabled: Bool,
         hapticsEnabled: Bool,

@@ -16,6 +16,7 @@ const SOURCE = "deliverect";
 
 interface DeliverectItem {
   plu?: string;
+  name?: string;
   quantity?: number;
   remark?: string;
 }
@@ -39,6 +40,9 @@ function parseOrder(payload: DeliverectPayload) {
     if (!item.plu) throw new Error("riga senza codice piatto (plu)");
     return {
       external_item_ref: item.plu,
+      // Il nome serve solo a chi mappa il piatto dall'app (migrazione 00037):
+      // l'import lo ignora.
+      external_item_name: item.name ?? null,
       quantity: Math.max(item.quantity ?? 1, 1),
       note: item.remark && item.remark.length > 0 ? item.remark : null,
     };
@@ -92,14 +96,22 @@ Deno.serve(async (req) => {
     return json(400, { error: message });
   }
 
-  const { data, error } = await supabase.rpc("import_external_order", {
+  const request = {
     p_source: SOURCE,
     p_external_ref: parsed.externalRef,
     p_channel: "delivery",
     p_covers: 1,
     p_customer_name: parsed.customerName,
     p_lines: parsed.lines,
-  });
+  };
+  // La richiesta tradotta resta sull'evento: se l'import fallisce (un piatto
+  // non ancora mappato), l'admin la riprova dall'app con `retry_webhook_event`
+  // senza aspettare che il portale la rimandi.
+  await supabase.from("webhook_events")
+    .update({ import_request: request })
+    .eq("source", SOURCE).eq("external_id", externalId);
+
+  const { data, error } = await supabase.rpc("import_external_order", request);
 
   if (error) {
     await supabase.from("webhook_events")

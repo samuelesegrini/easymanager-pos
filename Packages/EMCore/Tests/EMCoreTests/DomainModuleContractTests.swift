@@ -54,6 +54,10 @@ private struct ScriptedOrders: OrdersBackend {
         try unavailableVoid()
     }
 
+    func setChannel(orderId: UUID, channel: OrderChannel) async throws(EMCoreError) -> UUID? {
+        try unavailable()
+    }
+
     private func unavailable<T: Sendable>() throws(EMCoreError) -> T {
         throw .backend(BackendFailure(operation: "scripted.orders.unavailable"))
     }

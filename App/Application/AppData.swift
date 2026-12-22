@@ -28,6 +28,8 @@ protocol AppSession: Sendable {
         _ credentials: StationCredentials
     ) async throws(AdminDataFailure) -> Station
     func verifyPIN(staffID: UUID, pin: String) async throws(AdminDataFailure) -> Bool
+    /// Chiude il turno lato server: dalla 00036 il PIN ne apre uno.
+    func endShift() async throws(AdminDataFailure)
     func updateFeedback(
         soundEnabled: Bool,
         hapticsEnabled: Bool,
@@ -51,6 +53,10 @@ struct EMCoreAppSession: AppSession {
 
     func verifyPIN(staffID: UUID, pin: String) async throws(AdminDataFailure) -> Bool {
         try await admin { try await session.verifyPIN(staffID: staffID, pin: pin) }
+    }
+
+    func endShift() async throws(AdminDataFailure) {
+        try await admin { try await session.endShift() }
     }
 
     func updateFeedback(
@@ -87,6 +93,9 @@ struct AppData: Sendable {
     let register: any RegisterData
     let recipes: any RecipeData
     let integrationLog: any IntegrationLogData
+    let reports: any ReportData
+    let actionLog: any ActionLogData
+    let reservationCapacity: any ReservationCapacityData
 
     // Interfacce possedute dai pacchetti, già adattate su EMCore.
     let checkout: CheckoutStores
@@ -111,7 +120,10 @@ struct AppData: Sendable {
         fiscalDocuments: (any FiscalDocumentData)? = nil,
         register: (any RegisterData)? = nil,
         recipes: (any RecipeData)? = nil,
-        integrationLog: (any IntegrationLogData)? = nil
+        integrationLog: (any IntegrationLogData)? = nil,
+        reports: (any ReportData)? = nil,
+        actionLog: (any ActionLogData)? = nil,
+        reservationCapacity: (any ReservationCapacityData)? = nil
     ) {
         self.menuAdmin = menuAdmin ?? EMCoreMenuAdminData(menu: client.menu)
         self.floor = floor ?? EMCoreFloorAdminData(tables: client.tables, menu: client.menu)
@@ -121,6 +133,10 @@ struct AppData: Sendable {
         self.register = register ?? EMCoreRegisterData(orders: client.orders, loyalty: client.loyalty)
         self.recipes = recipes ?? EMCoreRecipeData(inventory: client.inventory)
         self.integrationLog = integrationLog ?? EMCoreIntegrationLogData(integrations: client.integrations)
+        self.reports = reports ?? EMCoreReportData(reports: client.reports)
+        self.actionLog = actionLog ?? EMCoreActionLogData(workforce: client.workforce)
+        self.reservationCapacity = reservationCapacity
+            ?? EMCoreReservationCapacityData(reservations: client.reservations)
         checkout = .emCore(
             orders: client.orders,
             ledger: client.checkout,
@@ -204,6 +220,10 @@ struct PreviewStationSession: AppSession {
         return true
     }
 
+    func endShift() async throws(AdminDataFailure) {
+        try guardFailure()
+    }
+
     func updateFeedback(
         soundEnabled: Bool, hapticsEnabled: Bool, volume: Int
     ) async throws(AdminDataFailure) {
@@ -227,7 +247,10 @@ extension AppData {
             fiscalDocuments: PreviewFiscalDocumentData(),
             register: PreviewRegisterData(),
             recipes: PreviewRecipeData(),
-            integrationLog: PreviewIntegrationLogData()
+            integrationLog: PreviewIntegrationLogData(),
+            reports: PreviewReportData(),
+            actionLog: PreviewActionLogData(),
+            reservationCapacity: PreviewReservationCapacityData()
         )
     }
 
@@ -243,7 +266,10 @@ extension AppData {
             fiscalDocuments: PreviewFiscalDocumentData(failure: failure),
             register: PreviewRegisterData(failure: failure),
             recipes: PreviewRecipeData(failure: failure),
-            integrationLog: PreviewIntegrationLogData(failure: failure)
+            integrationLog: PreviewIntegrationLogData(failure: failure),
+            reports: PreviewReportData(failure: failure),
+            actionLog: PreviewActionLogData(failure: failure),
+            reservationCapacity: PreviewReservationCapacityData(failure: failure)
         )
     }
 }

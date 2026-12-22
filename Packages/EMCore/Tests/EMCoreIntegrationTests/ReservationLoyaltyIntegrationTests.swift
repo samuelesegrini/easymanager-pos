@@ -8,6 +8,7 @@ struct ReservationLoyaltyIntegrationTests {
     func loggedCassa() async throws -> SupabaseClient {
         let client = makeTestVendorClient()
         _ = try await client.auth.signIn(email: "cassa@dev.local", password: "dev-password")
+        try await enterShift(client)
         return client
     }
 

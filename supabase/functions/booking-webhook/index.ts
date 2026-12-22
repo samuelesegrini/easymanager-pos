@@ -109,7 +109,7 @@ Deno.serve(async (req) => {
     return json(400, { error: message });
   }
 
-  const { data, error } = await supabase.rpc("import_external_reservation", {
+  const request = {
     p_source: source,
     p_external_ref: parsed.externalRef,
     p_name: parsed.name,
@@ -118,7 +118,14 @@ Deno.serve(async (req) => {
     p_ends_at: parsed.endsAt.toISOString(),
     p_covers: parsed.covers,
     p_note: parsed.note,
-  });
+  };
+  // Come per gli ordini: la richiesta resta sull'evento, per riprovarla
+  // dall'app (`retry_webhook_event`, migrazione 00037).
+  await supabase.from("webhook_events")
+    .update({ import_request: request })
+    .eq("source", source).eq("external_id", externalId);
+
+  const { data, error } = await supabase.rpc("import_external_reservation", request);
 
   if (error) {
     await supabase.from("webhook_events")

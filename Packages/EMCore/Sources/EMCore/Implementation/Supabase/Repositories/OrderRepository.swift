@@ -255,6 +255,18 @@ struct SupabaseOrders: OrdersBackend {
             ])).execute()
         }
     }
+
+    func setChannel(orderId: UUID, channel: OrderChannel) async throws(EMCoreError) -> UUID? {
+        try await SupabaseFailureTranslation.call(
+            operation: "orders.setChannel",
+            disposition: .mayHaveCommitted
+        ) {
+            try await client.rpc("set_order_channel", params: RPCParams.postgres([
+                "order_id": orderId,
+                "channel": channel.rawValue,
+            ])).execute().value
+        }
+    }
 }
 
 extension Orders {

@@ -106,8 +106,16 @@ public final class ReservationsModel {
     /// vincolo di esclusione è il caso che l'operatore incontra davvero.
     static func readable(_ error: any Error) -> String {
         let text = String(describing: error)
-        if text.contains("reservations_no_overlap") || text.contains("exclusion") {
+        // `23P01` è la violazione del vincolo di esclusione: è il codice che
+        // arriva davvero, perché il messaggio del database non attraversa il
+        // confine dell'adattatore.
+        if text.contains("reservations_no_overlap") || text.contains("exclusion")
+            || text.contains("23P01") {
             return "Il tavolo è già prenotato in quell'orario."
+        }
+        // `EMCAP`: la capienza della sala, se il locale l'ha impostata.
+        if text.contains("EMCAP") || text.contains("capienza") {
+            return "In quell'orario la sala è già piena: la capienza non basta per questi coperti."
         }
         if text.contains("assegna un tavolo") {
             return "Assegna un tavolo prima di far accomodare."

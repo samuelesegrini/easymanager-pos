@@ -68,6 +68,24 @@ public protocol OrderSessionData: Sendable {
         orderID: UUID, priceListID: UUID?, staffID: UUID?
     ) async throws(OrderTakingDataFailure)
     func resolvePriceList(channel: OrderChannel) async throws(OrderTakingDataFailure) -> UUID?
+    /// Changes the channel of an open, still empty order (take-away at the
+    /// counter) and returns the price list that now applies to it.
+    ///
+    /// Lines freeze their price when they are added, so a backend should refuse
+    /// the change once the order has lines.
+    func setOrderChannel(
+        orderID: UUID, channel: OrderChannel
+    ) async throws(OrderTakingDataFailure) -> UUID?
+}
+
+public extension OrderSessionData {
+    /// Backends written before 0.3.0 do not know channels: the change is
+    /// refused, and the order stays on the dining-room channel.
+    func setOrderChannel(
+        orderID: UUID, channel: OrderChannel
+    ) async throws(OrderTakingDataFailure) -> UUID? {
+        throw .rejected(code: "unsupported")
+    }
 }
 
 /// The coherent persistence surface required by an ordering session.

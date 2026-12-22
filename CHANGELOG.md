@@ -6,7 +6,19 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ## [Unreleased]
 
-No changes yet.
+### Added
+
+- `OrderSessionData.setOrderChannel(orderID:channel:)` switches an open order
+  without lines between dine-in and takeaway and returns the price list that
+  now applies. The requirement has a default implementation that throws
+  `.rejected(code: "unsupported")`, so existing conformances keep compiling.
+- `InMemoryOrderTakingStore` records channel changes in `assignedChannels`.
+
+### Fixed
+
+- `ReservationsModel` explains a double booking (`23P01`) and a reservation
+  over the capacity limit (`EMCAP`) in plain words instead of showing the raw
+  database error.
 
 ## [0.2.0] - 2026-12-16
 
