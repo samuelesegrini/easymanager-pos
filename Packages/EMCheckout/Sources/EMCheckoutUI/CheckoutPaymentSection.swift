@@ -19,6 +19,9 @@ struct CheckoutPaymentSection: View {
         let capabilities = state.capabilities
         if capabilities.canRecordPayment {
             Section(String(localized: "Incassa", bundle: .module)) {
+                CheckoutTerminalPicker(
+                    choices: state.terminalChoices, selectedID: state.selectedTerminalID, actions: actions
+                )
                 CheckoutFullPaymentButtons(outstanding: state.outstanding, capabilities: capabilities, actions: actions)
                 CheckoutManualPaymentControls(
                     outstanding: state.outstanding,
@@ -47,6 +50,24 @@ struct CheckoutPaymentSection: View {
                         maximumVoucherCount: state.maximumVoucherCount
                     )
                 }
+            }
+        }
+    }
+}
+
+/// Con quale terminale incassare. Compare solo quando ce n'è più d'uno.
+private struct CheckoutTerminalPicker: View {
+    let choices: [CheckoutTerminalChoice]
+    let selectedID: String?
+    let actions: CheckoutActions
+
+    var body: some View {
+        if choices.count > 1 {
+            Picker(String(localized: "Elettronico con", bundle: .module), selection: Binding(
+                get: { selectedID ?? "" },
+                set: { id in Task { try? await actions.run(.selectTerminal(id: id)) } }
+            )) {
+                ForEach(choices) { Text($0.name).tag($0.id) }
             }
         }
     }

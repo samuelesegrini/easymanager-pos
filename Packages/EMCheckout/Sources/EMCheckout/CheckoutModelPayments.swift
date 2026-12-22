@@ -171,7 +171,7 @@ extension CheckoutModel {
             fail(.electronicPayment, with: failure)
             return .declined(reason: failure.diagnosticDescription)
         }
-        if let terminal {
+        if let terminal = await selectedTerminal() {
             return await authorizeAndRecord(amount, on: terminal)
         }
 

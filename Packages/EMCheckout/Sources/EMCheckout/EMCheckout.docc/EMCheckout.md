@@ -88,6 +88,7 @@ add SwiftUI (`EMCheckoutUI`), Italian HardwareHub adapters
 - ``CheckoutTerminalInquiryUnsupported``
 - ``CheckoutTerminalRecord``
 - ``CheckoutTerminalAttempt``
+- ``CheckoutTerminalChoice``
 - ``CheckoutTerminalResolution``
 - ``CheckoutTerminalFinding``
 - ``CheckoutTerminalDecision``

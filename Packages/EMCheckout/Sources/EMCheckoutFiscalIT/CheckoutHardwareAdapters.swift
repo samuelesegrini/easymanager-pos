@@ -6,19 +6,30 @@ public import EMMoney
 /// Routes Checkout electronic authorizations through a serialized hardware hub.
 public struct HardwareCheckoutPaymentAuthorizer: CheckoutPaymentAuthorizing {
     private let hub: HardwareHub
+    private let deviceID: HardwareDeviceID?
+    public let displayName: String
 
-    public init(hub: HardwareHub) {
+    /// - Parameters:
+    ///   - hub: The hub that owns the payment device.
+    ///   - deviceID: One of its payment devices, or `nil` for the main one.
+    ///   - displayName: What the cashier reads when there are several.
+    public init(hub: HardwareHub, deviceID: HardwareDeviceID? = nil, displayName: String = "POS") {
         self.hub = hub
+        self.deviceID = deviceID
+        self.displayName = displayName
     }
 
     public var terminalID: String {
-        get async { await hub.paymentDeviceID?.rawValue ?? "terminal" }
+        get async {
+            if let deviceID { return deviceID.rawValue }
+            return await hub.paymentDeviceID?.rawValue ?? "terminal"
+        }
     }
 
     public func authorize(_ amount: Money) async throws -> CheckoutPaymentAuthorization {
         let outcome: PaymentOutcome
         do {
-            outcome = try await hub.pay(amount)
+            outcome = try await hub.pay(amount, on: deviceID)
         } catch {
             // Un driver lancia solo se l'importo non è mai arrivato: è il
             // contratto di `PaymentDevice/pay(_:)`, e tutto il resto è `.uncertain`.
@@ -28,7 +39,7 @@ public struct HardwareCheckoutPaymentAuthorizer: CheckoutPaymentAuthorizing {
     }
 
     public func lastOperation() async throws -> CheckoutTerminalRecord? {
-        try await hub.lastPayment().map {
+        try await hub.lastPayment(on: deviceID).map {
             CheckoutTerminalRecord(
                 authorization: checkoutAuthorization($0.outcome),
                 completedAt: $0.completedAt,

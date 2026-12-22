@@ -13,6 +13,7 @@ public extension CheckoutModel {
     func load() async {
         publish(.operationStarted(.load))
         updatePhase(.loading)
+        await readTerminalChoices()
         do {
             try await readSessionState()
             lastFailure = nil

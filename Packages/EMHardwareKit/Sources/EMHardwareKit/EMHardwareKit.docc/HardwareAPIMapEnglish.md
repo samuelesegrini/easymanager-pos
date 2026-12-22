@@ -13,7 +13,7 @@ Use this page when integrating a new package or driver with `EMHardwareKit`.
 | Capabilities | ``HardwareRole`` / ``HardwareCapability`` | Extensible descriptions of what a device can do. |
 | Printing | ``PrintDevice`` / ``PrintDocument`` | Non-fiscal production prints and courtesy documents. |
 | Payments | ``PaymentDevice`` / ``PaymentOutcome`` | Electronic payment requests and results. |
-| Uncertain payments | ``PaymentInquiryDevice`` / ``PaymentRecord`` / ``HardwareHub/lastPayment()`` | What happened to a payment whose answer was lost. |
+| Uncertain payments | ``PaymentInquiryDevice`` / ``PaymentRecord`` / ``HardwareHub/lastPayment(on:)`` | What happened to a payment whose answer was lost. |
 | Cash drawer | ``CashDrawerDevice`` / ``HardwareHub/openCashDrawer()`` | Opens the drawer wired to a printer or fiscal register. |
 | Scanning | ``ScanDevice`` | Barcode and QR sessions. |
 | Customer display | ``CustomerDisplayDevice`` | Courtesy display beside the till. |

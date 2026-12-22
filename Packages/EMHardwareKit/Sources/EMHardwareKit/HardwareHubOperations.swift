@@ -19,22 +19,25 @@ public extension HardwareHub {
         try await onLane(device.id) { try await device.print(document) }
     }
 
-    /// Richiede un pagamento elettronico al terminale principale.
+    /// Richiede un pagamento elettronico.
     ///
-    /// - Parameter amount: Importo da incassare.
+    /// - Parameters:
+    ///   - amount: Importo da incassare.
+    ///   - id: Il terminale scelto, o `nil` per il principale.
     /// - Returns: Esito del terminale di pagamento.
     ///   ``PaymentOutcome/uncertain(reason:)`` non autorizza a riprovare.
-    func pay(_ amount: Money) async throws -> PaymentOutcome {
-        let device = try payment()
+    func pay(_ amount: Money, on id: HardwareDeviceID? = nil) async throws -> PaymentOutcome {
+        let device = try payment(id)
         return try await onLane(device.id) { try await device.pay(amount) }
     }
 
     /// Chiede al terminale com'è finita la sua ultima operazione.
     ///
+    /// - Parameter id: Il terminale da interrogare, o `nil` per il principale.
     /// - Throws: ``HardwareIssue/unsupportedCapability(_:)`` se il terminale non
     ///   lo sa dire, oppure l'errore emesso dal driver.
-    func lastPayment() async throws -> PaymentRecord? {
-        guard let device = try payment() as? any PaymentInquiryDevice else {
+    func lastPayment(on id: HardwareDeviceID? = nil) async throws -> PaymentRecord? {
+        guard let device = try payment(id) as? any PaymentInquiryDevice else {
             throw HardwareIssue.unsupportedCapability(.paymentInquiry)
         }
         return try await onLane(device.id) { try await device.lastPayment() }

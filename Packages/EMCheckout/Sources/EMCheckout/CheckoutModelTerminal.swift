@@ -19,6 +19,14 @@ public extension CheckoutModel {
         await finishingEvenIfCancelled { await self.verifyTerminalPayment() }
     }
 
+    /// Sceglie il terminale che riceverà il prossimo importo.
+    ///
+    /// Un pagamento già in sospeso resta del terminale che l'ha ricevuto.
+    func selectTerminal(id: String) {
+        guard terminalChoices.contains(where: { $0.id == id }) else { return }
+        selectedTerminalID = id
+    }
+
     /// Chiude il pagamento in sospeso con quello che si è visto sul terminale.
     @discardableResult
     func resolvePendingTerminalPayment(
@@ -29,6 +37,27 @@ public extension CheckoutModel {
 }
 
 extension CheckoutModel {
+    func readTerminalChoices() async {
+        var choices: [CheckoutTerminalChoice] = []
+        for terminal in terminals {
+            choices.append(CheckoutTerminalChoice(id: await terminal.terminalID, name: terminal.displayName))
+        }
+        terminalChoices = choices
+        if !choices.contains(where: { $0.id == selectedTerminalID }) {
+            selectedTerminalID = choices.first?.id
+        }
+    }
+
+    func selectedTerminal() async -> (any CheckoutPaymentAuthorizing)? {
+        guard let selectedTerminalID else { return terminals.first }
+        return await terminal(id: selectedTerminalID)
+    }
+
+    private func terminal(id: String) async -> (any CheckoutPaymentAuthorizing)? {
+        for terminal in terminals where await terminal.terminalID == id { return terminal }
+        return nil
+    }
+
     /// Porta a termine il lavoro anche se la schermata che l'ha chiesto sparisce.
     ///
     /// Il terminale non si ferma perché qualcuno ha chiuso il conto: un'attesa
@@ -234,7 +263,7 @@ extension CheckoutModel {
                 during: .verifyElectronicPayment
             )
         }
-        guard let terminal, await terminal.terminalID == attempt.terminalID else {
+        guard let terminal = await terminal(id: attempt.terminalID) else {
             terminalFinding = .unavailable(nil)
             return .uncertain(reason: "terminal-changed")
         }
