@@ -90,7 +90,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         switch role {
         case .sala: [.sala, .comandeAperte, .cerca]
         case .admin: [.hardware, .menu, .personale, .magazzino, .incasso, .registro, .agenda, .clienti, .documenti, .integrazioni, .cerca]
-        case .cassa: [.incasso, .conti, .documenti, .agenda, .clienti]
+        case .cassa: [.incasso, .conti, .comandeAperte, .documenti, .agenda, .clienti]
         case .cucina: [.cucina]
         }
     }
@@ -162,6 +162,22 @@ struct RoleShellView: View {
         .overlay(alignment: .top) {
             OrderDeliveryLifecycleBanner(model: model)
         }
+        // Fa spazio invece di coprire: può restare lì per tutto il servizio, e
+        // sotto ci sono i comandi della sezione.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if model.isOffline {
+                EMNotice(EMNoticeState(.avviso, String(localized: "Senza rete: le comande partono appena torna. Incassi, storni e sconti aspettano.")))
+                    .padding(.horizontal)
+            }
+        }
+        .alert("Comande in coda", isPresented: Binding(
+            get: { !model.avvisiCoda.isEmpty },
+            set: { if !$0 { model.dimenticaAvvisiCoda() } }
+        )) {
+            Button("Ho capito", role: .cancel) {}
+        } message: {
+            Text(model.avvisiCoda.joined(separator: "\n"))
+        }
         .onOpenURL { url in
             // Deep link (widget, Siri, futuri universal link): salta alla sezione,
             // ma solo se è tra quelle del ruolo di questa postazione.
@@ -184,7 +200,13 @@ struct RoleShellView: View {
             staff: staff,
             repairDelivery: { await model.repairOrderDelivery() }
         )
-        case .comandeAperte: ComandeAperteView(tables: data.floor)
+        case .comandeAperte: ComandeAperteView(
+            tables: data.floor,
+            register: data.register,
+            delivery: model.orderDelivery,
+            hardware: data.hardware,
+            staff: staff
+        )
         case .hardware: HardwareAdminView(devices: data.hardware)
         case .menu: MenuListView(menu: data.menuAdmin, tables: data.floor, recipes: data.recipes)
         case .personale: PersonaleView(workforce: data.staff)

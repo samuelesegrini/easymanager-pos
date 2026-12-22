@@ -32,6 +32,12 @@ import EMCoreDomain
         #expect(!RoleSection.forRole(.cucina).contains(.cerca))
     }
 
+    @Test func theTillReachesTheOpenOrdersButOpensOnTheReport() {
+        // Lo storno lo fa spesso la cassa: le serve la stessa lista della sala.
+        #expect(RoleSection.forRole(.cassa).contains(.comandeAperte))
+        #expect(RoleSection.forRole(.cassa).first == .incasso)
+    }
+
     @Test func onlySearchCarriesTheSystemSearchRole() {
         for section in RoleSection.allCases where section != .cerca {
             #expect(section.tabRole == nil)

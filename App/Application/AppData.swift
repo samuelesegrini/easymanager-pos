@@ -123,12 +123,14 @@ struct AppData: Sendable {
         integrationLog: (any IntegrationLogData)? = nil,
         reports: (any ReportData)? = nil,
         actionLog: (any ActionLogData)? = nil,
-        reservationCapacity: (any ReservationCapacityData)? = nil
+        reservationCapacity: (any ReservationCapacityData)? = nil,
+        cache: (any LocalCache)? = nil
     ) {
         self.menuAdmin = menuAdmin ?? EMCoreMenuAdminData(menu: client.menu)
         self.floor = floor ?? EMCoreFloorAdminData(tables: client.tables, menu: client.menu)
         self.hardware = hardware ?? EMCoreHardwareAdminData(devices: client.devices)
-        self.staff = staff ?? EMCoreWorkforceAdminData(workforce: client.workforce)
+        let workforce = staff ?? EMCoreWorkforceAdminData(workforce: client.workforce)
+        self.staff = cache.map { CachedWorkforce(base: workforce, cache: $0) } ?? workforce
         self.fiscalDocuments = fiscalDocuments ?? EMCoreFiscalDocumentData(ledger: client.checkout)
         self.register = register ?? EMCoreRegisterData(orders: client.orders, loyalty: client.loyalty)
         self.recipes = recipes ?? EMCoreRecipeData(inventory: client.inventory)
@@ -142,8 +144,19 @@ struct AppData: Sendable {
             ledger: client.checkout,
             loyalty: client.loyalty
         )
-        orderTaking = .emCore(menu: client.menu, orders: client.orders)
-        floorPlan = EMCoreFloorPlanData(tables: client.tables)
+        // Con una copia locale la sala si disegna anche senza rete; senza
+        // (preview, test, intent) si legge e basta.
+        let ordering = OrderTakingStores.emCore(menu: client.menu, orders: client.orders)
+        let floorPlan = EMCoreFloorPlanData(tables: client.tables)
+        if let cache {
+            orderTaking = OrderTakingStores(
+                catalog: CachedOrderCatalog(base: ordering.catalog, cache: cache),
+                session: ordering.session)
+            self.floorPlan = CachedFloorPlan(base: floorPlan, cache: cache)
+        } else {
+            orderTaking = ordering
+            self.floorPlan = floorPlan
+        }
         kitchen = EMCoreKitchenData(kitchen: client.kitchen)
         inventory = EMCoreInventoryData(inventory: client.inventory)
         loyalty = EMCoreLoyaltyData(loyalty: client.loyalty)

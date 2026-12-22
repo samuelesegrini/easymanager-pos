@@ -24,6 +24,12 @@ struct RootView: View {
             }
         }
         .task { await Metrics.trackLaunch(id: "restore-session") { await model.start() } }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(20))
+                await model.reconnect()
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             Task { await model.repairOrderDelivery() }

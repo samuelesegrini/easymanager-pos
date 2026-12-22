@@ -50,12 +50,32 @@ final class AppModel {
     private(set) var orderDeliveryIncidents: [OrderOutboxIncident] = []
     private(set) var orderDeliveryOutcomes: [DeliveryOutcome] = []
 
+    /// `true` quando la postazione lavora con ciò che ricorda, perché l'ultima
+    /// chiamata al server non è arrivata.
+    private(set) var isOffline = false
+    /// Chi è entrato senza rete, col PIN da ripetere al server appena risponde:
+    /// è il server ad aprire il turno. Solo in memoria, mai su disco.
+    private var pendingShift: (staffID: UUID, pin: String)?
+    private var isReconnecting = false
+    private let offline: OfflineAccess?
+    /// La carta delle comande partite in ritardo; `nil` dove non si stampa.
+    private let carta: CartaReparto?
+    /// Le righe già passate di qui: due riconsegne sovrapposte ricevono lo
+    /// stesso rapporto, e il reparto non deve avere due biglietti.
+    private var righeStampate: Set<UUID> = []
+    /// Cosa è successo alle comande in coda che qualcuno deve sapere.
+    private(set) var avvisiCoda: [String] = []
+
     /// Creates the model from dependencies the host has already composed.
     init(
         session: any AppSession,
         orderDelivery: OrderDelivery,
-        data: AppData
+        data: AppData,
+        offline: OfflineAccess? = nil,
+        carta: CartaReparto? = nil
     ) {
+        self.carta = carta
+        self.offline = offline
         self.session = session
         self.orderDelivery = orderDelivery
         self.data = data
@@ -74,25 +94,38 @@ final class AppModel {
         } catch {
             preconditionFailure("Configurazione EMCore non valida: \(error)")
         }
+        let data = AppData(client: client, cache: FileCache.app)
         return AppModel(
             session: EMCoreAppSession(session: client.station),
             orderDelivery: .live(orders: client.orders),
-            data: AppData(client: client)
+            data: data,
+            offline: .live(),
+            carta: .live(devices: data.hardware)
         )
     }
 
     /// Ripristina la sessione all'avvio: porta a ``Phase/locked(_:)`` se c'è una
     /// postazione, altrimenti a ``Phase/needsSetup``.
+    ///
+    /// Se è solo il server a non rispondere vale la postazione ricordata:
+    /// chiedere email e password a un cameriere perché è caduta la rete
+    /// fermerebbe il servizio.
     func start() async {
         // Gira una volta sola, al primo caricamento: se la fase è già stata
         // decisa (login, PIN, o una preview che la inietta) non la sovrascrive.
         guard phase == .loading else { return }
         do {
             let station = try await session.restore()
+            offline?.remember(station)
             phase = .locked(station)
             await repairOrderDelivery()
         } catch {
-            phase = .needsSetup
+            if case .unavailable = error, let station = offline?.station {
+                isOffline = true
+                phase = .locked(station)
+            } else {
+                phase = .needsSetup
+            }
         }
     }
 
@@ -106,6 +139,8 @@ final class AppModel {
                 StationCredentials(email: email, password: password)
             )
             lastError = nil
+            isOffline = false
+            offline?.remember(station)
             phase = .locked(station)
             await repairOrderDelivery()
         } catch {
@@ -121,11 +156,8 @@ final class AppModel {
     func reloadStation() async {
         do {
             let station = try await session.restore()
-            switch phase {
-            case .locked: phase = .locked(station)
-            case .ready(_, let staff): phase = .ready(station, staff)
-            default: break
-            }
+            offline?.remember(station)
+            updateStation(station)
         } catch {
             lastError = "Postazione non riletta: \(error.displayMessage)"
         }
@@ -142,13 +174,93 @@ final class AppModel {
         guard case .locked(let station) = phase else { return }
         do {
             if try await session.verifyPIN(staffID: staff.id, pin: pin) {
+                offline?.accept(pin: pin, staffID: staff.id)
+                isOffline = false
                 lastError = nil
                 phase = .ready(station, staff)
             } else {
+                offline?.reject(pin: pin, staffID: staff.id)
                 lastError = "PIN errato"
             }
         } catch {
-            lastError = "Verifica PIN fallita: \(error.displayMessage)"
+            guard case .unavailable = error, let offline else {
+                lastError = "Verifica PIN fallita: \(error.displayMessage)"
+                return
+            }
+            isOffline = true
+            switch offline.verify(pin: pin, staffID: staff.id) {
+            case .accepted:
+                pendingShift = (staff.id, pin)
+                lastError = nil
+                phase = .ready(station, staff)
+            case .wrongPIN:
+                lastError = "PIN errato"
+            case .needsNetwork:
+                lastError = "Senza rete entra solo chi ha già usato il PIN su questa postazione nelle ultime 16 ore."
+            }
+        }
+    }
+
+    /// Ritenta quello che la rete ha lasciato in sospeso: la postazione, il
+    /// turno aperto senza server, le comande in coda.
+    ///
+    /// Lo chiama `RootView` a intervalli. Prima la coda ripartiva solo tornando
+    /// nell'app: con l'iPad fisso in sala poteva non ripartire mai.
+    func reconnect() async {
+        guard !isReconnecting else { return }
+        switch phase {
+        case .loading, .needsSetup: return
+        case .locked, .ready: break
+        }
+        isReconnecting = true
+        defer { isReconnecting = false }
+
+        if isOffline {
+            do {
+                let station = try await session.restore()
+                offline?.remember(station)
+                updateStation(station)
+                try await openPendingShift()
+                isOffline = false
+            } catch {
+                // Ancora senza rete: si riprova al prossimo giro. Ogni altro
+                // errore non è la rete, e lo dirà l'operazione che lo incontra.
+                if case .unavailable = error { return }
+                isOffline = false
+            }
+        }
+        // La coda si rilegge ogni volta: una comanda può esserci entrata dopo
+        // l'ultimo giro. `nil` è una coda illeggibile, e lo deve dire il giro.
+        if (try? await orderDelivery.pendingCount()) != 0 { await repairOrderDelivery() }
+    }
+
+    /// Apre sul server il turno di chi è entrato senza rete.
+    ///
+    /// Se nel frattempo il PIN è cambiato, o la persona non lavora più qui, la
+    /// postazione si blocca.
+    private func openPendingShift() async throws(AdminDataFailure) {
+        guard let shift = pendingShift else { return }
+        let accepted = try await session.verifyPIN(staffID: shift.staffID, pin: shift.pin)
+        // Mentre il server rispondeva qualcuno può avere bloccato o essere
+        // entrato al posto suo: il turno da aprire non è più questo.
+        guard pendingShift?.staffID == shift.staffID, case .ready(let station, _) = phase else {
+            return
+        }
+        pendingShift = nil
+        if accepted {
+            offline?.accept(pin: shift.pin, staffID: shift.staffID)
+        } else {
+            offline?.reject(pin: shift.pin, staffID: shift.staffID)
+            lastError = "Il PIN non è più valido: entra di nuovo."
+            phase = .locked(station)
+        }
+    }
+
+    private func updateStation(_ station: Station) {
+        switch phase {
+        case .locked: phase = .locked(station)
+        case .ready(_, let staff): phase = .ready(station, staff)
+        case .loading, .needsSetup: break
         }
     }
 
@@ -161,6 +273,7 @@ final class AppModel {
     func lock() {
         guard case .ready(let station, _) = phase else { return }
         phase = .locked(station)
+        pendingShift = nil
         let session = session
         Task { try? await session.endShift() }
     }
@@ -177,6 +290,7 @@ final class AppModel {
         }
 
         orderDeliveryOutcomes = report.outcomes
+        await racconta(report.outcomes)
         for incident in report.incidents where !orderDeliveryIncidents.contains(incident) {
             orderDeliveryIncidents.append(incident)
         }
@@ -190,6 +304,49 @@ final class AppModel {
 
     func acknowledgeOrderDeliveryIncidents() {
         orderDeliveryIncidents.removeAll()
+    }
+
+    func dimenticaAvvisiCoda() {
+        avvisiCoda.removeAll()
+    }
+
+    /// Porta in cucina le comande uscite dalla coda, e dice quali non ce l'hanno
+    /// fatta.
+    ///
+    /// Chi invia stampa solo alla conferma del server: una comanda partita in
+    /// ritardo arrivava sullo schermo della cucina ma mai sulla sua stampante, e
+    /// un rifiuto si perdeva senza che nessuno lo vedesse.
+    private func racconta(_ outcomes: [DeliveryOutcome]) async {
+        for outcome in outcomes {
+            switch outcome {
+            case .delivered(let receipt), .deliveredPendingCleanup(let receipt, _):
+                await stampaInRitardo(receipt)
+            case .queued:
+                isOffline = true
+            case .rejected(let rejection):
+                avvisiCoda.append(String(localized: """
+                    Una comanda in coda è stata rifiutata (\(rejection.code)): non è stata salvata, va ribattuta.
+                    """))
+            }
+        }
+    }
+
+    private func stampaInRitardo(_ receipt: OrderSubmissionReceipt) async {
+        let nuove = receipt.lines.filter { righeStampate.insert($0.id).inserted }
+        guard let carta, !nuove.isEmpty else { return }
+        let tavolo = (try? await data.floor.openTables())?
+            .first { $0.orderId == receipt.orderID }?.name ?? "?"
+        let biglietti = OrderPrintBuilder.jobs(
+            tableName: tavolo,
+            waiter: "IN RITARDO",
+            time: SalaFlowModel.hhmm(.now, timeZone: .current),
+            lines: nuove
+        )
+        let mancati = await carta.stampa(biglietti.sorted { $0.key < $1.key }.map(\.value))
+        guard !mancati.isEmpty else { return }
+        avvisiCoda.append(String(localized: """
+            La comanda del tavolo \(tavolo) è salvata, ma non stampata: avvisa \(mancati.joined(separator: ", ")).
+            """))
     }
 }
 
