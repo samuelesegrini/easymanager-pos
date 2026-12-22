@@ -16,7 +16,7 @@ EMCoreClient ──► moduli di dominio immutabili e Sendable
    │
    ├── Orders / MenuCatalog / Tables / Kitchen
    ├── CheckoutLedger / Loyalty / Inventory
-   └── Workforce / StationSession / Devices / Integrations / Reservations / Reports
+   └── Workforce / StationSession / Devices / OnlinePayments / Integrations / Reservations / Reports
    │              (facade pubblica, Domain/)
    │  ┄┄┄┄┄┄┄┄┄┄  interfaccia backend interna  ┄┄┄┄┄┄┄┄┄┄
    ▼

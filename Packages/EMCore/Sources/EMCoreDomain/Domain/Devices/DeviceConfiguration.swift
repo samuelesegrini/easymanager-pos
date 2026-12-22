@@ -20,6 +20,19 @@ public struct DeviceConfiguration: Sendable, Identifiable, Equatable {
     /// Come il POS calcola il controllo dei messaggi (`std`, `stx`, `noext`,
     /// `stx_noext`); `nil` per provare il più diffuso.
     public let lrcMode: String?
+    /// Il modello scelto nell'elenco dell'app, per mostrarlo.
+    public let model: String?
+    /// `rete` o `bluetooth`. In Bluetooth ``host`` è il nome con cui la
+    /// stampante si annuncia.
+    public let connection: String
+    /// Quanti caratteri stanno su una riga di carta.
+    public let paperColumns: Int?
+    /// I caratteri che la stampante conosce: `pc858` o `ascii`.
+    public let characterSet: String?
+    /// La matricola, per le RT che la chiedono come password.
+    public let serialNumber: String?
+    /// Il codice del pagamento elettronico programmato nella RT.
+    public let cardPaymentCode: Int?
 
     public init(
         id: UUID,
@@ -33,7 +46,13 @@ public struct DeviceConfiguration: Sendable, Identifiable, Equatable {
         opensDrawer: Bool = false,
         terminalId: String? = nil,
         cashRegisterId: String? = nil,
-        lrcMode: String? = nil
+        lrcMode: String? = nil,
+        model: String? = nil,
+        connection: String = "rete",
+        paperColumns: Int? = nil,
+        characterSet: String? = nil,
+        serialNumber: String? = nil,
+        cardPaymentCode: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -47,6 +66,12 @@ public struct DeviceConfiguration: Sendable, Identifiable, Equatable {
         self.terminalId = terminalId
         self.cashRegisterId = cashRegisterId
         self.lrcMode = lrcMode
+        self.model = model
+        self.connection = connection
+        self.paperColumns = paperColumns
+        self.characterSet = characterSet
+        self.serialNumber = serialNumber
+        self.cardPaymentCode = cardPaymentCode
     }
 }
 

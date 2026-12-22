@@ -81,6 +81,15 @@ extension ScriptedBackend: DevicesBackend {
     package func delete(id: UUID) async throws(EMCoreError) { throw Self.failure }
 }
 
+extension ScriptedBackend: OnlinePaymentsBackend {
+    package func start(deviceID: UUID) async throws(EMCoreError) -> OnlinePayment { throw Self.failure }
+    package func latest(deviceID: UUID) async throws(EMCoreError) -> OnlinePayment? { throw Self.failure }
+    package func cancel(deviceID: UUID) async throws(EMCoreError) -> OnlinePayment? { throw Self.failure }
+    package func problem(deviceID: UUID) async throws(EMCoreError) -> String? { throw Self.failure }
+    package func readers(provider: String) async throws(EMCoreError) -> [OnlineReader] { throw Self.failure }
+    package func pair(provider: String, code: String, name: String) async throws(EMCoreError) -> OnlineReader? { throw Self.failure }
+}
+
 extension ScriptedBackend: IntegrationsBackend {
     package func recentEvents(limit: Int) async throws(EMCoreError) -> [IntegrationEvent] { throw Self.failure }
     package func itemsToMap() async throws(EMCoreError) -> [ExternalItemToMap] { throw Self.failure }

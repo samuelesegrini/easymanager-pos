@@ -15,6 +15,12 @@ struct DeviceRecord: Codable, Sendable {
     let terminalId: String?
     let cashRegisterId: String?
     let lrcMode: String?
+    let model: String?
+    let connection: String
+    let paperColumns: Int?
+    let characterSet: String?
+    let serialNumber: String?
+    let cardPaymentCode: Int?
 
     var domain: DeviceConfiguration {
         DeviceConfiguration(
@@ -29,7 +35,13 @@ struct DeviceRecord: Codable, Sendable {
             opensDrawer: opensDrawer,
             terminalId: terminalId,
             cashRegisterId: cashRegisterId,
-            lrcMode: lrcMode
+            lrcMode: lrcMode,
+            model: model,
+            connection: connection,
+            paperColumns: paperColumns,
+            characterSet: characterSet,
+            serialNumber: serialNumber,
+            cardPaymentCode: cardPaymentCode
         )
     }
 
@@ -46,14 +58,21 @@ struct DeviceRecord: Codable, Sendable {
         terminalId = domain.terminalId
         cashRegisterId = domain.cashRegisterId
         lrcMode = domain.lrcMode
+        model = domain.model
+        connection = domain.connection
+        paperColumns = domain.paperColumns
+        characterSet = domain.characterSet
+        serialNumber = domain.serialNumber
+        cardPaymentCode = domain.cardPaymentCode
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, name, kind, driver, host, department, active
         case printsBill, opensDrawer, terminalId, cashRegisterId, lrcMode
+        case model, connection, paperColumns, characterSet, serialNumber, cardPaymentCode
     }
 
-    /// Le cinque colonne della `00042`: assenti significa «non configurate».
+    /// Le colonne della `00042` e della `00051`: assenti significa «non configurate».
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
@@ -68,6 +87,12 @@ struct DeviceRecord: Codable, Sendable {
         terminalId = try container.decodeIfPresent(String.self, forKey: .terminalId)
         cashRegisterId = try container.decodeIfPresent(String.self, forKey: .cashRegisterId)
         lrcMode = try container.decodeIfPresent(String.self, forKey: .lrcMode)
+        model = try container.decodeIfPresent(String.self, forKey: .model)
+        connection = try container.decodeIfPresent(String.self, forKey: .connection) ?? "rete"
+        paperColumns = try container.decodeIfPresent(Int.self, forKey: .paperColumns)
+        characterSet = try container.decodeIfPresent(String.self, forKey: .characterSet)
+        serialNumber = try container.decodeIfPresent(String.self, forKey: .serialNumber)
+        cardPaymentCode = try container.decodeIfPresent(Int.self, forKey: .cardPaymentCode)
     }
 
     /// I campi assenti si scrivono come `null` e non si omettono: con l'upsert
@@ -87,6 +112,12 @@ struct DeviceRecord: Codable, Sendable {
         try container.encode(terminalId, forKey: .terminalId)
         try container.encode(cashRegisterId, forKey: .cashRegisterId)
         try container.encode(lrcMode, forKey: .lrcMode)
+        try container.encode(model, forKey: .model)
+        try container.encode(connection, forKey: .connection)
+        try container.encode(paperColumns, forKey: .paperColumns)
+        try container.encode(characterSet, forKey: .characterSet)
+        try container.encode(serialNumber, forKey: .serialNumber)
+        try container.encode(cardPaymentCode, forKey: .cardPaymentCode)
     }
 }
 

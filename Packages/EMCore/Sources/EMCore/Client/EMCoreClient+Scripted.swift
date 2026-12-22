@@ -33,6 +33,7 @@ extension EMCoreClient {
             workforce: Workforce(backend: backend),
             station: StationSession(backend: backend),
             devices: Devices(backend: backend),
+            onlinePayments: OnlinePayments(backend: backend),
             integrations: Integrations(backend: backend),
             reservations: Reservations(backend: backend),
             reports: Reports(backend: backend),

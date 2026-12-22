@@ -99,6 +99,9 @@ struct CashRegisterTests {
         #expect(text.contains("\"department\":null"))
         #expect(text.contains("\"lrc_mode\":\"stx\""))
         #expect(text.contains("\"prints_bill\":false"))
+        #expect(text.contains("\"connection\":\"rete\""))
+        #expect(text.contains("\"card_payment_code\":null"))
+        #expect(record.domain.connection == "rete")
     }
 
     @Test("Solo i due stati senza esito tengono fermo il conto")

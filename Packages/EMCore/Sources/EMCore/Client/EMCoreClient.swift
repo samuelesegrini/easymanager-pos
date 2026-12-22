@@ -15,6 +15,7 @@ public struct EMCoreClient: Sendable {
     public let workforce: Workforce
     public let station: StationSession
     public let devices: Devices
+    public let onlinePayments: OnlinePayments
     public let integrations: Integrations
     public let reservations: Reservations
     public let reports: Reports
@@ -40,6 +41,7 @@ public extension EMCoreClient {
             workforce: Workforce(client: client),
             station: StationSession(client: client),
             devices: Devices(client: client),
+            onlinePayments: OnlinePayments(client: client),
             integrations: Integrations(client: client),
             reservations: Reservations(client: client),
             reports: Reports(client: client),
