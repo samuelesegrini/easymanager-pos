@@ -36,8 +36,12 @@ package protocol CheckoutLedgerBackend: Sendable {
     ) async throws(EMCoreError) -> UUID
     func fiscalDocuments(orderId: UUID) async throws(EMCoreError) -> [FiscalDocument]
     func fiscalDocuments(from: Date, to: Date) async throws(EMCoreError) -> [FiscalDocument]
+    func recordFiscalClosing(
+        id: UUID, secondsAgo: Int, fromPanel: Bool
+    ) async throws(EMCoreError) -> Int
+    func latestFiscalClosings(limit: Int) async throws(EMCoreError) -> [FiscalClosing]
     func setTransmissionStatus(
-        date: Date,
+        closingId: UUID,
         status: TransmissionStatus,
         detail: String?,
         raw: String?
@@ -167,15 +171,38 @@ public struct CheckoutLedger: Sendable {
         try await backend.fiscalDocuments(from: from, to: to)
     }
 
+    /// Annota una chiusura giornaliera già fatta dalla RT, e le assegna i
+    /// documenti battuti nelle 24 ore prima.
+    ///
+    /// Con lo stesso `id` si può ripetere: resta una chiusura sola.
+    /// - Parameters:
+    ///   - secondsAgo: Quanto tempo fa la RT ha chiuso. Non un orario: quello lo
+    ///     mette il server, perché l'orologio dell'iPad può essere sbagliato.
+    ///   - fromPanel: La giornata è stata chiusa dal pannello della RT.
+    /// - Returns: Quanti documenti fanno parte della chiusura.
+    @discardableResult
+    public func recordFiscalClosing(
+        id: UUID, secondsAgo: Int, fromPanel: Bool
+    ) async throws(EMCoreError) -> Int {
+        try await backend.recordFiscalClosing(id: id, secondsAgo: secondsAgo, fromPanel: fromPanel)
+    }
+
+    /// Le ultime chiusure, dalla più recente.
+    public func latestFiscalClosings(limit: Int) async throws(EMCoreError) -> [FiscalClosing] {
+        try await backend.latestFiscalClosings(limit: limit)
+    }
+
+    /// Scrive l'esito dell'invio su una chiusura e sui suoi documenti.
+    /// - Returns: Quanti documenti ha toccato.
     @discardableResult
     public func setTransmissionStatus(
-        date: Date,
+        closingId: UUID,
         status: TransmissionStatus,
         detail: String?,
         raw: String?
     ) async throws(EMCoreError) -> Int {
         try await backend.setTransmissionStatus(
-            date: date,
+            closingId: closingId,
             status: status,
             detail: detail,
             raw: raw

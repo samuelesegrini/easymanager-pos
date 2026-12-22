@@ -217,29 +217,48 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
         }
     }
 
-    /// Timbra l'esito di trasmissione su tutti i documenti di una giornata.
+    /// Chiama `record_fiscal_closing` (`00053`).
+    func recordFiscalClosing(
+        id: UUID, secondsAgo: Int, fromPanel: Bool
+    ) async throws(EMCoreError) -> Int {
+        try await SupabaseFailureTranslation.call(
+            operation: "checkout.recordFiscalClosing",
+            disposition: .mayHaveCommitted
+        ) {
+            try await client.rpc("record_fiscal_closing", params: RPCParams.postgres([
+                "id": id,
+                "seconds_ago": secondsAgo,
+                "from_panel": fromPanel,
+            ])).execute().value
+        }
+    }
+
+    func latestFiscalClosings(limit: Int) async throws(EMCoreError) -> [FiscalClosing] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "checkout.latestFiscalClosings") {
+            try await client.query("fiscal_closings").select()
+                .order("closed_at", ascending: false).limit(limit).execute().value
+        }
+    }
+
+    /// Scrive l'esito dell'invio su una chiusura e sui suoi documenti.
     ///
-    /// La trasmissione dei corrispettivi è per giornata, non per scontrino: la
+    /// La trasmissione dei corrispettivi è per chiusura, non per scontrino: la
     /// RT dice com'è andato l'ultimo invio, e quell'esito vale per i documenti
-    /// di quel giorno.
+    /// che la chiusura ha portato via.
     /// - Returns: Quanti documenti sono stati timbrati.
     /// - Throws: Un errore di rete o dell'RPC.
-    @discardableResult
-    func setTransmissionStatus(date: Date, status: TransmissionStatus,
-                                      detail: String?, raw: String?) async throws(EMCoreError) -> Int {
+    func setTransmissionStatus(closingId: UUID, status: TransmissionStatus,
+                               detail: String?, raw: String?) async throws(EMCoreError) -> Int {
         try await SupabaseFailureTranslation.call(
             operation: "checkout.setTransmissionStatus",
             disposition: .mayHaveCommitted
         ) {
-            let docDate = FiscalDocument.day(date)
-            return try await client.rpc("set_transmission_status",
-                                        params: RPCParams.postgres([
-                                            "doc_date": docDate,
-                                            "status": status,
-                                            "detail": detail,
-                                            "raw": raw,
-                                        ]))
-                .execute().value
+            try await client.rpc("set_transmission_status", params: RPCParams.postgres([
+                "closing_id": closingId,
+                "status": status,
+                "detail": detail,
+                "raw": raw,
+            ])).execute().value
         }
     }
 

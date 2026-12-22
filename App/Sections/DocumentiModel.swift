@@ -8,8 +8,8 @@ import EMHardwareKit
 ///
 /// La verifica dell'invio è la parte che conta: interroga la RT, converte
 /// l'esito con la stessa conversione che usa la cassa quando batte, e timbra
-/// una **giornata** — perché la trasmissione dei corrispettivi è per giornata,
-/// non per scontrino.
+/// l'ultima **chiusura** — perché la RT trasmette i corrispettivi quando chiude,
+/// non scontrino per scontrino.
 @Observable
 @MainActor
 final class DocumentiModel {
@@ -80,8 +80,8 @@ final class DocumentiModel {
         documenti = (try? await fiscalLedger.documents(from: da, to: a)) ?? []
     }
 
-    /// Chiede alla RT com'è andato l'ultimo invio e lo timbra sui documenti di
-    /// oggi.
+    /// Chiede alla RT com'è andato l'ultimo invio e lo scrive sull'ultima
+    /// chiusura.
     func verificaInvio() async {
         caricamento = true
         defer { caricamento = false }
@@ -95,23 +95,81 @@ final class DocumentiModel {
             return
         }
         do {
-            // Come è andata la trasmissione lo dice la RT, con la stessa
-            // conversione che usa la cassa quando batte: uno stato che la RT non
-            // sa nominare è `.sconosciuto`, e non un default scelto qui.
+            let chiusure = try await fiscalLedger.latestClosings(limit: 2)
+            guard let chiusura = chiusure.first else {
+                avviso = String(localized: """
+                    Non risulta nessuna chiusura. L'invio si verifica dopo aver chiuso \
+                    la giornata.
+                    """)
+                return
+            }
+            guard chiusura.transmissionStatus != .ok else {
+                avviso = String(localized: """
+                    L'ultima chiusura, \(Self.quando(chiusura)), risulta già trasmessa.
+                    """)
+                return
+            }
             let esito = try await hub.transmissionReport()
-            let stato = TransmissionStatus(esito.transmission)
+            let letto = Self.leggi(esito, chiusura: chiusura, precedente: chiusure.dropFirst().first)
             let quanti = try await fiscalLedger.setTransmission(
-                day: adesso(), status: stato, detail: esito.transmissionDetail, raw: esito.rawResponse
+                closingID: chiusura.id, status: letto.stato, detail: letto.dettaglio, raw: esito.rawResponse
             )
-            avviso = stato == .sconosciuto
-                ? String(localized: """
+            avviso = switch letto.stato {
+            case .ok:
+                String(localized: "Chiusura \(Self.quando(chiusura)): inviata, \(quanti) documenti.")
+            case .errore:
+                String(localized: "Chiusura \(Self.quando(chiusura)): invio non riuscito, \(quanti) documenti.")
+            case .sconosciuto:
+                letto.dettaglio ?? String(localized: """
                     La RT non ha riportato un esito interpretabile: \(quanti) documenti \
                     restano da verificare.
                     """)
-                : String(localized: "\(quanti) documenti verificati.")
+            }
             await carica()
         } catch {
             avviso = error.messaggioPerOperatore
         }
+    }
+
+    /// Che cosa dice, di una chiusura, l'esito dell'ultimo invio.
+    ///
+    /// La RT trasmette in differita e risponde sull'**ultimo** invio, che può
+    /// essere quello della chiusura prima. Un «ok» vale solo se la data dimostra
+    /// che è di questa; nel dubbio resta sconosciuto, con il motivo. Un errore
+    /// senza data invece si segnala: un allarme di troppo si controlla, uno
+    /// mancato no.
+    /// - Parameters:
+    ///   - esito: La risposta della RT.
+    ///   - chiusura: L'ultima chiusura annotata.
+    ///   - precedente: Quella prima, se c'è.
+    nonisolated static func leggi(
+        _ esito: FiscalOutcome, chiusura: FiscalClosing, precedente: FiscalClosing?
+    ) -> (stato: TransmissionStatus, dettaglio: String?) {
+        let stato = TransmissionStatus(esito.transmission)
+        guard stato != .sconosciuto else { return (.sconosciuto, esito.transmissionDetail) }
+        // `aaaa-mm-gg` nel fuso del locale: si confrontano come testo.
+        let giorno = FiscalDocument.day(chiusura.closedAt)
+        guard let invio = esito.transmissionDate.map(FiscalDocument.day) else {
+            return stato == .errore ? (.errore, esito.transmissionDetail) : (.sconosciuto, String(localized: """
+                La RT dice che l'ultimo invio è riuscito, ma non di che giorno è: \
+                controllalo sul registratore.
+                """))
+        }
+        if invio < giorno {
+            return (.sconosciuto, String(localized: """
+                La RT non ha ancora trasmesso questa chiusura. Riprova fra qualche minuto.
+                """))
+        }
+        if stato == .ok, invio == giorno, let precedente, FiscalDocument.day(precedente.closedAt) == giorno {
+            return (.sconosciuto, String(localized: """
+                Nello stesso giorno risultano due chiusure, e la RT non dice a quale si riferisce \
+                l'ultimo invio: controllalo sul registratore.
+                """))
+        }
+        return (stato, esito.transmissionDetail)
+    }
+
+    private nonisolated static func quando(_ chiusura: FiscalClosing) -> String {
+        chiusura.closedAt.formatted(.dateTime.day().month().hour().minute())
     }
 }

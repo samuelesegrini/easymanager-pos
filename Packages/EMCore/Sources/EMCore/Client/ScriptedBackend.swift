@@ -66,7 +66,9 @@ extension ScriptedBackend: CheckoutLedgerBackend {
     package func recordFiscalDocument( kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?, docNumber: String?, totalCents: Int, transmissionStatus: TransmissionStatus, transmissionDetail: String?, rawResponse: String?, staffId: UUID?, vatBreakdown: [VATAmount]?, refundMethod: RefundMethod?, refundedItems: [RefundedItem]? ) async throws(EMCoreError) -> UUID { throw Self.failure }
     package func fiscalDocuments(orderId: UUID) async throws(EMCoreError) -> [FiscalDocument] { throw Self.failure }
     package func fiscalDocuments(from: Date, to: Date) async throws(EMCoreError) -> [FiscalDocument] { throw Self.failure }
-    package func setTransmissionStatus( date: Date, status: TransmissionStatus, detail: String?, raw: String? ) async throws(EMCoreError) -> Int { throw Self.failure }
+    package func recordFiscalClosing( id: UUID, secondsAgo: Int, fromPanel: Bool ) async throws(EMCoreError) -> Int { throw Self.failure }
+    package func latestFiscalClosings(limit: Int) async throws(EMCoreError) -> [FiscalClosing] { throw Self.failure }
+    package func setTransmissionStatus( closingId: UUID, status: TransmissionStatus, detail: String?, raw: String? ) async throws(EMCoreError) -> Int { throw Self.failure }
     package func openPosAttempt(orderId: UUID) async throws(EMCoreError) -> PosAttempt? { throw Self.failure }
     package func beginPosAttempt( id: UUID, orderId: UUID, amountCents: Int, terminal: String, staffId: UUID? ) async throws(EMCoreError) { throw Self.failure }
     package func closePosAttempt( id: UUID, status: PosAttemptStatus, reference: String?, detail: String?, staffId: UUID?, customerId: UUID? ) async throws(EMCoreError) -> UUID? { throw Self.failure }

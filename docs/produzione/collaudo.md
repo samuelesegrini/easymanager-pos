@@ -1,6 +1,6 @@
 # Collaudo
 
-La 0.9 è solo prove. Quelle senza apparecchi le fa uno script; quelle con gli
+Le prove che precedono il servizio. Quelle senza apparecchi le fa uno script; quelle con gli
 apparecchi veri si fanno con le liste qui sotto. Un modello che le passa si segna
 `provato` in `App/Hardware/CatalogoModelli.swift`, e l'app smette di chiamarlo
 sperimentale.
@@ -68,10 +68,12 @@ Le prove:
 8. La carta che finisce a metà scontrino, poi rimessa.
 9. **Chiusura giornata**. Il totale stampato è uguale a quello dell'app, diviso per
    aliquota.
-10. Qualche minuto dopo, **Verifica invio**. Oggi segna l'esito sui documenti del
-    giorno in cui si tocca, non su quelli della chiusura: dopo mezzanotte prende il
-    giorno sbagliato. Va copiata la risposta intera della RT, con la data dell'ultimo
-    invio: serve per correggerlo.
+10. Qualche minuto dopo, **Verifica invio**. L'esito va sui documenti dell'ultima
+    chiusura, anche dopo mezzanotte. Un «inviato» vale solo se la RT dice di che
+    giorno è l'invio: se l'app risponde che non lo dice, si copia la risposta intera
+    da **Diagnostica RT**, perché serve per leggerla.
+11. La stessa giornata chiusa dal pannello della RT, poi **Ho già chiuso dalla RT** in
+    **Chiusura giornata**: la verifica trova quella chiusura.
 
 `provato` solo se passano la vendita, il reso e la chiusura. Se il driver rifiuta
 il reso o la chiusura, il modello resta sperimentale: lo si scrive nella nota.

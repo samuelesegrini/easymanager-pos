@@ -87,18 +87,18 @@ struct DiagnosticaFiscaleView: View {
                 XMLBlock(titolo: "Domanda sull'esito di trasmissione",
                          xml: FiscalXML.transmissionQuery())
                 XMLBlock(titolo: "Reso di una riga",
-                         xml: FiscalXML.refund(FiscalRefund(
+                         xml: (try? FiscalXML.refund(FiscalRefund(
                             lines: [esempio], originalDocumentNumber: "0042",
-                            originalDate: Date())))
+                            originalDate: Date()))) ?? "")
                 XMLBlock(titolo: "Saldo di un sospeso (richiama il documento)",
-                         xml: FiscalXML.receipt(FiscalReceipt(
+                         xml: (try? FiscalXML.receipt(FiscalReceipt(
                             lines: [esempio],
                             payments: [.init(method: .contanti, amount: Money(cents: 1000))],
-                            reference: .init(documentNumber: "0042", date: Date()))))
+                            reference: .init(documentNumber: "0042", date: Date())))) ?? "")
                 XMLBlock(titolo: "Incasso in buoni pasto",
-                         xml: FiscalXML.receipt(FiscalReceipt(
+                         xml: (try? FiscalXML.receipt(FiscalReceipt(
                             lines: [esempio],
-                            payments: [.init(method: .buonoPasto, amount: Money(cents: 1000))])))
+                            payments: [.init(method: .buonoPasto, amount: Money(cents: 1000))]))) ?? "")
             } header: {
                 Text("2 · XML da confrontare col manuale")
             } footer: {

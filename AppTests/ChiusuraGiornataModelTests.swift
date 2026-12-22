@@ -49,17 +49,22 @@ private struct DispositiviFinti: HardwareAdminData {
 }
 
 @MainActor
-private func modello(con rt: RTFinta?) -> ChiusuraGiornataModel {
+private func modello(
+    con rt: RTFinta?, annota registro: RegistroFinto = RegistroFinto(), adesso: Date = istante
+) -> ChiusuraGiornataModel {
     ChiusuraGiornataModel(
         devices: DispositiviFinti(),
+        documenti: registro,
         registro: { _ in
             let hub = HardwareHub()
             if let rt { try? await hub.registerFiscalDevice(rt) }
             return hub
         },
-        adesso: { Date(timeIntervalSince1970: 1_786_000_000) }
+        adesso: { adesso }
     )
 }
+
+private let istante = Date(timeIntervalSince1970: 1_786_000_000)
 
 @MainActor
 @Suite("Chiusura giornata")
@@ -77,6 +82,56 @@ struct ChiusuraGiornataModelTests {
         #expect(model.errore == nil)
         #expect(model.messaggio?.contains("Verifica invio") == true)
         #expect(model.ultimaChiusura == Date(timeIntervalSince1970: 1_786_000_000))
+    }
+
+    @Test("Se l'annotazione fallisce si ritenta quella, con lo stesso id, e mai la chiusura")
+    func failedRecordingIsRetriedWithoutClosingAgain() async {
+        let rt = RTFinta()
+        let registro = RegistroFinto(guasti: 1)
+        let model = modello(con: rt, annota: registro)
+        await model.carica()
+
+        await model.chiusura()
+        #expect(model.annotazioneInSospeso)
+        #expect(model.errore != nil)
+        #expect(model.messaggio == nil)
+        #expect(!model.puoChiudere)
+
+        await model.chiusura()
+        #expect(await rt.chiusure == 1)
+
+        await model.annotaChiusura()
+        #expect(!model.annotazioneInSospeso)
+        #expect(model.errore == nil)
+        let annotate = await registro.annotate
+        #expect(annotate.count == 2)
+        #expect(Set(annotate.map(\.id)).count == 1)
+        #expect(annotate.allSatisfy { !$0.fromPanel })
+    }
+
+    @Test("Una giornata chiusa dal pannello si annota senza toccare la RT")
+    func panelClosingIsOnlyRecorded() async {
+        let rt = RTFinta()
+        let registro = RegistroFinto()
+        let model = modello(con: rt, annota: registro)
+        await model.carica()
+
+        await model.annotaChiusura()
+
+        #expect(await rt.chiusure == 0)
+        #expect(await registro.annotate.map(\.fromPanel) == [true])
+        #expect(model.ultimaChiusura == istante)
+    }
+
+    @Test("Annotare due volte la stessa giornata non fa una chiusura vuota")
+    func recordingAnAlreadyRecordedDay() async {
+        let model = modello(con: RTFinta(), annota: RegistroFinto(quanti: 0))
+        await model.carica()
+
+        await model.annotaChiusura()
+
+        #expect(model.ultimaChiusura == nil)
+        #expect(model.messaggio?.contains("già annotata") == true)
     }
 
     @Test("Il rapporto X non chiude la giornata")
@@ -121,6 +176,7 @@ struct ChiusuraGiornataModelTests {
         await model.chiusura()
 
         #expect(await rt.chiusure == 0)
+        #expect(!model.annotazioneInSospeso)
         #expect(model.errore != nil)
         #expect(model.messaggio == nil)
         #expect(model.ultimaChiusura == nil)

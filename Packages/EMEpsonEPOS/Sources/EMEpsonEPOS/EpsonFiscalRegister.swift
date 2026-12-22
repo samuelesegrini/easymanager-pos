@@ -118,6 +118,7 @@ public struct EpsonFiscalDevice: FiscalDevice, CashDrawerDevice {
         let (esito, dettaglio) = Self.transmission(from: body)
         return FiscalOutcome(documentNumber: number, zNumber: element("zRepNumber", in: body),
                              transmission: esito, transmissionDetail: dettaglio,
+                             transmissionDate: Self.transmissionDate(from: body),
                              rawResponse: body)
     }
 
@@ -130,6 +131,7 @@ public struct EpsonFiscalDevice: FiscalDevice, CashDrawerDevice {
         let (esito, dettaglio) = Self.transmission(from: body)
         return FiscalOutcome(documentNumber: "", zNumber: element("zRepNumber", in: body),
                              transmission: esito, transmissionDetail: dettaglio,
+                             transmissionDate: Self.transmissionDate(from: body),
                              rawResponse: body)
     }
 
@@ -151,6 +153,20 @@ public struct EpsonFiscalDevice: FiscalDevice, CashDrawerDevice {
         let data = elementValue("lastTransmissionDate", in: xml)
         let dettaglio = "esito \(codice)" + (data.map { " del \($0)" } ?? "")
         return (codice == 0 ? .ok : .errore, dettaglio)
+    }
+
+    /// Il giorno dell'ultimo invio, nel fuso del locale. Vale solo la forma
+    /// `gg/mm/aaaa`, anche seguita dall'ora: con un'altra resta `nil`, e il testo
+    /// si legge nel dettaglio.
+    static func transmissionDate(from xml: String) -> Date? {
+        guard let testo = elementValue("lastTransmissionDate", in: xml)?.prefix(10) else { return nil }
+        let parti = testo.split(separator: "/", omittingEmptySubsequences: false)
+        guard parti.map(\.count) == [2, 2, 4], let giorno = Int(parti[0]), let mese = Int(parti[1]),
+              let anno = Int(parti[2]) else { return nil }
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(identifier: "Europe/Rome") ?? .gmt
+        let data = DateComponents(calendar: calendario, year: anno, month: mese, day: giorno)
+        return data.isValidDate ? data.date : nil
     }
 
     @discardableResult

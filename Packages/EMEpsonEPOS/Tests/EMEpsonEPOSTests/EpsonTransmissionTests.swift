@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import EMHardwareKit
 import EMFiscalIT
@@ -66,6 +67,18 @@ struct EpsonTransmissionTests {
         let esito = try await rt.transmissionReport()
         #expect(esito.transmission == .sconosciuto)
         #expect(esito.transmissionDetail == "BOH")
+    }
+
+    @Test("La data dell'invio si legge nel fuso del locale, e una forma ignota resta nil",
+          arguments: [("02/08/2026", true), ("02/08/2026 23:58", true), ("2026-08-02", false),
+                      ("31/02/2026", false), ("0208202600", false), ("", false)])
+    func readsTheDate(testo: String, valida: Bool) {
+        let atteso = DateComponents(
+            calendar: Calendar(identifier: .gregorian), timeZone: TimeZone(identifier: "Europe/Rome"),
+            year: 2026, month: 8, day: 2).date
+        let letta = EpsonFiscalDevice.transmissionDate(
+            from: "<lastTransmissionDate>\(testo)</lastTransmissionDate>")
+        #expect(letta == (valida ? atteso : nil))
     }
 
     @Test("Una RT che rifiuta la domanda solleva, non risponde 'ok'")

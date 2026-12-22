@@ -231,6 +231,11 @@ public struct FiscalOutcome: Sendable, Equatable {
     /// Il dettaglio dell'esito (codice, data), da mostrare a chi deve capire
     /// cosa è andato storto.
     public var transmissionDetail: String?
+    /// Il giorno dell'ultima trasmissione, se il dispositivo lo riporta.
+    ///
+    /// Le RT trasmettono in differita: senza questa data l'esito può essere
+    /// quello della chiusura precedente.
+    public var transmissionDate: Date?
     /// La risposta del dispositivo per intero, da conservare nel registro:
     /// quando si discute con l'assistenza è l'unica cosa che conta.
     public var rawResponse: String?
@@ -238,16 +243,18 @@ public struct FiscalOutcome: Sendable, Equatable {
     /// Crea l'esito con il numero di documento e, se disponibili, il numero Z e
     /// l'esito di trasmissione.
     ///
-    /// I tre parametri della trasmissione hanno un default perché la gran parte
+    /// I parametri della trasmissione hanno un default perché la gran parte
     /// dei chiamanti batte uno scontrino e basta: chi non sa niente dell'invio
     /// telematico dichiara `sconosciuto` senza doverlo scrivere.
     public init(documentNumber: String, zNumber: String? = nil,
                 transmission: FiscalTransmission = .sconosciuto,
-                transmissionDetail: String? = nil, rawResponse: String? = nil) {
+                transmissionDetail: String? = nil, transmissionDate: Date? = nil,
+                rawResponse: String? = nil) {
         self.documentNumber = documentNumber
         self.zNumber = zNumber
         self.transmission = transmission
         self.transmissionDetail = transmissionDetail
+        self.transmissionDate = transmissionDate
         self.rawResponse = rawResponse
     }
 }

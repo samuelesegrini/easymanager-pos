@@ -37,6 +37,8 @@ public enum ActionKind: String, Codable, Sendable, CaseIterable {
     case clienteEsportato = "cliente_esportato"
     /// Un cliente reso anonimo (`00050`).
     case clienteCancellato = "cliente_cancellato"
+    /// La giornata chiusa sul registratore fiscale (`00053`).
+    case chiusuraFiscale = "chiusura_fiscale"
 }
 
 /// Una riga del registro delle azioni sensibili.

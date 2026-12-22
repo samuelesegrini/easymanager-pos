@@ -117,67 +117,7 @@ rollback;"
 assert t "il registro si legge da ogni postazione: e' il titolare che deve guardarlo" "
 select has_table_privilege('authenticated','fiscal_documents','select')"
 
-# 2. LA VERIFICA DI TRASMISSIONE ----------------------------------------------
-# Non si asserisce «ne timbra 2»: il database e' condiviso con gli altri test e
-# con le suite d'integrazione, che di documenti ne lasciano di propri. Si
-# asserisce il contratto vero — ne timbra esattamente quanti ne ha quel giorno —
-# che vale con la tabella vuota come con la tabella piena.
-assert_sql_succeeds "la verifica timbra tutti e soli i documenti di quella giornata" "
-begin;
-set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
-set local role authenticated;
-do \$\$
-declare v_attesi int; v_timbrati int;
-begin
-  perform record_fiscal_document('scontrino', null, null, '0006', 1000, null, null, null, null);
-  perform record_fiscal_document('scontrino', null, null, '0007', 2000, null, null, null, null);
-  select count(*) into v_attesi from fiscal_documents where doc_date = giornata_fiscale();
-  v_timbrati := set_transmission_status(giornata_fiscale(), 'errore', 'RT non collegata', '<x/>');
-  if v_timbrati <> v_attesi then
-    raise exception 'timbrati % documenti su % della giornata', v_timbrati, v_attesi;
-  end if;
-  if exists (select 1 from fiscal_documents
-              where doc_date = giornata_fiscale() and transmission_status <> 'errore') then
-    raise exception 'un documento della giornata e rimasto senza timbro';
-  end if;
-end \$\$;
-rollback;"
-
-assert errore "...e i documenti timbrati lo dicono" "
-begin;
-set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
-set local role authenticated;
-do \$\$
-declare v_doc uuid;
-begin
-  v_doc := record_fiscal_document('scontrino', null, null, '0008', 1000, null, null, null, null);
-  perform set_transmission_status(giornata_fiscale(), 'errore', 'RT non collegata', '<x/>');
-  perform set_config('em20.doc', v_doc::text, true);
-end \$\$;
-select transmission_status from fiscal_documents where id = current_setting('em20.doc')::uuid;
-rollback;"
-
-assert_sql_succeeds "la verifica non tocca i documenti di un altro giorno" "
-begin;
-set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
-set local role authenticated;
-do \$\$
-declare v_doc uuid;
-begin
-  v_doc := record_fiscal_document('scontrino', null, null, '0009', 1000, null, null, null, null);
-  perform set_transmission_status(giornata_fiscale() - 1, 'ok', null, null);
-  if (select transmission_status from fiscal_documents where id = v_doc) <> 'sconosciuto' then
-    raise exception 'timbrato un documento di un altro giorno';
-  end if;
-end \$\$;
-rollback;"
-
-assert_sql_fails_with 42501 "la sala non timbra gli esiti di trasmissione" "
-begin;
-set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"sala\"}}';
-set local role authenticated;
-select set_transmission_status(giornata_fiscale(), 'ok', null, null);
-rollback;"
+# 2. LA VERIFICA DI TRASMISSIONE: scripts/check_giornata_fiscale_db.sh, con le chiusure.
 
 # 3. L'INCASSO DI GIORNATA ----------------------------------------------------
 # La formula cambia: non piu' «le righe degli ordini chiusi oggi» ma «i pagamenti
