@@ -17,6 +17,8 @@ enum SupabaseConfig {
         publicKey: String,
         sessionPersistence: SessionPersistence
     ) -> SupabaseClient {
+        // La sessione persistente sta nel portachiavi, che su Linux non c'e'.
+        #if canImport(Security)
         guard sessionPersistence == .memory else {
             return SupabaseClient(
                 supabaseURL: endpoint,
@@ -27,6 +29,7 @@ enum SupabaseConfig {
                 )
             )
         }
+        #endif
         return SupabaseClient(
             supabaseURL: endpoint,
             supabaseKey: publicKey,

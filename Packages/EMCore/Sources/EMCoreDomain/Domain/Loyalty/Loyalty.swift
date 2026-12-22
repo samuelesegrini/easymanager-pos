@@ -36,6 +36,8 @@ package protocol LoyaltyBackend: Sendable {
     ) async throws(EMCoreError) -> Int
     func openBalances() async throws(EMCoreError) -> [CustomerOpenBalance]
     func suspendedOrders(customerId: UUID) async throws(EMCoreError) -> [Order]
+    func exportCustomer(id: UUID) async throws(EMCoreError) -> String
+    func eraseCustomer(id: UUID) async throws(EMCoreError)
 }
 
 /// Loyalty register, rules, lookup, and redemption.
@@ -114,5 +116,20 @@ public struct Loyalty: Sendable {
         customerId: UUID
     ) async throws(EMCoreError) -> [Order] {
         try await backend.suspendedOrders(customerId: customerId)
+    }
+
+    /// Tutto quello che il locale sa di un cliente, come testo JSON da
+    /// consegnargli (`export_customer`, `00050`). Chiede un turno del titolare e
+    /// resta scritto nel registro delle azioni.
+    public func exportCustomer(id: UUID) async throws(EMCoreError) -> String {
+        try await backend.exportCustomer(id: id)
+    }
+
+    /// Rende anonimo un cliente (`erase_customer`, `00050`): non si annulla. I
+    /// conti e i punti restano, senza dire di chi erano.
+    /// - Throws: ``EMCoreError/backend(_:)`` con codice `EMDEB` se deve ancora
+    ///   dei soldi, `EMPRE` se ha una prenotazione da onorare.
+    public func eraseCustomer(id: UUID) async throws(EMCoreError) {
+        try await backend.eraseCustomer(id: id)
     }
 }

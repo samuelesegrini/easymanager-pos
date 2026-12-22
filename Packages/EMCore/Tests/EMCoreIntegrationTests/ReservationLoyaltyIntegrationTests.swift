@@ -88,4 +88,28 @@ struct ReservationLoyaltyIntegrationTests {
         #expect(settings.centsPerPoint > 0)
         #expect(settings.pointValueCents > 0)
     }
+
+    @Test func exportsAndErasesACustomer() async throws {
+        let client = try await loggedCassa()
+        let repo = Loyalty(client: client)
+        let card = "PRIVACY-\(UUID().uuidString)"
+        let id = try await repo.createCustomer(name: "Test Privacy", contact: nil, cardCode: card)
+
+        let exported = try await repo.exportCustomer(id: id)
+        #expect(exported.contains("Test Privacy"))
+        #expect(exported.contains(card))
+
+        try await repo.eraseCustomer(id: id)
+        #expect(try await repo.byCard(card) == nil)
+        #expect(try await repo.byId(id) == nil)
+        await #expect(throws: EMCoreError.validation(ValidationFailure(diagnosticCode: "23503"))) {
+            try await repo.eraseCustomer(id: id)
+        }
+    }
+
+    @Test func readsTheMinimumAppVersion() async throws {
+        let client = try await loggedCassa()
+        let minimum = try await StationSession(client: client).minimumAppVersion()
+        #expect(minimum >= AppVersion(major: 0, minor: 7, patch: 0))
+    }
 }

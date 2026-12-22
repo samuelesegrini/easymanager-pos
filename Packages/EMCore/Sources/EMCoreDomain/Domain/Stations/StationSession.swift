@@ -20,6 +20,7 @@ package protocol StationSessionBackend: Sendable {
         hapticsEnabled: Bool,
         volume: Int
     ) async throws(EMCoreError)
+    func minimumAppVersion() async throws(EMCoreError) -> AppVersion
 }
 
 /// Authentication and station lifecycle for one host session.
@@ -55,6 +56,12 @@ public struct StationSession: Sendable {
     /// andato.
     public func endShift() async throws(EMCoreError) {
         try await backend.endShift()
+    }
+
+    /// La versione più vecchia dell'app che questo database regge
+    /// (`app_requirements`, migrazione `00049`).
+    public func minimumAppVersion() async throws(EMCoreError) -> AppVersion {
+        try await backend.minimumAppVersion()
     }
 
     public func updateFeedback(

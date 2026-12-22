@@ -194,6 +194,30 @@ struct SupabaseLoyalty: LoyaltyBackend {
                 .order("closed_at").execute().value
         }
     }
+
+    func exportCustomer(id: UUID) async throws(EMCoreError) -> String {
+        // Non è una lettura: lascia una riga nel registro, e ripeterla da soli
+        // dopo un errore di rete ne lascerebbe due.
+        try await SupabaseFailureTranslation.call(
+            operation: "loyalty.exportCustomer",
+            disposition: .mayHaveCommitted
+        ) {
+            try await client.rpc("export_customer", params: RPCParams.postgres([
+                "customer_id": id,
+            ])).execute().value
+        }
+    }
+
+    func eraseCustomer(id: UUID) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "loyalty.eraseCustomer",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.rpc("erase_customer", params: RPCParams.postgres([
+                "customer_id": id,
+            ])).execute()
+        }
+    }
 }
 
 extension Loyalty {

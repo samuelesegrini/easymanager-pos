@@ -122,6 +122,8 @@ extension ScriptedBackend: LoyaltyBackend {
     package func redeem(customerId: UUID, points: Int) async throws(EMCoreError) -> Int { throw Self.failure }
     package func redeemAsPayment( customerId: UUID, orderId: UUID, points: Int, staffId: UUID? ) async throws(EMCoreError) -> Int { throw Self.failure }
     package func openBalances() async throws(EMCoreError) -> [CustomerOpenBalance] { throw Self.failure }
+    package func exportCustomer(id: UUID) async throws(EMCoreError) -> String { throw Self.failure }
+    package func eraseCustomer(id: UUID) async throws(EMCoreError) { throw Self.failure }
     package func suspendedOrders(customerId: UUID) async throws(EMCoreError) -> [Order] { throw Self.failure }
 }
 
@@ -183,6 +185,7 @@ extension ScriptedBackend: StationSessionBackend {
     package func configure(_ credentials: StationCredentials) async throws(EMCoreError) -> Station { throw Self.failure }
     package func verifyPIN(staffID: UUID, pin: String) async throws(EMCoreError) -> Bool { throw Self.failure }
     package func endShift() async throws(EMCoreError) { throw Self.failure }
+    package func minimumAppVersion() async throws(EMCoreError) -> AppVersion { throw Self.failure }
     package func updateFeedback( soundEnabled: Bool, hapticsEnabled: Bool, volume: Int ) async throws(EMCoreError) { throw Self.failure }
 }
 

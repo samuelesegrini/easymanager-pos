@@ -33,6 +33,10 @@ public enum ActionKind: String, Codable, Sendable, CaseIterable {
     /// Una vendita chiusa con il registratore fermo (`00043`).
     case emergenzaFiscale = "emergenza_fiscale"
     case regolarizzazione
+    /// I dati di un cliente consegnati a chi li ha chiesti (`00050`).
+    case clienteEsportato = "cliente_esportato"
+    /// Un cliente reso anonimo (`00050`).
+    case clienteCancellato = "cliente_cancellato"
 }
 
 /// Una riga del registro delle azioni sensibili.
