@@ -37,6 +37,7 @@ di estensione pubblico (vedi ADR-0001).
 - ``Workforce``
 - ``StationSession``
 - ``Devices``
+- ``OnlinePayments``
 - ``Integrations``
 - ``Reservations``
 - ``Reports``

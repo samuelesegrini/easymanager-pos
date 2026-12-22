@@ -166,9 +166,9 @@ struct ComposizioneCassaTests {
     @Test("Il cassetto si offre solo se qualcuno lo comanda")
     func theDrawerIsOfferedOnlyWhenAssigned() async {
         let senza = await HardwareComposer.build(from: [riga("fiscal_register", "epson_fiscal")])
-        #expect(await CheckoutHardware.from(senza.hub).cassetto == nil)
+        #expect(await CheckoutHardware.from(senza).cassetto == nil)
         let con = await HardwareComposer.build(from: [riga("fiscal_register", "epson_fiscal", cassetto: true)])
-        #expect(await CheckoutHardware.from(con.hub).cassetto != nil)
+        #expect(await CheckoutHardware.from(con).cassetto != nil)
     }
 
     @Test("Senza registratore il conto si chiude lo stesso")

@@ -37,6 +37,7 @@ if [ "${EM_IT:-0}" = "1" ]; then
   echo "== Edge Functions =="
   ./scripts/check_edge_functions.sh
   ./scripts/check_postazioni_edge.sh
+  ./scripts/check_pagamenti_online.sh
   echo "== EMCore integration =="
   EM_IT=1 swift test --package-path Packages/EMCore --no-parallel --filter EMCoreIntegrationTests
 fi

@@ -1,4 +1,3 @@
-import Dispatch
 public import EMHardwareKit
 public import EMMoney
 import Foundation
@@ -14,7 +13,6 @@ import Foundation
 public struct ECR17PaymentDevice: PaymentInquiryDevice {
     /// Come si raggiunge il terminale e come gli si parla.
     public let configuration: ECR17Configuration
-    private let queue = DispatchQueue(label: "EMECR17", qos: .userInitiated, attributes: .concurrent)
     private let now: @Sendable () -> Date
 
     /// Crea il driver di un terminale.
@@ -107,27 +105,23 @@ public struct ECR17PaymentDevice: PaymentInquiryDevice {
     ) async throws -> ECR17Message {
         let configuration = configuration
         let endpoint = HardwareEndpoint(hostAndPort: configuration.host)
-        return try await withCheckedThrowingContinuation { continuation in
-            queue.async {
-                continuation.resume(with: Result {
-                    let link: ECR17Socket
-                    do {
-                        link = try ECR17Socket(
-                            host: endpoint.host,
-                            port: endpoint.port ?? ECR17Configuration.defaultPort,
-                            timeout: .seconds(configuration.connectionTimeout)
-                        )
-                    } catch {
-                        throw ECR17Failure.notSent
-                    }
-                    return try ECR17Session(
-                        link: link,
-                        mode: configuration.lrcMode,
-                        timeout: .seconds(timeout),
-                        limit: .seconds(timeout * 4)
-                    ).exchange(payload, expecting: matches)
-                })
+        return try await DeviceSocket.run {
+            let link: DeviceSocket
+            do {
+                link = try DeviceSocket(
+                    host: endpoint.host,
+                    port: endpoint.port ?? ECR17Configuration.defaultPort,
+                    timeout: .seconds(configuration.connectionTimeout)
+                )
+            } catch {
+                throw ECR17Failure.notSent
             }
+            return try ECR17Session(
+                link: link,
+                mode: configuration.lrcMode,
+                timeout: .seconds(timeout),
+                limit: .seconds(timeout * 4)
+            ).exchange(payload, expecting: matches)
         }
     }
 

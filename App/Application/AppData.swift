@@ -140,7 +140,8 @@ struct AppData: Sendable {
     ) {
         self.menuAdmin = menuAdmin ?? EMCoreMenuAdminData(menu: client.menu)
         self.floor = floor ?? EMCoreFloorAdminData(tables: client.tables, menu: client.menu)
-        self.hardware = hardware ?? EMCoreHardwareAdminData(devices: client.devices)
+        self.hardware = hardware ?? EMCoreHardwareAdminData(
+            devices: client.devices, online: EMCorePagamentiOnlineData(payments: client.onlinePayments))
         let workforce = staff ?? EMCoreWorkforceAdminData(workforce: client.workforce)
         self.staff = cache.map { CachedWorkforce(base: workforce, cache: $0) } ?? workforce
         self.fiscalDocuments = fiscalDocuments ?? EMCoreFiscalDocumentData(ledger: client.checkout)

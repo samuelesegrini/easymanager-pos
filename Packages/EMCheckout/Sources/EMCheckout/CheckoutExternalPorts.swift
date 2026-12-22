@@ -28,6 +28,9 @@ public protocol CheckoutPaymentAuthorizing: Sendable {
     /// operation, so an unresolved payment blocks every other one sent to it.
     var terminalID: String { get async }
 
+    /// What the cashier reads when the checkout has more than one terminal.
+    var displayName: String { get }
+
     /// Asks the terminal to charge an amount.
     ///
     /// - Throws: ``CheckoutPaymentNotSent`` when the amount never reached the
@@ -45,6 +48,8 @@ public struct CheckoutTerminalInquiryUnsupported: Error, Sendable, Equatable {
 
 public extension CheckoutPaymentAuthorizing {
     var terminalID: String { "terminal" }
+
+    var displayName: String { "POS" }
 
     func lastOperation() async throws -> CheckoutTerminalRecord? {
         throw CheckoutTerminalInquiryUnsupported()

@@ -56,6 +56,21 @@ All notable changes to EasyManagerKit are documented here. The format follows
 - `HardwareHub.hasDevice(role:)` and `HardwareHub.capabilities(role:)` answer from
   the configuration, without asking the devices over the network.
 - `CheckoutView` accepts a `title`.
+- `EMESCPOS`: thermal printers of any brand, in ESC/POS or Star language. Paper
+  width and character set are a `ReceiptPrinterProfile`; `PrinterConnection` lets
+  an app bring its own link, such as Bluetooth LE.
+- `EMCustomRT`: Custom fiscal registers through their XML web service, with
+  sales, refunds, X and Z reports and customer data.
+- `EMXonXoff`: fiscal registers that accept the XON/XOFF protocol over the
+  network, with one `XonXoffProfile` per brand (Epson, EDIT and DTR). A receipt the
+  register does not confirm is reported as unknown, never as issued.
+- A checkout can offer several payment terminals: `HardwareHub` accepts additional
+  payment devices, `CheckoutModel` takes a list of terminals, and `CheckoutView`
+  shows a picker when there is more than one.
+- These three drivers are written from public sources and tested against
+  simulated devices only.
+- `RCHFiscalDevice` reports the document number when the register's counter
+  proves which one it is.
 
 ### Changed
 

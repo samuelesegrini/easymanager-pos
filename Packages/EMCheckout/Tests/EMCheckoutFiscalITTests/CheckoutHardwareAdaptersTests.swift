@@ -80,6 +80,22 @@ struct CheckoutHardwareAdaptersTests {
         }
     }
 
+    @Test("The amount goes to the chosen payment device")
+    func chosenDevice() async throws {
+        let hub = HardwareHub()
+        try await hub.registerPaymentDevice(MockPaymentDevice(id: HardwareDeviceID("carte"), outcome: .cancelled))
+        try await hub.registerAdditionalPaymentDevice(
+            MockPaymentDevice(id: HardwareDeviceID("satispay"), outcome: .approved(reference: "S1")))
+
+        let main = HardwareCheckoutPaymentAuthorizer(hub: hub)
+        let other = HardwareCheckoutPaymentAuthorizer(hub: hub, deviceID: HardwareDeviceID("satispay"), displayName: "Satispay")
+
+        #expect(await main.terminalID == "carte")
+        #expect(try await main.authorize(Money(cents: 100)) == .cancelled)
+        #expect(await other.terminalID == "satispay")
+        #expect(try await other.authorize(Money(cents: 100)) == .approved(reference: "S1"))
+    }
+
     @Test("An uncertain outcome stays uncertain")
     func uncertainOutcomeIsKept() async throws {
         let hub = HardwareHub()

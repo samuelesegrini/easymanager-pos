@@ -11,10 +11,56 @@ protocol HardwareAdminData: Sendable {
     /// Tutti, disattivati compresi: è la schermata di amministrazione.
     func all() async throws(AdminDataFailure) -> [DeviceConfiguration]
     func save(_ device: DeviceConfiguration) async throws(AdminDataFailure)
+    /// I pagamenti che passano da un servizio in rete, dove ci sono.
+    var online: (any PagamentiOnlineData)? { get }
+}
+
+extension HardwareAdminData {
+    var online: (any PagamentiOnlineData)? { nil }
+}
+
+/// SumUp, Stripe e Satispay, visti dall'app. Le chiavi restano sul server.
+protocol PagamentiOnlineData: Sendable {
+    func avvia(dispositivo: UUID) async throws(AdminDataFailure) -> OnlinePayment
+    func ultimo(dispositivo: UUID) async throws(AdminDataFailure) -> OnlinePayment?
+    func annulla(dispositivo: UUID) async throws(AdminDataFailure) -> OnlinePayment?
+    /// Che cosa impedisce al dispositivo di incassare; `nil` se è pronto.
+    func problema(dispositivo: UUID) async throws(AdminDataFailure) -> String?
+    func lettori(fornitore: String) async throws(AdminDataFailure) -> [OnlineReader]
+    func abbina(fornitore: String, codice: String, nome: String) async throws(AdminDataFailure) -> OnlineReader?
+}
+
+struct EMCorePagamentiOnlineData: PagamentiOnlineData {
+    let payments: OnlinePayments
+
+    func avvia(dispositivo: UUID) async throws(AdminDataFailure) -> OnlinePayment {
+        try await admin { try await payments.start(deviceID: dispositivo) }
+    }
+
+    func ultimo(dispositivo: UUID) async throws(AdminDataFailure) -> OnlinePayment? {
+        try await admin { try await payments.latest(deviceID: dispositivo) }
+    }
+
+    func annulla(dispositivo: UUID) async throws(AdminDataFailure) -> OnlinePayment? {
+        try await admin { try await payments.cancel(deviceID: dispositivo) }
+    }
+
+    func problema(dispositivo: UUID) async throws(AdminDataFailure) -> String? {
+        try await admin { try await payments.problem(deviceID: dispositivo) }
+    }
+
+    func lettori(fornitore: String) async throws(AdminDataFailure) -> [OnlineReader] {
+        try await admin { try await payments.readers(provider: fornitore) }
+    }
+
+    func abbina(fornitore: String, codice: String, nome: String) async throws(AdminDataFailure) -> OnlineReader? {
+        try await admin { try await payments.pair(provider: fornitore, code: codice, name: nome) }
+    }
 }
 
 struct EMCoreHardwareAdminData: HardwareAdminData {
     let devices: Devices
+    var online: (any PagamentiOnlineData)?
 
     func active() async throws(AdminDataFailure) -> [DeviceConfiguration] {
         try await all().filter(\.active)

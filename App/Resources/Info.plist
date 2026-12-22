@@ -40,6 +40,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Il Bluetooth serve a stampare sulle stampanti che non sono in rete.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_printer._tcp</string>

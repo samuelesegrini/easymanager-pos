@@ -145,7 +145,7 @@ struct DispositivoEditorModelTests {
         model.reparto = "cucina"
         model.genere = "fiscal_register"
 
-        await model.salva()
+        await model.salva(confermata: true)
 
         #expect(store.salvati.first?.department == nil)
         #expect(model.chiusa)
@@ -159,7 +159,7 @@ struct DispositivoEditorModelTests {
         model.nome = "RT"; model.host = "192.168.1.60"
         model.genere = "fiscal_register"; model.attivo = true
 
-        await model.salva()
+        await model.salva(confermata: true)
 
         #expect(!model.chiusa)
         #expect(model.avviso?.text.contains("registratore fiscale in servizio") == true)

@@ -361,6 +361,36 @@ private func decodifica<T: Decodable>(_ tipo: T.Type, _ json: String) throws -> 
     #expect(record.domain.active)
 }
 
+// Le risposte della funzione `pagamenti`, come le stampa `check_pagamenti_online.sh`.
+@Test func onlinePaymentRecordSpeaksTheFunctionsLanguage() throws {
+    let avviato = try decodifica(OnlinePaymentRecord.self, """
+    {"stato":"in_corso","qr":"S6Y-PAY--1","iniziato":"2026-12-22T12:55:28.742446+00:00"}
+    """)
+    #expect(avviato.domain?.state == .inCorso)
+    #expect(avviato.domain?.qrText == "S6Y-PAY--1")
+    #expect(avviato.domain?.startedAt != nil)
+
+    let approvato = try decodifica(OnlinePaymentRecord.self, """
+    {"stato":"approvato","riferimento":"TX1000","iniziato":"2026-12-22T12:55:28.742446+00:00","importo":1000}
+    """)
+    #expect(approvato.domain?.reference == "TX1000")
+
+    #expect(try decodifica(OnlinePaymentRecord.self, #"{"stato":null}"#).domain == nil)
+}
+
+@Test func functionFailuresKeepTheirMeaning() {
+    func traduci(_ codice: Int, _ corpo: String) -> EMCoreError {
+        SupabaseFailureTranslation.functionFailure(
+            status: codice, body: Data(corpo.utf8), operation: "payments.lettori")
+    }
+    #expect(traduci(401, "{}") == .unauthenticated)
+    #expect(traduci(403, "{}") == .forbidden)
+    #expect(traduci(409, #"{"error":"manca SUMUP_API_KEY"}"#)
+        == .validation(ValidationFailure(diagnosticCode: "manca SUMUP_API_KEY")))
+    #expect(traduci(500, "<html>") == .backend(
+        BackendFailure(operation: "payments.lettori", diagnosticCode: "HTTP 500")))
+}
+
 // MARK: - Listini e menù composti
 
 @Test func decodificaPriceList() throws {

@@ -1,3 +1,4 @@
+import EMHardwareKit
 import Foundation
 
 /// Perché una conversazione non è arrivata alla risposta.
@@ -25,6 +26,8 @@ protocol ECR17Link {
     /// vuoto se il terminale ha chiuso.
     func receive(until deadline: ContinuousClock.Instant) throws -> [UInt8]?
 }
+
+extension DeviceSocket: ECR17Link {}
 
 /// Una domanda e la sua risposta.
 ///

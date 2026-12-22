@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 #if canImport(Darwin)
 import Darwin
@@ -5,18 +6,32 @@ import Darwin
 import Glibc
 #endif
 
-/// Una connessione TCP bloccante con le scadenze.
+/// Una connessione TCP bloccante con le scadenze, per i driver che parlano a byte.
 ///
 /// I socket e non `Network`: la conversazione è una sequenza di domande e
-/// risposte, e scritta in fila si legge. Gira su una coda sua, mai sul pool
-/// cooperativo.
-final class ECR17Socket: ECR17Link {
-    struct Failure: Error {}
+/// risposte, e scritta in fila si legge. Va usata con ``run(_:)``, che la tiene
+/// su una coda sua e mai sul pool cooperativo.
+package final class DeviceSocket {
+    package struct Failure: Error {}
+
+    private static let queue = DispatchQueue(
+        label: "EMHardwareKit.socket", qos: .userInitiated, attributes: .concurrent
+    )
+
+    /// Esegue una conversazione bloccante fuori dal pool cooperativo.
+    ///
+    /// Non si interrompe se il task che la chiede viene cancellato: smettere di
+    /// ascoltare non ferma un dispositivo che ha già ricevuto il comando.
+    package static func run<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.async { continuation.resume(with: Result { try body() }) }
+        }
+    }
 
     private let descriptor: Int32
 
     /// Apre la connessione, o lancia entro `timeout`.
-    init(host: String, port: Int, timeout: Duration) throws {
+    package init(host: String, port: Int, timeout: Duration) throws {
         guard (1...65535).contains(port) else { throw Failure() }
         var hints = unsafe addrinfo()
         unsafe hints.ai_family = AF_UNSPEC
@@ -43,7 +58,8 @@ final class ECR17Socket: ECR17Link {
 
     deinit { _ = close(descriptor) }
 
-    func send(_ bytes: [UInt8]) throws {
+    /// Manda tutti i byte. Se lancia, almeno l'ultimo non è partito.
+    package func send(_ bytes: [UInt8]) throws {
         let deadline = ContinuousClock.now + .seconds(5)
         var sent = 0
         while sent < bytes.count {
@@ -66,7 +82,9 @@ final class ECR17Socket: ECR17Link {
         }
     }
 
-    func receive(until deadline: ContinuousClock.Instant) throws -> [UInt8]? {
+    /// Aspetta dei byte fino a `deadline`: `nil` se il tempo è scaduto, un array
+    /// vuoto se dall'altra parte hanno chiuso.
+    package func receive(until deadline: ContinuousClock.Instant) throws -> [UInt8]? {
         while true {
             guard Self.wait(descriptor, for: Int16(POLLIN), until: deadline) else { return nil }
             var buffer = [UInt8](repeating: 0, count: 2048)

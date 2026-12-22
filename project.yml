@@ -22,7 +22,7 @@ schemes:
 # non raggiunge. Il numero di build sale a ogni caricamento.
 settings:
   base:
-    MARKETING_VERSION: "0.7.0"
+    MARKETING_VERSION: "0.8.0"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   # Il pacchetto pubblico, dalla radice del repository: un solo manifest,
@@ -63,6 +63,12 @@ targets:
         product: EMEpsonEPOS
       - package: EasyManagerKit
         product: EMRCHPrintF
+      - package: EasyManagerKit
+        product: EMCustomRT
+      - package: EasyManagerKit
+        product: EMXonXoff
+      - package: EasyManagerKit
+        product: EMESCPOS
       - package: EasyManagerKit
         product: EMECR17
       - package: EasyManagerKit
@@ -118,6 +124,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: La fotocamera serve a leggere i codici a barre dei prodotti in magazzino.
         NSLocalNetworkUsageDescription: L'app parla in rete locale con le stampanti di comanda, il registratore di cassa e il POS del locale.
+        NSBluetoothAlwaysUsageDescription: Il Bluetooth serve a stampare sulle stampanti che non sono in rete.
         NSBonjourServices:
           - _printer._tcp
           - _ipp._tcp

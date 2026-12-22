@@ -16,7 +16,7 @@ public enum PaymentOutcome: Sendable, Equatable {
     ///
     /// **Non è un rifiuto.** Il cliente può aver pagato: ripetere il pagamento
     /// rischia di addebitarlo due volte. Prima si verifica, sul terminale o con
-    /// ``HardwareHub/lastPayment()``.
+    /// ``HardwareHub/lastPayment(on:)``.
     case uncertain(reason: String)
 }
 

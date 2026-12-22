@@ -46,6 +46,9 @@ public struct CheckoutState {
     public let supportsAdjustments: Bool
     /// `false` quando la cassa nasconde il log eventi.
     public let showsOperatorDiagnostics: Bool
+    /// I terminali fra cui scegliere, e quello scelto.
+    public let terminalChoices: [CheckoutTerminalChoice]
+    public let selectedTerminalID: String?
     /// Che cosa ha risposto il POS all'ultima verifica.
     public let terminalFinding: CheckoutTerminalFinding?
     /// Il codice da stampare sullo scontrino.
@@ -127,6 +130,8 @@ extension CheckoutModel {
             tip: tip,
             supportsAdjustments: supportsCashierAdjustments,
             showsOperatorDiagnostics: configuration.showsOperatorDiagnostics,
+            terminalChoices: terminalChoices,
+            selectedTerminalID: selectedTerminalID,
             terminalFinding: terminalFinding,
             receiptCustomer: receiptCustomer,
             canCloseWithoutReceipt: canCloseWithoutReceipt,
@@ -179,6 +184,7 @@ public struct CheckoutActions {
                     await model.takeRemainingElectronic(manualReference: reference)
                 case .takeVoucher(let value, let count):
                     await model.takeVoucher(value: value, count: count)
+                case .selectTerminal(let id): model.selectTerminal(id: id)
                 case .verifyTerminalPayment: await model.verifyPendingTerminalPayment()
                 case .resolveTerminalPayment(let decision):
                     await model.resolvePendingTerminalPayment(decision)

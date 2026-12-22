@@ -158,6 +158,15 @@ public actor HardwareHub {
         try register(device)
     }
 
+    /// Aggiunge un altro modo di pagare accanto al terminale principale.
+    ///
+    /// Un POS per le carte e Satispay convivono nella stessa cassa: chi incassa
+    /// sceglie, e ``HardwareHub/pay(_:on:)`` riceve la scelta.
+    /// - Throws: ``HardwareIssue/duplicateDeviceID(_:)`` se l'identificativo è già preso.
+    public func registerAdditionalPaymentDevice(_ device: any PaymentDevice) throws {
+        try register(device, key: device.id.rawValue)
+    }
+
     /// Registra o sostituisce la sorgente scanner principale della postazione.
     /// - Throws: ``HardwareIssue/duplicateDeviceID(_:)`` se l'identificativo è già preso.
     public func registerScanDevice(_ device: any ScanDevice) throws {
@@ -192,9 +201,14 @@ public actor HardwareHub {
     }
 
     /// Restituisce il terminale di pagamento principale.
+    /// - Parameter id: Un terminale preciso, o `nil` per il principale.
     /// - Throws: ``HardwareIssue/missingDevice(role:key:)`` se non è stato registrato.
-    package func payment() throws -> any PaymentDevice {
-        try device(role: .payment, key: nil)
+    package func payment(_ id: HardwareDeviceID? = nil) throws -> any PaymentDevice {
+        guard let id else { return try device(role: .payment, key: nil) }
+        guard let device = registrations[id]?.device as? any PaymentDevice else {
+            throw HardwareIssue.deviceNotRegistered(id)
+        }
+        return device
     }
 
     /// Restituisce la sorgente scanner principale.

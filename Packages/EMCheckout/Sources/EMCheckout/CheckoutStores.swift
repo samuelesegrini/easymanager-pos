@@ -24,7 +24,7 @@ public struct CheckoutStores: Sendable {
         orderID: UUID,
         staffID: UUID?,
         fiscal: any CheckoutFiscalIssuing,
-        terminal: (any CheckoutPaymentAuthorizing)?,
+        terminals: [any CheckoutPaymentAuthorizing],
         configuration: CheckoutConfiguration = .standard
     ) -> CheckoutModel {
         CheckoutModel(
@@ -34,8 +34,23 @@ public struct CheckoutStores: Sendable {
             checkout: payments,
             loyalty: loyalty,
             fiscal: fiscal,
-            terminal: terminal,
+            terminals: terminals,
             configuration: configuration
+        )
+    }
+
+    /// Costruisce il modello di cassa per un conto, con un terminale solo o nessuno.
+    @MainActor
+    public func model(
+        orderID: UUID,
+        staffID: UUID?,
+        fiscal: any CheckoutFiscalIssuing,
+        terminal: (any CheckoutPaymentAuthorizing)?,
+        configuration: CheckoutConfiguration = .standard
+    ) -> CheckoutModel {
+        model(
+            orderID: orderID, staffID: staffID, fiscal: fiscal,
+            terminals: terminal.map { [$0] } ?? [], configuration: configuration
         )
     }
 }

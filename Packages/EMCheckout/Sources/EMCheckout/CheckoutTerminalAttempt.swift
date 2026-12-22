@@ -116,3 +116,16 @@ func terminalRecordMatches(
     let elapsed = completedAt.timeIntervalSinceReferenceDate - start
     return elapsed >= 0 && elapsed <= 5 * 60
 }
+
+/// Uno dei terminali fra cui il cassiere sceglie.
+public struct CheckoutTerminalChoice: Sendable, Equatable, Identifiable {
+    /// L'identità del terminale, la stessa di ``CheckoutTerminalAttempt/terminalID``.
+    public let id: String
+    /// Il nome da mostrare: «Carte», «Satispay».
+    public let name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+}

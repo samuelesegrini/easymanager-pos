@@ -25,6 +25,13 @@ public final class CheckoutModel {
     public internal(set) var pendingTerminalPayment: CheckoutTerminalAttempt?
     /// Che cosa ha risposto il terminale all'ultima verifica, se non è bastato.
     public internal(set) var terminalFinding: CheckoutTerminalFinding?
+    /// I terminali fra cui scegliere, nell'ordine in cui sono stati dati.
+    ///
+    /// Si riempie in ``load()``. Vuoto quando la carta si registra a mano.
+    public internal(set) var terminalChoices: [CheckoutTerminalChoice] = []
+    /// Il terminale che riceverà il prossimo importo: il primo, finché il
+    /// cassiere non ne sceglie un altro con ``selectTerminal(id:)``.
+    public internal(set) var selectedTerminalID: String?
     /// Il codice lotteria, il codice fiscale o la partita IVA da stampare.
     public internal(set) var receiptCustomer: CheckoutReceiptCustomer?
     /// Resto calcolato sull'ultimo pagamento in contanti sopra residuo.
@@ -113,7 +120,7 @@ public final class CheckoutModel {
     /// incerto vive solo in questo modello.
     let attempts: (any CheckoutTerminalAttemptDataStore)?
     let fiscal: any CheckoutFiscalIssuing
-    let terminal: (any CheckoutPaymentAuthorizing)?
+    let terminals: [any CheckoutPaymentAuthorizing]
     let configuration: CheckoutConfiguration
 
     /// Costruisce un modello di checkout da dipendenze data-store esplicite.
@@ -128,7 +135,7 @@ public final class CheckoutModel {
         checkout: any CheckoutPaymentDataStore,
         loyalty: any CheckoutLoyaltyDataStore,
         fiscal: any CheckoutFiscalIssuing,
-        terminal: (any CheckoutPaymentAuthorizing)?,
+        terminals: [any CheckoutPaymentAuthorizing],
         configuration: CheckoutConfiguration = .standard
     ) {
         self.orderId = orderId
@@ -140,9 +147,25 @@ public final class CheckoutModel {
         self.reversals = checkout.resolvedReversals
         self.attempts = checkout.resolvedTerminalAttempts
         self.fiscal = fiscal
-        self.terminal = terminal
+        self.terminals = terminals
         self.configuration = configuration
     }
 
-
+    /// Costruisce un modello di checkout con un terminale solo, o nessuno.
+    public convenience init(
+        orderId: UUID,
+        staffId: UUID?,
+        orders: any CheckoutOrderDataStore,
+        checkout: any CheckoutPaymentDataStore,
+        loyalty: any CheckoutLoyaltyDataStore,
+        fiscal: any CheckoutFiscalIssuing,
+        terminal: (any CheckoutPaymentAuthorizing)?,
+        configuration: CheckoutConfiguration = .standard
+    ) {
+        self.init(
+            orderId: orderId, staffId: staffId, orders: orders, checkout: checkout,
+            loyalty: loyalty, fiscal: fiscal, terminals: terminal.map { [$0] } ?? [],
+            configuration: configuration
+        )
+    }
 }

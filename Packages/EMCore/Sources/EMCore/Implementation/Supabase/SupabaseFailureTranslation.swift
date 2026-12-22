@@ -109,6 +109,18 @@ enum SupabaseFailureTranslation {
         }
     }
 
+    /// Una funzione risponde con un codice solo quando la domanda non era
+    /// valida: gli esiti, anche brutti, sono dei 200.
+    static func functionFailure(status: Int, body: Data, operation: String) -> EMCoreError {
+        let message = (try? JSONDecoder().decode([String: String].self, from: body))?["error"]
+        return switch (status, message) {
+        case (401, _): .unauthenticated
+        case (403, _): .forbidden
+        case (_, let message?): .validation(ValidationFailure(diagnosticCode: message))
+        default: .backend(BackendFailure(operation: operation, diagnosticCode: "HTTP \(status)"))
+        }
+    }
+
     static func translate(
         _ error: any Error,
         operation: String,
@@ -139,6 +151,10 @@ enum SupabaseFailureTranslation {
                     BackendFailure(operation: operation, diagnosticCode: error.code)
                 )
             }
+        }
+
+        if case .httpError(let code, let data)? = error as? FunctionsError {
+            return functionFailure(status: code, body: data, operation: operation)
         }
 
         if let urlError = error as? URLError {

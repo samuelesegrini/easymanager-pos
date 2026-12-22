@@ -62,6 +62,34 @@ struct TerminalPaymentTests {
         #expect(model.payments.isEmpty)
     }
 
+    @Test("Con due terminali l'importo va a quello scelto, e la verifica a chi l'ha ricevuto")
+    func twoTerminals() async {
+        let store = makeStore()
+        let carte = NamedTerminal(terminalID: "carte", displayName: "Carte", outcome: .cancelled)
+        let satispay = NamedTerminal(terminalID: "satispay", displayName: "Satispay",
+                                     outcome: .uncertain(reason: "rete"))
+        let model = CheckoutModel(
+            orderId: CheckoutFixtures.orderId, staffId: nil,
+            orders: store, checkout: store, loyalty: store,
+            fiscal: MockCheckoutFiscalDevice(), terminals: [carte, satispay],
+            configuration: CheckoutConfiguration()
+        )
+        await model.load()
+        #expect(model.state.terminalChoices.map(\.name) == ["Carte", "Satispay"])
+        #expect(model.state.selectedTerminalID == "carte")
+
+        model.selectTerminal(id: "sconosciuto")
+        #expect(await model.takeElectronic(total) == .cancelled)
+        model.selectTerminal(id: "satispay")
+        #expect(await model.takeElectronic(total) == .uncertain(reason: "rete"))
+        #expect(model.pendingTerminalPayment?.terminalID == "satispay")
+
+        // Cambiare terminale nel frattempo non cambia a chi si chiede l'esito.
+        model.selectTerminal(id: "carte")
+        _ = await model.verifyPendingTerminalPayment()
+        #expect(model.terminalFinding == .lastDeclined(summary: "satispay"))
+    }
+
     @Test("Il pagamento in sospeso si ritrova riaprendo il conto da un'altra postazione")
     func pendingSurvivesTheModel() async {
         let store = makeStore()
@@ -324,6 +352,17 @@ struct ReceiptCustomerTests {
             _ = try? await model.settle()
             #expect(await fiscal.issuedReceipts().first?.customer == .lottery("YYDLX8F5"))
         }
+    }
+}
+
+private struct NamedTerminal: CheckoutPaymentAuthorizing {
+    let terminalID: String
+    let displayName: String
+    let outcome: CheckoutPaymentAuthorization
+
+    func authorize(_ amount: Money) async throws -> CheckoutPaymentAuthorization { outcome }
+    func lastOperation() async throws -> CheckoutTerminalRecord? {
+        CheckoutTerminalRecord(authorization: .declined(reason: ""), completedAt: nil, summary: terminalID)
     }
 }
 

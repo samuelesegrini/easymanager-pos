@@ -14,17 +14,20 @@ private func riga(_ nome: String, _ quantita: Int, _ centesimi: Int, reparto: In
 private final class Registro: @unchecked Sendable {
     private let lock = NSLock()
     private var corpi: [String] = []
-    let risposta: String
+    private var risposte: [String]
 
-    init(risposta: String) { self.risposta = risposta }
+    /// Risponde nell'ordine dato; l'ultima risposta vale per tutte le successive.
+    init(risposta: String...) { risposte = risposta }
 
     var inviati: [String] { lock.withLock { corpi } }
 
     func trasporto() -> RCHFiscalDevice.Transport {
         { [self] url, corpo, _ in
             #expect(url.absoluteString == "http://10.0.0.3/service.cgi")
-            lock.withLock { corpi.append(corpo) }
-            return risposta
+            return lock.withLock {
+                corpi.append(corpo)
+                return risposte.count > 1 ? risposte.removeFirst() : risposte[0]
+            }
         }
     }
 }
@@ -96,11 +99,25 @@ struct RCHFiscalDeviceTests {
         let esito = try await rt.receipt(FiscalReceipt(
             lines: [try riga("Caffè", 1, 120)],
             payments: [.init(method: .contanti, amount: Money(cents: 200))]))
-        #expect(registro.inviati.count == 1)
-        #expect(registro.inviati[0].contains("<cmd>=T1/$200</cmd>"))
+        #expect(registro.inviati.count { $0.contains("<cmd>=T1/$200</cmd>") } == 1)
         #expect(esito.documentNumber.isEmpty)
         #expect(esito.transmission == .sconosciuto)
         #expect(esito.rawResponse == ok)
+    }
+
+    @Test("Il numero si dà solo se il contatore avanza di uno", arguments: [
+        ((27, 16), (27, 17), "0028-0017"), ((27, 16), (27, 16), ""), ((27, 16), (27, 18), ""), ((27, 16), (28, 1), ""),
+    ])
+    func documentNumber(prima: (Int, Int), dopo: (Int, Int), numero: String) async throws {
+        func risposta(_ contatori: (Int, Int)) -> String {
+            "<Service><Request><errorCode>0</errorCode><busy>0</busy><lastZ>\(contatori.0)</lastZ>"
+                + "<lastDocF>\(contatori.1)</lastDocF></Request></Service>"
+        }
+        let rt = RCHFiscalDevice(host: "10.0.0.3", timeout: 1, profile: .rchPrintF,
+                                 transport: Registro(risposta: risposta(prima), risposta(dopo)).trasporto())
+        let esito = try await rt.receipt(FiscalReceipt(
+            lines: [try riga("Caffè", 1, 120)], payments: [.init(method: .contanti, amount: Money(cents: 120))]))
+        #expect(esito.documentNumber == numero)
     }
 
     @Test("La chiusura manda modo Z, funzione 10 e ritorno in registrazione")

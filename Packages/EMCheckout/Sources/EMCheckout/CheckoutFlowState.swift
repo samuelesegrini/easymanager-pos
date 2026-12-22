@@ -80,6 +80,8 @@ public enum CheckoutCommand: Sendable, Equatable {
     case takeElectronic(Money, manualReference: String?)
     case takeRemainingElectronic(manualReference: String?)
     case takeVoucher(value: Money, count: Int)
+    /// Sceglie con quale terminale incassare.
+    case selectTerminal(id: String)
     /// Chiede al POS com'è finito il pagamento in sospeso.
     case verifyTerminalPayment
     /// Chiude il pagamento in sospeso con quello che si è visto sul POS.
