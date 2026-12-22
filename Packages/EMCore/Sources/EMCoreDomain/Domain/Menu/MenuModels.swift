@@ -23,6 +23,8 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
     @AliquotaIVA public private(set) var vatRate: Double
     public let department: String
     public let variants: [Variant]
+    /// Le regole di scelta delle varianti; vuoto se sono tutte libere.
+    public let variantGroups: [VariantGroup]
     public let allergens: [Allergen]
     public let soldOut: Bool
     public let soldOutAt: Date?
@@ -39,7 +41,8 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
         allergens: [Allergen],
         soldOut: Bool,
         soldOutAt: Date? = nil,
-        sort: Int
+        sort: Int,
+        variantGroups: [VariantGroup] = []
     ) {
         self.id = id
         self.categoryId = categoryId
@@ -52,6 +55,26 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
         self.soldOut = soldOut
         self.soldOutAt = soldOutAt
         self.sort = sort
+        self.variantGroups = variantGroups
+    }
+
+    // Scritto a mano per `variantGroups`: un menù salvato sull'iPad prima dei
+    // gruppi non ce l'ha, e deve restare leggibile senza rete.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        categoryId = try container.decode(UUID.self, forKey: .categoryId)
+        name = try container.decode(String.self, forKey: .name)
+        priceCents = try container.decode(Int.self, forKey: .priceCents)
+        _vatRate = try container.decode(AliquotaIVA.self, forKey: .vatRate)
+        department = try container.decode(String.self, forKey: .department)
+        variants = try container.decode([Variant].self, forKey: .variants)
+        allergens = try container.decode([Allergen].self, forKey: .allergens)
+        soldOut = try container.decode(Bool.self, forKey: .soldOut)
+        soldOutAt = try container.decodeIfPresent(Date.self, forKey: .soldOutAt)
+        sort = try container.decode(Int.self, forKey: .sort)
+        variantGroups = try container.decodeIfPresent(
+            [VariantGroup].self, forKey: .variantGroups) ?? []
     }
 
     /// Whether a daily sold-out marker applies today in the restaurant time zone.
@@ -70,10 +93,31 @@ public struct MenuItem: Codable, Sendable, Identifiable, Equatable {
     public struct Variant: Codable, Sendable, Equatable, Hashable {
         public let name: String
         public let priceDeltaCents: Int
+        /// Il ``VariantGroup`` a cui appartiene; `nil` se è libera.
+        public let group: String?
 
-        public init(name: String, priceDeltaCents: Int) {
+        public init(name: String, priceDeltaCents: Int, group: String? = nil) {
             self.name = name
             self.priceDeltaCents = priceDeltaCents
+            self.group = group
+        }
+    }
+
+    /// Un gruppo di varianti con la sua regola: `min = max = 1` è «scegli una».
+    ///
+    /// Le varianti vi appartengono per nome, con ``Variant/group``.
+    public struct VariantGroup: Codable, Sendable, Equatable, Hashable, Identifiable {
+        public var name: String
+        /// Quante scelte servono come minimo; `0` rende il gruppo facoltativo.
+        public var minChoices: Int
+        /// Quante se ne possono fare al massimo.
+        public var maxChoices: Int
+        public var id: String { name }
+
+        public init(name: String, minChoices: Int = 1, maxChoices: Int = 1) {
+            self.name = name
+            self.minChoices = minChoices
+            self.maxChoices = maxChoices
         }
     }
 }

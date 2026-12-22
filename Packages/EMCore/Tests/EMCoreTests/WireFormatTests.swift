@@ -491,3 +491,33 @@ private func decodifica<T: Decodable>(_ tipo: T.Type, _ json: String) throws -> 
         #expect(item.vatRate == Double(aliquota))
     }
 }
+
+// MARK: - Portate e varianti obbligatorie (00045, 00046)
+
+@Test func decodificaMenuItemConGruppiDiVarianti() throws {
+    let item = try decodifica(MenuItem.self, """
+    {"id":"3fef3958-8d71-4712-ba2b-432c399a4966",
+     "category_id":"c8b2f1fb-46d1-4d45-82e7-b28e5e9fedfd","name":"Tagliata",
+     "price_cents":2000,"vat_rate":10.0,"department":"cucina",
+     "variants":[{"name":"Al sangue","price_delta_cents":0,"group":"Cottura"},
+                 {"name":"Senza sale","price_delta_cents":0}],
+     "variant_groups":[{"name":"Cottura","min_choices":1,"max_choices":1}],
+     "allergens":[],"sold_out":false,"sold_out_at":null,"sort":0}
+    """)
+    #expect(item.variantGroups == [.init(name: "Cottura", minChoices: 1, maxChoices: 1)])
+    #expect(item.variants.map(\.group) == ["Cottura", nil])
+}
+
+/// Il server confronta le chiavi una per una: una scelta senza varianti non deve
+/// portare il campo, e una variante libera non deve portare un gruppo nullo.
+@Test func leScelteSenzaVariantiNonPortanoIlCampo() throws {
+    let id = UUID()
+    func chiavi(_ choice: ComboChoice) throws -> Set<String> {
+        let json = try JSONSerialization.jsonObject(with: EMJSON.encoder.encode(choice))
+        return Set(try #require(json as? [String: Any]).keys)
+    }
+    #expect(try chiavi(ComboChoice(groupId: id, menuItemId: id)) == ["group_id", "menu_item_id"])
+    #expect(try chiavi(ComboChoice(
+        groupId: id, menuItemId: id, variants: [.init(name: "Media", priceDeltaCents: 0)]
+    )) == ["group_id", "menu_item_id", "variants"])
+}

@@ -218,6 +218,9 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     /// `nil` per una riga normale. Una figlia vale `0`: il prezzo sta tutto sul
     /// contenitore.
     public let parentLineId: UUID?
+    /// `true` finché la sala non chiama la portata di questa riga (`00046`);
+    /// `nil` da un database che non conosce ancora le portate.
+    public let held: Bool?
 
     public init(
         id: UUID,
@@ -233,7 +236,8 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         course: Int,
         status: OrderLineStatus,
         createdAt: Date,
-        parentLineId: UUID? = nil
+        parentLineId: UUID? = nil,
+        held: Bool? = nil
     ) {
         self.id = id
         self.orderId = orderId
@@ -249,6 +253,7 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         self.status = status
         self.createdAt = createdAt
         self.parentLineId = parentLineId
+        self.held = held
     }
 
 }
@@ -285,12 +290,18 @@ public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
     /// La riga contenitore, se questa è una scelta dentro un menù composto: la
     /// board la mostra rientrata sotto il suo menù.
     public let parentLineId: UUID?
+    /// L'istante in cui la portata è partita per la cucina: da qui si conta
+    /// l'attesa. `nil` finché la sala non la chiama.
+    public let firedAt: Date?
+    /// `true` finché la sala non chiama la portata; `nil` da un database che non
+    /// conosce ancora le portate.
+    public let held: Bool?
 
     public init(id: UUID, orderId: UUID, itemName: String, quantity: Int,
                 variants: [OrderVariant], note: String?, department: String,
                 course: Int, status: OrderLineStatus, createdAt: Date,
                 channel: OrderChannel, orderOpenedAt: Date, tableName: String?,
-                parentLineId: UUID? = nil) {
+                parentLineId: UUID? = nil, firedAt: Date? = nil, held: Bool? = nil) {
         self.id = id
         self.orderId = orderId
         self.itemName = itemName
@@ -305,6 +316,8 @@ public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
         self.orderOpenedAt = orderOpenedAt
         self.tableName = tableName
         self.parentLineId = parentLineId
+        self.firedAt = firedAt
+        self.held = held
     }
 
 }

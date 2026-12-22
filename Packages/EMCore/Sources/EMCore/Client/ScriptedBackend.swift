@@ -107,6 +107,9 @@ extension ScriptedBackend: KitchenBackend {
     }
     package func activeLines(department: String) async throws(EMCoreError) -> [KitchenLine] { throw Self.failure }
     package func advance(_ lineID: UUID, to status: OrderLineStatus) async throws(EMCoreError) { throw Self.failure }
+    package func revert(
+        _ lineID: UUID, from current: OrderLineStatus, to previous: OrderLineStatus
+    ) async throws(EMCoreError) -> Bool { throw Self.failure }
 }
 
 extension ScriptedBackend: LoyaltyBackend {
@@ -162,6 +165,7 @@ extension ScriptedBackend: OrdersBackend {
     package func setPriceList( orderId: UUID, priceListId: UUID?, staffId: UUID? ) async throws(EMCoreError) { throw Self.failure }
     package func setChannel(orderId: UUID, channel: OrderChannel) async throws(EMCoreError) -> UUID? { throw Self.failure }
     package func requestBill(orderId: UUID) async throws(EMCoreError) -> Date { throw Self.failure }
+    package func fireCourse(orderId: UUID, course: Int) async throws(EMCoreError) -> [OrderLine] { throw Self.failure }
 }
 
 extension ScriptedBackend: ReservationsBackend {
