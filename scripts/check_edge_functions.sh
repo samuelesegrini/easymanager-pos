@@ -31,10 +31,14 @@ db_query "insert into external_menu_map (source, external_ref, menu_item_id)
           on conflict do nothing;" >/dev/null
 
 SERVE_LOG=$(mktemp)
-supabase functions serve --no-verify-jwt --env-file <(printf "DELIVERECT_WEBHOOK_SECRET=%s\nTHEFORK_WEBHOOK_SECRET=%s\nGOOGLE_WEBHOOK_SECRET=%s\n" "$SECRET" "$SECRET" "$SECRET") \
+# Un file vero, non una <(...): la CLI non legge da una pipe, e senza segreti ogni
+# evento firmato verrebbe rifiutato.
+ENV_FILE=$(mktemp)
+printf "DELIVERECT_WEBHOOK_SECRET=%s\nTHEFORK_WEBHOOK_SECRET=%s\nGOOGLE_WEBHOOK_SECRET=%s\n" "$SECRET" "$SECRET" "$SECRET" >"$ENV_FILE"
+supabase functions serve --no-verify-jwt --env-file "$ENV_FILE" \
   > "$SERVE_LOG" 2>&1 &
 SERVE_PID=$!
-cleanup() { kill "$SERVE_PID" 2>/dev/null || true; wait "$SERVE_PID" 2>/dev/null || true; }
+cleanup() { kill "$SERVE_PID" 2>/dev/null || true; wait "$SERVE_PID" 2>/dev/null || true; rm -f "$ENV_FILE"; }
 trap cleanup EXIT
 
 # Attende che sia pronta LA FUNZIONE, non la porta: sul 54321 c'è il gateway, che

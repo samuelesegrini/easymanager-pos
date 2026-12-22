@@ -395,6 +395,16 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# I portali non mandano un token di Supabase: la firma, controllata dentro la
+# funzione, e' l'unica difesa. Sta qui e non solo in `--no-verify-jwt` perche'
+# `supabase functions deploy` legge questo file: senza, in produzione ogni
+# ordine e ogni prenotazione esterna prenderebbe 401 prima di arrivare al codice.
+[functions.delivery-webhook]
+verify_jwt = false
+
+[functions.booking-webhook]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

@@ -168,10 +168,15 @@ struct RoleShellView: View {
         // Fa spazio invece di coprire: può restare lì per tutto il servizio, e
         // sotto ci sono i comandi della sezione.
         .safeAreaInset(edge: .top, spacing: 0) {
-            if model.isOffline {
-                EMNotice(EMNoticeState(.avviso, String(localized: "Senza rete: le comande partono appena torna. Incassi, storni e sconti aspettano.")))
-                    .padding(.horizontal)
+            VStack(spacing: 8) {
+                if let richiesta = model.requiredVersion {
+                    AvvisoVersione(richiesta: richiesta)
+                }
+                if model.isOffline {
+                    EMNotice(EMNoticeState(.avviso, String(localized: "Senza rete: le comande partono appena torna. Incassi, storni e sconti aspettano.")))
+                }
             }
+            .padding(.horizontal)
         }
         .alert("Comande in coda", isPresented: Binding(
             get: { !model.avvisiCoda.isEmpty },
@@ -240,7 +245,8 @@ struct RoleShellView: View {
                                          visibile: station.role == .admin))
         case .clienti:
             ClientiView(data: data.loyalty,
-                        scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil)
+                        scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil,
+                        managesPersonalData: staff.permissions.contains("titolare"))
                 // Un tap su un cliente con debito porta ai suoi conti sospesi, e
                 // da lì al checkout. Il legame fra EMLoyalty ed EMCheckout lo fa
                 // qui l'app, che è l'unico compositore (spec §4).

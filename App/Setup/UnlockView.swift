@@ -18,6 +18,7 @@ struct UnlockView: View {
 
     var body: some View {
         VStack(spacing: 24) {
+            if let richiesta = model.requiredVersion { AvvisoVersione(richiesta: richiesta) }
             Text(station.name).font(.largeTitle.bold())
             Picker("Chi sei?", selection: $selected) {
                 Text("—").tag(Staff?.none)

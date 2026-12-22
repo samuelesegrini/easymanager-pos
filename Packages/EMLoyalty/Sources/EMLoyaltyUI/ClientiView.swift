@@ -18,9 +18,23 @@ public struct ClientiView: View {
     @State private var manualCode = ""
     @State private var showManual = false
     @State private var creating = false
+    @State private var selected: CustomerPoints?
+    private let managesPersonalData: Bool
 
-    public init(data: any LoyaltyData, scanner: (any ScanDevice)? = nil) {
+    /// Crea l'anagrafica clienti.
+    /// - Parameters:
+    ///   - data: Da dove arrivano clienti, punti e sospesi.
+    ///   - scanner: Il lettore di tessere, se la postazione ne ha uno.
+    ///   - managesPersonalData: Apre la scheda del cliente, da cui i suoi dati si
+    ///     esportano e si cancellano. Da accendere solo per chi può farlo; il
+    ///     permesso lo controlla comunque il server.
+    public init(
+        data: any LoyaltyData,
+        scanner: (any ScanDevice)? = nil,
+        managesPersonalData: Bool = false
+    ) {
         self.data = data
+        self.managesPersonalData = managesPersonalData
         _model = State(initialValue: LoyaltyModel(data: data, scanner: scanner))
     }
 
@@ -59,7 +73,18 @@ public struct ClientiView: View {
                 }
             }
             Section("Clienti") {
-                ForEach(shown) { CustomerRow(customer: $0) }
+                ForEach(shown) { customer in
+                    if managesPersonalData {
+                        // Senza la forma, in mezzo alla riga il tocco cade nel vuoto.
+                        Button { selected = customer } label: {
+                            CustomerRow(customer: customer).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(Text("Apre la scheda del cliente", bundle: .module))
+                    } else {
+                        CustomerRow(customer: customer)
+                    }
+                }
             }
         }
         .searchable(text: $search, prompt: "Nome o tessera")
@@ -100,6 +125,7 @@ public struct ClientiView: View {
         .sheet(isPresented: $creating) {
             NuovoClienteSheet(model: model)
         }
+        .sheet(item: $selected) { SchedaClienteSheet(model: model, customer: $0) }
         .task { await model.load() }
     }
 }

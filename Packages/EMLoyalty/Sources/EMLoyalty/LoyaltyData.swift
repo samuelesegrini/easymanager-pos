@@ -29,4 +29,22 @@ public protocol LoyaltyData: Sendable {
         name: String, contact: String?, cardCode: String?
     ) async throws(LoyaltyDataFailure) -> UUID
     func redeem(customerID: UUID, points: Int) async throws(LoyaltyDataFailure) -> Int
+    /// Everything the venue knows about a customer, as JSON text to hand over.
+    func exportCustomer(id: UUID) async throws(LoyaltyDataFailure) -> String
+    /// Removes a customer's personal data for good, keeping past bills intact.
+    ///
+    /// Throw `.backend("EMDEB")` while the customer still owes money and
+    /// `.backend("EMPRE")` while a future reservation needs the name.
+    func eraseCustomer(id: UUID) async throws(LoyaltyDataFailure)
+}
+
+public extension LoyaltyData {
+    // Existing conformances keep compiling, and say so when asked.
+    func exportCustomer(id: UUID) async throws(LoyaltyDataFailure) -> String {
+        throw .rejected("unsupported")
+    }
+
+    func eraseCustomer(id: UUID) async throws(LoyaltyDataFailure) {
+        throw .rejected("unsupported")
+    }
 }

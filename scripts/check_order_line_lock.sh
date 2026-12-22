@@ -115,7 +115,7 @@ fi
 
 wait "$line_pid"
 
-if ! rg -q "lock timeout" "$close_output"; then
+if ! grep -q "lock timeout" "$close_output"; then
   echo "FAIL: chiusura concorrente non ha prodotto lock timeout." >&2
   cat "$close_output" >&2
   exit 1

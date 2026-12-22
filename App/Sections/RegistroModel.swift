@@ -80,6 +80,8 @@ final class RegistroModel {
         case .cassaChiusa: String(localized: "Cassa chiusa")
         case .emergenzaFiscale: String(localized: "Vendita senza scontrino")
         case .regolarizzazione: String(localized: "Vendita regolarizzata")
+        case .clienteEsportato: String(localized: "Dati di un cliente esportati")
+        case .clienteCancellato: String(localized: "Cliente cancellato")
         }
     }
 
@@ -107,6 +109,8 @@ final class RegistroModel {
         case .cassaChiusa: "checkmark.seal"
         case .emergenzaFiscale: "exclamationmark.arrow.circlepath"
         case .regolarizzazione: "doc.badge.checkmark"
+        case .clienteEsportato: "person.crop.circle.badge.checkmark"
+        case .clienteCancellato: "person.crop.circle.badge.xmark"
         }
     }
 
@@ -115,9 +119,10 @@ final class RegistroModel {
     nonisolated static func ruolo(_ azione: ActionKind) -> EMStatusRole {
         switch azione {
         case .annullamento, .pinErrato, .storno, .posIncerto, .emergenzaFiscale: .urgenza
-        case .sconto, .reso, .prezzoLibero, .cambioListino, .sospeso, .cassetto, .movimentoCassa: .attesa
+        case .sconto, .reso, .prezzoLibero, .cambioListino, .sospeso, .cassetto, .movimentoCassa,
+             .clienteCancellato: .attesa
         case .riscattoPunti, .spostamento, .unione, .posVerificato, .preconto, .cassaAperta, .cassaChiusa,
-             .regolarizzazione: .corso
+             .regolarizzazione, .clienteEsportato: .corso
         case .turnoAperto, .turnoChiuso: .neutro
         }
     }

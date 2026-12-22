@@ -30,6 +30,8 @@ protocol AppSession: Sendable {
     func verifyPIN(staffID: UUID, pin: String) async throws(AdminDataFailure) -> Bool
     /// Chiude il turno lato server: dalla 00036 il PIN ne apre uno.
     func endShift() async throws(AdminDataFailure)
+    /// La versione più vecchia dell'app che il database regge.
+    func minimumAppVersion() async throws(AdminDataFailure) -> AppVersion
     func updateFeedback(
         soundEnabled: Bool,
         hapticsEnabled: Bool,
@@ -57,6 +59,10 @@ struct EMCoreAppSession: AppSession {
 
     func endShift() async throws(AdminDataFailure) {
         try await admin { try await session.endShift() }
+    }
+
+    func minimumAppVersion() async throws(AdminDataFailure) -> AppVersion {
+        try await admin { try await session.minimumAppVersion() }
     }
 
     func updateFeedback(
@@ -220,6 +226,7 @@ extension OrderDelivery {
 struct PreviewStationSession: AppSession {
     var station: Station = .previewCassa
     var failure: AdminDataFailure?
+    var minimumVersion = AppVersion(major: 0, minor: 7, patch: 0)
 
     private func guardFailure() throws(AdminDataFailure) {
         if let failure { throw failure }
@@ -244,6 +251,11 @@ struct PreviewStationSession: AppSession {
 
     func endShift() async throws(AdminDataFailure) {
         try guardFailure()
+    }
+
+    func minimumAppVersion() async throws(AdminDataFailure) -> AppVersion {
+        try guardFailure()
+        return minimumVersion
     }
 
     func updateFeedback(

@@ -96,6 +96,20 @@ struct SupabaseStationSession: StationSessionBackend {
         }
     }
 
+    func minimumAppVersion() async throws(EMCoreError) -> AppVersion {
+        struct Requirement: Decodable { let minimumVersion: String }
+        let requirement: Requirement = try await SupabaseFailureTranslation.read(
+            client: client, operation: "station.minimumAppVersion"
+        ) {
+            try await client.from("app_requirements").select("minimum_version")
+                .single().execute().value
+        }
+        guard let version = AppVersion(requirement.minimumVersion) else {
+            throw .invalidResponse(ResponseFailure(diagnosticCode: "app-version"))
+        }
+        return version
+    }
+
     func endShift() async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(
             operation: "station.endShift",

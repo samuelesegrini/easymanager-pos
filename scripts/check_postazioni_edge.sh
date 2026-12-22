@@ -21,14 +21,17 @@ supabase functions serve --no-verify-jwt >/tmp/postazioni-serve.log 2>&1 &
 SERVE_PID=$!
 trap 'kill $SERVE_PID 2>/dev/null || true' EXIT
 
-for _ in $(seq 1 30); do
+# Pronta = la funzione risponde 401, il suo «serve un token». Un codice qualunque
+# non basta: mentre il runtime si alza il gateway risponde gia', con un 503.
+code=000
+for _ in $(seq 1 60); do
   code=$(curl -s -o /dev/null -w "%{http_code}" -m 5 \
     "http://127.0.0.1:${PORT}/functions/v1/crea-postazione" -X POST -d '{}' || true)
-  [ "$code" != "000" ] && break
+  [ "$code" = "401" ] && break
   sleep 1
 done
-if [ "$code" = "000" ]; then
-  echo "FAIL: le funzioni non rispondono" >&2; cat /tmp/postazioni-serve.log >&2; exit 1
+if [ "$code" != "401" ]; then
+  echo "FAIL: le funzioni non rispondono (HTTP $code)" >&2; cat /tmp/postazioni-serve.log >&2; exit 1
 fi
 
 # Il token di una postazione: si chiede a GoTrue come farebbe l'app.

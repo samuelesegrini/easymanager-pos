@@ -16,6 +16,14 @@ schemes:
       language: it
       region: IT
       targets: [EasyManagerTests]
+# La versione dell'app, una sola per app e widget (Apple li vuole uguali). La
+# confronta con `app_requirements.minimum_version` del database: si alza a ogni
+# release, e `scripts/check_privacy_db.sh` rifiuta un minimo che questa versione
+# non raggiunge. Il numero di build sale a ogni caricamento.
+settings:
+  base:
+    MARKETING_VERSION: "0.7.0"
+    CURRENT_PROJECT_VERSION: "1"
 packages:
   # Il pacchetto pubblico, dalla radice del repository: un solo manifest,
   # EasyManagerKit 0.1. L'app lo consuma dal disco e non dal tag, perché i
@@ -93,6 +101,8 @@ targets:
     info:
       path: App/Resources/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         NSCameraUsageDescription: La fotocamera serve a leggere i codici a barre dei prodotti in magazzino.
         NSLocalNetworkUsageDescription: L'app parla in rete locale con le stampanti di comanda, il registratore di cassa e il POS del locale.
@@ -144,6 +154,8 @@ targets:
     info:
       path: Widgets/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: EasyManager
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

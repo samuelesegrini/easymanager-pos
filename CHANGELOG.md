@@ -47,6 +47,11 @@ All notable changes to EasyManagerKit are documented here. The format follows
   carries the variants of a dish chosen inside a menu.
 - `ReservationStatus.disdetta`: a cancelled reservation frees its table and does
   not count as a no-show.
+- `LoyaltyData.exportCustomer(id:)` and `eraseCustomer(id:)` hand over and
+  remove a customer's personal data. Both have default implementations that
+  throw `.rejected("unsupported")`, so existing conformances keep compiling.
+- `ClientiView(managesPersonalData:)` opens a customer's card, from which the
+  owner exports or erases their data. Off by default.
 
 - `HardwareHub.hasDevice(role:)` and `HardwareHub.capabilities(role:)` answer from
   the configuration, without asking the devices over the network.
