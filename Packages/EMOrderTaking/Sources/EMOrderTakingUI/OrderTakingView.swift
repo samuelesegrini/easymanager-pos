@@ -234,7 +234,7 @@ public struct OrderTakingView: View {
         HStack(spacing: 0) {
             categoryColumn
             Divider()
-            dishGrid
+            dishGrid.frame(maxWidth: .infinity)
             Divider()
             summaryColumn.frame(width: 320)
         }
@@ -364,27 +364,16 @@ public struct OrderTakingView: View {
             List {
                 ForEach(draft.items) { line in
                     VStack(alignment: .leading, spacing: 4) {
-                        // Nella colonna stretta dell'iPad il nome fra i due tasti
-                        // andrebbe a capo a metà parola: lì i tasti scendono sotto.
-                        ViewThatFits(in: .horizontal) {
-                            HStack {
-                                menoUno(line)
-                                Text("\(line.quantity) × \(line.effectiveName)")
-                                piuUno(line)
-                                Spacer()
-                                prezzo(line)
-                            }
-                            VStack(alignment: .leading, spacing: 0) {
-                                HStack(alignment: .firstTextBaseline) {
-                                    Text("\(line.quantity) × \(line.effectiveName)")
-                                    Spacer()
-                                    prezzo(line)
-                                }
-                                HStack {
-                                    menoUno(line)
-                                    piuUno(line)
-                                }
-                            }
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(line.quantity) × \(line.effectiveName)")
+                            Spacer()
+                            prezzo(line)
+                        }
+                        // Sempre sotto il nome, mai ai lati: chi tocca «+» più volte
+                        // deve ritrovarlo nello stesso punto quando la riga si allunga.
+                        HStack {
+                            menoUno(line)
+                            piuUno(line)
                         }
                         ForEach(line.variants, id: \.self) { variant in
                             Text("  \(variant.name)")

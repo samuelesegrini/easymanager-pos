@@ -66,7 +66,9 @@ All notable changes to EasyManagerKit are documented here. The format follows
   controls: they shared a list row, where one tap could trigger both.
 - The agenda starts from the hour of the first reservation. When that one was
   not on the hour the list started from the next hour and left it out.
-- Dish names in the order summary no longer break mid-word on iPad.
+- The order screen fills the width of an iPad in portrait. In the order summary
+  the quantity buttons sit below the dish name, so names no longer break
+  mid-word and the buttons stay put between taps.
 - `PinPadView` keeps its keys together on wide screens, and the kitchen board
   stays at the top of the screen with few tickets.
 - `KitchenBoard.arrivals` also counts the first order that lands on an empty
