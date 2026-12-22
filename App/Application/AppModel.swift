@@ -57,6 +57,12 @@ final class AppModel {
     /// è il server ad aprire il turno. Solo in memoria, mai su disco.
     private var pendingShift: (staffID: UUID, pin: String)?
     private var isReconnecting = false
+    /// La versione che il database chiede, se questa app è più vecchia.
+    ///
+    /// Avvisa e non blocca: un iPad fermato a metà servizio fa più danno di una
+    /// schermata che non funziona.
+    private(set) var requiredVersion: AppVersion?
+    private let version: AppVersion?
     private let offline: OfflineAccess?
     /// La carta delle comande partite in ritardo; `nil` dove non si stampa.
     private let carta: CartaReparto?
@@ -72,8 +78,10 @@ final class AppModel {
         orderDelivery: OrderDelivery,
         data: AppData,
         offline: OfflineAccess? = nil,
-        carta: CartaReparto? = nil
+        carta: CartaReparto? = nil,
+        version: AppVersion? = AppModel.installedVersion
     ) {
+        self.version = version
         self.carta = carta
         self.offline = offline
         self.session = session
@@ -119,6 +127,7 @@ final class AppModel {
             offline?.remember(station)
             phase = .locked(station)
             await repairOrderDelivery()
+            await checkVersion()
         } catch {
             if case .unavailable = error, let station = offline?.station {
                 isOffline = true
@@ -143,9 +152,26 @@ final class AppModel {
             offline?.remember(station)
             phase = .locked(station)
             await repairOrderDelivery()
+            await checkVersion()
         } catch {
             lastError = "Accesso postazione fallito: \(error.displayMessage)"
         }
+    }
+
+    /// La versione scritta nel bundle, `nil` se non è leggibile.
+    nonisolated static var installedVersion: AppVersion? {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+            .flatMap(AppVersion.init)
+    }
+
+    /// Chiede al database quale versione regge, all'avvio e a ogni PIN: un iPad
+    /// fisso in sala può restare acceso per settimane senza ripartire.
+    ///
+    /// Se la risposta non arriva resta quello che si sapeva: non è questo il
+    /// controllo che deve fermare qualcuno senza rete.
+    private func checkVersion() async {
+        guard let version, let minimum = try? await session.minimumAppVersion() else { return }
+        requiredVersion = version < minimum ? minimum : nil
     }
 
     /// Rilegge la postazione dal server e la rimette nella fase corrente.
@@ -178,6 +204,7 @@ final class AppModel {
                 isOffline = false
                 lastError = nil
                 phase = .ready(station, staff)
+                await checkVersion()
             } else {
                 offline?.reject(pin: pin, staffID: staff.id)
                 lastError = "PIN errato"

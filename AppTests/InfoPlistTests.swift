@@ -1,6 +1,7 @@
 // AppTests/InfoPlistTests.swift
 import Testing
 import Foundation
+import EMCoreDomain
 @testable import EasyManager
 
 @Suite("Info.plist")
@@ -9,6 +10,12 @@ struct InfoPlistTests {
     func allowsLocalNetworking() {
         let ats = Bundle.main.object(forInfoDictionaryKey: "NSAppTransportSecurity") as? [String: Any]
         #expect(ats?["NSAllowsLocalNetworking"] as? Bool == true)
+    }
+
+    @Test("Il numero di versione è leggibile, altrimenti il controllo non confronta niente")
+    func hasReadableVersion() throws {
+        let version = try #require(AppModel.installedVersion)
+        #expect(version < AppVersion(major: 1, minor: 0, patch: 0), "la 1.0 non è ancora uscita")
     }
 
     @Test("La descrizione d'uso della rete locale c'è e non è vuota")

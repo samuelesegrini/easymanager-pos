@@ -42,6 +42,10 @@ private final class SessioneRete: AppSession {
         return stato.withLock { $0.verifiche += 1; return $0.pin == pin }
     }
     func endShift() async throws(AdminDataFailure) { try controlla() }
+    func minimumAppVersion() async throws(AdminDataFailure) -> AppVersion {
+        try controlla()
+        return AppVersion(major: 0, minor: 7, patch: 0)
+    }
     func updateFeedback(
         soundEnabled: Bool, hapticsEnabled: Bool, volume: Int
     ) async throws(AdminDataFailure) {}

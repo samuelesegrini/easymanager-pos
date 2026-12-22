@@ -18,6 +18,10 @@ private struct ScriptedStationSession: AppSession {
 
     func endShift() async throws(AdminDataFailure) {}
 
+    func minimumAppVersion() async throws(AdminDataFailure) -> AppVersion {
+        AppVersion(major: 0, minor: 7, patch: 0)
+    }
+
     func updateFeedback(
         soundEnabled: Bool,
         hapticsEnabled: Bool,

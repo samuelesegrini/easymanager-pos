@@ -39,6 +39,14 @@ struct EMCoreLoyaltyData: LoyaltyData {
     func redeem(customerID: UUID, points: Int) async throws(LoyaltyDataFailure) -> Int {
         try await LoyaltyDataFailure.translating { try await loyalty.redeem(customerId: customerID, points: points) }
     }
+
+    func exportCustomer(id: UUID) async throws(LoyaltyDataFailure) -> String {
+        try await LoyaltyDataFailure.translating { try await loyalty.exportCustomer(id: id) }
+    }
+
+    func eraseCustomer(id: UUID) async throws(LoyaltyDataFailure) {
+        try await LoyaltyDataFailure.translating { try await loyalty.eraseCustomer(id: id) }
+    }
 }
 
 extension LoyaltyDataFailure: EMCorePersistenceFailure {}
