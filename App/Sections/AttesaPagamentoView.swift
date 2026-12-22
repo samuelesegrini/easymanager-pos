@@ -14,7 +14,17 @@ struct AttesaPagamentoView: View {
         ScrollView { contenuto.frame(maxWidth: .infinity) }
             .scrollBounceBehavior(.basedOnSize)
             .defaultScrollAnchor(.center, for: .alignment)
+            // Fuori da ciò che scorre: annullare si deve poter fare sempre.
+            .safeAreaInset(edge: .bottom) { annulla.padding().frame(maxWidth: .infinity).background(.bar) }
             .interactiveDismissDisabled()
+    }
+
+    private var annulla: some View {
+        Button(attesa.annullata ? "Annullo in corso…" : "Annulla il pagamento", role: .destructive) {
+            attesa.annulla()
+        }
+        .disabled(attesa.annullata)
+        .emTapTarget(.riga)
     }
 
     private var contenuto: some View {
@@ -41,11 +51,6 @@ struct AttesaPagamentoView: View {
                     .foregroundStyle(.secondary)
             }
             ProgressView()
-            Button(attesa.annullata ? "Annullo in corso…" : "Annulla il pagamento", role: .destructive) {
-                attesa.annulla()
-            }
-            .disabled(attesa.annullata)
-            .emTapTarget(.riga)
         }
         .multilineTextAlignment(.center)
         .padding(32)
