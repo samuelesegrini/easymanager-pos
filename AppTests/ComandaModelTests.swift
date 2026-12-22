@@ -34,7 +34,7 @@ private final class ContoRegistrato: RegisterData {
         mosse.withLock { $0.append(Mossa(tavolo: tableID, unione: merging)) }
         return orderID
     }
-    func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order] { [] }
+    func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [EMCoreDomain.Order] { [] }
 }
 
 private final class CartaRaccolta: Sendable {
