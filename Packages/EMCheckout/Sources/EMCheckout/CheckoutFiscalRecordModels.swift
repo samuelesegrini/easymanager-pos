@@ -21,6 +21,11 @@ public enum FiscalDocumentKind: String, Codable, Sendable, CaseIterable {
     /// pasto. Per le prestazioni di servizi va emesso comunque, perché il
     /// momento impositivo IVA è il pagamento (circolare AdE 3/E del 21/02/2020).
     case saldoSospeso = "saldo_sospeso"
+    /// Una vendita chiusa senza scontrino perché la RT non funzionava.
+    ///
+    /// Non ha un numero e non è un documento commerciale: è il promemoria di un
+    /// corrispettivo ancora da trasmettere con la procedura di emergenza.
+    case emergenza
 
 }
 

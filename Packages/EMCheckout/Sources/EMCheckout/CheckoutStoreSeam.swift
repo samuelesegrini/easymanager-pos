@@ -13,6 +13,9 @@ public struct CheckoutStoreCapabilities: OptionSet, Sendable, Equatable {
     /// Sa applicare sconti di conto e registrare mance.
     public static let cashierAdjustments = CheckoutStoreCapabilities(rawValue: 1 << 1)
 
+    /// Sa ricordare i pagamenti mandati al POS prima di conoscerne l'esito.
+    public static let terminalAttempts = CheckoutStoreCapabilities(rawValue: 1 << 2)
+
     public static let none: CheckoutStoreCapabilities = []
 }
 
@@ -86,6 +89,38 @@ public protocol CheckoutCashierAdjustmentDataStore: CheckoutPaymentDataStore {
     ) async throws(CheckoutDataFailure)
 }
 
+/// Persistenza opzionale dei pagamenti mandati al POS.
+///
+/// Serve a far sopravvivere un esito incerto all'app che si chiude e a farlo
+/// vedere dalle altre postazioni. Senza, il modello lo ricorda solo finché vive.
+public protocol CheckoutTerminalAttemptDataStore: CheckoutPaymentDataStore {
+    /// Il tentativo ancora aperto su un conto, se c'è.
+    func openTerminalAttempt(
+        orderId: UUID
+    ) async throws(CheckoutDataFailure) -> CheckoutTerminalAttempt?
+    /// Annota il tentativo. Si chiama **prima** di mandare l'importo.
+    ///
+    /// Deve fallire con ``CheckoutDataFailure/paymentTerminalBusy`` se sullo
+    /// stesso terminale o sullo stesso conto ce n'è già uno aperto.
+    func beginTerminalAttempt(
+        _ attempt: CheckoutTerminalAttempt,
+        staffId: UUID?
+    ) async throws(CheckoutDataFailure)
+    /// Scrive com'è finito.
+    ///
+    /// Con ``CheckoutTerminalResolution/approved(reference:)`` registra anche
+    /// l'incasso, nella stessa transazione, e deve poter essere ripetuta senza
+    /// registrarne un secondo. Fallisce con
+    /// ``CheckoutDataFailure/duplicatePaymentReference`` se quell'operazione del
+    /// terminale ha già pagato qualcos'altro.
+    func closeTerminalAttempt(
+        id: UUID,
+        resolution: CheckoutTerminalResolution,
+        staffId: UUID?,
+        customerId: UUID?
+    ) async throws(CheckoutDataFailure)
+}
+
 /// Le operazioni di fedeltà usate dalla cassa.
 public protocol CheckoutLoyaltyDataStore: Sendable {
     func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints?
@@ -121,7 +156,11 @@ public extension CheckoutCashierAdjustmentDataStore {
     var storeCapabilities: CheckoutStoreCapabilities { .cashierAdjustments }
 }
 
-// Uno store che sa fare **entrambe** le cose deve dichiararlo per esteso:
+public extension CheckoutTerminalAttemptDataStore {
+    var storeCapabilities: CheckoutStoreCapabilities { .terminalAttempts }
+}
+
+// Uno store che sa fare **più di una** di queste cose deve dichiararlo per esteso:
 //
 //     var storeCapabilities: CheckoutStoreCapabilities { [.paymentReversal, .cashierAdjustments] }
 //
@@ -138,6 +177,12 @@ extension CheckoutPaymentDataStore {
     var resolvedAdjustments: (any CheckoutCashierAdjustmentDataStore)? {
         guard storeCapabilities.contains(.cashierAdjustments) else { return nil }
         return self as? any CheckoutCashierAdjustmentDataStore
+    }
+
+    /// Lo store dei tentativi sul POS, se lo dichiara.
+    var resolvedTerminalAttempts: (any CheckoutTerminalAttemptDataStore)? {
+        guard storeCapabilities.contains(.terminalAttempts) else { return nil }
+        return self as? any CheckoutTerminalAttemptDataStore
     }
 
     /// Lo store degli annulli, se lo dichiara.

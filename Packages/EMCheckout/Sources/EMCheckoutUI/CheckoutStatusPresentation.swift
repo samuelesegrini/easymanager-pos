@@ -16,6 +16,10 @@ extension CheckoutPhase {
             String(localized: "Pagamento parziale: restano \(EMMoneyFormat.testo(cents: outstanding.cents))", bundle: .module)
         case .fullyPaidNotFiscalized:
             String(localized: "Conto coperto, scontrino da battere", bundle: .module)
+        case .closedWithoutReceipt:
+            String(localized: "Chiuso senza scontrino, da regolarizzare", bundle: .module)
+        case .terminalPaymentPending(let attempt):
+            String(localized: "Pagamento con carta da verificare: \(EMMoneyFormat.testo(cents: attempt.amount.cents))", bundle: .module)
         case .fiscalEmissionPending(let kind):
             String(localized: "Emissione \(kind.rawValue) in corso", bundle: .module)
         case .settled(let emission):
@@ -41,6 +45,10 @@ extension CheckoutPhase {
             "receipt"
         case .settled:
             "checkmark.seal"
+        case .terminalPaymentPending:
+            "creditcard.trianglebadge.exclamationmark"
+        case .closedWithoutReceipt:
+            "exclamationmark.square"
         case .suspended:
             "clock.arrow.circlepath"
         case .needsReconciliation:
@@ -52,7 +60,7 @@ extension CheckoutPhase {
 
     var tint: AnyShapeStyle {
         switch self {
-        case .failed, .needsReconciliation:
+        case .failed, .needsReconciliation, .terminalPaymentPending, .closedWithoutReceipt:
             AnyShapeStyle(EMPalette.accento(.attesa))
         case .settled, .suspended:
             AnyShapeStyle(EMPalette.accento(.quiete))
@@ -79,6 +87,10 @@ extension CheckoutEvent {
             String(localized: "Pagamento \(method.rawValue): \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module)
         case .paymentVoided(let payment, _):
             String(localized: "Pagamento annullato: \(EMMoneyFormat.testo(cents: payment.amountCents))", bundle: .module)
+        case .terminalPaymentCleared(let attempt):
+            String(localized: "Verificato: \(EMMoneyFormat.testo(cents: attempt.amount.cents)) non pagati con carta", bundle: .module)
+        case .closedWithoutReceipt(let amount):
+            String(localized: "Chiuso senza scontrino: \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module)
         case .discountApplied(let amount, _):
             amount > .zero
                 ? String(localized: "Sconto applicato: \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module)
@@ -128,6 +140,10 @@ extension CheckoutEvent {
             "arrow.uturn.backward"
         case .changeDue:
             "arrow.uturn.backward"
+        case .terminalPaymentCleared:
+            "creditcard"
+        case .closedWithoutReceipt:
+            "exclamationmark.square"
         case .fiscalEmissionStarted:
             "printer"
         case .fiscalEmissionSucceeded:
@@ -149,12 +165,12 @@ extension CheckoutEvent {
 
     var tint: AnyShapeStyle {
         switch self {
-        case .operationFailed, .reconciliationRequired, .repairExhausted, .protectedRepairDeferred:
+        case .operationFailed, .reconciliationRequired, .closedWithoutReceipt, .repairExhausted, .protectedRepairDeferred:
             AnyShapeStyle(EMPalette.accento(.attesa))
         case .paymentRecorded, .fiscalEmissionSucceeded, .customerAttached, .tipRecorded, .repairSucceeded:
             AnyShapeStyle(EMPalette.accento(.quiete))
         case .paymentVoided, .operationStarted, .loadSucceeded, .changeDue, .fiscalEmissionStarted, .cardNotFound,
-             .phaseChanged, .discountApplied,
+             .phaseChanged, .discountApplied, .terminalPaymentCleared,
              .repairAttempted:
             AnyShapeStyle(.secondary)
         }
@@ -180,6 +196,10 @@ extension CheckoutOperation {
             String(localized: "pagamento \(method.rawValue)", bundle: .module)
         case .electronicPayment:
             String(localized: "pagamento elettronico", bundle: .module)
+        case .verifyElectronicPayment:
+            String(localized: "verifica pagamento con carta", bundle: .module)
+        case .closeWithoutReceipt:
+            String(localized: "chiusura senza scontrino", bundle: .module)
         case .voidLastPayment:
             String(localized: "annullo pagamento", bundle: .module)
         case .settle:

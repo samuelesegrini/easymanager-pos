@@ -31,6 +31,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     // deep link.
     case incasso = "incasso"
     case conti = "conti"
+    case primaNota = "prima-nota"
     case agenda = "agenda"
     case clienti = "clienti"
     case documenti = "documenti"
@@ -53,6 +54,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .registro: "Registro"
         case .incasso: "Report"
         case .conti: "Conti"
+        case .primaNota: "Prima nota"
         case .agenda: "Agenda"
         case .clienti: "Clienti"
         case .documenti: "Documenti"
@@ -73,6 +75,7 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         case .registro: "list.bullet.clipboard"
         case .incasso: "chart.bar.xaxis"
         case .conti: "creditcard"
+        case .primaNota: "banknote"
         case .agenda: "calendar"
         case .clienti: "person.text.rectangle"
         case .documenti: "doc.text.magnifyingglass"
@@ -89,8 +92,8 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
     static func forRole(_ role: StationRole) -> [RoleSection] {
         switch role {
         case .sala: [.sala, .comandeAperte, .cerca]
-        case .admin: [.hardware, .menu, .personale, .magazzino, .incasso, .registro, .agenda, .clienti, .documenti, .integrazioni, .cerca]
-        case .cassa: [.incasso, .conti, .comandeAperte, .documenti, .agenda, .clienti]
+        case .admin: [.hardware, .menu, .personale, .magazzino, .incasso, .primaNota, .registro, .agenda, .clienti, .documenti, .integrazioni, .cerca]
+        case .cassa: [.incasso, .conti, .primaNota, .comandeAperte, .documenti, .agenda, .clienti]
         case .cucina: [.cucina]
         }
     }
@@ -197,6 +200,8 @@ struct RoleShellView: View {
             orderTaking: data.orderTaking,
             delivery: model.orderDelivery,
             hardware: data.hardware,
+            checkout: data.checkout,
+            preconto: data.preconto,
             staff: staff,
             repairDelivery: { await model.repairOrderDelivery() }
         )
@@ -205,9 +210,12 @@ struct RoleShellView: View {
             register: data.register,
             delivery: model.orderDelivery,
             hardware: data.hardware,
+            preconto: data.preconto,
             staff: staff
         )
-        case .hardware: HardwareAdminView(devices: data.hardware)
+        case .primaNota: PrimaNotaView(data: data.primaNota, workforce: data.staff,
+                                       devices: data.hardware)
+        case .hardware: HardwareAdminView(devices: data.hardware, preconto: data.preconto)
         case .menu: MenuListView(menu: data.menuAdmin, tables: data.floor, recipes: data.recipes)
         case .personale: PersonaleView(workforce: data.staff)
         case .magazzino:
@@ -221,6 +229,8 @@ struct RoleShellView: View {
             checkout: data.checkout,
             orderTaking: data.orderTaking,
             delivery: model.orderDelivery,
+            primaNota: data.primaNota,
+            preconto: data.preconto,
             staff: staff,
             repairDelivery: { await model.repairOrderDelivery() }
         )
@@ -236,13 +246,15 @@ struct RoleShellView: View {
                 // qui l'app, che è l'unico compositore (spec §4).
                 .navigationDestination(for: UUID.self) { customerId in
                     SospesiDiClienteView(register: data.register, devices: data.hardware,
-                                         checkout: data.checkout,
+                                         checkout: data.checkout, primaNota: data.primaNota,
                                          customerId: customerId, staff: staff)
                 }
         case .documenti: DocumentiView(fiscalLedger: data.fiscalDocuments,
                                        checkout: data.checkout,
                                        devices: data.hardware,
-                                       register: data.register, staff: staff)
+                                       register: data.register,
+                                       regolarizzazione: data.regolarizzazione,
+                                       primaNota: data.primaNota, staff: staff)
         case .integrazioni: IntegrazioniView(integrations: data.integrationLog, menu: data.menuAdmin)
         case .registro: RegistroView(data: data.actionLog)
         case .cucina:

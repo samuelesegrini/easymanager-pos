@@ -10,6 +10,11 @@ struct DeviceRecord: Codable, Sendable {
     let host: String
     let department: String?
     let active: Bool
+    let printsBill: Bool
+    let opensDrawer: Bool
+    let terminalId: String?
+    let cashRegisterId: String?
+    let lrcMode: String?
 
     var domain: DeviceConfiguration {
         DeviceConfiguration(
@@ -19,7 +24,12 @@ struct DeviceRecord: Codable, Sendable {
             driver: driver,
             host: host,
             department: department,
-            active: active
+            active: active,
+            printsBill: printsBill,
+            opensDrawer: opensDrawer,
+            terminalId: terminalId,
+            cashRegisterId: cashRegisterId,
+            lrcMode: lrcMode
         )
     }
 
@@ -31,6 +41,52 @@ struct DeviceRecord: Codable, Sendable {
         host = domain.host
         department = domain.department
         active = domain.active
+        printsBill = domain.printsBill
+        opensDrawer = domain.opensDrawer
+        terminalId = domain.terminalId
+        cashRegisterId = domain.cashRegisterId
+        lrcMode = domain.lrcMode
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, kind, driver, host, department, active
+        case printsBill, opensDrawer, terminalId, cashRegisterId, lrcMode
+    }
+
+    /// Le cinque colonne della `00042`: assenti significa «non configurate».
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        kind = try container.decode(String.self, forKey: .kind)
+        driver = try container.decode(String.self, forKey: .driver)
+        host = try container.decode(String.self, forKey: .host)
+        department = try container.decodeIfPresent(String.self, forKey: .department)
+        active = try container.decode(Bool.self, forKey: .active)
+        printsBill = try container.decodeIfPresent(Bool.self, forKey: .printsBill) ?? false
+        opensDrawer = try container.decodeIfPresent(Bool.self, forKey: .opensDrawer) ?? false
+        terminalId = try container.decodeIfPresent(String.self, forKey: .terminalId)
+        cashRegisterId = try container.decodeIfPresent(String.self, forKey: .cashRegisterId)
+        lrcMode = try container.decodeIfPresent(String.self, forKey: .lrcMode)
+    }
+
+    /// I campi assenti si scrivono come `null` e non si omettono: con l'upsert
+    /// una chiave omessa lascia il valore di prima, e svuotare il numero del
+    /// terminale non avrebbe effetto.
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(kind, forKey: .kind)
+        try container.encode(driver, forKey: .driver)
+        try container.encode(host, forKey: .host)
+        try container.encode(department, forKey: .department)
+        try container.encode(active, forKey: .active)
+        try container.encode(printsBill, forKey: .printsBill)
+        try container.encode(opensDrawer, forKey: .opensDrawer)
+        try container.encode(terminalId, forKey: .terminalId)
+        try container.encode(cashRegisterId, forKey: .cashRegisterId)
+        try container.encode(lrcMode, forKey: .lrcMode)
     }
 }
 
@@ -40,25 +96,12 @@ struct SupabaseDevices: DevicesBackend {
     /// Crea il repository sul client Supabase condiviso.
     init(client: SupabaseClient) { self.client = client }
 
-    /// I dispositivi attivi, ordinati per nome.
-    /// - Returns: Le configurazioni con `active` a `true`.
-    /// - Throws: Un errore di rete o di decodifica se la query fallisce.
-    func devices() async throws(EMCoreError) -> [DeviceConfiguration] {
-        try await SupabaseFailureTranslation.read(client: client, operation: "devices.active") {
-            let records: [DeviceRecord] = try await client.from("devices").select()
-                .eq("active", value: true)
-                .order("name").execute().value
-            return records.map(\.domain)
-        }
-    }
-
-    /// Tutti i dispositivi, **anche quelli dismessi**.
+    /// Tutti i dispositivi, **anche quelli dismessi**, ordinati per nome.
     ///
-    /// Distinta da ``devices()``: quella carica ciò che l'app deve pilotare,
-    /// questa serve a chi amministra e deve poter rimettere in servizio una
-    /// stampante messa da parte.
+    /// Chi amministra deve poter rimettere in servizio una stampante messa da
+    /// parte; una postazione operativa filtra su `active`.
     /// - Throws: Un errore di rete o di decodifica.
-    func allDevices() async throws(EMCoreError) -> [DeviceConfiguration] {
+    func devices() async throws(EMCoreError) -> [DeviceConfiguration] {
         try await SupabaseFailureTranslation.read(client: client, operation: "devices.all") {
             let records: [DeviceRecord] = try await client.from("devices")
                 .select().order("name").execute().value

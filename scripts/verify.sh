@@ -76,6 +76,8 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_rifiniture_db.sh
   echo "== Storno e spostamento DB =="
   ./scripts/check_storno_db.sh
+  echo "== Cassa 0.5 DB harness =="
+  ./scripts/check_cassa_db.sh
   echo "== Feedback DB harness =="
   ./scripts/check_feedback_db.sh
   echo "== Edge Functions =="

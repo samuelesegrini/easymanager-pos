@@ -41,7 +41,8 @@ extension CheckoutModel {
             fail(operation, with: failure)
             return .failure(failure)
         }
-        if intent == nil, let failure = pendingFiscalReconciliationFailure() {
+        if intent == nil,
+           let failure = pendingFiscalReconciliationFailure() ?? pendingTerminalFailure() {
             fail(operation, with: failure)
             return .failure(failure)
         }
@@ -87,7 +88,9 @@ extension CheckoutModel {
             redeemablePoints: redeemablePoints,
             scenario: configuration.scenario,
             paymentPolicy: configuration.paymentPolicy,
-            lastFiscalEmission: lastFiscalEmission
+            lastFiscalEmission: lastFiscalEmission,
+            hasFiscalDevice: configuration.hasFiscalDevice,
+            receiptCustomer: receiptCustomer
         )
     }
 }

@@ -21,6 +21,8 @@ final class ResoModel {
     private(set) var inCorso = false
     var fatto = false
     var quantita: [UUID: Int] = [:]
+    /// Come tornano i soldi: conta per la quadratura della sera.
+    var metodo: CheckoutPaymentMethod = .contanti
     var avviso: String?
 
     private let registry: any CheckoutPaymentDataStore
@@ -104,7 +106,8 @@ final class ResoModel {
                     originalDate: documento.docDate
                 ),
                 orderID: documento.orderId,
-                parentDocumentID: documento.id
+                parentDocumentID: documento.id,
+                method: metodo
             )
             // Il documento è uscito. Se il registro non l'ha preso, quel che
             // resta da fare è riconciliare, non riprovare: ribattere

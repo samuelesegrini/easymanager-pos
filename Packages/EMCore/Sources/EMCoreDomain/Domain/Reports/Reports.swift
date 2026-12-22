@@ -3,6 +3,7 @@ public import Foundation
 package protocol ReportsBackend: Sendable {
     func day(_ day: Date?) async throws(EMCoreError) -> DayReport
     func period(from: Date, through: Date) async throws(EMCoreError) -> [PeriodDay]
+    func vat(from: Date, through: Date) async throws(EMCoreError) -> [VATDay]
 }
 
 /// I numeri del titolare: la giornata e il periodo.
@@ -30,6 +31,11 @@ public struct Reports: Sendable {
     /// anno.
     public func period(from: Date, through: Date) async throws(EMCoreError) -> [PeriodDay] {
         try await backend.period(from: from, through: through)
+    }
+
+    /// I corrispettivi per giornata e aliquota, resi compresi (`vat_report`).
+    public func vat(from: Date, through: Date) async throws(EMCoreError) -> [VATDay] {
+        try await backend.vat(from: from, through: through)
     }
 
     /// La forma della giornata che il database si aspetta (`"2026-08-05"`).

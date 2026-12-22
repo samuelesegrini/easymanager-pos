@@ -22,6 +22,8 @@ public extension HardwareCapability {
     static let fiscalDailyClose = HardwareCapability("fiscalDailyClose")
     /// Interroga l'esito dell'ultima trasmissione telematica.
     static let fiscalTransmissionReport = HardwareCapability("fiscalTransmissionReport")
+    /// Stampa sul documento un dato del cliente: vedi ``FiscalCustomerData``.
+    static let fiscalCustomerData = HardwareCapability("fiscalCustomerData")
     /// Stampa il rapporto X, la lettura intermedia che non chiude la giornata.
     static let fiscalInterimReport = HardwareCapability("fiscalInterimReport")
 }

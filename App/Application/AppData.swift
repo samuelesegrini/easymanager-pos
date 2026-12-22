@@ -96,6 +96,9 @@ struct AppData: Sendable {
     let reports: any ReportData
     let actionLog: any ActionLogData
     let reservationCapacity: any ReservationCapacityData
+    let primaNota: any PrimaNotaData
+    let preconto: any PrecontoData
+    let regolarizzazione: any RegolarizzazioneData
 
     // Interfacce possedute dai pacchetti, già adattate su EMCore.
     let checkout: CheckoutStores
@@ -124,6 +127,9 @@ struct AppData: Sendable {
         reports: (any ReportData)? = nil,
         actionLog: (any ActionLogData)? = nil,
         reservationCapacity: (any ReservationCapacityData)? = nil,
+        primaNota: (any PrimaNotaData)? = nil,
+        preconto: (any PrecontoData)? = nil,
+        regolarizzazione: (any RegolarizzazioneData)? = nil,
         cache: (any LocalCache)? = nil
     ) {
         self.menuAdmin = menuAdmin ?? EMCoreMenuAdminData(menu: client.menu)
@@ -139,6 +145,9 @@ struct AppData: Sendable {
         self.actionLog = actionLog ?? EMCoreActionLogData(workforce: client.workforce)
         self.reservationCapacity = reservationCapacity
             ?? EMCoreReservationCapacityData(reservations: client.reservations)
+        self.primaNota = primaNota ?? EMCorePrimaNotaData(cassa: client.cashRegister)
+        self.preconto = preconto ?? EMCorePrecontoData(orders: client.orders, venue: client.venue)
+        self.regolarizzazione = regolarizzazione ?? EMCoreRegolarizzazioneData(ledger: client.checkout)
         checkout = .emCore(
             orders: client.orders,
             ledger: client.checkout,
@@ -263,7 +272,10 @@ extension AppData {
             integrationLog: PreviewIntegrationLogData(),
             reports: PreviewReportData(),
             actionLog: PreviewActionLogData(),
-            reservationCapacity: PreviewReservationCapacityData()
+            reservationCapacity: PreviewReservationCapacityData(),
+            primaNota: PreviewPrimaNotaData(),
+            preconto: PreviewPrecontoData(),
+            regolarizzazione: PreviewRegolarizzazioneData()
         )
     }
 
@@ -282,7 +294,10 @@ extension AppData {
             integrationLog: PreviewIntegrationLogData(failure: failure),
             reports: PreviewReportData(failure: failure),
             actionLog: PreviewActionLogData(failure: failure),
-            reservationCapacity: PreviewReservationCapacityData(failure: failure)
+            reservationCapacity: PreviewReservationCapacityData(failure: failure),
+            primaNota: PreviewPrimaNotaData(failure: failure),
+            preconto: PreviewPrecontoData(failure: failure),
+            regolarizzazione: PreviewRegolarizzazioneData(failure: failure)
         )
     }
 }

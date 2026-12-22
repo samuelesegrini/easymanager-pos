@@ -70,10 +70,14 @@ struct ResoView: View {
                 LabeledContent("Totale reso") {
                     EMMoneyText(cents: model.totale.cents, stile: .totale)
                 }
+                Picker("Soldi resi", selection: $model.metodo) {
+                    Text("In contanti").tag(CheckoutPaymentMethod.contanti)
+                    Text("Sulla carta").tag(CheckoutPaymentMethod.pos)
+                }
                 Button("Emetti il reso") { Task { await model.emetti() } }
                     .disabled(!model.puoEmettere || model.inCorso)
             } footer: {
-                Text("Il documento originale resta emesso: il reso lo rettifica, non lo cancella.")
+                Text("Il documento originale resta emesso: il reso lo rettifica, non lo cancella. Per rendere sulla carta fai lo storno dal POS: qui si registra soltanto.")
             }
 
             if let avviso = model.avviso {

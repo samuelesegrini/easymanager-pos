@@ -9,7 +9,7 @@ import EMMoney
 /// comande e i preconti. Rende ogni `PrintDocument` nel dialetto ePOS-Print con
 /// ``EPOSPrintXML`` e lo invia in POST all'endpoint della stampante; le risposte
 /// passano da ``EPOSResponse`` che le traduce in `HardwareIssue`.
-public struct EpsonPrintDevice: PrintDevice {
+public struct EpsonPrintDevice: PrintDevice, CashDrawerDevice {
     let host: String
     let timeout: TimeInterval
 
@@ -48,6 +48,15 @@ public struct EpsonPrintDevice: PrintDevice {
     ///   o rifiuta il documento (carta finita, coperchio aperto…).
     public func print(_ job: PrintDocument) async throws {
         try await send(EPOSPrintXML.body(for: job))
+    }
+
+    /// Stampa, e apre il cassetto se ce n'è uno collegato.
+    public var capabilities: Set<HardwareCapability> { [.printDocument, .cashDrawer] }
+
+    /// Manda l'impulso al cassetto collegato alla stampante.
+    /// - Throws: Un `HardwareIssue` se la stampante non risponde.
+    public func openDrawer() async throws {
+        try await send(EPOSPrintXML.openDrawer())
     }
 
     /// Interroga la stampante, senza consumare carta.

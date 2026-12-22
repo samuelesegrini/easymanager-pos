@@ -39,6 +39,9 @@ public enum CheckoutActionRecommendation: Sendable, Equatable {
     /// Serve completare o guidare una riconciliazione fiscale.
     case reconcile([CheckoutRecoveryAction])
 
+    /// Un pagamento con carta ha un esito incerto e va verificato.
+    case verifyTerminalPayment(CheckoutTerminalAttempt)
+
     /// Nessuna azione è eseguibile; i motivi sono esposti per UI e diagnostica.
     case blocked([CheckoutBlocker])
 
@@ -52,6 +55,7 @@ public enum CheckoutActionRecommendation: Sendable, Equatable {
 ///   - scenario: Contesto operativo della cassa.
 ///   - paymentPolicy: Policy dei pagamenti applicata dalla cassa.
 ///   - lastFiscalEmission: Ultima emissione fiscale, se richiede recovery.
+///   - hasFiscalDevice: Se la cassa ha un registratore fiscale configurato.
 ///   - completionPreference: Preferenza del flow quando sono possibili più chiusure.
 /// - Returns: Una raccomandazione primaria pronta per UI, shortcut e flow custom.
 public func checkoutRecommendedAction(
@@ -60,6 +64,7 @@ public func checkoutRecommendedAction(
     scenario: CheckoutScenario = .restaurant,
     paymentPolicy: CheckoutPaymentPolicy = .standard,
     lastFiscalEmission: FiscalEmissionResult? = nil,
+    hasFiscalDevice: Bool = true,
     completionPreference: CheckoutCompletionPreference = .settleImmediately
 ) -> CheckoutActionRecommendation {
     checkoutRecommendedAction(
@@ -69,7 +74,8 @@ public func checkoutRecommendedAction(
             redeemablePoints: redeemablePoints,
             scenario: scenario,
             paymentPolicy: paymentPolicy,
-            lastFiscalEmission: lastFiscalEmission
+            lastFiscalEmission: lastFiscalEmission,
+            hasFiscalDevice: hasFiscalDevice
         ),
         scenario: scenario,
         lastFiscalEmission: lastFiscalEmission,
@@ -91,6 +97,10 @@ func checkoutRecommendedAction(
 ) -> CheckoutActionRecommendation {
     if let lastFiscalEmission, lastFiscalEmission.needsReconciliation {
         return .reconcile(checkoutRecoveryActions(for: lastFiscalEmission))
+    }
+
+    if let attempt = session.pendingTerminalPayment {
+        return .verifyTerminalPayment(attempt)
     }
 
     if capabilities.canSettle {

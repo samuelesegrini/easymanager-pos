@@ -81,3 +81,11 @@ enum CheckoutFixtures {
         )
     }
 }
+
+func checkoutOrder(id: UUID, covers: Int, coverChargeCents: Int) -> Order {
+    Order(
+        id: id, tableId: nil, channel: .sala, covers: covers,
+        coverChargeCents: coverChargeCents, status: .aperto,
+        openedAt: Date(timeIntervalSince1970: 0)
+    )
+}

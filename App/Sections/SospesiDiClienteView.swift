@@ -2,10 +2,7 @@ import SwiftUI
 import EMCore
 import EMCoreDomain
 import EMDesignSystem
-import EMHardwareKit
-import EMMoney
 import EMCheckout
-import EMCheckoutUI
 
 /// I conti che un cliente ha lasciato in sospeso: uno per riga, un tap per
 /// saldarlo.
@@ -20,29 +17,18 @@ struct SospesiDiClienteView: View {
     let register: any RegisterData
     let devices: any HardwareAdminData
     let checkout: CheckoutStores
+    let primaNota: any PrimaNotaData
     let customerId: UUID
     let staff: Staff
 
     @State private var ordini: [Order] = []
-    @State private var fiscal: (any CheckoutFiscalIssuing)?
-    @State private var terminal: (any CheckoutPaymentAuthorizing)?
     @State private var caricamento = false
 
     var body: some View {
         List(ordini) { ordine in
             NavigationLink {
-                if let fiscal {
-                    CheckoutView(model: checkout.model(
-                        orderID: ordine.id,
-                        staffID: staff.id,
-                        fiscal: fiscal,
-                        terminal: terminal
-                    ))
-                } else {
-                    ContentUnavailableView("Registratore fiscale non configurato",
-                        systemImage: "printer.dotmatrix",
-                        description: Text("Serve una RT anche per incassare un sospeso: l'incasso va registrato."))
-                }
+                CassaView(checkout: checkout, devices: devices, orderID: ordine.id,
+                          staff: staff, primaNota: primaNota)
             } label: {
                 LabeledContent {
                     if let chiuso = ordine.closedAt {
@@ -74,10 +60,5 @@ struct SospesiDiClienteView: View {
         caricamento = true
         defer { caricamento = false }
         ordini = (try? await register.suspendedOrders(customerID: customerId)) ?? []
-        if let rows = try? await devices.active() {
-            let porte = await CheckoutHardware.from(await HardwareComposer.buildRegistry(from: rows))
-            fiscal = porte.fiscal
-            terminal = porte.terminal
-        }
     }
 }

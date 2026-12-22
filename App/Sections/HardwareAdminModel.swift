@@ -35,6 +35,26 @@ final class HardwareAdminModel {
         self.registro = registro
     }
 
+    /// Quelli che la postazione userebbe: una RT dismessa accanto a quella nuova
+    /// prenderebbe il suo posto.
+    private var inServizio: [DeviceConfiguration] { dispositivi.filter(\.active) }
+
+    /// Dove si prova una stampante: il suo reparto, o i preconti.
+    static func destinazione(_ row: DeviceConfiguration) -> String? {
+        row.department ?? (row.printsBill ? HardwareComposer.preconti : nil)
+    }
+
+    /// Lo stato di un dispositivo dopo la verifica, se è stato interrogato.
+    func stato(di row: DeviceConfiguration) -> HardwareStatus? {
+        guard row.active else { return nil }
+        return switch row.kind {
+        case "receipt_printer": Self.destinazione(row).flatMap { stato[$0] }
+        case "fiscal_register": stato[HardwareRole.fiscal.rawValue]
+        case "payment_terminal": stato[HardwareRole.payment.rawValue]
+        default: nil
+        }
+    }
+
     /// Le stampanti di scontrini fra i dispositivi configurati.
     var stampanti: [DeviceConfiguration] {
         dispositivi.filter { $0.kind == "receipt_printer" }
@@ -64,9 +84,9 @@ final class HardwareAdminModel {
     func verificaStato() async {
         inCorso = true
         defer { inCorso = false }
-        let snapshot = await registro(dispositivi).diagnosticSnapshot()
+        let snapshot = await registro(inServizio).diagnosticSnapshot()
         stato = Dictionary(
-            snapshot.entries.compactMap { entry in entry.key.map { ($0, entry.status) } },
+            snapshot.entries.map { entry in (entry.key ?? entry.role.rawValue, entry.status) },
             uniquingKeysWith: { first, _ in first }
         )
     }
@@ -78,7 +98,7 @@ final class HardwareAdminModel {
             // Attraverso l'hub, non prendendo il driver e usandolo: l'accessore
             // restituisce il driver *fuori* dalla corsia seriale, e una prova di
             // stampa lanciata mentre parte una comanda intreccerebbe le due.
-            try await registro(dispositivi).print(
+            try await registro(inServizio).print(
                 PrintDocument(
                     title: "PROVA DI STAMPA",
                     subtitle: nome,

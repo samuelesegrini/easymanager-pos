@@ -2,6 +2,7 @@ import Foundation
 import EMCheckout
 import EMCoreDomain
 import EMLoyalty
+import EMMoney
 import EMOrderTaking
 
 extension CheckoutStores {
@@ -31,8 +32,10 @@ struct EMCoreCheckoutOrderData: CheckoutOrderDataStore {
 }
 
 /// Incassi, documenti fiscali, sconti e mance sul registro di EMCore.
-struct EMCoreCheckoutPaymentData: CheckoutCashierAdjustmentDataStore {
+struct EMCoreCheckoutPaymentData: CheckoutCashierAdjustmentDataStore, CheckoutTerminalAttemptDataStore {
     let ledger: CheckoutLedger
+
+    var storeCapabilities: CheckoutStoreCapabilities { [.cashierAdjustments, .terminalAttempts] }
 
     func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [EMCheckout.Payment] {
         try await checkoutTranslating {
@@ -77,7 +80,11 @@ struct EMCoreCheckoutPaymentData: CheckoutCashierAdjustmentDataStore {
                 transmissionStatus: EMCoreDomain.TransmissionStatus(document.transmission.status),
                 transmissionDetail: document.transmission.detail,
                 rawResponse: document.transmission.rawResponse,
-                staffId: document.staffID
+                staffId: document.staffID,
+                vatBreakdown: document.vatBreakdown.map { amounts in
+                    amounts.map { VATAmount(rate: $0.rate, grossCents: $0.gross.cents) }
+                },
+                refundMethod: document.refundMethod.flatMap(RefundMethod.init)
             )
         }
     }
@@ -101,6 +108,78 @@ struct EMCoreCheckoutPaymentData: CheckoutCashierAdjustmentDataStore {
     func recordTip(orderId: UUID, amountCents: Int, staffId: UUID?) async throws(CheckoutDataFailure) {
         try await checkoutTranslating {
             try await ledger.recordTip(orderId: orderId, amountCents: amountCents, staffId: staffId)
+        }
+    }
+
+    func openTerminalAttempt(
+        orderId: UUID
+    ) async throws(CheckoutDataFailure) -> CheckoutTerminalAttempt? {
+        try await checkoutTranslating {
+            try await ledger.openPosAttempt(orderId: orderId).map(CheckoutTerminalAttempt.init)
+        }
+    }
+
+    func beginTerminalAttempt(
+        _ attempt: CheckoutTerminalAttempt, staffId: UUID?
+    ) async throws(CheckoutDataFailure) {
+        try await checkoutTranslating {
+            try await ledger.beginPosAttempt(
+                id: attempt.id, orderId: attempt.orderID, amountCents: attempt.amount.cents,
+                terminal: attempt.terminalID, staffId: staffId
+            )
+        }
+    }
+
+    func closeTerminalAttempt(
+        id: UUID, resolution: CheckoutTerminalResolution, staffId: UUID?, customerId: UUID?
+    ) async throws(CheckoutDataFailure) {
+        let esito = resolution.perIlRegistro
+        do {
+            try await ledger.closePosAttempt(
+                id: id, status: esito.stato, reference: esito.riferimento,
+                detail: esito.dettaglio, staffId: staffId, customerId: customerId
+            )
+        } catch .conflict {
+            // L'unico conflitto possibile qui è un riferimento già usato.
+            throw .duplicatePaymentReference
+        } catch {
+            throw CheckoutDataFailure(error)
+        }
+    }
+}
+
+extension CheckoutTerminalAttempt {
+    init(_ value: PosAttempt) {
+        self.init(
+            id: value.id, orderID: value.orderId, amount: Money(cents: value.amountCents),
+            terminalID: value.terminal, startedAt: value.startedAt,
+            reference: value.reference, detail: value.detail
+        )
+    }
+}
+
+extension CheckoutTerminalResolution {
+    /// L'esito come lo scrive `close_pos_attempt`.
+    var perIlRegistro: (stato: PosAttemptStatus, riferimento: String?, dettaglio: String?) {
+        switch self {
+        case .approved(let reference): (.approvato, reference, nil)
+        case .declined(let reason): (.negato, nil, reason)
+        case .cancelled: (.annullato, nil, nil)
+        case .notSent(let reason): (.nonInviato, nil, reason)
+        case .notPaid: (.nonPagato, nil, nil)
+        case .uncertain(let reference, let reason): (.incerto, reference, reason)
+        }
+    }
+}
+
+extension RefundMethod {
+    /// Un rimborso torna in contanti o sulla carta: gli altri metodi non hanno
+    /// un verso opposto.
+    init?(_ value: CheckoutPaymentMethod) {
+        switch value {
+        case .contanti: self = .contanti
+        case .pos: self = .pos
+        case .buonoPasto, .altro: return nil
         }
     }
 }
@@ -169,6 +248,9 @@ extension CheckoutDataFailure {
             self = .rejected(failure.diagnosticCode)
         case .invalidResponse(let failure):
             self = .invalidResponse(failure.diagnosticCode)
+        // Il codice con cui il database dice che c'è una carta in ballo (00041).
+        case .backend(let failure) where failure.diagnosticCode == "55006":
+            self = .paymentTerminalBusy
         case .backend(let failure):
             self = .backend(failure.diagnosticCode ?? failure.operation)
         }
@@ -237,6 +319,7 @@ extension EMCheckout.FiscalDocumentKind {
         case .reso: self = .reso
         case .preconto: self = .preconto
         case .saldoSospeso: self = .saldoSospeso
+        case .emergenza: self = .emergenza
         }
     }
 }
@@ -248,6 +331,7 @@ extension EMCoreDomain.FiscalDocumentKind {
         case .reso: self = .reso
         case .preconto: self = .preconto
         case .saldoSospeso: self = .saldoSospeso
+        case .emergenza: self = .emergenza
         }
     }
 }

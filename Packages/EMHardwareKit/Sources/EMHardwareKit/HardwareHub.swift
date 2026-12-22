@@ -29,6 +29,7 @@ public actor HardwareHub {
 
     private var registrations: [HardwareDeviceID: Registration] = [:]
     private var routes: [Route: HardwareDeviceID] = [:]
+    private var drawerID: HardwareDeviceID?
     private var lanes: [HardwareDeviceID: DeviceLane] = [:]
     private var statusCache: [HardwareDeviceID: (status: HardwareStatus, at: ContinuousClock.Instant)] = [:]
 
@@ -85,6 +86,57 @@ public actor HardwareHub {
         try register(device, key: department)
     }
 
+    /// Manda le stampe di una chiave a una stampante, anche se serve già un reparto.
+    ///
+    /// I preconti escono spesso dalla stampante del bar. Registrarla due volte
+    /// farebbe due dispositivi con lo stesso identificativo, che l'hub rifiuta:
+    /// qui il dispositivo resta uno, con la sua corsia, e le strade sono due.
+    ///
+    /// - Parameters:
+    ///   - key: La chiave da instradare, per esempio `"preconto"`.
+    ///   - device: La stampante; si registra se non c'è ancora.
+    /// - Throws: ``HardwareIssue/duplicateDeviceID(_:)`` se l'identificativo
+    ///   appartiene a un dispositivo che non è una stampante.
+    public func routePrints(for key: String, to device: any PrintDevice) throws {
+        guard let occupant = registrations[device.id] else {
+            return try register(device, key: key)
+        }
+        guard occupant.device is any PrintDevice else {
+            throw HardwareIssue.duplicateDeviceID(device.id)
+        }
+        routes[Route(role: device.role, key: key)] = device.id
+    }
+
+    /// Dice a quale dispositivo registrato è collegato il cassetto.
+    ///
+    /// - Throws: ``HardwareIssue/deviceNotRegistered(_:)`` se non c'è,
+    ///   ``HardwareIssue/unsupportedCapability(_:)`` se non sa aprirlo.
+    public func assignCashDrawer(to id: HardwareDeviceID) throws {
+        guard let registration = registrations[id] else {
+            throw HardwareIssue.deviceNotRegistered(id)
+        }
+        guard registration.device is any CashDrawerDevice else {
+            throw HardwareIssue.unsupportedCapability(.cashDrawer)
+        }
+        drawerID = id
+    }
+
+    /// `true` quando la postazione sa quale dispositivo apre il cassetto.
+    public var hasCashDrawer: Bool { drawerID != nil }
+
+    /// Il dispositivo che apre il cassetto.
+    package func cashDrawer() throws -> any CashDrawerDevice {
+        guard let drawerID, let device = registrations[drawerID]?.device as? any CashDrawerDevice else {
+            throw HardwareIssue.unsupportedCapability(.cashDrawer)
+        }
+        return device
+    }
+
+    /// L'identificativo del terminale di pagamento, se configurato.
+    public var paymentDeviceID: HardwareDeviceID? {
+        routes[Route(role: .payment, key: nil)]
+    }
+
     /// Registra o sostituisce il terminale di pagamento principale della postazione.
     /// - Throws: ``HardwareIssue/duplicateDeviceID(_:)`` se l'identificativo è già preso.
     public func registerPaymentDevice(_ device: any PaymentDevice) throws {
@@ -106,6 +158,7 @@ public actor HardwareHub {
     /// Dimentica un dispositivo, la sua corsia e il suo stato osservato.
     public func forget(_ id: HardwareDeviceID) {
         registrations[id] = nil
+        if drawerID == id { drawerID = nil }
         lanes[id] = nil
         statusCache[id] = nil
         for (route, registered) in routes where registered == id {

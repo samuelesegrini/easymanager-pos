@@ -57,4 +57,36 @@ struct CheckoutHardwareAdaptersTests {
             )),
         ])
     }
+
+    @Test("A refusal proves nothing was printed")
+    func refusalIsNotPrinted() async throws {
+        let issuer = HardwareCheckoutFiscalIssuer(hub: HardwareHub())
+        let receipt = CheckoutFiscalReceipt(
+            lines: [try .init(description: "Lunch", quantity: 1, unitPrice: Money(cents: 1_250), department: 2)],
+            payments: [.init(method: .contanti, amount: Money(cents: 1_250))]
+        )
+
+        await #expect(throws: CheckoutFiscalNotPrinted.self) {
+            try await issuer.issue(.sale(receipt))
+        }
+    }
+
+    @Test("The amount never reaches a missing terminal")
+    func missingTerminalIsNotSent() async {
+        let authorizer = HardwareCheckoutPaymentAuthorizer(hub: HardwareHub())
+
+        await #expect(throws: CheckoutPaymentNotSent.self) {
+            try await authorizer.authorize(Money(cents: 1_250))
+        }
+    }
+
+    @Test("An uncertain outcome stays uncertain")
+    func uncertainOutcomeIsKept() async throws {
+        let hub = HardwareHub()
+        try await hub.registerPaymentDevice(MockPaymentDevice(outcome: .uncertain(reason: "timeout")))
+
+        let outcome = try await HardwareCheckoutPaymentAuthorizer(hub: hub).authorize(Money(cents: 1_250))
+
+        #expect(outcome == .uncertain(reason: "timeout"))
+    }
 }

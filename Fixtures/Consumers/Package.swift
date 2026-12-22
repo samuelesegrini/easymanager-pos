@@ -30,6 +30,7 @@ let package = Package(
                 .product(name: "EMFiscalIT", package: "easymanager-pos"),
                 .product(name: "EMEpsonEPOS", package: "easymanager-pos"),
                 .product(name: "EMRCHPrintF", package: "easymanager-pos"),
+                .product(name: "EMECR17", package: "easymanager-pos"),
                 .product(name: "EMOrderTakingHardware", package: "easymanager-pos"),
                 .product(name: "EMCheckoutFiscalIT", package: "easymanager-pos"),
             ]

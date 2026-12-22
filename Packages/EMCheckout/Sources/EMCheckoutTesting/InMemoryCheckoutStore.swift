@@ -25,6 +25,9 @@ public actor InMemoryCheckoutStore {
     /// Il cliente a cui il conto è stato intestato lasciandolo in sospeso.
     public private(set) var suspendedCustomerID: UUID?
 
+    /// Il pagamento con carta ancora da verificare, se c'è.
+    public private(set) var terminalAttempt: CheckoutTerminalAttempt?
+
     private var customers: [UUID: CustomerPoints]
     private var cards: [String: UUID]
     private let settingsValue: LoyaltySettings
@@ -107,7 +110,7 @@ extension InMemoryCheckoutStore: CheckoutOrderDataStore {
 extension InMemoryCheckoutStore: CheckoutCashierAdjustmentDataStore {
     /// Sa fare tutto: è il doppio con cui si prova ogni strada.
     public nonisolated var storeCapabilities: CheckoutStoreCapabilities {
-        [.paymentReversal, .cashierAdjustments]
+        [.paymentReversal, .cashierAdjustments, .terminalAttempts]
     }
 
     public func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [Payment] {
@@ -187,6 +190,46 @@ extension InMemoryCheckoutStore: CheckoutCashierAdjustmentDataStore {
 }
 
 extension InMemoryCheckoutStore: CheckoutPaymentReversalDataStore {}
+
+extension InMemoryCheckoutStore: CheckoutTerminalAttemptDataStore {
+    public func openTerminalAttempt(
+        orderId: UUID
+    ) async throws(CheckoutDataFailure) -> CheckoutTerminalAttempt? {
+        terminalAttempt
+    }
+
+    public func beginTerminalAttempt(
+        _ attempt: CheckoutTerminalAttempt, staffId: UUID?
+    ) async throws(CheckoutDataFailure) {
+        guard terminalAttempt == nil else { throw .paymentTerminalBusy }
+        terminalAttempt = attempt
+    }
+
+    public func closeTerminalAttempt(
+        id: UUID,
+        resolution: CheckoutTerminalResolution,
+        staffId: UUID?,
+        customerId: UUID?
+    ) async throws(CheckoutDataFailure) {
+        guard let attempt = terminalAttempt, attempt.id == id else { return }
+        switch resolution {
+        case .approved(let reference):
+            _ = try await recordPayment(CheckoutPaymentIntake(
+                orderID: attempt.orderID, method: .pos, amount: attempt.amount,
+                posReference: reference, staffID: staffId, customerID: customerId
+            ))
+            terminalAttempt = nil
+        case .declined, .cancelled, .notSent, .notPaid:
+            terminalAttempt = nil
+        case .uncertain(let reference, let reason):
+            terminalAttempt = CheckoutTerminalAttempt(
+                id: attempt.id, orderID: attempt.orderID, amount: attempt.amount,
+                terminalID: attempt.terminalID, startedAt: attempt.startedAt,
+                reference: reference ?? attempt.reference, detail: reason
+            )
+        }
+    }
+}
 
 extension InMemoryCheckoutStore: CheckoutLoyaltyDataStore {
     public func byCard(_ code: String) async throws(CheckoutDataFailure) -> CustomerPoints? {

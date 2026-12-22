@@ -2,17 +2,13 @@ import SwiftUI
 import EMCore
 import EMCoreDomain
 import EMDesignSystem
-import EMHardwareKit
-import EMMoney
 import EMCheckout
-import EMCheckoutUI
 import EMOrderTaking
 
 /// I conti aperti visti dalla cassa: gli scontrini parcheggiati al banco in
 /// cima, i tavoli sotto. Un tap apre il conto da chiudere.
 ///
-/// Registratore fiscale e POS si risolvono dai dispositivi della postazione (la
-/// RT batte lo scontrino; il POS, se configurato, incassa senza ridigitare).
+/// Registratore fiscale e POS li risolve ``CassaView`` quando il conto si apre.
 struct ContiView: View {
     let floor: any FloorAdminData
     let devices: any HardwareAdminData
@@ -20,10 +16,12 @@ struct ContiView: View {
     let checkout: CheckoutStores
     let orderTaking: OrderTakingStores
     let delivery: OrderDelivery
+    let primaNota: any PrimaNotaData
     let staff: Staff
     let repairDelivery: @MainActor @Sendable () async -> Void
 
     @State private var model: ContiModel
+    @State private var preconti: PrecontoModel
     @State private var daSvuotare: TableStatus?
 
     init(
@@ -33,6 +31,8 @@ struct ContiView: View {
         checkout: CheckoutStores,
         orderTaking: OrderTakingStores,
         delivery: OrderDelivery,
+        primaNota: any PrimaNotaData,
+        preconto: any PrecontoData,
         staff: Staff,
         repairDelivery: @escaping @MainActor @Sendable () async -> Void
     ) {
@@ -42,11 +42,11 @@ struct ContiView: View {
         self.checkout = checkout
         self.orderTaking = orderTaking
         self.delivery = delivery
+        self.primaNota = primaNota
         self.staff = staff
         self.repairDelivery = repairDelivery
-        _model = State(wrappedValue: ContiModel(
-            floor: floor, devices: devices, register: register
-        ))
+        _model = State(wrappedValue: ContiModel(floor: floor, register: register))
+        _preconti = State(wrappedValue: PrecontoModel(data: preconto, devices: devices))
     }
 
     private var haBanco: Bool { model.tavoli.contains(where: \.isCounter) }
@@ -93,7 +93,15 @@ struct ContiView: View {
                                 if let covers = table.covers {
                                     Text("\(covers) coperti").foregroundStyle(.secondary)
                                 }
+                                if table.billRequestedAt != nil {
+                                    Image(systemName: "eurosign.circle.fill")
+                                        .foregroundStyle(EMPalette.accento(.attesa))
+                                        .accessibilityLabel("Conto chiesto")
+                                }
                             }
+                        }
+                        .swipeActions {
+                            PrecontoButton(model: preconti, orderID: orderId, tavolo: table.name)
                         }
                     }
                 }
@@ -120,26 +128,16 @@ struct ContiView: View {
                 hardware: devices,
                 staff: staff,
                 slot: slot,
-                fiscal: model.fiscal,
-                terminal: model.terminal,
+                primaNota: primaNota,
                 repairDelivery: repairDelivery
             )
         }
         .navigationDestination(for: UUID.self) { orderId in
-            if let fiscal = model.fiscal {
-                CheckoutView(model: checkout.model(
-                    orderID: orderId,
-                    staffID: staff.id,
-                    fiscal: fiscal,
-                    terminal: model.terminal
-                ))
-            } else {
-                ContentUnavailableView("Registratore fiscale non configurato",
-                    systemImage: "printer.dotmatrix",
-                    description: Text("Aggiungi una RT in Hardware per battere gli scontrini."))
-            }
+            CassaView(checkout: checkout, devices: devices, orderID: orderId,
+                      staff: staff, primaNota: primaNota)
         }
         .navigationTitle("Conti")
+        .esitoPreconto(preconti)
         .toolbar { RefreshButton(isLoading: model.caricamento) { Task { await model.carica() } } }
         // Le righe sono già andate in cucina: svuotare non è un gesto da fare
         // per sbaglio con uno swipe.

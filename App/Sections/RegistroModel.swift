@@ -71,6 +71,15 @@ final class RegistroModel {
         case .storno: String(localized: "Riga stornata")
         case .spostamento: String(localized: "Tavolo spostato")
         case .unione: String(localized: "Conti uniti")
+        case .posIncerto: String(localized: "Carta con esito incerto")
+        case .posVerificato: String(localized: "Carta verificata")
+        case .preconto: String(localized: "Preconto")
+        case .cassetto: String(localized: "Cassetto aperto")
+        case .cassaAperta: String(localized: "Cassa aperta")
+        case .movimentoCassa: String(localized: "Movimento di cassa")
+        case .cassaChiusa: String(localized: "Cassa chiusa")
+        case .emergenzaFiscale: String(localized: "Vendita senza scontrino")
+        case .regolarizzazione: String(localized: "Vendita regolarizzata")
         }
     }
 
@@ -89,6 +98,15 @@ final class RegistroModel {
         case .storno: "minus.circle"
         case .spostamento: "arrow.left.arrow.right"
         case .unione: "arrow.triangle.merge"
+        case .posIncerto: "creditcard.trianglebadge.exclamationmark"
+        case .posVerificato: "creditcard.and.123"
+        case .preconto: "printer"
+        case .cassetto: "tray.and.arrow.up"
+        case .cassaAperta: "sunrise"
+        case .movimentoCassa: "banknote"
+        case .cassaChiusa: "checkmark.seal"
+        case .emergenzaFiscale: "exclamationmark.arrow.circlepath"
+        case .regolarizzazione: "doc.badge.checkmark"
         }
     }
 
@@ -96,9 +114,10 @@ final class RegistroModel {
     /// guardano prima di un'entrata in turno.
     nonisolated static func ruolo(_ azione: ActionKind) -> EMStatusRole {
         switch azione {
-        case .annullamento, .pinErrato, .storno: .urgenza
-        case .sconto, .reso, .prezzoLibero, .cambioListino, .sospeso: .attesa
-        case .riscattoPunti, .spostamento, .unione: .corso
+        case .annullamento, .pinErrato, .storno, .posIncerto, .emergenzaFiscale: .urgenza
+        case .sconto, .reso, .prezzoLibero, .cambioListino, .sospeso, .cassetto, .movimentoCassa: .attesa
+        case .riscattoPunti, .spostamento, .unione, .posVerificato, .preconto, .cassaAperta, .cassaChiusa,
+             .regolarizzazione: .corso
         case .turnoAperto, .turnoChiuso: .neutro
         }
     }

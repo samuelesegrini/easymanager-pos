@@ -15,6 +15,8 @@ public struct CheckoutSession: Sendable, Equatable {
     /// RT, anche quando il modello viene ricostruito da zero e non ricorda
     /// l'emissione precedente.
     public let emittedFiscalKinds: Set<FiscalDocumentKind>
+    /// Un pagamento con carta di cui non si sa l'esito.
+    public let pendingTerminalPayment: CheckoutTerminalAttempt?
 
     public init(
         bill: Bill,
@@ -22,7 +24,8 @@ public struct CheckoutSession: Sendable, Equatable {
         customer: CustomerPoints?,
         outstanding: Money,
         isSuspended: Bool,
-        emittedFiscalKinds: Set<FiscalDocumentKind> = []
+        emittedFiscalKinds: Set<FiscalDocumentKind> = [],
+        pendingTerminalPayment: CheckoutTerminalAttempt? = nil
     ) {
         self.bill = bill
         self.payments = payments
@@ -30,6 +33,7 @@ public struct CheckoutSession: Sendable, Equatable {
         self.outstanding = outstanding
         self.isSuspended = isSuspended
         self.emittedFiscalKinds = emittedFiscalKinds
+        self.pendingTerminalPayment = pendingTerminalPayment
     }
 
     /// Il documento che chiuderebbe l'incasso corrente: uno scontrino di vendita,
@@ -38,15 +42,17 @@ public struct CheckoutSession: Sendable, Equatable {
         settlementFiscalDocumentKind(isSuspended: isSuspended)
     }
 
-    /// `true` quando il documento che chiuderebbe l'incasso è già stato emesso.
+    /// `true` quando il documento che chiuderebbe l'incasso è già stato emesso,
+    /// o quando la vendita è già stata chiusa in emergenza.
     public var isSettlementFiscalized: Bool {
         emittedFiscalKinds.contains(settlementFiscalKind)
+            || emittedFiscalKinds.contains(.emergenza)
     }
 
     /// `true` quando la vendita è già stata registrata sulla RT, quindi il conto
     /// non può essere lasciato in sospeso una seconda volta.
     public var isSaleFiscalized: Bool {
-        emittedFiscalKinds.contains(.scontrino)
+        emittedFiscalKinds.contains(.scontrino) || emittedFiscalKinds.contains(.emergenza)
     }
 }
 

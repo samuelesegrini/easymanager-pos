@@ -28,6 +28,18 @@ struct EpsonProfileTests {
         #expect(xml.contains("description=\"Carta\""))
     }
 
+    @Test("Il codice lotteria sta dopo le righe e prima dei pagamenti")
+    func theLotteryCodePrecedesThePayments() throws {
+        var scontrino = sampleReceipt()
+        scontrino.customer = .lottery("AB12CD34")
+        let xml = try FiscalXML.receipt(scontrino, profile: .epsonFP)
+        let codice = try #require(xml.range(of: "<printRecLotteryID operator=\"1\" code=\"AB12CD34\" />"))
+        let ultimaRiga = try #require(xml.range(of: "<printRecItem ", options: .backwards))
+        let pagamento = try #require(xml.range(of: "<printRecTotal "))
+        #expect(ultimaRiga.lowerBound < codice.lowerBound)
+        #expect(codice.upperBound <= pagamento.lowerBound)
+    }
+
     @Test("Un pagamento fuori profilo non si batte")
     func unknownPaymentIsRejected() {
         var ridotto = FiscalDeviceProfile.epsonFP

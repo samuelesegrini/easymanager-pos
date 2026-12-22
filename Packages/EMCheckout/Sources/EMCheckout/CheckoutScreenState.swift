@@ -46,7 +46,16 @@ public struct CheckoutState {
     public let supportsAdjustments: Bool
     /// `false` quando la cassa nasconde il log eventi.
     public let showsOperatorDiagnostics: Bool
+    /// Che cosa ha risposto il POS all'ultima verifica.
+    public let terminalFinding: CheckoutTerminalFinding?
+    /// Il codice da stampare sullo scontrino.
+    public let receiptCustomer: CheckoutReceiptCustomer?
+    /// `true` quando il conto è pagato e si può chiudere senza scontrino.
+    public let canCloseWithoutReceipt: Bool
+    /// `true` dopo una stampa senza risposta: il documento può essere uscito.
+    public let fiscalOutcomeUnknown: Bool
 
+    public var pendingTerminalPayment: CheckoutTerminalAttempt? { session.pendingTerminalPayment }
     public var bill: Bill { session.bill }
     public var outstanding: Money { session.outstanding }
     public var customer: CustomerPoints? { session.customer }
@@ -79,7 +88,8 @@ extension CheckoutModel {
             redeemablePoints: redeemablePoints,
             scenario: configuration.scenario,
             paymentPolicy: configuration.paymentPolicy,
-            lastFiscalEmission: lastFiscalEmission
+            lastFiscalEmission: lastFiscalEmission,
+            hasFiscalDevice: configuration.hasFiscalDevice
         )
         return CheckoutState(
             session: session,
@@ -116,7 +126,11 @@ extension CheckoutModel {
             maximumDiscount: maximumApplicableDiscount,
             tip: tip,
             supportsAdjustments: supportsCashierAdjustments,
-            showsOperatorDiagnostics: configuration.showsOperatorDiagnostics
+            showsOperatorDiagnostics: configuration.showsOperatorDiagnostics,
+            terminalFinding: terminalFinding,
+            receiptCustomer: receiptCustomer,
+            canCloseWithoutReceipt: canCloseWithoutReceipt,
+            fiscalOutcomeUnknown: fiscalOutcomeUnknown
         )
     }
 }
@@ -165,6 +179,14 @@ public struct CheckoutActions {
                     await model.takeRemainingElectronic(manualReference: reference)
                 case .takeVoucher(let value, let count):
                     await model.takeVoucher(value: value, count: count)
+                case .verifyTerminalPayment: await model.verifyPendingTerminalPayment()
+                case .resolveTerminalPayment(let decision):
+                    await model.resolvePendingTerminalPayment(decision)
+                case .setReceiptCustomer(let customer): model.setReceiptCustomer(customer)
+                case .closeWithoutReceipt(let reason):
+                    try await model.closeWithoutReceipt(reason: reason)
+                case .recordPrintedReceipt(let number):
+                    try await model.recordPrintedReceipt(documentNumber: number)
                 case .voidLastPayment: await model.voidLastPayment()
                 case .applyDiscount(let amount, let reason):
                     await model.applyDiscount(amount, reason: reason)

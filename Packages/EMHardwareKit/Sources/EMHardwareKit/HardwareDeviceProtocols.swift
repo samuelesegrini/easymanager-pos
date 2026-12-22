@@ -61,7 +61,32 @@ public extension PrintDevice {
 /// Dispositivo di pagamento elettronico.
 public protocol PaymentDevice: HardwareDevice {
     /// Richiede un pagamento elettronico.
+    ///
+    /// - Throws: Un ``HardwareIssue`` **solo** se l'importo non è mai arrivato al
+    ///   terminale: chi chiama è autorizzato a riprovare. Se l'importo è partito
+    ///   e la risposta si è persa si restituisce
+    ///   ``PaymentOutcome/uncertain(reason:)``, mai un errore.
     func pay(_ amount: Money) async throws -> PaymentOutcome
+}
+
+/// Un terminale che sa dire com'è finita la sua ultima operazione.
+///
+/// È ciò che serve quando la risposta a un pagamento si è persa per strada.
+public protocol PaymentInquiryDevice: PaymentDevice {
+    /// L'ultima operazione conclusa, `nil` se il terminale non ne ricorda.
+    func lastPayment() async throws -> PaymentRecord?
+}
+
+/// Un dispositivo a cui è collegato il cassetto dei contanti.
+///
+/// Il cassetto non ha una rete sua: lo apre l'impulso di una stampante o della
+/// RT. Per questo non è un ruolo, ma una cosa in più che un dispositivo sa fare.
+public protocol CashDrawerDevice: HardwareDevice {
+    /// Manda l'impulso di apertura.
+    ///
+    /// Un successo dice che l'impulso è partito, non che il cassetto si è
+    /// aperto: nessun dispositivo sa se c'è un cassetto dall'altra parte.
+    func openDrawer() async throws
 }
 
 public extension PaymentDevice {

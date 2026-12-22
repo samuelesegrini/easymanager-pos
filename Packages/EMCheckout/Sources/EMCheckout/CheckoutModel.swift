@@ -17,6 +17,16 @@ public final class CheckoutModel {
     public internal(set) var payments: [Payment] = []
     public internal(set) var lastFailure: CheckoutFailure?
     public internal(set) var lastFiscalEmission: FiscalEmissionResult?
+    /// Un pagamento con carta di cui non si sa ancora l'esito.
+    ///
+    /// Finché c'è, il conto è fermo: si verifica con
+    /// ``verifyPendingTerminalPayment()`` o si chiude con
+    /// ``resolvePendingTerminalPayment(_:)``.
+    public internal(set) var pendingTerminalPayment: CheckoutTerminalAttempt?
+    /// Che cosa ha risposto il terminale all'ultima verifica, se non è bastato.
+    public internal(set) var terminalFinding: CheckoutTerminalFinding?
+    /// Il codice lotteria, il codice fiscale o la partita IVA da stampare.
+    public internal(set) var receiptCustomer: CheckoutReceiptCustomer?
     /// Resto calcolato sull'ultimo pagamento in contanti sopra residuo.
     public internal(set) var lastChangeDue: Money = .zero
     /// La mancia registrata su questo conto.
@@ -60,6 +70,9 @@ public final class CheckoutModel {
     /// prende gli estremi del documento da richiamare.
     public internal(set) var fiscalDocuments: [FiscalDocument] = []
 
+    /// Una stampa è rimasta senza risposta: lo scontrino può essere uscito.
+    public internal(set) var fiscalOutcomeUnknown = false
+
     var fiscalEmissionInProgress: FiscalDocumentKind?
     /// L'operazione di cassa che sta muovendo denaro in questo momento, se c'è.
     ///
@@ -96,6 +109,9 @@ public final class CheckoutModel {
     let adjustments: (any CheckoutCashierAdjustmentDataStore)?
     /// Lo store degli annulli, se lo store lo dichiara.
     let reversals: (any CheckoutPaymentReversalDataStore)?
+    /// Lo store dei tentativi sul POS, se lo store lo dichiara. Senza, un esito
+    /// incerto vive solo in questo modello.
+    let attempts: (any CheckoutTerminalAttemptDataStore)?
     let fiscal: any CheckoutFiscalIssuing
     let terminal: (any CheckoutPaymentAuthorizing)?
     let configuration: CheckoutConfiguration
@@ -122,6 +138,7 @@ public final class CheckoutModel {
         self.loyalty = loyalty
         self.adjustments = checkout.resolvedAdjustments
         self.reversals = checkout.resolvedReversals
+        self.attempts = checkout.resolvedTerminalAttempts
         self.fiscal = fiscal
         self.terminal = terminal
         self.configuration = configuration

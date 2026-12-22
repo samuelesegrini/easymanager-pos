@@ -6,11 +6,59 @@ public enum CheckoutPaymentAuthorization: Sendable, Equatable {
     case approved(reference: String)
     case declined(reason: String)
     case cancelled
+    /// The amount left the checkout but its outcome is unknown. This is **not**
+    /// a refusal: the customer may have paid, so the payment must be verified
+    /// before anyone tries again.
+    case uncertain(reason: String)
+}
+
+/// Thrown by a ``CheckoutPaymentAuthorizing`` that can guarantee the amount never
+/// reached the terminal. Only this error lets the cashier try the card again.
+public struct CheckoutPaymentNotSent: Error, Sendable, Equatable {
+    public let reason: String
+
+    public init(reason: String) {
+        self.reason = reason
+    }
 }
 
 /// Electronic authorization capability consumed by Checkout.
 public protocol CheckoutPaymentAuthorizing: Sendable {
+    /// A stable identity for the physical terminal. A terminal remembers one
+    /// operation, so an unresolved payment blocks every other one sent to it.
+    var terminalID: String { get async }
+
+    /// Asks the terminal to charge an amount.
+    ///
+    /// - Throws: ``CheckoutPaymentNotSent`` when the amount never reached the
+    ///   terminal. Any other error is treated as an unknown outcome.
     func authorize(_ amount: Money) async throws -> CheckoutPaymentAuthorization
+
+    /// The last operation the terminal remembers, or `nil` when there is none.
+    func lastOperation() async throws -> CheckoutTerminalRecord?
+}
+
+/// Thrown by terminals that cannot report their last operation.
+public struct CheckoutTerminalInquiryUnsupported: Error, Sendable, Equatable {
+    public init() {}
+}
+
+public extension CheckoutPaymentAuthorizing {
+    var terminalID: String { "terminal" }
+
+    func lastOperation() async throws -> CheckoutTerminalRecord? {
+        throw CheckoutTerminalInquiryUnsupported()
+    }
+}
+
+/// Thrown by a ``CheckoutFiscalIssuing`` that can guarantee nothing was printed.
+public struct CheckoutFiscalNotPrinted: Error, Sendable, Equatable {
+    /// Text the cashier can read: paper out, cover open, a refused field.
+    public let message: String
+
+    public init(message: String) {
+        self.message = message
+    }
 }
 
 public enum CheckoutFiscalPaymentMethod: String, Sendable, Equatable, CaseIterable {
@@ -25,11 +73,19 @@ public struct CheckoutFiscalReceipt: Sendable, Equatable {
     public let lines: [Line]
     public let payments: [Payment]
     public let reference: Reference?
+    /// Customer data to print on the document, when the customer asked for it.
+    public let customer: CheckoutReceiptCustomer?
 
-    public init(lines: [Line], payments: [Payment], reference: Reference? = nil) {
+    public init(
+        lines: [Line],
+        payments: [Payment],
+        reference: Reference? = nil,
+        customer: CheckoutReceiptCustomer? = nil
+    ) {
         self.lines = lines
         self.payments = payments
         self.reference = reference
+        self.customer = customer
     }
 
     public struct Reference: Sendable, Equatable {

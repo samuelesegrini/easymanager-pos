@@ -128,4 +128,6 @@ private actor GiornateRegistrate: ReportData {
     }
 
     func period(from: Date, through: Date) async throws(AdminDataFailure) -> [PeriodDay] { [] }
+
+    func vat(from: Date, through: Date) async throws(AdminDataFailure) -> [VATDay] { [] }
 }

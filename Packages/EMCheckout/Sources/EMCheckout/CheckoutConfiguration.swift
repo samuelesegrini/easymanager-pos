@@ -39,6 +39,14 @@ public struct CheckoutConfiguration: Sendable, Equatable {
     ///
     /// `100` lascia scontare fino ad azzerare il conto; `0` disabilita lo sconto.
     public let maximumDiscountPercentage: Int
+    /// `false` quando la postazione non ha un registratore telematico: si incassa
+    /// e si chiude «da regolarizzare», ma non si batte.
+    public let hasFiscalDevice: Bool
+    /// Permette di chiudere un conto pagato quando la RT non stampa.
+    ///
+    /// La vendita resta segnata come ``FiscalDocumentKind/emergenza``: chi la
+    /// abilita si impegna a trasmetterla con la procedura di emergenza.
+    public let allowsClosingWithoutReceipt: Bool
     /// Richiede conferma del cassiere prima di emettere un documento fiscale.
     public let requiresFiscalActionConfirmation: Bool
     /// Numero massimo di eventi di dominio conservati da ``CheckoutModel/eventLog``.
@@ -56,8 +64,12 @@ public struct CheckoutConfiguration: Sendable, Equatable {
         maximumDiscountPercentage: Int = 20,
         showsOperatorDiagnostics: Bool = false,
         requiresFiscalActionConfirmation: Bool = true,
-        maximumEventLogCount: Int = 100
+        maximumEventLogCount: Int = 100,
+        hasFiscalDevice: Bool = true,
+        allowsClosingWithoutReceipt: Bool = false
     ) {
+        self.hasFiscalDevice = hasFiscalDevice
+        self.allowsClosingWithoutReceipt = allowsClosingWithoutReceipt
         self.scenario = scenario
         self.fiscalProfile = fiscalProfile
         self.paymentPolicy = paymentPolicy

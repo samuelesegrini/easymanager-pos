@@ -44,7 +44,13 @@ public enum CheckoutBlocker: Sendable, Equatable {
     case alreadyFiscalized(FiscalDocumentKind)
     /// Esiste un documento emesso dalla RT che richiede riconciliazione locale.
     case needsReconciliation(FiscalEmissionResult)
-
+    /// Un pagamento con carta ha un esito incerto: va verificato prima di altro.
+    case terminalPaymentPending(CheckoutTerminalAttempt)
+    /// Questa postazione non ha un registratore telematico.
+    case fiscalDeviceMissing
+    /// Il codice lotteria vale solo su un conto da almeno un euro pagato per
+    /// intero con strumenti elettronici.
+    case lotteryNeedsElectronicPayment
 }
 
 /// Esito della checklist pre-operazione.
@@ -138,6 +144,7 @@ func checkoutReadinessForSuspension(
 func previewSettlementFiscalReceipt(
     session: CheckoutSession,
     originalDocument: FiscalDocument? = nil,
+    customer: CheckoutReceiptCustomer? = nil,
     fiscalProfile: FiscalProfile = .italianRestaurant
 ) throws(CheckoutFailure) -> CheckoutFiscalPreview {
     let reference = originalDocument.map {
@@ -147,6 +154,7 @@ func previewSettlementFiscalReceipt(
         bill: session.bill,
         payments: session.payments,
         reference: reference,
+        customer: customer,
         fiscalProfile: fiscalProfile
     )
     return CheckoutFiscalPreview(

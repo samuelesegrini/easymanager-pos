@@ -39,6 +39,27 @@ enum ReportCSV {
         return testo(righe)
     }
 
+    /// I corrispettivi per giornata e aliquota, con i totali del periodo.
+    static func aliquote(_ righeIVA: [VATDay], totali: [VATDay]) -> String {
+        func riga(_ titolo: String, _ voce: VATDay) -> [String] {
+            [
+                titolo, voce.rate.map(aliquota) ?? "Non nota",
+                euro(voce.salesCents), euro(voce.emergencyCents), euro(voce.refundsCents),
+                euro(voce.netCents), voce.taxableCents.map(euro) ?? "", voce.vatCents.map(euro) ?? "",
+                euro(voce.toRegularizeCents),
+            ]
+        }
+        return testo([[
+            "Giornata", "Aliquota %", "Scontrini", "Senza scontrino", "Resi", "Netto",
+            "Imponibile", "IVA", "Da regolarizzare",
+        ]] + righeIVA.map { riga(data($0.day), $0) } + totali.map { riga("Totale", $0) })
+    }
+
+    /// `10`, `22`, `5,5`: un numero che il foglio di calcolo sa leggere.
+    static func aliquota(_ valore: Double) -> String {
+        valore.formatted(.number.grouping(.never).locale(Locale(identifier: "it_IT")))
+    }
+
     // MARK: - La giornata
 
     /// La giornata per sezioni, separate da una riga vuota: riepilogo, metodi,
@@ -82,6 +103,10 @@ enum ReportCSV {
 
     static func nomeFile(dal: Date, al: Date) -> String {
         "corrispettivi-\(Reports.dayString(dal))-\(Reports.dayString(al)).csv"
+    }
+
+    static func nomeFile(aliquoteDal dal: Date, al: Date) -> String {
+        "aliquote-\(Reports.dayString(dal))-\(Reports.dayString(al)).csv"
     }
 
     // MARK: - Mattoni

@@ -51,6 +51,8 @@ private extension CheckoutRepairSuggestion {
             "slider.horizontal.3"
         case .configureElectronicPayment:
             "cable.connector"
+        case .verifyTerminalPayment:
+            "creditcard.trianglebadge.exclamationmark"
         case .reconcileFiscalEmission:
             "wrench.and.screwdriver"
         case .inspectHardware:

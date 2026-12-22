@@ -19,6 +19,20 @@ public enum ActionKind: String, Codable, Sendable, CaseIterable {
     case spostamento
     /// Due conti diventati uno (`00039`).
     case unione
+    /// Un pagamento con carta di cui non si conosce l'esito (`00041`).
+    case posIncerto = "pos_incerto"
+    /// Com'è finito, dopo averlo verificato sul terminale (`00041`).
+    case posVerificato = "pos_verificato"
+    /// Un preconto stampato (`00042`).
+    case preconto
+    /// Il cassetto aperto senza un incasso (`00044`).
+    case cassetto
+    case cassaAperta = "cassa_aperta"
+    case movimentoCassa = "movimento_cassa"
+    case cassaChiusa = "cassa_chiusa"
+    /// Una vendita chiusa con il registratore fermo (`00043`).
+    case emergenzaFiscale = "emergenza_fiscale"
+    case regolarizzazione
 }
 
 /// Una riga del registro delle azioni sensibili.

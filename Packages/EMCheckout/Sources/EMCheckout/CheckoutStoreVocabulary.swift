@@ -27,6 +27,11 @@ public enum CheckoutDataFailure: Error, Sendable, Equatable {
     case rejected(String)
     case invalidResponse(String)
     case backend(String)
+    /// C'è già un pagamento con carta da verificare, su questo conto o su questo
+    /// terminale.
+    case paymentTerminalBusy
+    /// L'operazione del POS ha già pagato un altro conto.
+    case duplicatePaymentReference
 
     public var mutationDisposition: MutationDisposition {
         if case .mutationMayHaveCommitted = self { return .mayHaveCommitted }
@@ -43,6 +48,10 @@ public enum CheckoutDataFailure: Error, Sendable, Equatable {
             "unauthenticated"
         case .forbidden:
             "forbidden"
+        case .paymentTerminalBusy:
+            "payment-terminal-busy"
+        case .duplicatePaymentReference:
+            "duplicate-payment-reference"
         case .rejected(let detail), .invalidResponse(let detail), .backend(let detail):
             detail
         }
@@ -128,6 +137,10 @@ public struct CheckoutFiscalRecord: Sendable, Equatable {
     public let total: Money
     public let transmission: CheckoutTransmissionOutcome
     public let staffID: UUID?
+    /// Lo scomposto per aliquota, dalle righe mandate alla RT.
+    public let vatBreakdown: [CheckoutVATAmount]?
+    /// Come si è restituito il denaro di un reso.
+    public let refundMethod: CheckoutPaymentMethod?
 
     public init(
         kind: FiscalDocumentKind,
@@ -136,8 +149,12 @@ public struct CheckoutFiscalRecord: Sendable, Equatable {
         docNumber: String?,
         total: Money,
         transmission: CheckoutTransmissionOutcome,
-        staffID: UUID? = nil
+        staffID: UUID? = nil,
+        vatBreakdown: [CheckoutVATAmount]? = nil,
+        refundMethod: CheckoutPaymentMethod? = nil
     ) {
+        self.vatBreakdown = vatBreakdown
+        self.refundMethod = refundMethod
         self.kind = kind
         self.orderID = orderID
         self.parentDocumentID = parentDocumentID

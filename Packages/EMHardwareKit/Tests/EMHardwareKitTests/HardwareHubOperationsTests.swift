@@ -46,3 +46,33 @@ struct HardwareHubOperationsTests {
         }
     }
 }
+
+@Suite("Cassetto e destinazioni di stampa")
+struct HubDrawerAndRoutingTests {
+    @Test("Il cassetto si apre dal dispositivo a cui è collegato")
+    func theDrawerOpensFromItsDevice() async throws {
+        let hub = HardwareHub()
+        let stampante = MockPrintDevice(id: HardwareDeviceID("cassa"))
+        try await hub.registerPrintDevice(stampante, department: "bar")
+        #expect(await !hub.hasCashDrawer)
+        await #expect(throws: HardwareIssue.self) { try await hub.openCashDrawer() }
+
+        try await hub.assignCashDrawer(to: stampante.id)
+        try await hub.openCashDrawer()
+
+        #expect(await stampante.openedDrawerCount() == 1)
+    }
+
+    @Test("Una stampante sola serve un reparto e i preconti")
+    func onePrinterServesTwoDestinations() async throws {
+        let hub = HardwareHub()
+        let stampante = MockPrintDevice(id: HardwareDeviceID("cassa"))
+        try await hub.registerPrintDevice(stampante, department: "bar")
+        try await hub.routePrints(for: "preconto", to: stampante)
+
+        try await hub.print(PrintDocument(title: "A", lines: []), department: "bar")
+        try await hub.print(PrintDocument(title: "B", lines: []), department: "preconto")
+
+        #expect(await stampante.printedDocuments().map(\.title) == ["A", "B"])
+    }
+}

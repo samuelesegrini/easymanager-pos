@@ -7,6 +7,7 @@ import EMOrderTaking
 /// spostamento del conto.
 struct ComandaView: View {
     @State private var model: ComandaModel
+    @State private var preconti: PrecontoModel
     @State private var daStornare: ComandaModel.Voce?
     @State private var scegliTavolo = false
     @State private var daUnire: TableStatus?
@@ -14,8 +15,9 @@ struct ComandaView: View {
     /// più un soggetto, e la conferma la mostra la lista.
     private let onMoved: (String?) -> Void
 
-    init(model: ComandaModel, onMoved: @escaping (String?) -> Void) {
+    init(model: ComandaModel, preconto: PrecontoModel, onMoved: @escaping (String?) -> Void) {
         _model = State(initialValue: model)
+        _preconti = State(initialValue: preconto)
         self.onMoved = onMoved
     }
 
@@ -48,7 +50,13 @@ struct ComandaView: View {
             }
         }
         .navigationTitle("Tavolo \(model.tavolo.name)")
+        .esitoPreconto(preconti)
         .toolbar {
+            if let orderID = model.tavolo.orderId, !model.voci.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    PrecontoButton(model: preconti, orderID: orderID, tavolo: model.tavolo.name)
+                }
+            }
             // Il banco ha i suoi slot, con coperto e canale propri: non si sposta.
             if !model.tavolo.isCounter {
                 ToolbarItem(placement: .primaryAction) {

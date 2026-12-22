@@ -69,6 +69,10 @@ public struct HardwareCapability: RawRepresentable, Sendable, Hashable, Codable,
     public static let printDocument = HardwareCapability("printDocument")
     /// Richiede pagamenti elettronici.
     public static let electronicPayment = HardwareCapability("electronicPayment")
+    /// Sa dire com'è finito l'ultimo pagamento.
+    public static let paymentInquiry = HardwareCapability("paymentInquiry")
+    /// Apre il cassetto dei contanti.
+    public static let cashDrawer = HardwareCapability("cashDrawer")
     /// Produce codici barcode o QR.
     public static let barcodeScan = HardwareCapability("barcodeScan")
     /// Aggiorna un display cliente.

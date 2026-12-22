@@ -16,6 +16,24 @@ All notable changes to EasyManagerKit are documented here. The format follows
 - `ItemSplit`: who pays what when a bill is split by dish. It splits a line by
   units, includes covers, spreads the discount proportionally and never charges
   the same dish twice; the shares always add up to the amount due.
+- `EMECR17`, a payment terminal driver for the Italian "Protocollo 17" (ECR17)
+  over TCP: the amount reaches the terminal without typing it again. Written
+  from public sources and not yet tested on a real terminal.
+- Card payments have an uncertain outcome. `CheckoutTerminalAttemptDataStore`
+  persists every attempt before the amount leaves, and an unresolved attempt is
+  checked against the terminal's last operation before anyone can charge again.
+- `CheckoutConfiguration.allowsClosingWithoutReceipt`: a bill can be closed when
+  the fiscal register is stopped or missing. The sale is recorded as
+  `FiscalDocumentKind.emergenza` with its totals per VAT rate.
+- Customer data on the receipt: lottery code, codice fiscale and partita IVA
+  are validated before issuing. Drivers refuse what they cannot print.
+- `CheckoutFiscalRecord.vatBreakdown` and `.refundMethod`.
+- `CashDrawerDevice`, `HardwareHub.assignCashDrawer(to:)` and
+  `HardwareHub.openCashDrawer()`.
+- `HardwareHub.routePrints(for:to:)` sends a named destination to a printer that
+  already serves a department, or to one that serves none.
+- `FloorTable.billRequestedAt`: a table that asked for the bill says so on the
+  floor plan.
 
 ### Changed
 

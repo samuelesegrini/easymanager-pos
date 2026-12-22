@@ -39,6 +39,7 @@ package protocol OrdersBackend: Sendable {
         staffId: UUID?
     ) async throws(EMCoreError)
     func setChannel(orderId: UUID, channel: OrderChannel) async throws(EMCoreError) -> UUID?
+    func requestBill(orderId: UUID) async throws(EMCoreError) -> Date
 }
 
 /// Order lifecycle and coherent order reads.
@@ -145,5 +146,14 @@ public struct Orders: Sendable {
     @discardableResult
     public func setChannel(orderId: UUID, channel: OrderChannel) async throws(EMCoreError) -> UUID? {
         try await backend.setChannel(orderId: orderId, channel: channel)
+    }
+
+    /// Segna che il tavolo ha chiesto il conto (`request_bill`, `00042`).
+    ///
+    /// Non serve il permesso di cassa: portare il preconto al tavolo è lavoro di
+    /// sala. Se il tavolo ordina ancora il segno sparisce da solo.
+    @discardableResult
+    public func requestBill(orderId: UUID) async throws(EMCoreError) -> Date {
+        try await backend.requestBill(orderId: orderId)
     }
 }
