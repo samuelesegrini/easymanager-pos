@@ -44,7 +44,7 @@ public func overlaps(_ a: Reservation, _ b: Reservation) -> Bool {
 ///
 /// Riproduce la condizione del vincolo `reservations_no_overlap`: stesso tavolo,
 /// finestre incrociate, e solo fra prenotazioni che occupano ancora lo slot (un
-/// `no_show` non conta). Serve a **segnalare** il conflitto nell'editor prima di
+/// `no_show` o una disdetta non contano). Serve a **segnalare** il conflitto nell'editor prima di
 /// provare: la difesa vera resta il database, che rifiuta comunque.
 public func conflict(for candidate: Reservation, among others: [Reservation]) -> Reservation? {
     guard let table = candidate.tableId, candidate.status.occupiesSlot else { return nil }

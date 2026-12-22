@@ -108,7 +108,7 @@ public final class OrderDraft {
     ///
     /// Applica gli scarti delle varianti al prezzo base e ricalcola i totali con
     /// controlli di overflow: se qualcosa non torna (quantità o prezzo non
-    /// validi, overflow) la riga non entra e il metodo ritorna `false` — il
+    /// validi, overflow, una scelta obbligatoria mancante) la riga non entra e il metodo ritorna `false` — il
     /// chiamante deve dirlo, un tap che non fa niente sembra un tablet rotto.
     /// - Parameters:
     ///   - item: Il `MenuItem` da aggiungere.
@@ -125,6 +125,8 @@ public final class OrderDraft {
                     course: Int = 1, choices: [ComboChoice] = [],
                     deltaCents: Int = 0) -> Bool {
         guard quantity > 0, course > 0 else { return false }
+        // Una tagliata senza cottura non deve nemmeno entrare in comanda.
+        guard item.unsatisfiedVariantGroup(in: variants) == nil else { return false }
 
         let orderVariants = variants.map {
             OrderVariant(name: $0.name, priceDeltaCents: $0.priceDeltaCents)

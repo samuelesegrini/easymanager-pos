@@ -36,8 +36,20 @@ public extension MenuItem {
             name: "Gnocchi (finiti)", priceCents: 1_100, vatRate: 10, department: "cucina",
             variants: [], allergens: [], soldOut: true, soldOutAt: .now, sort: 1
         ),
+        MenuItem(
+            id: UUID(), categoryId: MenuCategory.previewPrimi.id,
+            name: "Tagliata", priceCents: 2_000, vatRate: 10, department: "cucina",
+            variants: [
+                .init(name: "Al sangue", priceDeltaCents: 0, group: "Cottura"),
+                .init(name: "Media", priceDeltaCents: 0, group: "Cottura"),
+                .init(name: "Senza sale", priceDeltaCents: 0),
+            ],
+            allergens: [], soldOut: false, sort: 2,
+            variantGroups: [.init(name: "Cottura")]
+        ),
     ]
 
     static var previewWithVariants: MenuItem { previewList[2] }
+    static var previewWithRequiredChoice: MenuItem { previewList[4] }
     static var previewPlain: MenuItem { previewList[0] }
 }

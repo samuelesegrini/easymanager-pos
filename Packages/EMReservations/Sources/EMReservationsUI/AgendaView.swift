@@ -34,13 +34,23 @@ public struct AgendaView: View {
                             .contentShape(.rect)
                             .onTapGesture { editing = r }
                             .swipeActions(edge: .leading) {
-                                Button("Accomoda", systemImage: "figure.seated.side") {
-                                    Task { await model.seat(r.id) }
-                                }.tint(EMPalette.accento(.quiete))
+                                // Chi ha disdetto non si accomoda: prima la si
+                                // riconferma, e il tavolo si ricontrolla.
+                                if r.status != .disdetta {
+                                    Button("Accomoda", systemImage: "figure.seated.side") {
+                                        Task { await model.seat(r.id) }
+                                    }.tint(EMPalette.accento(.quiete))
+                                }
                             }
                             .swipeActions(edge: .trailing) {
                                 Button("No show", systemImage: "person.slash", role: .destructive) {
                                     Task { await model.setStatus(r.id, .noShow) }
+                                }
+                                // Chi è già a tavola non disdice.
+                                if r.status == .attesa || r.status == .confermata {
+                                    Button("Disdetta", systemImage: "calendar.badge.minus") {
+                                        Task { await model.setStatus(r.id, .disdetta) }
+                                    }.tint(EMPalette.accento(.neutro))
                                 }
                                 Button("Conferma", systemImage: "checkmark") {
                                     Task { await model.setStatus(r.id, .confermata) }
@@ -85,6 +95,7 @@ struct ReservationRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(reservation.customerName).font(.headline)
+                        .strikethrough(reservation.status == .disdetta)
                     // Da dove arriva: una prenotazione di portale non si tratta come
                     // una telefonata — il cliente non lo richiami tu, e il tavolo
                     // arriva senza assegnazione.

@@ -14,4 +14,11 @@ public extension OrderLineStatus {
         case .servita: nil
         }
     }
+
+    /// Lo stato da cui si arriva con un tap: è dove torna una riga segnata per
+    /// errore.
+    /// - Returns: Lo stato precedente, o `nil` se la riga è appena `inviata`.
+    var previous: OrderLineStatus? {
+        Self.allCases.first { $0.next == self }
+    }
 }

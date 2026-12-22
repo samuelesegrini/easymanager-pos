@@ -22,6 +22,8 @@ public extension Reservation {
             .preview("Verdi", at: base.addingTimeInterval(3600), covers: 6, table: nil),
             .preview("Neri", at: base.addingTimeInterval(5400), covers: 2, table: "D1",
                      status: .arrivata),
+            .preview("Gallo", at: base.addingTimeInterval(5400), covers: 3, table: "4",
+                     status: .disdetta),
         ]
     }
 }

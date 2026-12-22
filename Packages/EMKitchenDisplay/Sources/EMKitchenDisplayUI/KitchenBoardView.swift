@@ -44,6 +44,19 @@ public struct KitchenBoardView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
 
+                // Sempre nello stesso posto, anche quando la riga è già uscita dalla
+                // board: chi ha sbagliato tocco lo cerca senza leggere.
+                if let tap = board.undoableTap {
+                    Button { Task { await board.undoLastTap() } } label: {
+                        Label(String(localized: "Annulla: \(tap.line.quantity)× \(tap.line.itemName), \(EMStatus(line: tap.status).label)", bundle: .module),
+                              systemImage: "arrow.uturn.backward")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .emTapTarget(.riga, allargaInLarghezza: true)
+                    .padding(.horizontal)
+                }
+
                 switch mode {
                 case .ticket:
                     KitchenTicketBoard(tickets: board.tickets, now: context.date,
