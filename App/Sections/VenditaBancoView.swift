@@ -2,10 +2,7 @@ import SwiftUI
 import EMCore
 import EMCoreDomain
 import EMDesignSystem
-import EMHardwareKit
-import EMMoney
 import EMCheckout
-import EMCheckoutUI
 import EMOrderTaking
 import EMOrderTakingUI
 
@@ -29,8 +26,7 @@ struct VenditaBancoView: View {
     let hardware: any HardwareAdminData
     let staff: Staff
     let slot: TableStatus
-    let fiscal: (any CheckoutFiscalIssuing)?
-    let terminal: (any CheckoutPaymentAuthorizing)?
+    let primaNota: any PrimaNotaData
     let repairDelivery: @MainActor @Sendable () async -> Void
 
     @State private var flow: SalaFlowModel
@@ -42,7 +38,7 @@ struct VenditaBancoView: View {
     init(orderTaking: OrderTakingStores, checkout: CheckoutStores,
          delivery: OrderDelivery, hardware: any HardwareAdminData,
          staff: Staff, slot: TableStatus,
-         fiscal: (any CheckoutFiscalIssuing)?, terminal: (any CheckoutPaymentAuthorizing)?,
+         primaNota: any PrimaNotaData,
          repairDelivery: @escaping @MainActor @Sendable () async -> Void) {
         self.orderTaking = orderTaking
         self.checkout = checkout
@@ -50,8 +46,7 @@ struct VenditaBancoView: View {
         self.hardware = hardware
         self.staff = staff
         self.slot = slot
-        self.fiscal = fiscal
-        self.terminal = terminal
+        self.primaNota = primaNota
         self.repairDelivery = repairDelivery
         _flow = State(initialValue: SalaFlowModel(
             staff: staff,
@@ -65,18 +60,8 @@ struct VenditaBancoView: View {
     var body: some View {
         Group {
             if let daIncassare {
-                if let fiscal {
-                    CheckoutView(model: checkout.model(
-                        orderID: daIncassare,
-                        staffID: staff.id,
-                        fiscal: fiscal,
-                        terminal: terminal
-                    ))
-                } else {
-                    ContentUnavailableView("Registratore fiscale non configurato",
-                        systemImage: "printer.dotmatrix",
-                        description: Text("Aggiungi una RT in Hardware per battere gli scontrini."))
-                }
+                CassaView(checkout: checkout, devices: hardware, orderID: daIncassare,
+                          staff: staff, primaNota: primaNota)
             } else {
                 OrderTakingView(
                     tableId: slot.tableId,

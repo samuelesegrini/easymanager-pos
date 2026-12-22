@@ -80,14 +80,43 @@ final class DispositivoEditorModel {
     nonisolated static let generi = ["receipt_printer", "fiscal_register", "payment_terminal"]
 
     var nome: String
-    var genere: String
+    /// Cambiare genere cambia anche il driver: quello di prima non lo pilota.
+    var genere: String {
+        didSet {
+            guard genere != oldValue, !Self.driver(per: genere).contains(driver) else { return }
+            driver = Self.driver(per: genere).first ?? ""
+        }
+    }
     var driver: String
     var host: String
     var reparto: String
     var attivo: Bool
+    /// Stampa anche i preconti.
+    var stampaPreconti: Bool
+    /// Il cassetto dei contanti è collegato qui.
+    var apreCassetto: Bool
+    var terminale: String
+    var cassa: String
+    var lrc: String
     private(set) var inCorso = false
     private(set) var chiusa = false
     var avviso: EMNoticeState?
+
+    /// I driver che sanno pilotare un genere.
+    nonisolated static func driver(per genere: String) -> [String] {
+        switch genere {
+        case "receipt_printer": ["epson_epos"]
+        case "fiscal_register": ["epson_fiscal", "rch_printf"]
+        case "payment_terminal": ["ecr17"]
+        default: []
+        }
+    }
+
+    /// Quelli da proporre: i conosciuti, più quello già salvato se è un altro.
+    var driverProposti: [String] {
+        let noti = Self.driver(per: genere)
+        return driver.isEmpty || noti.contains(driver) ? noti : noti + [driver]
+    }
 
     private let devices: any HardwareAdminData
     private let dispositivo: DeviceConfiguration?
@@ -101,6 +130,11 @@ final class DispositivoEditorModel {
         self.host = dispositivo?.host ?? ""
         self.reparto = dispositivo?.department ?? ""
         self.attivo = dispositivo?.active ?? true
+        self.stampaPreconti = dispositivo?.printsBill ?? false
+        self.apreCassetto = dispositivo?.opensDrawer ?? false
+        self.terminale = dispositivo?.terminalId ?? ""
+        self.cassa = dispositivo?.cashRegisterId ?? "1"
+        self.lrc = dispositivo?.lrcMode ?? "std"
     }
 
     var nuovo: Bool { dispositivo == nil }
@@ -108,11 +142,23 @@ final class DispositivoEditorModel {
     /// Solo una stampante di comanda appartiene a un reparto.
     var vuoleReparto: Bool { genere == "receipt_printer" }
 
+    var ePOS: Bool { genere == "payment_terminal" }
+
+    /// Il cassetto si collega a una stampante o al registratore. RCH no: il suo
+    /// comando non è documentato e il driver lo rifiuta.
+    var puoAprireCassetto: Bool { !ePOS && driver != "rch_printf" }
+
+    /// Il codice del terminale: fino a otto cifre, stampate sullo scontrino del POS.
+    private var terminaleValido: Bool { terminale.wholeMatch(of: /[0-9]{1,8}/) != nil }
+    private var cassaValida: Bool { cassa.wholeMatch(of: /[0-9]{1,8}/) != nil }
+    private var repartoPulito: String { reparto.trimmingCharacters(in: .whitespaces) }
+
     var valido: Bool {
         !nome.trimmingCharacters(in: .whitespaces).isEmpty
             && !host.trimmingCharacters(in: .whitespaces).isEmpty
             && !driver.trimmingCharacters(in: .whitespaces).isEmpty
-            && (!vuoleReparto || !reparto.trimmingCharacters(in: .whitespaces).isEmpty)
+            && (!vuoleReparto || stampaPreconti || !repartoPulito.isEmpty)
+            && (!ePOS || (terminaleValido && cassaValida))
     }
 
     func salva() async {
@@ -125,9 +171,13 @@ final class DispositivoEditorModel {
                 kind: genere,
                 driver: driver.trimmingCharacters(in: .whitespaces),
                 host: host.trimmingCharacters(in: .whitespaces),
-                department: vuoleReparto
-                    ? reparto.trimmingCharacters(in: .whitespaces) : nil,
-                active: attivo
+                department: vuoleReparto && !repartoPulito.isEmpty ? repartoPulito : nil,
+                active: attivo,
+                printsBill: vuoleReparto && stampaPreconti,
+                opensDrawer: puoAprireCassetto && apreCassetto,
+                terminalId: ePOS ? terminale : nil,
+                cashRegisterId: ePOS ? cassa : nil,
+                lrcMode: ePOS ? lrc : nil
             ))
             chiusa = true
         } catch {
@@ -135,13 +185,22 @@ final class DispositivoEditorModel {
             // che conta: due RT accese insieme spaccherebbero i corrispettivi su
             // due dispositivi. L'errore di Postgres è illeggibile, quindi si
             // dice cosa è successo.
-            avviso = EMNoticeState(.errore, genere == "fiscal_register" && attivo
-                ? String(localized: """
-                    C'è già un registratore fiscale in servizio. Mettine uno fuori servizio \
-                    prima di accendere questo: due RT insieme spaccherebbero i corrispettivi \
-                    su due dispositivi.
-                    """)
-                : error.displayMessage)
+            avviso = EMNoticeState(.errore, messaggio(error))
         }
+    }
+
+    private func messaggio(_ failure: AdminDataFailure) -> String {
+        guard failure == .rejected("23505") else { return failure.displayMessage }
+        if genere == "fiscal_register" && attivo {
+            return String(localized: """
+                C'è già un registratore fiscale in servizio. Mettine uno fuori servizio \
+                prima di accendere questo: due RT insieme spaccherebbero i corrispettivi \
+                su due dispositivi.
+                """)
+        }
+        return String(localized: """
+            C'è già un altro dispositivo in servizio con lo stesso compito: i preconti, \
+            il cassetto e il POS ne hanno uno solo. Toglilo da quello prima di darlo a questo.
+            """)
     }
 }

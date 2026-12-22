@@ -1,5 +1,6 @@
 import EMCore
 import EMCoreDomain
+import EMECR17
 import EMEpsonEPOS
 import EMFiscalIT
 import EMHardwareKit
@@ -10,6 +11,9 @@ import EMRCHPrintF
 /// che conosce i nomi dei driver: aggiungere una marca significa aggiungere un
 /// package e un `case` qui.
 enum HardwareComposer {
+    /// Dove si stampano i preconti: non è un reparto, e nessun piatto ci va.
+    static let preconti = "preconto"
+
     /// Il risultato della composizione: l'hub, più i dispositivi che non ci sono
     /// entrati e perché.
     struct Result: Sendable {
@@ -34,13 +38,32 @@ enum HardwareComposer {
             do {
                 switch (row.kind, row.driver) {
                 case ("receipt_printer", "epson_epos"):
-                    guard let department = row.department else { continue }
-                    try await hub.registerPrintDevice(EpsonPrintDevice(host: row.host),
-                                                      department: department)
+                    let printer = EpsonPrintDevice(host: row.host)
+                    if let department = row.department {
+                        try await hub.registerPrintDevice(printer, department: department)
+                    }
+                    if row.printsBill { try await hub.routePrints(for: preconti, to: printer) }
+                    guard row.department != nil || row.printsBill else { continue }
+                    if row.opensDrawer { try await hub.assignCashDrawer(to: printer.id) }
                 case ("fiscal_register", "epson_fiscal"):
-                    try await hub.registerFiscalDevice(EpsonFiscalDevice(host: row.host))
+                    let register = EpsonFiscalDevice(host: row.host)
+                    try await hub.registerFiscalDevice(register)
+                    if row.opensDrawer { try await hub.assignCashDrawer(to: register.id) }
                 case ("fiscal_register", "rch_printf"):
-                    try await hub.registerFiscalDevice(RCHFiscalDevice(host: row.host))
+                    let register = RCHFiscalDevice(host: row.host)
+                    try await hub.registerFiscalDevice(register)
+                    if row.opensDrawer { try await hub.assignCashDrawer(to: register.id) }
+                case ("payment_terminal", "ecr17"):
+                    guard let terminal = row.terminalId else {
+                        rejected.append((row, String(localized: "Manca il codice del terminale (TID).")))
+                        continue
+                    }
+                    try await hub.registerPaymentDevice(ECR17PaymentDevice(configuration: ECR17Configuration(
+                        host: row.host,
+                        terminalID: terminal,
+                        cashRegisterID: row.cashRegisterId ?? "1",
+                        lrcMode: row.lrcMode.flatMap(ECR17LRCMode.init(rawValue:)) ?? .standard
+                    )))
                 default:
                     continue  // driver sconosciuto: resta non configurato, non si finge
                 }

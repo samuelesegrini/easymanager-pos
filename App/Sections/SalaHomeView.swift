@@ -1,6 +1,7 @@
 import SwiftUI
 import EMCore
 import EMCoreDomain
+import EMCheckout
 import EMDesignSystem
 import EMFloorPlan
 import EMFloorPlanUI
@@ -11,6 +12,12 @@ enum SalaHomeNavigation {
     static func shouldDismissOrder(saved: Bool, draftIsEmpty: Bool) -> Bool {
         saved && draftIsEmpty
     }
+
+    /// Preconto e incasso leggono il conto dal server: con righe ancora sul
+    /// telefono, o in coda, direbbero al cliente meno di quello che ha preso.
+    static func puoChiudere(orderID: UUID?, draftIsEmpty: Bool, inCoda: Int, invio: Bool) -> Bool {
+        orderID != nil && draftIsEmpty && inCoda == 0 && !invio
+    }
 }
 
 struct SalaHomeView: View {
@@ -18,6 +25,7 @@ struct SalaHomeView: View {
     let orderTaking: OrderTakingStores
     let delivery: OrderDelivery
     let hardware: any HardwareAdminData
+    let checkout: CheckoutStores
     let staff: Staff
     let repairDelivery: @MainActor @Sendable () async -> Void
 
@@ -32,6 +40,8 @@ struct SalaHomeView: View {
         orderTaking: OrderTakingStores,
         delivery: OrderDelivery,
         hardware: any HardwareAdminData,
+        checkout: CheckoutStores,
+        preconto: any PrecontoData,
         staff: Staff,
         repairDelivery: @escaping @MainActor @Sendable () async -> Void
     ) {
@@ -39,6 +49,8 @@ struct SalaHomeView: View {
         self.orderTaking = orderTaking
         self.delivery = delivery
         self.hardware = hardware
+        self.checkout = checkout
+        _preconti = State(initialValue: PrecontoModel(data: preconto, devices: hardware))
         self.staff = staff
         self.repairDelivery = repairDelivery
         let dependencies = SalaFlowModel.Dependencies.live(
@@ -53,6 +65,15 @@ struct SalaHomeView: View {
             staff: staff,
             dependencies: dependencies
         ))
+    }
+
+    @State private var preconti: PrecontoModel
+    /// Il conto che chi serve sta incassando al tavolo.
+    @State private var daIncassare: ContoAlTavolo?
+
+    private struct ContoAlTavolo: Identifiable {
+        let id: UUID
+        let tavolo: String
     }
 
     @State private var daAprire: FloorTable?
@@ -121,9 +142,25 @@ struct SalaHomeView: View {
                 }
             }
             .overlay(alignment: .bottom) { banner }
+            .esitoPreconto(preconti)
+            .toolbar { conto(table) }
             // Quale listino vale lo si sa solo qui: dipende dal tavolo, non
             // dalla postazione. Un tavolo aperto porta il suo, congelato.
             .task { await flow.prepareTable(table) }
+        }
+        .sheet(item: $daIncassare, onDismiss: { selected = nil }) { conto in
+            NavigationStack {
+                CassaView(checkout: checkout, devices: hardware, orderID: conto.id,
+                          staff: staff, primaNota: nil)
+                    .navigationTitle("Tavolo \(conto.tavolo)")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Chiudi") { daIncassare = nil }
+                        }
+                    }
+            }
+            // Uno swipe distratto non deve chiudere un incasso a metà.
+            .interactiveDismissDisabled()
         }
         .overlay(alignment: .bottom) { banner }
         .overlay(alignment: .top) { offlineBadge }
@@ -146,6 +183,26 @@ struct SalaHomeView: View {
         }
         .onChange(of: selected == nil) { _, atSala in
             Metrics.report(atSala ? .sala : .ordertaking)
+        }
+    }
+
+    /// Portare il conto e, per chi ha il permesso, incassarlo lì.
+    @ToolbarContentBuilder
+    private func conto(_ table: TavoloServito) -> some ToolbarContent {
+        if let orderID = table.orderId {
+            ToolbarItem(placement: .primaryAction) {
+                Menu("Conto", systemImage: "eurosign.circle") {
+                    PrecontoButton(model: preconti, orderID: orderID, tavolo: table.name)
+                    if staff.permissions.contains("cassiere") {
+                        Button("Incassa", systemImage: "creditcard") {
+                            daIncassare = ContoAlTavolo(id: orderID, tavolo: table.name)
+                        }
+                    }
+                }
+                .disabled(!SalaHomeNavigation.puoChiudere(
+                    orderID: orderID, draftIsEmpty: draft.isEmpty,
+                    inCoda: pendingOrders, invio: flow.sending))
+            }
         }
     }
 
@@ -241,6 +298,8 @@ struct OrderStatusBanner: View {
             orderTaking: model.data.orderTaking,
             delivery: model.orderDelivery,
             hardware: model.data.hardware,
+            checkout: model.data.checkout,
+            preconto: model.data.preconto,
             staff: .previewMario,
             repairDelivery: {}
         )

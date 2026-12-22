@@ -20,6 +20,8 @@ struct DocumentiView: View {
     let checkout: CheckoutStores
     let devices: any HardwareAdminData
     let register: any RegisterData
+    let regolarizzazione: any RegolarizzazioneData
+    let primaNota: any PrimaNotaData
     let staff: Staff
 
     @State private var model: DocumentiModel
@@ -29,12 +31,16 @@ struct DocumentiView: View {
         checkout: CheckoutStores,
         devices: any HardwareAdminData,
         register: any RegisterData,
+        regolarizzazione: any RegolarizzazioneData,
+        primaNota: any PrimaNotaData,
         staff: Staff
     ) {
         self.fiscalLedger = fiscalLedger
         self.checkout = checkout
         self.devices = devices
         self.register = register
+        self.regolarizzazione = regolarizzazione
+        self.primaNota = primaNota
         self.staff = staff
         _model = State(wrappedValue: DocumentiModel(
             fiscalLedger: fiscalLedger, devices: devices
@@ -47,6 +53,14 @@ struct DocumentiView: View {
                 Section {
                     EMNotice(EMNoticeState(.errore, String(
                         localized: "\(model.inErrore) documenti non trasmessi all'Agenzia delle Entrate")))
+                }
+            }
+            Section {
+                NavigationLink {
+                    DaRegolarizzareView(data: regolarizzazione, checkout: checkout, devices: devices,
+                                        primaNota: primaNota, staff: staff)
+                } label: {
+                    Label("Vendite da regolarizzare", systemImage: "exclamationmark.arrow.circlepath")
                 }
             }
             Section {

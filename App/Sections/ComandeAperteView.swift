@@ -16,6 +16,7 @@ struct ComandeAperteView: View {
     let register: any RegisterData
     let delivery: OrderDelivery
     let hardware: any HardwareAdminData
+    let preconto: any PrecontoData
     let staff: Staff
     @State private var aperta: TableStatus?
     @State private var esito: String?
@@ -28,6 +29,7 @@ struct ComandeAperteView: View {
         register: any RegisterData,
         delivery: OrderDelivery,
         hardware: any HardwareAdminData,
+        preconto: any PrecontoData,
         staff: Staff,
         statuses: [TableStatus] = []
     ) {
@@ -35,6 +37,7 @@ struct ComandeAperteView: View {
         self.register = register
         self.delivery = delivery
         self.hardware = hardware
+        self.preconto = preconto
         self.staff = staff
         _statuses = State(initialValue: statuses)
     }
@@ -84,7 +87,7 @@ struct ComandeAperteView: View {
                 tavolo: table, staff: staff, register: register, floor: tables,
                 inCoda: { [delivery] in try? await delivery.pendingCount() },
                 carta: .live(devices: hardware)
-            )) { messaggio in
+            ), preconto: PrecontoModel(data: preconto, devices: hardware)) { messaggio in
                 esito = messaggio
                 aperta = nil
                 Task { await carica() }
@@ -130,6 +133,7 @@ struct ComandeAperteView: View {
             register: AppData.preview.register,
             delivery: AppModel.preview(.needsSetup).orderDelivery,
             hardware: AppData.preview.hardware,
+            preconto: AppData.preview.preconto,
             staff: .previewMario,
             statuses: [
                 TableStatus(tableId: UUID(), roomId: UUID(), name: "12", seats: 4,
@@ -149,6 +153,7 @@ struct ComandeAperteView: View {
             register: AppData.preview.register,
             delivery: AppModel.preview(.needsSetup).orderDelivery,
             hardware: AppData.preview.hardware,
+            preconto: AppData.preview.preconto,
             staff: .previewMario)
     }
 }

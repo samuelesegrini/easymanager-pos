@@ -11,6 +11,8 @@ protocol ReportData: Sendable {
     func day(_ day: Date?) async throws(AdminDataFailure) -> DayReport
     /// Una riga per giornata con attività, estremi compresi.
     func period(from: Date, through: Date) async throws(AdminDataFailure) -> [PeriodDay]
+    /// Una riga per giornata e aliquota, estremi compresi.
+    func vat(from: Date, through: Date) async throws(AdminDataFailure) -> [VATDay]
 }
 
 struct EMCoreReportData: ReportData {
@@ -22,6 +24,10 @@ struct EMCoreReportData: ReportData {
 
     func period(from: Date, through: Date) async throws(AdminDataFailure) -> [PeriodDay] {
         try await admin { try await reports.period(from: from, through: through) }
+    }
+
+    func vat(from: Date, through: Date) async throws(AdminDataFailure) -> [VATDay] {
+        try await admin { try await reports.vat(from: from, through: through) }
     }
 }
 
@@ -85,6 +91,16 @@ struct PreviewReportData: ReportData {
                           collectedCents: report.collectedCents, bills: report.bills,
                           covers: report.covers, refundsCents: report.refundsCents,
                           byMethod: report.byMethod)]
+    }
+
+    func vat(from: Date, through: Date) async throws(AdminDataFailure) -> [VATDay] {
+        if let failure { throw failure }
+        return [
+            VATDay(day: through, rate: 10, salesCents: 240_000, refundsCents: 1_850,
+                   netCents: 238_150, taxableCents: 216_500),
+            VATDay(day: through, rate: 22, salesCents: 31_900, emergencyCents: 4_700,
+                   toRegularizeCents: 4_700, netCents: 36_600, taxableCents: 30_000),
+        ]
     }
 }
 #endif

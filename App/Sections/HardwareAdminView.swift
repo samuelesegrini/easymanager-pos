@@ -8,13 +8,15 @@ import EMMoney
 
 struct HardwareAdminView: View {
     let devices: any HardwareAdminData
+    let preconto: any PrecontoData
 
     @State private var model: HardwareAdminModel
     @State private var nuovo = false
 
-    init(devices: any HardwareAdminData, rows: [DeviceConfiguration] = [],
+    init(devices: any HardwareAdminData, preconto: any PrecontoData, rows: [DeviceConfiguration] = [],
          health: [String: HardwareStatus] = [:], message: String? = nil) {
         self.devices = devices
+        self.preconto = preconto
         _model = State(wrappedValue: HardwareAdminModel(
             devices: devices, dispositivi: rows, stato: health, avviso: message
         ))
@@ -31,7 +33,7 @@ struct HardwareAdminView: View {
                         Text(row.name).font(.headline)
                         Text("\(row.driver) · \(row.host)" + (row.department.map { " · \($0)" } ?? ""))
                             .font(.caption).foregroundStyle(.secondary)
-                        if let department = row.department, let state = model.stato[department] {
+                        if let state = model.stato(di: row) {
                             switch state {
                             default:
                                 // Un vocabolario solo: lo stato del dispositivo
@@ -52,12 +54,23 @@ struct HardwareAdminView: View {
                     Task { await model.verificaStato() }
                 }.disabled(model.inCorso)
 
-                ForEach(model.stampanti) { row in
-                    if let department = row.department {
+                ForEach(model.stampanti.filter(\.active)) { row in
+                    if let department = HardwareAdminModel.destinazione(row) {
                         EMButton("Stampa di prova — \(row.name)") {
                             Task { await model.provaDiStampa(reparto: department, nome: row.name) }
                         }.disabled(model.inCorso)
                     }
+                }
+            }
+            Section {
+                NavigationLink {
+                    ImpostazioniPrecontoView(data: preconto)
+                } label: {
+                    Label("Testi del preconto", systemImage: "text.below.photo")
+                }
+            } footer: {
+                if !model.stampanti.contains(where: { $0.active && $0.printsBill }) {
+                    Text("Nessuna stampante fa i preconti: aprine una e attiva «Stampa i preconti».")
                 }
             }
             if model.haRegistratoreFiscale {
@@ -101,7 +114,7 @@ struct HardwareAdminView: View {
 #Preview("Dispositivi + salute") {
     NavigationStack {
         HardwareAdminView(
-            devices: AppData.preview.hardware,
+            devices: AppData.preview.hardware, preconto: AppData.preview.preconto,
             rows: DeviceConfiguration.previewList,
             health: ["cucina": .ready, "bar": .unavailable(.notReachable(endpoint: "192.168.1.51"))])
     }
@@ -110,14 +123,14 @@ struct HardwareAdminView: View {
 // Nessun dispositivo configurato: la lista resta vuota, non deve sembrare rotta.
 #Preview("Nessun dispositivo") {
     NavigationStack {
-        HardwareAdminView(devices: AppData.preview.hardware)
+        HardwareAdminView(devices: AppData.preview.hardware, preconto: AppData.preview.preconto)
     }
 }
 
 #Preview("Esito stampa di prova") {
     NavigationStack {
         HardwareAdminView(
-            devices: AppData.preview.hardware,
+            devices: AppData.preview.hardware, preconto: AppData.preview.preconto,
             rows: DeviceConfiguration.previewList,
             message: "Stampa inviata a Stampante Cucina.")
     }

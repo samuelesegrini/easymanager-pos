@@ -84,9 +84,17 @@ final class ReportModel {
 @Observable
 @MainActor
 final class PeriodoReportModel {
+    /// I due modi di guardare lo stesso periodo.
+    enum Vista: String, CaseIterable, Identifiable {
+        case giornate, aliquote
+        var id: Self { self }
+    }
+
+    var vista: Vista = .giornate
     var dal: Date
     var al: Date
     private(set) var giorni: [PeriodDay] = []
+    private(set) var aliquote: [VATDay] = []
     private(set) var caricamento = false
     var errore: AdminDataFailure?
 
@@ -117,14 +125,42 @@ final class PeriodoReportModel {
         caricamento = true
         defer { caricamento = false }
         do {
-            giorni = try await data.period(from: dal, through: al)
+            let nuoviGiorni = try await data.period(from: dal, through: al)
+            aliquote = try await data.vat(from: dal, through: al)
+            giorni = nuoviGiorni
             errore = nil
         } catch {
             errore = error
         }
     }
 
+    /// La vista scelta non ha righe da mostrare né da esportare.
+    var vuoto: Bool { vista == .giornate ? giorni.isEmpty : aliquote.isEmpty }
+
+    /// Il totale del periodo per aliquota, dalla più bassa; in fondo i documenti
+    /// di cui non si conosce la scomposizione.
+    var totaliAliquote: [VATDay] {
+        Dictionary(grouping: aliquote, by: \.rate)
+            .map { aliquota, righe in
+                func somma(_ valore: (VATDay) -> Int) -> Int { righe.reduce(0) { $0 + valore($1) } }
+                return VATDay(
+                    day: al, rate: aliquota, salesCents: somma(\.salesCents),
+                    emergencyCents: somma(\.emergencyCents),
+                    toRegularizeCents: somma(\.toRegularizeCents),
+                    refundsCents: somma(\.refundsCents), netCents: somma(\.netCents),
+                    taxableCents: aliquota == nil ? nil : somma { $0.taxableCents ?? 0 })
+            }
+            .sorted { ($0.rate ?? .infinity) < ($1.rate ?? .infinity) }
+    }
+
+    /// Il CSV della vista mostrata.
     var csv: FileCSV {
-        FileCSV(nome: ReportCSV.nomeFile(dal: dal, al: al), testo: ReportCSV.periodo(giorni))
+        switch vista {
+        case .giornate:
+            FileCSV(nome: ReportCSV.nomeFile(dal: dal, al: al), testo: ReportCSV.periodo(giorni))
+        case .aliquote:
+            FileCSV(nome: ReportCSV.nomeFile(aliquoteDal: dal, al: al),
+                    testo: ReportCSV.aliquote(aliquote, totali: totaliAliquote))
+        }
     }
 }
