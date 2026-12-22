@@ -13,9 +13,9 @@ func publicFeatureProductsCompose() {
     let floor = FloorPlanSnapshot(rooms: [], tables: [])
     let inventory = InventoryOverview(
         stock: [],
-        shoppingList: [],
-        expiringLots: [],
-        productCosts: [],
+        expiring: [],
+        shopping: [],
+        costs: [],
         dishCosts: []
     )
     let kitchen = KitchenSnapshot(lines: [])

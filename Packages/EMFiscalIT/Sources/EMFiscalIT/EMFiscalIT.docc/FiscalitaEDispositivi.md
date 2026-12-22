@@ -34,7 +34,6 @@ Un reso usa ``FiscalRefund`` e deve sempre indicare numero e data del documento 
 - ``FiscalReceipt``
 - ``FiscalRefund``
 - ``HardwareFiscalDocument``
-- ``FiscalPayment``
 - ``FiscalOutcome``
 - ``FiscalTransmission``
 - ``PaymentMethod``

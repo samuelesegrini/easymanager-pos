@@ -40,29 +40,3 @@ public enum HardwareFiscalDocument: Sendable, Equatable {
         }
     }
 }
-
-/// Riga pagamento fiscale normalizzata per nuove integrazioni.
-///
-/// Usa questo tipo quando un adapter moderno deve costruire pagamenti fiscali senza
-/// dipendere direttamente dal layout storico annidato in ``FiscalReceipt``.
-public struct FiscalPayment: Sendable, Equatable {
-    /// Metodo di pagamento fiscale.
-    public var method: PaymentMethod
-    /// Importo associato al metodo.
-    public var amount: Money
-
-    /// Crea una riga pagamento fiscale.
-    ///
-    /// - Parameters:
-    ///   - method: Metodo fiscale normalizzato.
-    ///   - amount: Importo attribuito al metodo.
-    public init(method: PaymentMethod, amount: Money) {
-        self.method = method
-        self.amount = amount
-    }
-
-    /// Adapter verso il modello ``FiscalReceipt/Payment`` usato dagli scontrini.
-    public var receiptPayment: FiscalReceipt.Payment {
-        FiscalReceipt.Payment(method: method, amount: amount)
-    }
-}

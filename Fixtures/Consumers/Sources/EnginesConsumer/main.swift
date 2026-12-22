@@ -13,9 +13,9 @@ let room = Room(id: UUID(), name: "Dining room", sort: 0)
 let agenda = ReservationAgenda(reservations: [], tables: [])
 let inventory = InventoryOverview(
     stock: [],
-    shoppingList: [],
-    expiringLots: [],
-    productCosts: [
+    expiring: [],
+    shopping: [],
+    costs: [
         ProductCost(
             productId: UUID(),
             name: "Coffee",

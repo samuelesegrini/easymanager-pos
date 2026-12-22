@@ -43,7 +43,6 @@ Un documento commerciale non è un comando: è aprire, mandare le righe, mandare
 
 - ``FiscalReceipt``
 - ``FiscalRefund``
-- ``FiscalPayment``
 - ``HardwareFiscalDocument``
 - ``PaymentMethod``
 
