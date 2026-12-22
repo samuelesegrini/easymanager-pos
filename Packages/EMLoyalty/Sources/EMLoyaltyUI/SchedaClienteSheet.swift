@@ -56,8 +56,8 @@ struct SchedaClienteSheet: View {
                     Button(role: .destructive) { confirmsErasure = true } label: {
                         Label { Text("Cancella i suoi dati", bundle: .module) }
                             icon: { Image(systemName: "person.crop.circle.badge.xmark") }
+                            .foregroundStyle(EMPalette.accento(.urgenza))
                     }
-                    .tint(EMPalette.accento(.urgenza))
                 } header: {
                     Text("Dati personali", bundle: .module)
                 } footer: {
