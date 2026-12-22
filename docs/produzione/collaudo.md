@@ -68,7 +68,10 @@ Le prove:
 8. La carta che finisce a metà scontrino, poi rimessa.
 9. **Chiusura giornata**. Il totale stampato è uguale a quello dell'app, diviso per
    aliquota.
-10. Il giorno dopo, **Verifica invio**.
+10. Qualche minuto dopo, **Verifica invio**. Oggi segna l'esito sui documenti del
+    giorno in cui si tocca, non su quelli della chiusura: dopo mezzanotte prende il
+    giorno sbagliato. Va copiata la risposta intera della RT, con la data dell'ultimo
+    invio: serve per correggerlo.
 
 `provato` solo se passano la vendita, il reso e la chiusura. Se il driver rifiuta
 il reso o la chiusura, il modello resta sperimentale: lo si scrive nella nota.
