@@ -98,6 +98,15 @@ enum RoleSection: String, Hashable, Identifiable, CaseIterable {
         }
     }
 
+    /// Lo sfondo della schermata, da continuare dietro agli avvisi dello shell:
+    /// sala e cucina sono griglie su fondo pieno, le altre elenchi raggruppati.
+    var sfondo: Color {
+        switch self {
+        case .sala, .cucina: Color(.systemBackground)
+        default: Color(.systemGroupedBackground)
+        }
+    }
+
     /// La sezione da aprire, dato quanto ripristinato dalla scena e il ruolo della
     /// postazione. Ciò che non è ripristinabile — mai salvato, o salvato quando la
     /// postazione aveva un altro ruolo — decade sulla prima sezione del ruolo.
@@ -140,19 +149,14 @@ struct RoleShellView: View {
     }
 
     var body: some View {
-        TabView(selection: selection) {
-            ForEach(sections) { section in
-                Tab(section.title, systemImage: section.icon,
-                    value: section, role: section.tabRole) {
-                    NavigationStack {
-                        content(for: section)
-                            .toolbar { OperatorMenu(model: model, station: station, staff: staff,
-                                                    feedbackAperto: $feedbackAperto) }
-                    }
-                }
-            }
+        // Gli avvisi stanno sopra la TabView e non dentro: su iPad la barra delle
+        // sezioni ignora un safeAreaInset, e un avviso che resta per tutto il
+        // servizio coprirebbe la barra e il menu operatore.
+        VStack(spacing: 0) {
+            AvvisiDelloShell(model: model)
+                .background(selection.wrappedValue.sfondo)
+            sezioni
         }
-        .tabViewStyle(.sidebarAdaptable)
         // Le impostazioni di avviso della postazione valgono per tutto lo shell:
         // una sola iniezione, e ogni .emFeedback dentro le rispetta.
         .environment(\.emFeedbackSettings,
@@ -161,22 +165,6 @@ struct RoleShellView: View {
                                         volume: station.soundVolume))
         .sheet(isPresented: $feedbackAperto) {
             NavigationStack { FeedbackPostazioneView(model: model, station: station) }
-        }
-        .overlay(alignment: .top) {
-            OrderDeliveryLifecycleBanner(model: model)
-        }
-        // Fa spazio invece di coprire: può restare lì per tutto il servizio, e
-        // sotto ci sono i comandi della sezione.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 8) {
-                if let richiesta = model.requiredVersion {
-                    AvvisoVersione(richiesta: richiesta)
-                }
-                if model.isOffline {
-                    EMNotice(EMNoticeState(.avviso, String(localized: "Senza rete: le comande partono appena torna. Incassi, storni e sconti aspettano.")))
-                }
-            }
-            .padding(.horizontal)
         }
         .alert("Comande in coda", isPresented: Binding(
             get: { !model.avvisiCoda.isEmpty },
@@ -194,6 +182,22 @@ struct RoleShellView: View {
             else { return }
             selection.wrappedValue = target
         }
+    }
+
+    private var sezioni: some View {
+        TabView(selection: selection) {
+            ForEach(sections) { section in
+                Tab(section.title, systemImage: section.icon,
+                    value: section, role: section.tabRole) {
+                    NavigationStack {
+                        content(for: section)
+                            .toolbar { OperatorMenu(model: model, station: station, staff: staff,
+                                                    feedbackAperto: $feedbackAperto) }
+                    }
+                }
+            }
+        }
+        .tabViewStyle(.sidebarAdaptable)
     }
 
     @ViewBuilder
@@ -272,6 +276,29 @@ struct RoleShellView: View {
 
 }
 
+/// Quello che chi lavora deve sapere qualunque schermata abbia aperta. Senza
+/// niente da dire non occupa spazio.
+private struct AvvisiDelloShell: View {
+    let model: AppModel
+
+    var body: some View {
+        // Lo spazio sta sotto ogni avviso e non fra l'uno e l'altro: l'ultimo non
+        // deve toccare la schermata, e senza avvisi non deve restarne.
+        VStack(spacing: 0) {
+            if let richiesta = model.requiredVersion {
+                AvvisoVersione(richiesta: richiesta)
+                    .padding(.bottom, 8)
+            }
+            if model.isOffline {
+                EMNotice(EMNoticeState(.avviso, String(localized: "Senza rete: le comande partono appena torna. Incassi, storni e sconti aspettano.")))
+                    .padding(.bottom, 8)
+            }
+            OrderDeliveryLifecycleBanner(model: model)
+        }
+        .padding(.horizontal)
+    }
+}
+
 private struct OrderDeliveryLifecycleBanner: View {
     let model: AppModel
 
@@ -309,7 +336,7 @@ private struct OrderDeliveryLifecycleBanner: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(.regularMaterial, in: Capsule())
-        .padding()
+        .padding(.bottom, 8)
     }
 }
 
