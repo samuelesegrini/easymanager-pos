@@ -1,0 +1,74 @@
+name: EasyManager app
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release-**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: easymanager-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App on iPad simulator
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Project generator
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      # xcodegen riscrive gli Info.plist: se cambiano, project.yml e i file
+      # versionati raccontano due app diverse.
+      - name: Generated files are committed
+        run: git diff --exit-code
+      - name: Pick an iPad
+        run: |
+          id="$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[] | select(.key | test("iOS-27")) | .value[]
+             | select(.name | startswith("iPad"))][0].udid // empty')"
+          test -n "$id" || { xcrun simctl list; exit 1; }
+          echo "IPAD=$id" >> "$GITHUB_ENV"
+      - name: Tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project EasyManager.xcodeproj -scheme EasyManager \
+            -destination "platform=iOS Simulator,id=$IPAD" \
+            -resultBundlePath "$RUNNER_TEMP/app.xcresult" CODE_SIGNING_ALLOWED=NO \
+            | grep -E "error:|warning: unre|✘|Test run with|Suite .* failed|\*\* TEST"
+
+  emcore:
+    name: EMCore
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Tests
+        run: swift test --package-path Packages/EMCore
+
+  database:
+    name: Database and Edge Functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.7.0
+      - name: Start Supabase
+        run: supabase start -x studio,imgproxy,logflare,vector,supavisor,mailpit,storage-api,postgres-meta
+      - name: Database
+        run: ./scripts/check_database.sh
+      - name: Edge Functions
+        run: |
+          ./scripts/check_edge_functions.sh
+          ./scripts/check_postazioni_edge.sh
+      - name: EMCore integration
+        run: ./scripts/check_emcore_integration.sh
+      - name: Backup and restore
+        run: EM_AZZERA_LOCALE=1 ./scripts/check_backup.sh
