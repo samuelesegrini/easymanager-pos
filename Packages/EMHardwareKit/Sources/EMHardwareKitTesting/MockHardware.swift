@@ -18,8 +18,9 @@ import Foundation
 ///
 /// Il mock conserva in memoria i documenti ricevuti ed espone uno stato configurabile.
 /// Essendo un actor, puo' essere condiviso fra task nei test senza data race.
-public actor MockPrintDevice: PrintDevice {
+public actor MockPrintDevice: PrintDevice, CashDrawerDevice {
     private var documents: [PrintDocument] = []
+    private var drawerOpenings = 0
     private let configuredStatus: HardwareStatus
 
     /// Identificativo stabile del mock.
@@ -53,6 +54,20 @@ public actor MockPrintDevice: PrintDevice {
         }
     }
 
+    /// Conta un'apertura del cassetto o lancia l'issue configurato.
+    public func openDrawer() async throws {
+        switch configuredStatus {
+        case .ready: drawerOpenings += 1
+        case .degraded(let issue), .unavailable(let issue): throw issue
+        }
+    }
+
+    /// Stampa, e apre il cassetto.
+    public nonisolated var capabilities: Set<HardwareCapability> { [.printDocument, .cashDrawer] }
+
+    /// Quante volte il cassetto è stato aperto.
+    public func openedDrawerCount() -> Int { drawerOpenings }
+
     /// Documenti ricevuti, nell'ordine di stampa.
     public func printedDocuments() -> [PrintDocument] {
         documents
@@ -68,12 +83,13 @@ public actor MockPrintDevice: PrintDevice {
 ///
 /// Restituisce sempre l'outcome configurato quando lo stato e' pronto; altrimenti
 /// lancia l'issue associato allo stato degradato o indisponibile.
-public struct MockPaymentDevice: PaymentDevice {
+public struct MockPaymentDevice: PaymentInquiryDevice {
     /// Identificativo stabile del mock.
     public let id: HardwareDeviceID
     /// Endpoint opzionale usato per simulare configurazioni reali.
     public let endpoint: HardwareEndpoint?
     private let outcome: PaymentOutcome
+    private let last: PaymentRecord?
     private let configuredStatus: HardwareStatus
 
     /// Crea un terminale di pagamento mock.
@@ -82,17 +98,33 @@ public struct MockPaymentDevice: PaymentDevice {
     ///   - id: Identificativo da esporre in diagnostica.
     ///   - endpoint: Endpoint opzionale da mostrare negli snapshot.
     ///   - outcome: Risultato restituito da ``pay(_:)`` quando il mock e' pronto.
+    ///   - lastPayment: L'operazione che il terminale ricorda.
     ///   - status: Stato restituito da ``status()`` e usato per decidere se `pay(_:)` fallisce.
     public init(
         id: HardwareDeviceID = HardwareDeviceID("mock-payment"),
         endpoint: HardwareEndpoint? = nil,
         outcome: PaymentOutcome = .approved(reference: "POS-MOCK"),
+        lastPayment: PaymentRecord? = nil,
         status: HardwareStatus = .ready
     ) {
         self.id = id
         self.endpoint = endpoint
         self.outcome = outcome
+        self.last = lastPayment
         self.configuredStatus = status
+    }
+
+    /// Paga, e sa dire com'è finita l'ultima volta.
+    public var capabilities: Set<HardwareCapability> { [.electronicPayment, .paymentInquiry] }
+
+    /// L'operazione configurata, o l'issue corrente.
+    public func lastPayment() async throws -> PaymentRecord? {
+        switch configuredStatus {
+        case .ready:
+            last
+        case .degraded(let issue), .unavailable(let issue):
+            throw issue
+        }
     }
 
     /// Restituisce l'outcome configurato o lancia l'issue corrente.

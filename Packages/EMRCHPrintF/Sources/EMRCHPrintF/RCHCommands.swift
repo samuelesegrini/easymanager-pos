@@ -27,12 +27,16 @@ public enum RCHCommands {
     /// - Returns: I comandi, in ordine di invio.
     /// - Throws: `HardwareIssue/rejected(code:message:)` se lo scontrino
     ///   richiama un altro documento (il saldo di un non riscosso, che il
-    ///   protocollo pubblico non documenta) o usa un pagamento che il profilo
+    ///   protocollo pubblico non documenta), porta un dato del cliente o usa un pagamento che il profilo
     ///   non prevede.
     public static func receipt(_ receipt: FiscalReceipt, profile: FiscalDeviceProfile) throws -> [String] {
         if receipt.reference != nil {
             throw HardwareIssue.rejected(code: "rch-no-settlement",
                                          message: "il saldo di un non riscosso non è supportato sulla RT RCH")
+        }
+        if receipt.customer != nil {
+            throw HardwareIssue.rejected(code: "rch-no-customer-data",
+                                         message: "codice lotteria, codice fiscale e partita IVA non sono supportati sulla RT RCH")
         }
         var comandi = ["=K"]
         for line in receipt.lines {

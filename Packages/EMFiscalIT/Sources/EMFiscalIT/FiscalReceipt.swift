@@ -22,6 +22,12 @@ public struct FiscalReceipt: Sendable, Equatable {
     /// estremi del primo (circolare AdE 3/E del 21/02/2020). `nil` per un
     /// documento normale, che è il caso di quasi tutti.
     public var reference: Reference?
+    /// Il dato del cliente da riportare sul documento, se l'ha chiesto.
+    ///
+    /// Un driver che non lo sa stampare **rifiuta** lo scontrino invece di
+    /// batterlo senza: il cliente lo scoprirebbe a casa, e un documento già
+    /// emesso non si corregge.
+    public var customer: FiscalCustomerData?
 
     /// Gli estremi del documento richiamato.
     public struct Reference: Sendable, Equatable {
@@ -44,7 +50,14 @@ public struct FiscalReceipt: Sendable, Equatable {
     ///     pareggiare ``total``.
     ///   - reference: Gli estremi del documento richiamato, quando questo è il
     ///     saldo di un corrispettivo non riscosso.
-    public init(lines: [Line], payments: [Payment], reference: Reference? = nil) {
+    ///   - customer: Il codice lotteria, il codice fiscale o la partita IVA.
+    public init(
+        lines: [Line],
+        payments: [Payment],
+        reference: Reference? = nil,
+        customer: FiscalCustomerData? = nil
+    ) {
+        self.customer = customer
         self.lines = lines
         self.payments = payments
         self.reference = reference
@@ -237,4 +250,17 @@ public struct FiscalOutcome: Sendable, Equatable {
         self.transmissionDetail = transmissionDetail
         self.rawResponse = rawResponse
     }
+}
+
+/// Un dato del cliente da riportare sul documento commerciale.
+///
+/// Uno solo per documento: le RT non accettano la lotteria insieme al codice
+/// fiscale o alla partita IVA.
+public enum FiscalCustomerData: Sendable, Equatable {
+    /// Codice lotteria degli scontrini, otto caratteri alfanumerici.
+    case lottery(String)
+    /// Codice fiscale, sedici caratteri.
+    case taxCode(String)
+    /// Partita IVA, undici cifre.
+    case vatNumber(String)
 }

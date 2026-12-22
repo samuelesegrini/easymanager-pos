@@ -9,7 +9,7 @@ import EMMoney
 /// il `FiscalReceipt` in XML con ``FiscalXML``, lo invia
 /// all'endpoint `fpmate.cgi` del dispositivo e ne legge il numero di documento;
 /// se manca, solleva un errore invece di dare per buono uno scontrino fantasma.
-public struct EpsonFiscalDevice: FiscalDevice {
+public struct EpsonFiscalDevice: FiscalDevice, CashDrawerDevice {
     let host: String
     let timeout: TimeInterval
     /// Codici di pagamento, operatore e testi dei richiami.
@@ -34,7 +34,8 @@ public struct EpsonFiscalDevice: FiscalDevice {
 
     /// Il contratto fiscale completo, rapporto X compreso.
     public var capabilities: Set<HardwareCapability> {
-        [.fiscalSale, .fiscalRefund, .fiscalDailyClose, .fiscalTransmissionReport, .fiscalInterimReport]
+        [.fiscalSale, .fiscalRefund, .fiscalDailyClose, .fiscalTransmissionReport, .fiscalInterimReport,
+         .fiscalCustomerData, .cashDrawer]
     }
 
     var serviceURL: URL? {
@@ -67,6 +68,13 @@ public struct EpsonFiscalDevice: FiscalDevice {
     /// - Throws: Un `HardwareIssue` se la RT rifiuta o non risponde.
     public func interimReport() async throws {
         _ = try await send(FiscalXML.xReport(operatorID: profile.operatorID))
+    }
+
+    /// Manda l'impulso al cassetto collegato alla RT.
+    /// - Throws: Un `HardwareIssue` se la RT rifiuta — per esempio con un
+    ///   documento aperto — o non risponde.
+    public func openDrawer() async throws {
+        _ = try await send(FiscalXML.openDrawer(operatorID: profile.operatorID))
     }
 
     /// Interroga la RT senza emettere alcun documento.

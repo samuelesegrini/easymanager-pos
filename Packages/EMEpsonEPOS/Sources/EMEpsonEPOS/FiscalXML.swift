@@ -40,11 +40,32 @@ public enum FiscalXML {
                 + " message=\"\(testo)\" />"
         }
         for line in receipt.lines {
+            // `unitPrice` va da 0,00 in su: uno sconto battuto come vendita
+            // negativa e' un documento che la RT rifiuta. Il tipo 3 e' lo sconto
+            // su un reparto, cioe' su un'aliquota: lo stesso riparto con cui la
+            // cassa lo calcola.
+            if line.total < .zero {
+                rows += "<printRecItemAdjustment operator=\"\(operatorID)\" adjustmentType=\"3\""
+                    + " description=\"\(escape(line.description))\""
+                    + " amount=\"\(Money(cents: -line.total.cents).epsonXMLValue)\""
+                    + " department=\"\(line.department)\" justification=\"1\" />"
+                continue
+            }
             rows += "<printRecItem operator=\"\(operatorID)\""
                 + " description=\"\(escape(line.description))\""
                 + " quantity=\"\(line.quantity)\""
                 + " unitPrice=\"\(line.unitPrice.epsonXMLValue)\""
                 + " department=\"\(line.department)\" justification=\"1\" />"
+        }
+        switch receipt.customer {
+        case .lottery(let codice):
+            // Fra le righe e il totale: dopo il primo pagamento la RT lo rifiuta.
+            rows += "<printRecLotteryID operator=\"\(operatorID)\" code=\"\(escape(codice))\" />"
+        case .taxCode, .vatNumber:
+            throw HardwareIssue.rejected(code: "customer-data-unsupported",
+                                         message: "codice fiscale e partita IVA non ancora supportati su questa RT")
+        case nil:
+            break
         }
         for payment in receipt.payments {
             let codice = try code(payment.method, in: profile)
@@ -184,6 +205,20 @@ public enum FiscalXML {
         <printerFiscalReport>
         <printXReport operator="\(operatorID)" />
         </printerFiscalReport>
+        </Service>
+        """
+    }
+
+    /// L'impulso che apre il cassetto collegato alla RT.
+    /// - Parameter operatorID: L'identificativo operatore; `"1"` di default.
+    /// - Returns: Il corpo XML pronto per il POST al registratore.
+    public static func openDrawer(operatorID: String = "1") -> String {
+        """
+        <?xml version="1.0" encoding="utf-8"?>
+        <Service>
+        <printerCommand>
+        <openDrawer operator="\(operatorID)" />
+        </printerCommand>
         </Service>
         """
     }

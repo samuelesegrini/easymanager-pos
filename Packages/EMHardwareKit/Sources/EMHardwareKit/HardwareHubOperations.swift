@@ -23,9 +23,30 @@ public extension HardwareHub {
     ///
     /// - Parameter amount: Importo da incassare.
     /// - Returns: Esito del terminale di pagamento.
+    ///   ``PaymentOutcome/uncertain(reason:)`` non autorizza a riprovare.
     func pay(_ amount: Money) async throws -> PaymentOutcome {
         let device = try payment()
         return try await onLane(device.id) { try await device.pay(amount) }
+    }
+
+    /// Chiede al terminale com'è finita la sua ultima operazione.
+    ///
+    /// - Throws: ``HardwareIssue/unsupportedCapability(_:)`` se il terminale non
+    ///   lo sa dire, oppure l'errore emesso dal driver.
+    func lastPayment() async throws -> PaymentRecord? {
+        guard let device = try payment() as? any PaymentInquiryDevice else {
+            throw HardwareIssue.unsupportedCapability(.paymentInquiry)
+        }
+        return try await onLane(device.id) { try await device.lastPayment() }
+    }
+
+    /// Apre il cassetto dei contanti collegato alla postazione.
+    ///
+    /// - Throws: ``HardwareIssue/unsupportedCapability(_:)`` se nessun
+    ///   dispositivo è stato indicato con ``assignCashDrawer(to:)``.
+    func openCashDrawer() async throws {
+        let device = try cashDrawer()
+        try await onLane(device.id) { try await device.openDrawer() }
     }
 
     /// Mostra una riga sul display cliente della postazione.

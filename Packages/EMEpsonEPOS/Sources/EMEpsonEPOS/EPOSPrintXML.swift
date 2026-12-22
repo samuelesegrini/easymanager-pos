@@ -24,8 +24,17 @@ public enum EPOSPrintXML {
         }
         content += "<feed line=\"3\"/>"
         if job.cutAtEnd { content += "<cut type=\"feed\"/>" }
+        return envelope(content)
+    }
 
-        return """
+    /// L'impulso che apre il cassetto collegato alla stampante, senza stampare.
+    /// - Returns: Il corpo XML pronto per il POST alla stampante.
+    public static func openDrawer() -> String {
+        envelope("<pulse drawer=\"drawer_1\" time=\"pulse_100\"/>")
+    }
+
+    private static func envelope(_ content: String) -> String {
+        """
         <?xml version="1.0" encoding="utf-8"?>
         <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
         <s:Body>
