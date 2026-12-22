@@ -153,6 +153,7 @@ struct CatalogoModelliTests {
         #expect(SceltaModelloView.perMarca("receipt_printer", ricerca: "star").map(\.marca) == ["Star"])
         #expect(SceltaModelloView.perMarca("payment_terminal", ricerca: "A920").first?.marca == "PAX")
         #expect(SceltaModelloView.perMarca("fiscal_register", ricerca: "zzz").isEmpty)
+        #expect(SceltaModelloView.perMarca("receipt_printer", ricerca: "zzz").count == 1)
     }
 
     @Test("POS e Satispay stanno nella stessa cassa")

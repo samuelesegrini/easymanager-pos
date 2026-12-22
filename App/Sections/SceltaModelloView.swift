@@ -9,11 +9,12 @@ struct SceltaModelloView: View {
     @State private var ricerca = ""
     @Environment(\.dismiss) private var dismiss
 
-    /// Le marche nell'ordine dell'elenco, che tiene in fondo «Altra marca».
+    /// Le marche nell'ordine dell'elenco, che tiene in fondo «Altra marca»: è
+    /// anche la risposta a una ricerca che non trova niente.
     nonisolated static func perMarca(_ genere: String, ricerca: String) -> [(marca: String, modelli: [ModelloDispositivo])] {
-        let modelli = CatalogoModelli.modelli(genere).filter {
-            ricerca.isEmpty || $0.titolo.localizedStandardContains(ricerca)
-        }
+        let tutti = CatalogoModelli.modelli(genere)
+        let trovati = tutti.filter { ricerca.isEmpty || $0.titolo.localizedStandardContains(ricerca) }
+        let modelli = trovati.isEmpty ? tutti.filter { $0.marca == String(localized: "Altra marca") } : trovati
         var marche: [String] = []
         for modello in modelli where !marche.contains(modello.marca) { marche.append(modello.marca) }
         return marche.map { marca in (marca, modelli.filter { $0.marca == marca }) }
@@ -49,7 +50,7 @@ struct SceltaModelloView: View {
             if gruppi.isEmpty {
                 ContentUnavailableView(
                     "Modello non in elenco", systemImage: "questionmark.square",
-                    description: Text("Prova con «Altra marca»: molti apparecchi parlano lo stesso linguaggio."))
+                    description: Text("Prova a scrivere solo la marca."))
             }
         }
         .searchable(text: $ricerca, prompt: "Marca o modello")

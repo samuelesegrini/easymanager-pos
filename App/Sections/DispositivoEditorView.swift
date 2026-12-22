@@ -169,13 +169,16 @@ struct DispositivoEditorView: View {
                 }
             }
         }
-        .confirmationDialog(
-            "Accendere una RT mai provata?", isPresented: $model.chiedeConferma, titleVisibility: .visible
-        ) {
+        .alert("Accendere una RT mai provata?", isPresented: $model.chiedeConferma) {
             Button("Accendi") { Task { await model.salva(confermata: true) } }
             Button("Annulla", role: .cancel) {}
         } message: {
             Text("Questo modello non è ancora stato provato su un apparecchio vero. Prima del servizio batti uno scontrino da pochi centesimi e una chiusura, e controlla la carta e il totale trasmesso.")
+        }
+        .toolbar {
+            if model.nuovo {
+                ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } }
+            }
         }
         .onChange(of: model.chiusa) { _, chiusa in if chiusa { dismiss() } }
         .navigationTitle(model.nuovo ? "Nuovo dispositivo" : (dispositivo?.name ?? ""))
@@ -210,10 +213,13 @@ struct DispositivoEditorView: View {
             if !model.lettori.isEmpty {
                 Picker("Lettore", selection: $model.host) {
                     Text("Scegli").tag("")
+                    if !model.host.isEmpty, !model.lettori.contains(where: { $0.id == model.host }) {
+                        Text("Lettore non trovato").tag(model.host)
+                    }
                     ForEach(model.lettori) { Text($0.name).tag($0.id) }
                 }
             } else if !model.host.isEmpty {
-                LabeledContent("Lettore", value: model.host)
+                LabeledContent("Lettore", value: String(localized: "Già scelto"))
             }
             Button("Cerca i lettori", systemImage: "magnifyingglass") { Task { await model.cercaLettori() } }
                 .disabled(model.inCorso)
@@ -221,8 +227,10 @@ struct DispositivoEditorView: View {
                 TextField("Codice sul Solo", text: $model.codiceLettore)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                Button("Abbina il lettore", systemImage: "link") { Task { await model.abbinaLettore() } }
-                    .disabled(model.inCorso || model.codiceLettore.isEmpty)
+                if !model.codiceLettore.isEmpty {
+                    Button("Abbina il lettore", systemImage: "link") { Task { await model.abbinaLettore() } }
+                        .disabled(model.inCorso)
+                }
             }
         } header: {
             Text("Lettore")

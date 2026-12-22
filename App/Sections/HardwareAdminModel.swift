@@ -50,7 +50,7 @@ final class HardwareAdminModel {
     static func descrizione(_ row: DeviceConfiguration) -> String {
         [
             CatalogoModelli.modello(row.model)?.titolo ?? DispositivoEditorModel.modello(row.driver),
-            row.driver == "satispay" ? nil : row.host, row.department,
+            HardwareComposer.fornitoriOnline.contains(row.driver) ? nil : row.host, row.department,
             row.printsBill ? String(localized: "preconti") : nil,
             row.opensDrawer ? String(localized: "cassetto") : nil,
             row.active ? nil : String(localized: "fuori servizio"),

@@ -10,15 +10,25 @@ struct AttesaPagamentoView: View {
     let attesa: AttesaPagamento
 
     var body: some View {
+        // Con il testo molto grande scorre: è il QR che non deve rimpicciolire.
+        ScrollView { contenuto.frame(maxWidth: .infinity) }
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(.center, for: .alignment)
+            .interactiveDismissDisabled()
+    }
+
+    private var contenuto: some View {
         VStack(spacing: 24) {
             Text(richiesta.nome).font(.headline)
-            EMMoneyText(cents: richiesta.importo.cents).font(.largeTitle.bold())
+            Text(EMMoneyFormat.testo(cents: richiesta.importo.cents))
+                .font(.largeTitle.bold())
+                .monospacedDigit()
             if let qr = richiesta.qr, let immagine = Self.immagine(qr) {
                 Image(decorative: immagine, scale: 1)
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
-                    .frame(maxWidth: 280)
+                    .frame(width: 260, height: 260)
                     .padding()
                     // Il lettore del telefono vuole il chiaro intorno, anche di notte.
                     .background(.white, in: .rect(cornerRadius: 12))
@@ -39,7 +49,6 @@ struct AttesaPagamentoView: View {
         }
         .multilineTextAlignment(.center)
         .padding(32)
-        .interactiveDismissDisabled()
     }
 
     static func immagine(_ testo: String) -> CGImage? {
