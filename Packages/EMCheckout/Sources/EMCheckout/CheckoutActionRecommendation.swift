@@ -55,7 +55,7 @@ public enum CheckoutActionRecommendation: Sendable, Equatable {
 ///   - scenario: Contesto operativo della cassa.
 ///   - paymentPolicy: Policy dei pagamenti applicata dalla cassa.
 ///   - lastFiscalEmission: Ultima emissione fiscale, se richiede recovery.
-    ///   - hasFiscalDevice: Se la cassa ha un registratore fiscale configurato.
+///   - hasFiscalDevice: Se la cassa ha un registratore fiscale configurato.
 ///   - completionPreference: Preferenza del flow quando sono possibili più chiusure.
 /// - Returns: Una raccomandazione primaria pronta per UI, shortcut e flow custom.
 public func checkoutRecommendedAction(
