@@ -22,6 +22,11 @@ public enum CheckoutManualReviewReason: Sendable, Equatable, Identifiable {
     case fiscalEmissionAlreadyInProgress
     case electronicPaymentRecordingFailed
     case noRedeemablePoints
+    case paymentDeclined
+    case paymentTerminalBusy
+    case fiscalDeviceMissing
+    case fiscalOutcomeUnknown
+    case lotteryNeedsElectronicPayment
 
     public var id: String {
         switch self {
@@ -45,6 +50,11 @@ public enum CheckoutManualReviewReason: Sendable, Equatable, Identifiable {
         case .fiscalEmissionAlreadyInProgress: "fiscalEmissionAlreadyInProgress"
         case .electronicPaymentRecordingFailed: "electronicPaymentRecordingFailed"
         case .noRedeemablePoints: "noRedeemablePoints"
+        case .paymentDeclined: "paymentDeclined"
+        case .paymentTerminalBusy: "paymentTerminalBusy"
+        case .fiscalDeviceMissing: "fiscalDeviceMissing"
+        case .fiscalOutcomeUnknown: "fiscalOutcomeUnknown"
+        case .lotteryNeedsElectronicPayment: "lotteryNeedsElectronicPayment"
         }
     }
 }
@@ -78,6 +88,9 @@ public enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
 
     /// Abilita il POS manuale o collega un terminale.
     case configureElectronicPayment
+
+    /// Verifica un pagamento con carta prima di incassare altro.
+    case verifyTerminalPayment(CheckoutTerminalAttempt)
 
     /// Riconcilia un documento gia emesso dalla RT prima di proseguire.
     case reconcileFiscalEmission(FiscalEmissionResult, actions: [CheckoutRecoveryAction])
@@ -113,6 +126,8 @@ public enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
             "updatePaymentPolicy-\(method.rawValue)"
         case .configureElectronicPayment:
             "configureElectronicPayment"
+        case .verifyTerminalPayment(let attempt):
+            "verifyTerminalPayment-\(attempt.id.uuidString)"
         case .reconcileFiscalEmission(let emission, let actions):
             "reconcileFiscalEmission-\(emission.documentNumber)-\(actions.count)"
         case .inspectHardware(let message):
@@ -139,6 +154,7 @@ public enum CheckoutRepairSuggestion: Sendable, Equatable, Identifiable {
              .useAvailablePaymentMethods,
              .updatePaymentPolicy,
              .configureElectronicPayment,
+             .verifyTerminalPayment,
              .reconcileFiscalEmission,
              .inspectHardware,
              .inspectRepository,
@@ -221,6 +237,22 @@ public func checkoutRepairSuggestions(
         [.manualReview(.fiscalEmissionAlreadyInProgress)]
     case .electronicPaymentRecordingFailed(_, let reason):
         [.inspectRepository(reason), .manualReview(.electronicPaymentRecordingFailed)]
+    case .closingWithoutReceiptDisabled:
+        [.manualReview(.fiscalOutcomeUnknown)]
+    case .paymentDeclined, .paymentCancelled:
+        [.manualReview(.paymentDeclined)]
+    case .paymentNotSent(let detail):
+        [.inspectHardware(detail)]
+    case .terminalPaymentPending(let attempt):
+        [.verifyTerminalPayment(attempt)]
+    case .paymentTerminalBusy:
+        [.manualReview(.paymentTerminalBusy)]
+    case .fiscalDeviceMissing:
+        [.manualReview(.fiscalDeviceMissing)]
+    case .fiscalOutcomeUnknown:
+        [.manualReview(.fiscalOutcomeUnknown)]
+    case .lotteryNeedsElectronicPayment:
+        [.manualReview(.lotteryNeedsElectronicPayment)]
     }
 }
 
@@ -261,6 +293,12 @@ public func checkoutRepairSuggestions(
             [.manualReview(.alreadyFiscalized(kind))]
         case .needsReconciliation(let emission):
             [.reconcileFiscalEmission(emission, actions: checkoutRecoveryActions(for: emission))]
+        case .terminalPaymentPending(let attempt):
+            [.verifyTerminalPayment(attempt)]
+        case .fiscalDeviceMissing:
+            [.manualReview(.fiscalDeviceMissing)]
+        case .lotteryNeedsElectronicPayment:
+            [.manualReview(.lotteryNeedsElectronicPayment)]
         }
     }
 }

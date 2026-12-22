@@ -71,6 +71,7 @@ public func buildBalancedFiscalReceipt(
     payments: [Payment],
     unpaid: Money = .zero,
     reference: CheckoutFiscalReceipt.Reference? = nil,
+    customer: CheckoutReceiptCustomer? = nil,
     fiscalProfile: FiscalProfile = .italianRestaurant
 ) throws(CheckoutFailure) -> CheckoutFiscalReceipt {
     let actual = payments.reduce(unpaid) { addMoney($0, Money(cents: $1.amountCents)) }
@@ -82,6 +83,7 @@ public func buildBalancedFiscalReceipt(
         payments: payments,
         unpaid: unpaid,
         reference: reference,
+        customer: customer,
         fiscalProfile: fiscalProfile
     )
 }
@@ -101,6 +103,8 @@ public func buildBalancedFiscalReceipt(
 ///   dopo non è una seconda vendita. `.zero` (il default) per un conto saldato.
 /// - Parameter reference: Gli estremi del documento richiamato, quando questo è
 ///   il **saldo** di un corrispettivo prima non riscosso.
+/// - Parameter customer: Il codice lotteria, il codice fiscale o la partita IVA
+///   da stampare, se il cliente li ha chiesti.
 /// - Parameter fiscalProfile: La configurazione dei reparti fiscali e dell'IVA
 ///   del coperto per la sede o postazione corrente.
 public func buildFiscalReceipt(
@@ -108,6 +112,7 @@ public func buildFiscalReceipt(
     payments: [Payment],
     unpaid: Money = .zero,
     reference: CheckoutFiscalReceipt.Reference? = nil,
+    customer: CheckoutReceiptCustomer? = nil,
     fiscalProfile: FiscalProfile = .italianRestaurant
 ) throws(CheckoutFailure) -> CheckoutFiscalReceipt {
     do {
@@ -142,7 +147,8 @@ public func buildFiscalReceipt(
             // Un sospeso e' una vendita fiscale con un non riscosso esplicito.
             righePagamento.append(CheckoutFiscalReceipt.Payment(method: .nonRiscosso, amount: unpaid))
         }
-        return CheckoutFiscalReceipt(lines: lines, payments: righePagamento, reference: reference)
+        return CheckoutFiscalReceipt(lines: lines, payments: righePagamento, reference: reference,
+                                     customer: customer)
     } catch {
         throw .hardware("unsupported-fiscal-document")
     }

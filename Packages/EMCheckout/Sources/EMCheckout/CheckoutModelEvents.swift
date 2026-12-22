@@ -6,6 +6,10 @@ extension CheckoutModel {
         return .checkout(.needsReconciliation(lastFiscalEmission))
     }
 
+    func pendingTerminalFailure() -> CheckoutFailure? {
+        pendingTerminalPayment.map { .terminalPaymentPending($0) }
+    }
+
     /// Prende il lock delle operazioni che muovono denaro.
     ///
     /// Va preso **prima** di quotare l'importo e tenuto per tutta l'attesa — rete
@@ -30,6 +34,7 @@ extension CheckoutModel {
             if data.mutationDisposition == .mayHaveCommitted {
                 return .mutationOutcomeUncertain(data.diagnosticDetail)
             }
+            if data == .paymentTerminalBusy { return .paymentTerminalBusy }
             return fallback(data.diagnosticDetail ?? String(describing: data))
         }
         return fallback(String(describing: error))

@@ -82,6 +82,8 @@ private struct CheckoutRecommendedActionRow: View {
             AsyncButton(String(localized: "Lascia in sospeso", bundle: .module), systemImage: "clock.arrow.circlepath") {
                 try await suspend()
             }
+        case .verifyTerminalPayment:
+            Text("Verifica il pagamento con carta qui sotto prima di incassare altro.", bundle: .module)
         case .reconcile(let actions):
             CheckoutRecoveryActionList(actions: actions)
         case .blocked(let reasons):

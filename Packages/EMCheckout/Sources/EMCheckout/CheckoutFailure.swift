@@ -40,6 +40,25 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
     /// leggerebbe lo stesso residuo, incassandolo due volte.
     case operationAlreadyInProgress(CheckoutOperation)
     case electronicPaymentRecordingFailed(reference: String, reason: String)
+    /// Il POS ha rifiutato la carta. Si può riprovare.
+    case paymentDeclined(String)
+    /// Il cliente o il cassiere ha annullato sul POS. Si può riprovare.
+    case paymentCancelled
+    /// Questa cassa non permette di chiudere un conto senza scontrino.
+    case closingWithoutReceiptDisabled
+    /// L'importo non è mai arrivato al POS. Si può riprovare.
+    case paymentNotSent(String)
+    /// Il POS ha ricevuto l'importo e non se ne conosce l'esito. **Non** si può
+    /// riprovare finché non si verifica: il cliente può aver pagato.
+    case terminalPaymentPending(CheckoutTerminalAttempt)
+    /// Un altro conto, o questo, ha un pagamento con carta da verificare.
+    case paymentTerminalBusy
+    /// La postazione non ha un registratore telematico.
+    case fiscalDeviceMissing
+    /// La RT non ha risposto: può aver stampato oppure no.
+    case fiscalOutcomeUnknown
+    /// Il codice lotteria non è ammesso su questo conto.
+    case lotteryNeedsElectronicPayment
 
     /// Il dettaglio tecnico del guasto, quando ce n'e' uno.
     ///
@@ -52,13 +71,19 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
             detail
         case .mutationOutcomeUncertain(let detail):
             detail
+        case .paymentDeclined(let detail), .paymentNotSent(let detail):
+            detail
+        case .terminalPaymentPending(let attempt):
+            attempt.detail
         case .electronicPaymentRecordingFailed(let reference, let reason):
             "reference=\(reference); \(reason)"
         case .checkout, .fiscal, .validation, .overpayment, .invalidPaymentAmount,
              .paymentMethodDisabled, .manualElectronicPaymentDisabled,
              .paymentReversalUnsupported, .paymentAlreadyFiscalized, .noPaymentToVoid,
              .cashierAdjustmentsUnsupported, .invalidDiscount, .discountBelowAmountPaid, .invalidTip,
-             .fiscalEmissionAlreadyInProgress, .operationAlreadyInProgress:
+             .fiscalEmissionAlreadyInProgress, .operationAlreadyInProgress,
+             .paymentTerminalBusy, .paymentCancelled, .closingWithoutReceiptDisabled, .fiscalDeviceMissing, .fiscalOutcomeUnknown,
+             .lotteryNeedsElectronicPayment:
             nil
         }
     }
@@ -88,6 +113,15 @@ public enum CheckoutFailure: Error, Equatable, Sendable {
         case .fiscalEmissionAlreadyInProgress: "fiscal-emission-already-in-progress"
         case .operationAlreadyInProgress: "operation-already-in-progress"
         case .electronicPaymentRecordingFailed: "electronic-payment-recording-failed"
+        case .paymentDeclined: "payment-declined"
+        case .paymentCancelled: "payment-cancelled"
+        case .closingWithoutReceiptDisabled: "closing-without-receipt-disabled"
+        case .paymentNotSent: "payment-not-sent"
+        case .terminalPaymentPending: "terminal-payment-pending"
+        case .paymentTerminalBusy: "payment-terminal-busy"
+        case .fiscalDeviceMissing: "fiscal-device-missing"
+        case .fiscalOutcomeUnknown: "fiscal-outcome-unknown"
+        case .lotteryNeedsElectronicPayment: "lottery-needs-electronic-payment"
         }
     }
 

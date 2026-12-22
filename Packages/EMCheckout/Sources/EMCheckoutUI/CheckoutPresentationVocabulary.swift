@@ -26,6 +26,7 @@ public extension FiscalDocumentKind {
         case .reso: String(localized: "Reso", bundle: .module)
         case .preconto: String(localized: "Preconto", bundle: .module)
         case .saldoSospeso: String(localized: "Saldo sospeso", bundle: .module)
+        case .emergenza: String(localized: "Da regolarizzare", bundle: .module)
         }
     }
 }
@@ -42,6 +43,10 @@ public extension CheckoutDataFailure {
         case .rejected: String(localized: "Operazione rifiutata.", bundle: .module)
         case .invalidResponse: String(localized: "Risposta del server non valida.", bundle: .module)
         case .backend: String(localized: "Operazione non riuscita.", bundle: .module)
+        case .paymentTerminalBusy:
+            String(localized: "C'è già un pagamento con carta da verificare.", bundle: .module)
+        case .duplicatePaymentReference:
+            String(localized: "Quell'operazione del POS ha già pagato un altro conto.", bundle: .module)
         }
     }
 }
@@ -111,6 +116,24 @@ public extension CheckoutFailure {
             String(localized: "Emissione fiscale già in corso.", bundle: .module)
         case .electronicPaymentRecordingFailed(let reference, let reason):
             String(localized: "Pagamento elettronico approvato (rif. \(reference)) ma non registrato: \(reason)", bundle: .module)
+        case .paymentDeclined(let reason):
+            String(localized: "Pagamento rifiutato dal POS: \(reason)", bundle: .module)
+        case .paymentCancelled:
+            String(localized: "Pagamento annullato sul POS.", bundle: .module)
+        case .paymentNotSent(let reason):
+            String(localized: "L'importo non è arrivato al POS: \(reason)", bundle: .module)
+        case .terminalPaymentPending(let attempt):
+            String(localized: "Verifica il pagamento con carta da \(EMMoneyFormat.testo(attempt.amount)) prima di continuare.", bundle: .module)
+        case .paymentTerminalBusy:
+            String(localized: "Su questo POS c'è un pagamento da verificare, di questo conto o di un altro.", bundle: .module)
+        case .fiscalDeviceMissing:
+            String(localized: "Nessun registratore telematico configurato su questa postazione.", bundle: .module)
+        case .fiscalOutcomeUnknown:
+            String(localized: "La RT non ha risposto. Guarda se lo scontrino è uscito prima di riprovare.", bundle: .module)
+        case .closingWithoutReceiptDisabled:
+            String(localized: "Questa cassa non può chiudere un conto senza scontrino.", bundle: .module)
+        case .lotteryNeedsElectronicPayment:
+            String(localized: "Il codice lotteria vale solo da 1 euro in su, con il conto pagato tutto con carta.", bundle: .module)
         }
     }
 }
@@ -144,6 +167,12 @@ public extension CheckoutBlocker {
             String(localized: "Il conto ha già il documento \(kind.rawValue): non si batte due volte.", bundle: .module)
         case .needsReconciliation(let emission):
             String(localized: "Riconcilia il documento \(emission.documentNumber) prima di continuare.", bundle: .module)
+        case .terminalPaymentPending(let attempt):
+            String(localized: "Verifica il pagamento con carta da \(EMMoneyFormat.testo(attempt.amount)) prima di continuare.", bundle: .module)
+        case .fiscalDeviceMissing:
+            String(localized: "Nessun registratore telematico configurato su questa postazione.", bundle: .module)
+        case .lotteryNeedsElectronicPayment:
+            String(localized: "Il codice lotteria vale solo da 1 euro in su, con il conto pagato tutto con carta.", bundle: .module)
         }
     }
 }
@@ -206,6 +235,16 @@ public extension CheckoutManualReviewReason {
             String(localized: "Riconcilia il pagamento POS approvato prima di continuare.", bundle: .module)
         case .noRedeemablePoints:
             String(localized: "Il cliente non ha punti riscattabili su questo conto.", bundle: .module)
+        case .paymentDeclined:
+            String(localized: "Riprova con la stessa carta, con un'altra o in contanti.", bundle: .module)
+        case .paymentTerminalBusy:
+            String(localized: "Apri il conto con il pagamento in sospeso e verificalo.", bundle: .module)
+        case .fiscalDeviceMissing:
+            String(localized: "Aggiungi la RT in Dispositivi, o chiudi il conto senza scontrino.", bundle: .module)
+        case .fiscalOutcomeUnknown:
+            String(localized: "Se lo scontrino è uscito registra il suo numero; se non è uscito, riprova.", bundle: .module)
+        case .lotteryNeedsElectronicPayment:
+            String(localized: "Togli il codice lotteria dallo scontrino per battere questo conto.", bundle: .module)
         }
     }
 }
@@ -229,6 +268,8 @@ public extension CheckoutRepairSuggestion {
             String(localized: "Abilita o configura il metodo \(method.rawValue) su questa cassa.", bundle: .module)
         case .configureElectronicPayment:
             String(localized: "Collega il POS o abilita la registrazione manuale autorizzata.", bundle: .module)
+        case .verifyTerminalPayment:
+            String(localized: "Verifica il pagamento con carta sul POS.", bundle: .module)
         case .reconcileFiscalEmission(let emission, _):
             String(localized: "Riconcilia il documento \(emission.documentNumber) prima di continuare.", bundle: .module)
         case .inspectHardware(let message):

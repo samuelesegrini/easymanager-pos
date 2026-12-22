@@ -73,6 +73,7 @@ add SwiftUI (`EMCheckoutUI`), Italian HardwareHub adapters
 - ``CheckoutPaymentDataStore``
 - ``CheckoutPaymentReversalDataStore``
 - ``CheckoutCashierAdjustmentDataStore``
+- ``CheckoutTerminalAttemptDataStore``
 - ``CheckoutLoyaltyDataStore``
 - ``CheckoutBillData``
 - ``CheckoutPaymentIntake``
@@ -83,10 +84,20 @@ add SwiftUI (`EMCheckoutUI`), Italian HardwareHub adapters
 
 - ``CheckoutPaymentAuthorizing``
 - ``CheckoutPaymentAuthorization``
+- ``CheckoutPaymentNotSent``
+- ``CheckoutTerminalInquiryUnsupported``
+- ``CheckoutTerminalRecord``
+- ``CheckoutTerminalAttempt``
+- ``CheckoutTerminalResolution``
+- ``CheckoutTerminalFinding``
+- ``CheckoutTerminalDecision``
 
 ### Fiscal port and records
 
 - ``CheckoutFiscalIssuing``
+- ``CheckoutFiscalNotPrinted``
+- ``CheckoutReceiptCustomer``
+- ``CheckoutVATAmount``
 - ``CheckoutFiscalDocument``
 - ``CheckoutFiscalReceipt``
 - ``CheckoutFiscalRefund``
@@ -111,5 +122,5 @@ add SwiftUI (`EMCheckoutUI`), Italian HardwareHub adapters
 Enable the `FiscalDiagnostics` package trait to expose
 `FiscalReceiptDiagnostics` and `diagnostics(for:)`. The separate
 `EMCheckoutTesting` product provides `MockCheckoutFiscalDevice`,
-`MockCheckoutPaymentDevice`,
+`MockCheckoutPaymentDevice`, `UnresponsiveCheckoutPaymentDevice`,
 `CheckoutPreviewFixture`, and `InMemoryCheckoutStore`.

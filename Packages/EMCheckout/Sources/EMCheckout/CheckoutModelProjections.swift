@@ -15,7 +15,8 @@ public extension CheckoutModel {
             customer: customer,
             outstanding: outstanding,
             isSuspended: isSuspended,
-            emittedFiscalKinds: emittedFiscalKinds
+            emittedFiscalKinds: emittedFiscalKinds,
+            pendingTerminalPayment: pendingTerminalPayment
         )
     }
 
@@ -52,22 +53,19 @@ public extension CheckoutModel {
             redeemablePoints: redeemablePoints,
             scenario: configuration.scenario,
             paymentPolicy: configuration.paymentPolicy,
-            lastFiscalEmission: lastFiscalEmission
+            lastFiscalEmission: lastFiscalEmission,
+            hasFiscalDevice: configuration.hasFiscalDevice
         )
     }
 
     /// Checklist corrente per il saldo fiscale del conto.
     var settlementReadiness: CheckoutReadiness {
-        checkoutReadinessForSettlement(session: session, lastFiscalEmission: lastFiscalEmission)
+        CheckoutReadiness(issues: checkoutBlockers(for: .settle, in: blockerContext))
     }
 
     /// Checklist corrente per lasciare il conto in sospeso.
     var suspensionReadiness: CheckoutReadiness {
-        checkoutReadinessForSuspension(
-            session: session,
-            scenario: configuration.scenario,
-            lastFiscalEmission: lastFiscalEmission
-        )
+        CheckoutReadiness(issues: checkoutBlockers(for: .suspend, in: blockerContext))
     }
 
     /// Azioni di recupero suggerite per l'ultima emissione fiscale.
@@ -97,6 +95,7 @@ public extension CheckoutModel {
             scenario: configuration.scenario,
             paymentPolicy: configuration.paymentPolicy,
             lastFiscalEmission: lastFiscalEmission,
+            hasFiscalDevice: configuration.hasFiscalDevice,
             completionPreference: configuration.orchestrationPolicy.completionPreference
         )
     }
@@ -175,6 +174,7 @@ public extension CheckoutModel {
                  .useAvailablePaymentMethods,
                  .updatePaymentPolicy,
                  .configureElectronicPayment,
+                 .verifyTerminalPayment,
                  .reconcileFiscalEmission,
                  .inspectHardware,
                  .inspectRepository,
@@ -237,6 +237,7 @@ public extension CheckoutModel {
         return try previewSettlementFiscalReceipt(
             session: session,
             originalDocument: original,
+            customer: receiptCustomer,
             fiscalProfile: configuration.fiscalProfile
         )
     }

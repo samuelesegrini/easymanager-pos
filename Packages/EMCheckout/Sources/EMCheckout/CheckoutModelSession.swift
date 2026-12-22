@@ -43,6 +43,14 @@ extension CheckoutModel {
             try bill.validate()
             payments = try await checkout.payments(orderId: orderId)
             fiscalDocuments = try await documenti
+            // La verità sui pagamenti in sospeso è dello store: un'altra
+            // postazione può averli verificati, o averne lasciato uno. Senza uno
+            // store che li ricordi resta quello che sa questo modello.
+            if let attempts {
+                let aperto = try await attempts.openTerminalAttempt(orderId: orderId)
+                if aperto == nil { terminalFinding = nil }
+                pendingTerminalPayment = aperto
+            }
             loyaltySettings = (try? await loyalty.settings()) ?? .standard
             isSuspended = letto.order.settledCustomerId != nil && letto.order.status == .chiuso
             // Un sospeso è già intestato a qualcuno: si aggancia da sé, così il

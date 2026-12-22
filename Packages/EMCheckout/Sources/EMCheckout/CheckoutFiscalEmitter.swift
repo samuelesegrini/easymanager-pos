@@ -15,12 +15,15 @@ public struct CheckoutFiscalEmitter: Sendable {
     private let issuer: any CheckoutFiscalIssuing
     private let registry: any CheckoutPaymentDataStore
     private let staffID: UUID?
+    private let fiscalProfile: FiscalProfile
 
     public init(
         issuer: any CheckoutFiscalIssuing,
         registry: any CheckoutPaymentDataStore,
-        staffID: UUID? = nil
+        staffID: UUID? = nil,
+        fiscalProfile: FiscalProfile = .italianRestaurant
     ) {
+        self.fiscalProfile = fiscalProfile
         self.issuer = issuer
         self.registry = registry
         self.staffID = staffID
@@ -37,8 +40,48 @@ public struct CheckoutFiscalEmitter: Sendable {
         let outcome = try await print { try await issuer.issue(.sale(receipt)) }
         return await record(
             outcome, kind: kind, orderID: orderID,
-            parentDocumentID: parentDocumentID, total: total
+            parentDocumentID: parentDocumentID, total: total,
+            breakdown: checkoutVATBreakdown(of: receipt.lines, profile: fiscalProfile)
         )
+    }
+
+    /// Registra una vendita che la RT ha stampato senza che la cassa lo sapesse.
+    ///
+    /// La risposta si è persa e il foglio è uscito: ribatterlo conterebbe due
+    /// volte lo stesso corrispettivo. Il numero lo legge una persona.
+    public func recordPrinted(
+        _ receipt: CheckoutFiscalReceipt,
+        documentNumber: String,
+        kind: FiscalDocumentKind,
+        orderID: UUID?,
+        parentDocumentID: UUID? = nil,
+        total: Money
+    ) async -> FiscalEmissionResult {
+        await record(
+            CheckoutFiscalIssuance(documentNumber: documentNumber,
+                                   transmissionDetail: "numero inserito a mano"),
+            kind: kind, orderID: orderID, parentDocumentID: parentDocumentID, total: total,
+            breakdown: checkoutVATBreakdown(of: receipt.lines, profile: fiscalProfile)
+        )
+    }
+
+    /// Registra una vendita chiusa senza scontrino, da regolarizzare.
+    /// - Returns: L'identificativo nel registro.
+    public func recordEmergency(
+        _ receipt: CheckoutFiscalReceipt,
+        orderID: UUID,
+        total: Money,
+        reason: String
+    ) async throws(CheckoutDataFailure) -> UUID {
+        try await registry.recordFiscalDocument(CheckoutFiscalRecord(
+            kind: .emergenza,
+            orderID: orderID,
+            docNumber: nil,
+            total: total,
+            transmission: CheckoutTransmissionOutcome(status: .sconosciuto, detail: reason),
+            staffID: staffID,
+            vatBreakdown: checkoutVATBreakdown(of: receipt.lines, profile: fiscalProfile)
+        ))
     }
 
     /// Batte un reso e lo registra, richiamando il documento rettificato.
@@ -49,12 +92,15 @@ public struct CheckoutFiscalEmitter: Sendable {
     public func refund(
         _ refund: CheckoutFiscalRefund,
         orderID: UUID?,
-        parentDocumentID: UUID?
+        parentDocumentID: UUID?,
+        method: CheckoutPaymentMethod = .contanti
     ) async throws(CheckoutFailure) -> FiscalEmissionResult {
         let outcome = try await print { try await issuer.issue(.refund(refund)) }
         return await record(
             outcome, kind: .reso, orderID: orderID,
-            parentDocumentID: parentDocumentID, total: refund.total
+            parentDocumentID: parentDocumentID, total: refund.total,
+            breakdown: checkoutVATBreakdown(of: refund.lines, profile: fiscalProfile),
+            refundMethod: method
         )
     }
 
@@ -64,11 +110,12 @@ public struct CheckoutFiscalEmitter: Sendable {
     ) async throws(CheckoutFailure) -> CheckoutFiscalIssuance {
         do {
             return try await operation()
+        } catch let error as CheckoutFiscalNotPrinted {
+            throw .hardware(error.message)
         } catch {
-            // `.hardware` si mostra al cassiere: qui non ci va
-            // `String(describing:)`, che stamperebbe il nome di un tipo Swift
-            // sullo schermo di cassa.
-            throw .hardware("fiscal-device-no-response")
+            // Tutto il resto è un silenzio, e un silenzio non dice che la carta
+            // non sia uscita: chi sta alla cassa deve guardare la RT.
+            throw .fiscalOutcomeUnknown
         }
     }
 
@@ -82,7 +129,9 @@ public struct CheckoutFiscalEmitter: Sendable {
         kind: FiscalDocumentKind,
         orderID: UUID?,
         parentDocumentID: UUID?,
-        total: Money
+        total: Money,
+        breakdown: [CheckoutVATAmount],
+        refundMethod: CheckoutPaymentMethod? = nil
     ) async -> FiscalEmissionResult {
         var emission = FiscalEmissionResult(
             kind: kind,
@@ -128,7 +177,9 @@ public struct CheckoutFiscalEmitter: Sendable {
                         detail: outcome.transmissionDetail,
                         rawResponse: outcome.rawResponse
                     ),
-                    staffID: staffID
+                    staffID: staffID,
+                    vatBreakdown: breakdown,
+                    refundMethod: refundMethod
                 )
             )
         } catch {

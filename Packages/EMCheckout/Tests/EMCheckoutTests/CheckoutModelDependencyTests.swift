@@ -528,8 +528,8 @@ struct CheckoutModelDependencyTests {
         await model.load()
         let outcome = await model.takeElectronic(Money(cents: 800))
 
-        guard case .declined(let reason) = outcome else {
-            #expect(Bool(false))
+        guard case .uncertain(let reason) = outcome else {
+            Issue.record("un addebito avvenuto non è un rifiuto: \(outcome)")
             return
         }
         #expect(reason.localizedStandardContains("POS-OK"))
@@ -633,14 +633,6 @@ struct CheckoutModelDependencyTests {
         #expect(tip.grandTotal == Money(cents: 1_100))
         #expect(discount.discount == total)
         #expect(discount.discountedTotal == .zero)
-    }
-
-    private func checkoutOrder(id: UUID, covers: Int, coverChargeCents: Int) -> Order {
-        Order(
-            id: id, tableId: nil, channel: .sala, covers: covers,
-            coverChargeCents: coverChargeCents, status: .aperto,
-            openedAt: Date(timeIntervalSince1970: 0)
-        )
     }
 }
 

@@ -102,65 +102,13 @@ public extension CheckoutModel {
     /// (importo non ridigitato); l'esito decide se si registra. Senza terminale
     /// (POS manuale) si registra come approvata col riferimento passato.
     /// - Returns: L'esito del terminale, o `.approved` (manuale).
+    ///   `.uncertain` significa che il cliente può aver pagato: il conto resta
+    ///   fermo in ``pendingTerminalPayment`` finché non si verifica.
     @discardableResult
     func takeElectronic(_ amount: Money, manualReference: String? = nil) async -> CheckoutPaymentAuthorization {
-        publish(.operationStarted(.electronicPayment))
-        // Il lock copre anche l'attesa del terminale: è lunga, e senza di essa un
-        // secondo incasso passerebbe mentre la carta è ancora in lettura.
-        do {
-            try beginExclusiveOperation(.electronicPayment)
-        } catch {
-            fail(.electronicPayment, with: error)
-            return .declined(reason: error.diagnosticDescription)
+        await finishingEvenIfCancelled {
+            await self.collectElectronic(amount, manualReference: manualReference)
         }
-        defer { operationInProgress = nil }
-        if let failure = pendingFiscalReconciliationFailure() {
-            fail(.electronicPayment, with: failure)
-            return .declined(reason: failure.diagnosticDescription)
-        }
-        guard canRecordPayment(method: .pos, amount: amount) else {
-            let failure = lastFailure ?? .invalidPaymentAmount(method: .pos, amount: amount)
-            fail(.electronicPayment, with: failure)
-            return .declined(reason: failure.diagnosticDescription)
-        }
-
-        let outcome: CheckoutPaymentAuthorization
-        if let terminal {
-            do {
-                outcome = try await terminal.authorize(amount)
-            } catch {
-                let failure = CheckoutFailure.hardware("payment-terminal-unreachable: \(error)")
-                fail(.electronicPayment, with: failure)
-                return .declined(reason: failure.diagnosticDescription)
-            }
-        } else {
-            guard configuration.paymentPolicy.allowsManualElectronicReference else {
-                let failure = CheckoutFailure.manualElectronicPaymentDisabled
-                fail(.electronicPayment, with: failure)
-                return .declined(reason: failure.diagnosticDescription)
-            }
-            outcome = .approved(reference: manualReference ?? "manuale")
-        }
-        switch outcome {
-        case .approved(let ref):
-            let result = await recordLocked(method: .pos, amount: amount, posReference: ref)
-            if case .failed(let failure) = result {
-                let recordingFailure = CheckoutFailure.electronicPaymentRecordingFailed(
-                    reference: ref,
-                    reason: failure.diagnosticDescription
-                )
-                fail(.electronicPayment, with: recordingFailure)
-                return .declined(reason: recordingFailure.diagnosticDescription)
-            }
-        case .declined(let reason):
-            // Un rifiuto del terminale non lancia: arriva come esito, e senza
-            // questo la cassa lo riceveva e non lo diceva a nessuno. Il
-            // cassiere vedeva la schermata immobile e ribatteva la carta.
-            fail(.electronicPayment, with: .hardware(reason))
-        case .cancelled:
-            fail(.electronicPayment, with: .hardware("payment-terminal-cancelled"))
-        }
-        return outcome
     }
 
     /// Incassa tutto il residuo con pagamento elettronico.
@@ -200,6 +148,53 @@ public extension CheckoutModel {
 }
 
 extension CheckoutModel {
+    private func collectElectronic(
+        _ amount: Money,
+        manualReference: String?
+    ) async -> CheckoutPaymentAuthorization {
+        publish(.operationStarted(.electronicPayment))
+        // Il lock copre anche l'attesa del terminale: è lunga, e senza di essa un
+        // secondo incasso passerebbe mentre la carta è ancora in lettura.
+        do {
+            try beginExclusiveOperation(.electronicPayment)
+        } catch {
+            fail(.electronicPayment, with: error)
+            return .declined(reason: error.diagnosticDescription)
+        }
+        defer { operationInProgress = nil }
+        if let failure = pendingFiscalReconciliationFailure() ?? pendingTerminalFailure() {
+            fail(.electronicPayment, with: failure)
+            return .declined(reason: failure.diagnosticDescription)
+        }
+        guard canRecordPayment(method: .pos, amount: amount) else {
+            let failure = lastFailure ?? .invalidPaymentAmount(method: .pos, amount: amount)
+            fail(.electronicPayment, with: failure)
+            return .declined(reason: failure.diagnosticDescription)
+        }
+        if let terminal {
+            return await authorizeAndRecord(amount, on: terminal)
+        }
+
+        guard configuration.paymentPolicy.allowsManualElectronicReference else {
+            let failure = CheckoutFailure.manualElectronicPaymentDisabled
+            fail(.electronicPayment, with: failure)
+            return .declined(reason: failure.diagnosticDescription)
+        }
+        // Senza terminale la carta l'ha già passata il cassiere su un POS che la
+        // cassa non vede: qui si scrive soltanto.
+        let reference = manualReference ?? "manuale"
+        let result = await recordLocked(method: .pos, amount: amount, posReference: reference)
+        if case .failed(let failure) = result {
+            let recordingFailure = CheckoutFailure.electronicPaymentRecordingFailed(
+                reference: reference,
+                reason: failure.diagnosticDescription
+            )
+            fail(.electronicPayment, with: recordingFailure)
+            return .uncertain(reason: recordingFailure.diagnosticDescription)
+        }
+        return .approved(reference: reference)
+    }
+
     /// Registra un pagamento prendendo il lock delle operazioni di cassa.
     func record(method: CheckoutPaymentMethod, amount: Money, posReference: String?) async -> CheckoutActionResult {
         let result = await perform(

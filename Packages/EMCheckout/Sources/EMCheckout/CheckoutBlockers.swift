@@ -20,6 +20,8 @@ public enum CheckoutIntent: Sendable, Equatable, Hashable {
     case settle
     /// Lasciare il residuo in sospeso a nome di un cliente.
     case suspend
+    /// Chiudere un conto pagato senza scontrino, perché la RT non stampa.
+    case closeWithoutReceipt
 }
 
 /// I fatti da cui si decide se un'intenzione è possibile.
@@ -33,6 +35,8 @@ struct CheckoutBlockerContext: Sendable {
     var scenario: CheckoutScenario = .restaurant
     var paymentPolicy: CheckoutPaymentPolicy = .standard
     var lastFiscalEmission: FiscalEmissionResult?
+    var hasFiscalDevice = true
+    var receiptCustomer: CheckoutReceiptCustomer?
 
     var hasOutstanding: Bool { session.outstanding > .zero }
     var hasCustomer: Bool { session.customer != nil }
@@ -56,6 +60,13 @@ func checkoutBlockers(
     // conto che non si sa in che stato sia.
     if let emission = context.lastFiscalEmission, emission.needsReconciliation {
         blockers.append(.needsReconciliation(emission))
+    }
+
+    // Una carta dall'esito incerto ferma tutto quello che muove o chiude il
+    // conto: il cliente può aver già pagato, e ogni altro incasso sarebbe il
+    // secondo. Agganciare un nome no, non tocca il denaro.
+    if let attempt = context.session.pendingTerminalPayment, intent != .attachCustomer {
+        blockers.append(.terminalPaymentPending(attempt))
     }
 
     switch intent {
@@ -91,9 +102,28 @@ func checkoutBlockers(
         }
 
     case .settle:
+        if !context.hasFiscalDevice { blockers.append(.fiscalDeviceMissing) }
         blockers.append(contentsOf: structuralBlockers(context))
         if context.session.isSettlementFiscalized {
             blockers.append(.alreadyFiscalized(context.session.settlementFiscalKind))
+        }
+        if context.hasOutstanding {
+            blockers.append(.notFullyPaid(context.session.outstanding))
+        }
+        // La lotteria premia solo gli acquisti pagati per intero con strumenti
+        // elettronici, da un euro in su: la RT rifiuterebbe il codice.
+        if case .lottery = context.receiptCustomer, !context.hasOutstanding,
+           context.session.bill.total < Money(cents: 100)
+            || context.session.payments.contains(where: { $0.method != .pos }) {
+            blockers.append(.lotteryNeedsElectronicPayment)
+        }
+
+    case .closeWithoutReceipt:
+        blockers.append(contentsOf: structuralBlockers(context))
+        if context.session.isSaleFiscalized {
+            blockers.append(.alreadyFiscalized(
+                context.session.emittedFiscalKinds.contains(.emergenza) ? .emergenza : .scontrino
+            ))
         }
         if context.hasOutstanding {
             blockers.append(.notFullyPaid(context.session.outstanding))
@@ -104,6 +134,7 @@ func checkoutBlockers(
     // cliente» a una postazione che i sospesi non li fa affatto manda a cercare
     // la causa sbagliata.
     case .suspend:
+        if !context.hasFiscalDevice { blockers.append(.fiscalDeviceMissing) }
         blockers.append(contentsOf: structuralBlockers(context))
         if !context.scenario.supportsSuspendedBills {
             blockers.append(.suspendedBillsNotSupported(context.scenario))
@@ -183,6 +214,12 @@ extension CheckoutBlocker {
             .checkout(.alreadyFiscalized(kind))
         case .needsReconciliation(let emission):
             .checkout(.needsReconciliation(emission))
+        case .terminalPaymentPending(let attempt):
+            .terminalPaymentPending(attempt)
+        case .fiscalDeviceMissing:
+            .fiscalDeviceMissing
+        case .lotteryNeedsElectronicPayment:
+            .lotteryNeedsElectronicPayment
         }
     }
 }

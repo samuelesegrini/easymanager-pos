@@ -51,6 +51,7 @@ public extension CheckoutModel {
             let receipt = try previewSettlementFiscalReceipt(
                 session: session,
                 originalDocument: richiamato,
+                customer: receiptCustomer,
                 fiscalProfile: configuration.fiscalProfile
             ).receipt
             let emission = try await fiscalEmitter.emit(
@@ -65,8 +66,12 @@ public extension CheckoutModel {
             return emission
         }
         switch result {
-        case .success(let emission): return emission
-        case .failure(let failure): throw failure
+        case .success(let emission):
+            fiscalOutcomeUnknown = false
+            return emission
+        case .failure(let failure):
+            if failure == .fiscalOutcomeUnknown { fiscalOutcomeUnknown = true }
+            throw failure
         }
     }
 
@@ -127,6 +132,77 @@ public extension CheckoutModel {
     }
 }
 
+public extension CheckoutModel {
+    /// Il codice da stampare sullo scontrino, `nil` per toglierlo.
+    ///
+    /// Va deciso prima di battere: dopo non si aggiunge più.
+    func setReceiptCustomer(_ customer: CheckoutReceiptCustomer?) {
+        receiptCustomer = customer
+    }
+
+    /// Chiude un conto **già pagato** senza scontrino, perché la RT non stampa.
+    ///
+    /// La vendita resta segnata ``FiscalDocumentKind/emergenza``, con lo
+    /// scomposto per aliquota che la procedura di emergenza chiede. Prima di
+    /// chiamarla qualcuno deve aver guardato che la RT non abbia stampato.
+    func closeWithoutReceipt(reason: String) async throws(CheckoutFailure) {
+        let result = await perform(
+            .closeWithoutReceipt,
+            intent: .closeWithoutReceipt
+        ) {
+            guard configuration.allowsClosingWithoutReceipt else {
+                throw CheckoutFailure.closingWithoutReceiptDisabled
+            }
+            let receipt = try previewSettlementFiscalReceipt(
+                session: session, fiscalProfile: configuration.fiscalProfile
+            ).receipt
+            _ = try await fiscalEmitter.recordEmergency(
+                receipt, orderID: orderId, total: bill.total, reason: reason
+            )
+            fiscalOutcomeUnknown = false
+        }
+        switch result {
+        case .success: publish(.closedWithoutReceipt(bill.total))
+        case .failure(let failure): throw failure
+        }
+    }
+
+    /// Registra lo scontrino che la RT ha stampato senza che la cassa ne avesse
+    /// la risposta, con il numero letto sulla carta.
+    @discardableResult
+    func recordPrintedReceipt(
+        documentNumber: String
+    ) async throws(CheckoutFailure) -> FiscalEmissionResult {
+        let result = await perform(.settle, intent: .settle, rereadsSession: false) {
+            let original = try originalDocumentForSettlement()
+            let kind = session.settlementFiscalKind
+            let receipt = try previewSettlementFiscalReceipt(
+                session: session, originalDocument: original,
+                fiscalProfile: configuration.fiscalProfile
+            ).receipt
+            let emission = await fiscalEmitter.recordPrinted(
+                receipt, documentNumber: documentNumber, kind: kind, orderID: orderId,
+                parentDocumentID: original?.id, total: bill.total
+            )
+            lastFiscalEmission = emission
+            fiscalOutcomeUnknown = false
+            await finishFiscalEmission(emission, finalPhase: .settled(emission))
+            return emission
+        }
+        switch result {
+        case .success(let emission): return emission
+        case .failure(let failure): throw failure
+        }
+    }
+
+    /// `true` quando il conto è pagato, non ha ancora un documento e la cassa
+    /// permette di chiuderlo da regolarizzare.
+    var canCloseWithoutReceipt: Bool {
+        configuration.allowsClosingWithoutReceipt
+            && checkoutBlockers(for: .closeWithoutReceipt, in: blockerContext).isEmpty
+    }
+}
+
 extension CheckoutModel {
     /// L'emissione fiscale della cassa: batte sul dispositivo che le è stato
     /// dato, e registra sullo stesso store dei pagamenti.
@@ -134,7 +210,8 @@ extension CheckoutModel {
         CheckoutFiscalEmitter(
             issuer: fiscal,
             registry: checkout,
-            staffID: staffId
+            staffID: staffId,
+            fiscalProfile: configuration.fiscalProfile
         )
     }
 

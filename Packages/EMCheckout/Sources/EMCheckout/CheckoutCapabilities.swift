@@ -92,14 +92,16 @@ public func checkoutCapabilities(
     redeemablePoints: Int,
     scenario: CheckoutScenario = .restaurant,
     paymentPolicy: CheckoutPaymentPolicy = .standard,
-    lastFiscalEmission: FiscalEmissionResult? = nil
+    lastFiscalEmission: FiscalEmissionResult? = nil,
+    hasFiscalDevice: Bool = true
 ) -> CheckoutCapabilities {
     let context = CheckoutBlockerContext(
         session: session,
         redeemablePoints: redeemablePoints,
         scenario: scenario,
         paymentPolicy: paymentPolicy,
-        lastFiscalEmission: lastFiscalEmission
+        lastFiscalEmission: lastFiscalEmission,
+        hasFiscalDevice: hasFiscalDevice
     )
     // Una capability è una domanda alla stessa tabella: «questa intenzione ha
     // blocchi?». Non c'è una seconda derivazione da tenere allineata.

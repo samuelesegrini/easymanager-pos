@@ -131,10 +131,22 @@ struct CheckoutFiscalEmitterTests {
 
     /// La stampa è l'unico passo che, fallendo, annulla l'operazione — ed è
     /// l'unico il cui errore si mostra al cassiere.
-    @Test("Una RT che non risponde ferma tutto, con un messaggio leggibile")
-    func aSilentPrinterStopsEverything() async {
+    @Test("Una RT che non risponde ferma tutto, e il dubbio si dice come dubbio")
+    func aSilentPrinterLeavesADoubt() async {
         let emitter = CheckoutFiscalEmitter(
             issuer: ScriptedIssuer(failure: ScriptedFiscalFailure.paperOut),
+            registry: RefusingRegistry(refusing: .none)
+        )
+
+        await #expect(throws: CheckoutFailure.fiscalOutcomeUnknown) {
+            _ = try await emitter.refund(aRefund(), orderID: UUID(), parentDocumentID: nil)
+        }
+    }
+
+    @Test("Una RT che dice di non aver stampato ferma tutto, con un messaggio leggibile")
+    func aRefusingPrinterStopsEverything() async {
+        let emitter = CheckoutFiscalEmitter(
+            issuer: ScriptedIssuer(failure: CheckoutFiscalNotPrinted(message: "Carta finita")),
             registry: RefusingRegistry(refusing: .none)
         )
 

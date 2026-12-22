@@ -10,6 +10,7 @@ public struct CheckoutView: View {
     @State private var splitWays = 2
     @State private var showSettled = false
     @State private var showSuspended = false
+    @State private var showClosedWithoutReceipt = false
     @State private var showCardEntry = false
     @State private var cardCode = ""
     @State private var cardCodeToAttach: String?
@@ -59,6 +60,11 @@ public struct CheckoutView: View {
                 scannerAvailable: scanCode != nil,
                 showCardEntry: $showCardEntry
             )
+            CheckoutTerminalPaymentSection(
+                attempt: state.pendingTerminalPayment,
+                finding: state.terminalFinding,
+                actions: actions
+            )
             CheckoutBillSection(bill: state.bill)
             CheckoutOutstandingSection(outstanding: state.outstanding)
             CheckoutRegisterSummarySection(summary: state.registerSummary)
@@ -95,6 +101,11 @@ public struct CheckoutView: View {
                 valoreBuono: $valoreBuono,
                 numeroBuoni: $numeroBuoni
             )
+            CheckoutReceiptCustomerSection(
+                customer: state.receiptCustomer,
+                isVisible: configuration.hasFiscalDevice && !state.session.isSettlementFiscalized,
+                actions: actions
+            )
             CheckoutFiscalPreviewRequestSection(
                 capabilities: state.capabilities,
                 request: $fiscalPreviewRequest
@@ -103,6 +114,13 @@ public struct CheckoutView: View {
                 capabilities: state.capabilities,
                 isSuspended: state.isSuspended,
                 settle: requestSettlement
+            )
+            CheckoutWithoutReceiptSection(
+                canClose: state.canCloseWithoutReceipt
+                    && (state.fiscalOutcomeUnknown || state.lastFailure != nil || !configuration.hasFiscalDevice),
+                outcomeUnknown: state.fiscalOutcomeUnknown,
+                actions: actions,
+                onClosed: { showClosedWithoutReceipt = true }
             )
             CheckoutCashDrawerSection(openCashDrawer: openCashDrawer, errorMessage: $cashDrawerError)
             CheckoutFailureSection(message: state.errorMessage)
@@ -126,6 +144,9 @@ public struct CheckoutView: View {
         .alert(String(localized: "Conto chiuso", bundle: .module), isPresented: $showSettled) {
             Button(String(localized: "OK", bundle: .module), role: .cancel) {}
         } message: { Text("Scontrino battuto, tavolo liberato.", bundle: .module) }
+        .alert(String(localized: "Conto chiuso senza scontrino", bundle: .module), isPresented: $showClosedWithoutReceipt) {
+            Button(String(localized: "OK", bundle: .module), role: .cancel) {}
+        } message: { Text("Il tavolo è libero. La vendita è fra quelle da regolarizzare, in Documenti.", bundle: .module) }
         .alert(String(localized: "Conto in sospeso", bundle: .module), isPresented: $showSuspended) {
             Button(String(localized: "OK", bundle: .module), role: .cancel) {}
         } message: {

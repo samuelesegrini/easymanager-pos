@@ -25,6 +25,10 @@ public enum CheckoutPhase: Sendable, Equatable {
     case suspended(FiscalEmissionResult)
     /// La RT ha emesso un documento, ma un passaggio di persistenza locale va verificato.
     case needsReconciliation(FiscalEmissionResult)
+    /// Chiuso senza scontrino: la vendita è da regolarizzare.
+    case closedWithoutReceipt
+    /// Un pagamento con carta è partito e non se ne conosce l'esito.
+    case terminalPaymentPending(CheckoutTerminalAttempt)
     /// L'ultima operazione è fallita prima di raggiungere uno stato fiscale recuperabile.
     case failed(CheckoutFailure)
 }
@@ -43,6 +47,8 @@ public enum CheckoutOperation: Sendable, Equatable {
     case recordPayment(CheckoutPaymentMethod)
     /// Richiede o conferma manualmente un pagamento elettronico.
     case electronicPayment
+    /// Verifica un pagamento con carta dall'esito incerto.
+    case verifyElectronicPayment
     /// Annulla l'ultimo pagamento non fiscalizzato.
     case voidLastPayment
     /// Applica o rimuove uno sconto manuale sull'intero conto.
@@ -53,6 +59,8 @@ public enum CheckoutOperation: Sendable, Equatable {
     case settle
     /// Emette un documento fiscale con non riscosso e chiude il conto come sospeso.
     case suspend
+    /// Chiude un conto pagato senza scontrino, da regolarizzare.
+    case closeWithoutReceipt
 }
 
 /// Un comando della cassa, con i suoi argomenti.
@@ -72,11 +80,21 @@ public enum CheckoutCommand: Sendable, Equatable {
     case takeElectronic(Money, manualReference: String?)
     case takeRemainingElectronic(manualReference: String?)
     case takeVoucher(value: Money, count: Int)
+    /// Chiede al POS com'è finito il pagamento in sospeso.
+    case verifyTerminalPayment
+    /// Chiude il pagamento in sospeso con quello che si è visto sul POS.
+    case resolveTerminalPayment(CheckoutTerminalDecision)
     case voidLastPayment
     case applyDiscount(Money, reason: String?)
     case recordTip(Money)
     case settle
     case suspend
+    /// Il codice lotteria, il codice fiscale o la partita IVA per lo scontrino.
+    case setReceiptCustomer(CheckoutReceiptCustomer?)
+    /// La RT non stampa: il conto si chiude da regolarizzare.
+    case closeWithoutReceipt(reason: String)
+    /// La RT ha stampato ma la cassa non ha avuto la risposta.
+    case recordPrintedReceipt(documentNumber: String)
 }
 
 /// Un evento di audit compatto emesso da ``CheckoutModel``.
@@ -95,6 +113,10 @@ public enum CheckoutEvent: Sendable, Equatable {
     case cardNotFound
     /// Un pagamento è stato accettato dal modello e persistito dallo store di cassa.
     case paymentRecorded(method: CheckoutPaymentMethod, amount: Money, session: CheckoutSession)
+    /// Verificato che un pagamento con carta incerto non è avvenuto.
+    case terminalPaymentCleared(CheckoutTerminalAttempt)
+    /// Il conto è stato chiuso senza scontrino, da regolarizzare.
+    case closedWithoutReceipt(Money)
     /// Un pagamento non fiscalizzato è stato annullato dallo store di cassa.
     case paymentVoided(Payment, session: CheckoutSession)
     /// Uno sconto di conto è stato applicato o rimosso: l'imponibile è cambiato.
@@ -142,6 +164,14 @@ func checkoutPhase(
             return .suspended(lastFiscalEmission)
         }
         return .settled(lastFiscalEmission)
+    }
+
+    if let attempt = session.pendingTerminalPayment {
+        return .terminalPaymentPending(attempt)
+    }
+
+    if session.emittedFiscalKinds.contains(.emergenza) {
+        return .closedWithoutReceipt
     }
 
     if session.outstanding <= .zero {

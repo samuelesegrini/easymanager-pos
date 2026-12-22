@@ -53,3 +53,28 @@ public struct MockCheckoutPaymentDevice: CheckoutPaymentAuthorizing {
         outcome
     }
 }
+
+/// Un POS che perde la risposta: la carta parte e la cassa non sa com'è finita.
+///
+/// Serve a provare la strada che con un terminale vero capita una volta al mese:
+/// l'importo è arrivato, il Wi-Fi no.
+public actor UnresponsiveCheckoutPaymentDevice: CheckoutPaymentAuthorizing {
+    private let record: CheckoutTerminalRecord?
+    private var requested: [Money] = []
+
+    /// - Parameter record: Che cosa risponde il terminale quando gli si chiede
+    ///   dell'ultima operazione.
+    public init(lastOperation record: CheckoutTerminalRecord? = nil) {
+        self.record = record
+    }
+
+    public func authorize(_ amount: Money) async throws -> CheckoutPaymentAuthorization {
+        requested.append(amount)
+        return .uncertain(reason: "no-response")
+    }
+
+    public func lastOperation() async throws -> CheckoutTerminalRecord? { record }
+
+    /// Gli importi mandati, in ordine: più di uno è un doppio addebito possibile.
+    public func requestedAmounts() -> [Money] { requested }
+}
