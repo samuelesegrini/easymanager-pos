@@ -254,17 +254,16 @@ public struct OrderTakingView: View {
         }
     }
 
-    /// L'iPhone in orizzontale: categorie e pulsante stanno di fianco ai piatti.
-    /// Sopra e sotto, con gli avvisi aperti, ai piatti restava una striscia.
+    /// L'iPhone in orizzontale: categorie di fianco ai piatti e pulsante nella
+    /// barra. Sopra e sotto, con gli avvisi aperti, ai piatti restava una striscia.
     private var lowLayout: some View {
         HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                categoryColumn
-                compactDraftSummaryButton.padding(.bottom, 8)
-            }
-            .frame(width: 240)
+            categoryColumn.frame(width: 240)
             Divider()
             dishGrid.frame(maxWidth: .infinity)
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { barDraftSummaryButton }
         }
     }
 
@@ -509,14 +508,38 @@ public struct OrderTakingView: View {
         .buttonStyle(.borderedProminent)
         .disabled(!OrderTakingViewState.allowsDraftInteraction(isSending: isSending))
         .padding([.horizontal, .top])
-        .accessibilityLabel(
-            isSending ? OrderTakingViewState.sendingAnnouncement : "Apri comanda"
-        )
-        .accessibilityValue(
-            isSending
-                ? OrderTakingViewState.sendingAnnouncement
-                : "\(draft.items.count) righe, totale \(draft.total.formatted())"
-        )
+        .accessibilityLabel(draftSummaryLabel)
+        .accessibilityValue(draftSummaryValue)
+    }
+
+    /// Lo stesso pulsante, alto quanto la barra.
+    private var barDraftSummaryButton: some View {
+        Button { isShowingDraftSummary = true } label: {
+            HStack(spacing: 8) {
+                Text("Comanda", bundle: .module)
+                if isSending {
+                    ProgressView()
+                } else {
+                    EMMoneyText(cents: draft.total.cents)
+                }
+            }
+            .lineLimit(1)
+            .fixedSize()
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(!OrderTakingViewState.allowsDraftInteraction(isSending: isSending))
+        .accessibilityLabel(draftSummaryLabel)
+        .accessibilityValue(draftSummaryValue)
+    }
+
+    private var draftSummaryLabel: String {
+        isSending ? OrderTakingViewState.sendingAnnouncement : "Apri comanda"
+    }
+
+    private var draftSummaryValue: String {
+        guard !isSending else { return OrderTakingViewState.sendingAnnouncement }
+        let righe = draft.items.count == 1 ? "1 riga" : "\(draft.items.count) righe"
+        return "\(righe), totale \(draft.total.formatted())"
     }
 
     private func reconcileCategorySelection(for categories: [MenuCategory]) {
