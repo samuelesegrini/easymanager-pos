@@ -83,7 +83,8 @@
       }
     },
     "%lldx": {},
-    "%lldx %@": {},
+    "%lld di %lld · %@": {},
+    "%lld di %lld · Coperto": {},
     "%lld× %@": {
       "localizations": {
         "en": {
@@ -242,7 +243,7 @@
       }
     },
     "Contanti %@ €": {},
-    "Contanti righe": {},
+    "Contanti piatti": {},
     "Contanti — tutto (%@)": {},
     "Conto": {
       "localizations": {
@@ -309,7 +310,7 @@
       }
     },
     "Elettronico %@ €": {},
-    "Elettronico righe": {},
+    "Elettronico piatti": {},
     "Elettronico — tutto (%@)": {},
     "Emissione %@ in corso": {},
     "Emissione fiscale avviata: %@": {},
@@ -410,7 +411,7 @@
     "Pagamento annullato: %@ €": {},
     "Pagamento elettronico approvato (rif. %@) ma non registrato: %@": {},
     "Pagamento parziale: restano %@ €": {},
-    "Per righe": {},
+    "Per piatti": {},
     "Pronto": {},
     "Pronto per incassare": {},
     "Prossima azione": {},
