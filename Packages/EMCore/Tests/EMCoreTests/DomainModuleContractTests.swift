@@ -42,6 +42,16 @@ private struct ScriptedOrders: OrdersBackend {
         try unavailableVoid()
     }
 
+    func voidLine(_ lineId: UUID, quantity: Int, reason: String) async throws(EMCoreError) {
+        try unavailableVoid()
+    }
+
+    func moveOrder(
+        _ orderId: UUID, toTable tableId: UUID, merging: Bool
+    ) async throws(EMCoreError) -> UUID {
+        try unavailable()
+    }
+
     func setPriceList(
         orderId: UUID,
         priceListId: UUID?,

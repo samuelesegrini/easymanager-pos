@@ -68,6 +68,9 @@ final class RegistroModel {
         case .cambioListino: String(localized: "Cambio listino")
         case .riscattoPunti: String(localized: "Punti riscattati")
         case .sospeso: String(localized: "Conto in sospeso")
+        case .storno: String(localized: "Riga stornata")
+        case .spostamento: String(localized: "Tavolo spostato")
+        case .unione: String(localized: "Conti uniti")
         }
     }
 
@@ -83,6 +86,9 @@ final class RegistroModel {
         case .cambioListino: "list.bullet.rectangle"
         case .riscattoPunti: "star.circle"
         case .sospeso: "clock.badge.exclamationmark"
+        case .storno: "minus.circle"
+        case .spostamento: "arrow.left.arrow.right"
+        case .unione: "arrow.triangle.merge"
         }
     }
 
@@ -90,9 +96,9 @@ final class RegistroModel {
     /// guardano prima di un'entrata in turno.
     nonisolated static func ruolo(_ azione: ActionKind) -> EMStatusRole {
         switch azione {
-        case .annullamento, .pinErrato: .urgenza
+        case .annullamento, .pinErrato, .storno: .urgenza
         case .sconto, .reso, .prezzoLibero, .cambioListino, .sospeso: .attesa
-        case .riscattoPunti: .corso
+        case .riscattoPunti, .spostamento, .unione: .corso
         case .turnoAperto, .turnoChiuso: .neutro
         }
     }

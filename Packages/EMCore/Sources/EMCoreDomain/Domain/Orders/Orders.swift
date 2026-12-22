@@ -29,6 +29,10 @@ package protocol OrdersBackend: Sendable {
     func bill(orderID: UUID) async throws(EMCoreError) -> OrderBill
     func todayRevenueCents(timeZone: String) async throws(EMCoreError) -> Int
     func cancelOrder(_ orderId: UUID) async throws(EMCoreError)
+    func voidLine(_ lineId: UUID, quantity: Int, reason: String) async throws(EMCoreError)
+    func moveOrder(
+        _ orderId: UUID, toTable tableId: UUID, merging: Bool
+    ) async throws(EMCoreError) -> UUID
     func setPriceList(
         orderId: UUID,
         priceListId: UUID?,
@@ -97,6 +101,27 @@ public struct Orders: Sendable {
 
     public func cancelOrder(_ orderId: UUID) async throws(EMCoreError) {
         try await backend.cancelOrder(orderId)
+    }
+
+    /// Storna una riga già inviata, tutta o in parte (migrazione `00039`).
+    /// Chiede il permesso `annulla_conto` alla persona del turno.
+    public func voidLine(
+        _ lineId: UUID, quantity: Int, reason: String
+    ) async throws(EMCoreError) {
+        try await backend.voidLine(lineId, quantity: quantity, reason: reason)
+    }
+
+    /// Sposta un conto su un tavolo libero, o lo unisce a quello del tavolo
+    /// d'arrivo.
+    /// - Parameter merging: Quello che si è mostrato alla persona. Se il tavolo
+    ///   nel frattempo è cambiato il server rifiuta, invece di unire due conti
+    ///   per sorpresa.
+    /// - Returns: Il conto che resta aperto.
+    @discardableResult
+    public func moveOrder(
+        _ orderId: UUID, toTable tableId: UUID, merging: Bool
+    ) async throws(EMCoreError) -> UUID {
+        try await backend.moveOrder(orderId, toTable: tableId, merging: merging)
     }
 
     public func setPriceList(

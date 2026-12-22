@@ -76,6 +76,13 @@ protocol RegisterData: Sendable {
     func todayRevenueCents() async throws(AdminDataFailure) -> Int
     func lines(orderID: UUID) async throws(AdminDataFailure) -> [OrderLine]
     func cancelOrder(_ orderID: UUID) async throws(AdminDataFailure)
+    /// Toglie pezzi da una riga già inviata. Il server chiede il permesso
+    /// `annulla_conto` e scrive chi, cosa e perché nel registro.
+    func voidLine(_ lineID: UUID, quantity: Int, reason: String) async throws(AdminDataFailure)
+    /// Sposta il conto su un tavolo libero, o lo unisce a quello che c'è.
+    func moveOrder(
+        _ orderID: UUID, toTable tableID: UUID, merging: Bool
+    ) async throws(AdminDataFailure) -> UUID
     /// I conti che un cliente ha lasciato in sospeso, da saldare.
     ///
     /// Stava nella superficie di `EMLoyalty`; dalla 0.1 il pacchetto clienti
@@ -97,6 +104,18 @@ struct EMCoreRegisterData: RegisterData {
 
     func cancelOrder(_ orderID: UUID) async throws(AdminDataFailure) {
         try await admin { try await orders.cancelOrder(orderID) }
+    }
+
+    func voidLine(_ lineID: UUID, quantity: Int, reason: String) async throws(AdminDataFailure) {
+        try await admin { try await orders.voidLine(lineID, quantity: quantity, reason: reason) }
+    }
+
+    func moveOrder(
+        _ orderID: UUID, toTable tableID: UUID, merging: Bool
+    ) async throws(AdminDataFailure) -> UUID {
+        try await admin {
+            try await orders.moveOrder(orderID, toTable: tableID, merging: merging)
+        }
     }
 
     func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order] {

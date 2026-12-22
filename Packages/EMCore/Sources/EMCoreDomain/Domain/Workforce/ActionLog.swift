@@ -13,6 +13,12 @@ public enum ActionKind: String, Codable, Sendable, CaseIterable {
     case riscattoPunti = "riscatto_punti"
     /// Un conto uscito senza essere pagato, intestato a un cliente (`00038`).
     case sospeso
+    /// Una riga tolta da un conto aperto (`00039`).
+    case storno
+    /// Un conto passato a un altro tavolo (`00039`).
+    case spostamento
+    /// Due conti diventati uno (`00039`).
+    case unione
 }
 
 /// Una riga del registro delle azioni sensibili.
