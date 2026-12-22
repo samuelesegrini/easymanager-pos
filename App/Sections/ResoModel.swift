@@ -5,6 +5,7 @@ import EMCheckoutFiscalIT
 import EMCheckoutUI
 import EMCore
 import EMCoreDomain
+import EMDesignSystem
 import EMHardwareKit
 import EMMoney
 
@@ -17,8 +18,11 @@ import EMMoney
 @Observable
 @MainActor
 final class ResoModel {
-    private(set) var righe: [OrderLine] = []
+    private(set) var righe: [CheckoutRefundPlan.Item] = []
     private(set) var inCorso = false
+    /// La RT non ha risposto: il reso può essere uscito. Finché non lo si guarda
+    /// sulla carta non si ribatte.
+    private(set) var esitoIncerto = false
     var fatto = false
     var quantita: [UUID: Int] = [:]
     /// Come tornano i soldi: conta per la quadratura della sera.
@@ -27,9 +31,13 @@ final class ResoModel {
 
     private let registry: any CheckoutPaymentDataStore
     private let devices: any HardwareAdminData
-    private let register: any RegisterData
+    private let bills: any CheckoutOrderDataStore
     private let documento: EMCoreDomain.FiscalDocument
     private let staffID: UUID?
+    private var piano: CheckoutRefundPlan?
+    private var incerto: CheckoutFiscalRefund?
+    /// Quanto del documento non è ancora tornato indietro.
+    private var residuo = Money.zero
     private let issuer: (@MainActor ([DeviceConfiguration]) async -> any CheckoutFiscalIssuing)
 
     /// - Parameter registry: il registro dei documenti. È la superficie stretta
@@ -37,7 +45,7 @@ final class ResoModel {
     init(
         registry: any CheckoutPaymentDataStore,
         devices: any HardwareAdminData,
-        register: any RegisterData,
+        bills: any CheckoutOrderDataStore,
         documento: EMCoreDomain.FiscalDocument,
         staffID: UUID?,
         issuer: @escaping @MainActor ([DeviceConfiguration]) async -> any CheckoutFiscalIssuing
@@ -45,7 +53,7 @@ final class ResoModel {
     ) {
         self.registry = registry
         self.devices = devices
-        self.register = register
+        self.bills = bills
         self.documento = documento
         self.staffID = staffID
         self.issuer = issuer
@@ -53,14 +61,12 @@ final class ResoModel {
 
     /// Il totale che si sta per rendere.
     var totale: Money {
-        righe.reduce(Money.zero) { somma, riga in
-            somma + Money(cents: riga.unitPriceCents * (quantita[riga.id] ?? 0))
-        }
+        piano?.total(of: quantita) ?? .zero
     }
 
     /// `true` quando c'è almeno una riga da rendere.
     var puoEmettere: Bool {
-        righe.contains { (quantita[$0.id] ?? 0) > 0 }
+        totale > .zero && !esitoIncerto
     }
 
     func carica() async {
@@ -70,21 +76,33 @@ final class ResoModel {
                 """)
             return
         }
-        righe = (try? await register.lines(orderID: orderId)) ?? []
+        do {
+            try await leggi(orderId)
+        } catch {
+            avviso = String(localized: "Non riesco a leggere il conto: riprova quando torna la rete.")
+        }
+    }
+
+    /// Il conto e quello che ne è già stato reso, da qualunque cassa.
+    private func leggi(_ orderId: UUID) async throws(CheckoutDataFailure) {
+        let conto = try await bills.bill(orderID: orderId)
+        let resi = try await registry.fiscalDocuments(orderId: orderId)
+            .filter { $0.kind == .reso && $0.parentDocumentId == documento.id }
+        let piano = CheckoutRefundPlan(
+            bill: Bill(lines: conto.lines, order: conto.order),
+            refunded: resi.flatMap { $0.refundedItems ?? [] }
+        )
+        self.piano = piano
+        righe = piano.items
+        residuo = Money(cents: documento.totalCents - resi.reduce(0) { $0 + $1.totalCents })
     }
 
     func emetti() async {
+        guard !inCorso else { return }
         inCorso = true
         defer { inCorso = false }
 
-        let daRendere: [CheckoutFiscalReceipt.Line]
-        do {
-            daRendere = try righeFiscali()
-        } catch {
-            avviso = Self.messaggio(error)
-            return
-        }
-        guard !daRendere.isEmpty else { return }
+        guard let reso = await daEmettere() else { return }
 
         guard let rows = try? await devices.active(), !rows.isEmpty else {
             avviso = String(localized: "Nessun registratore fiscale configurato in Hardware.")
@@ -100,50 +118,99 @@ final class ResoModel {
         )
         do {
             let esito = try await emitter.refund(
-                CheckoutFiscalRefund(
-                    lines: daRendere,
-                    originalDocumentNumber: documento.docNumber ?? "",
-                    originalDate: documento.docDate
-                ),
+                reso,
                 orderID: documento.orderId,
                 parentDocumentID: documento.id,
                 method: metodo
             )
-            // Il documento è uscito. Se il registro non l'ha preso, quel che
-            // resta da fare è riconciliare, non riprovare: ribattere
-            // stamperebbe un secondo reso.
-            if esito.needsReconciliation {
-                avviso = String(localized: """
-                    Reso battuto, ma il registro non l'ha preso: va riconciliato a mano \
-                    prima di ribattere.
-                    """)
-            }
-            fatto = true
+            concludi(esito)
         } catch {
-            avviso = error.displayMessage
+            guard error == .fiscalOutcomeUnknown else {
+                avviso = error.displayMessage
+                return
+            }
+            incerto = reso
+            esitoIncerto = true
+            avviso = String(localized: """
+                La RT non ha risposto: guarda se il reso è uscito prima di fare altro.
+                """)
         }
     }
 
-    /// Le righe fiscali del reso.
-    ///
-    /// Una riga può rifiutarsi di nascere: la quantità la digita l'operatore, e
-    /// una fuori scala non è un caso da ignorare — è una cosa da dire, prima di
-    /// provare a battere il reso.
-    private func righeFiscali() throws(CheckoutFiscalValidationFailure) -> [CheckoutFiscalReceipt.Line] {
-        var fiscali: [CheckoutFiscalReceipt.Line] = []
-        for riga in righe {
-            let quantity = quantita[riga.id] ?? 0
-            guard quantity > 0 else { continue }
-            fiscali.append(
-                try CheckoutFiscalReceipt.Line(
-                    description: riga.itemName,
-                    quantity: quantity,
-                    unitPrice: Money(cents: riga.unitPriceCents),
-                    department: fiscalDepartment(forVat: riga.vatRate)
-                )
-            )
+    /// Il reso è uscito anche se la RT non l'ha detto: si registra col numero
+    /// letto sulla carta, senza ribatterlo.
+    func registraStampato(numero: String) async {
+        let numero = numero.trimmingCharacters(in: .whitespaces)
+        guard let reso = incerto, !numero.isEmpty, !inCorso else { return }
+        inCorso = true
+        defer { inCorso = false }
+        let emitter = CheckoutFiscalEmitter(
+            issuer: RegistratoreAssente(), registry: registry, staffID: staffID
+        )
+        let esito = await emitter.recordPrintedRefund(
+            reso, documentNumber: numero, orderID: documento.orderId,
+            parentDocumentID: documento.id, method: metodo
+        )
+        chiudiIncerto()
+        concludi(esito)
+    }
+
+    /// Dalla RT non è uscito niente: si può riprovare.
+    func nonStampato() {
+        chiudiIncerto()
+    }
+
+    private func chiudiIncerto() {
+        incerto = nil
+        esitoIncerto = false
+        avviso = nil
+    }
+
+    /// Il documento è uscito. Se il registro non l'ha preso, quel che resta da
+    /// fare è riconciliare, non riprovare: ribattere stamperebbe un secondo reso.
+    private func concludi(_ esito: FiscalEmissionResult) {
+        if esito.needsReconciliation {
+            avviso = String(localized: """
+                Reso battuto, ma il registro non l'ha preso: va riconciliato a mano \
+                prima di ribattere.
+                """)
         }
-        return fiscali
+        fatto = true
+    }
+
+    /// Il reso da battere, o `nil` quando non si può: allora l'avviso dice perché.
+    private func daEmettere() async -> CheckoutFiscalRefund? {
+        guard puoEmettere, let orderId = documento.orderId else { return nil }
+        let chiesto = totale
+        do {
+            // Si rilegge un attimo prima di stampare: lo stesso scontrino può
+            // essere appena stato reso da un'altra cassa.
+            try await leggi(orderId)
+        } catch {
+            avviso = String(localized: "Non riesco a controllare i resi già fatti: riprova quando torna la rete.")
+            return nil
+        }
+        guard let piano, piano.total(of: quantita) == chiesto else {
+            quantita = [:]
+            avviso = String(localized: "Qualcuno ha già reso parte di questo scontrino: scegli di nuovo le righe.")
+            return nil
+        }
+        // I resi di prima della 0.9 dicono quanto è tornato indietro e non cosa.
+        guard chiesto <= residuo else {
+            avviso = String(localized: """
+                Di questo scontrino restano da rendere \(EMMoneyFormat.testo(cents: max(residuo.cents, 0))).
+                """)
+            return nil
+        }
+        do {
+            return try piano.refund(
+                of: quantita, originalDocumentNumber: documento.docNumber ?? "",
+                originalDate: documento.docDate
+            )
+        } catch {
+            avviso = Self.messaggio(error)
+            return nil
+        }
     }
 
     /// Cosa dire quando una riga del reso non si puo' battere.

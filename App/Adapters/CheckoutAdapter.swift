@@ -84,7 +84,10 @@ struct EMCoreCheckoutPaymentData: CheckoutCashierAdjustmentDataStore, CheckoutTe
                 vatBreakdown: document.vatBreakdown.map { amounts in
                     amounts.map { VATAmount(rate: $0.rate, grossCents: $0.gross.cents) }
                 },
-                refundMethod: document.refundMethod.flatMap(RefundMethod.init)
+                refundMethod: document.refundMethod.flatMap(RefundMethod.init),
+                refundedItems: document.refundedItems.map { items in
+                    items.map { RefundedItem(id: $0.id, quantity: $0.quantity) }
+                }
             )
         }
     }
@@ -307,7 +310,10 @@ extension EMCheckout.FiscalDocument {
             totalCents: value.totalCents,
             transmissionStatus: EMCheckout.TransmissionStatus(value.transmissionStatus),
             transmissionDetail: value.transmissionDetail,
-            createdAt: value.createdAt
+            createdAt: value.createdAt,
+            refundedItems: value.refundedItems.map { items in
+                items.map { CheckoutRefundedItem(id: $0.id, quantity: $0.quantity) }
+            }
         )
     }
 }

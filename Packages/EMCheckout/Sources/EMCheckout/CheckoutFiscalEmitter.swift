@@ -96,11 +96,42 @@ public struct CheckoutFiscalEmitter: Sendable {
         method: CheckoutPaymentMethod = .contanti
     ) async throws(CheckoutFailure) -> FiscalEmissionResult {
         let outcome = try await print { try await issuer.issue(.refund(refund)) }
-        return await record(
+        return await record(refund, outcome, orderID: orderID,
+                            parentDocumentID: parentDocumentID, method: method)
+    }
+
+    /// Registra un reso che la RT ha stampato senza che la cassa lo sapesse.
+    ///
+    /// Come per la vendita: il numero lo legge una persona, e ribatterlo
+    /// restituirebbe due volte gli stessi soldi davanti al fisco.
+    public func recordPrintedRefund(
+        _ refund: CheckoutFiscalRefund,
+        documentNumber: String,
+        orderID: UUID?,
+        parentDocumentID: UUID?,
+        method: CheckoutPaymentMethod = .contanti
+    ) async -> FiscalEmissionResult {
+        await record(
+            refund,
+            CheckoutFiscalIssuance(documentNumber: documentNumber,
+                                   transmissionDetail: "numero inserito a mano"),
+            orderID: orderID, parentDocumentID: parentDocumentID, method: method
+        )
+    }
+
+    private func record(
+        _ refund: CheckoutFiscalRefund,
+        _ outcome: CheckoutFiscalIssuance,
+        orderID: UUID?,
+        parentDocumentID: UUID?,
+        method: CheckoutPaymentMethod
+    ) async -> FiscalEmissionResult {
+        await record(
             outcome, kind: .reso, orderID: orderID,
             parentDocumentID: parentDocumentID, total: refund.total,
             breakdown: checkoutVATBreakdown(of: refund.lines, profile: fiscalProfile),
-            refundMethod: method
+            refundMethod: method,
+            refundedItems: refund.items.isEmpty ? nil : refund.items
         )
     }
 
@@ -131,7 +162,8 @@ public struct CheckoutFiscalEmitter: Sendable {
         parentDocumentID: UUID?,
         total: Money,
         breakdown: [CheckoutVATAmount],
-        refundMethod: CheckoutPaymentMethod? = nil
+        refundMethod: CheckoutPaymentMethod? = nil,
+        refundedItems: [CheckoutRefundedItem]? = nil
     ) async -> FiscalEmissionResult {
         var emission = FiscalEmissionResult(
             kind: kind,
@@ -179,7 +211,8 @@ public struct CheckoutFiscalEmitter: Sendable {
                     ),
                     staffID: staffID,
                     vatBreakdown: breakdown,
-                    refundMethod: refundMethod
+                    refundMethod: refundMethod,
+                    refundedItems: refundedItems
                 )
             )
         } catch {

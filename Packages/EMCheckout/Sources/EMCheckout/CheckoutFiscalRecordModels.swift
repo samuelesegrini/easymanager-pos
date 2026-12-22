@@ -62,6 +62,8 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     /// Il dettaglio dell'esito, per chi deve capire cosa è successo.
     public let transmissionDetail: String?
     public let createdAt: Date
+    /// Le voci tornate indietro con un reso; `nil` se il registro non le ha.
+    public let refundedItems: [CheckoutRefundedItem]?
 
     /// Costruisce un documento fiscale da valori espliciti.
     ///
@@ -70,7 +72,9 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     public init(id: UUID, kind: FiscalDocumentKind, orderId: UUID?,
                 parentDocumentId: UUID?, docNumber: String?, docDate: Date,
                 totalCents: Int, transmissionStatus: TransmissionStatus,
-                transmissionDetail: String?, createdAt: Date) {
+                transmissionDetail: String?, createdAt: Date,
+                refundedItems: [CheckoutRefundedItem]? = nil) {
+        self.refundedItems = refundedItems
         self.id = id
         self.kind = kind
         self.orderId = orderId

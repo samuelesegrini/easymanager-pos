@@ -19,7 +19,6 @@ struct DocumentiView: View {
     let fiscalLedger: any FiscalDocumentData
     let checkout: CheckoutStores
     let devices: any HardwareAdminData
-    let register: any RegisterData
     let regolarizzazione: any RegolarizzazioneData
     let primaNota: any PrimaNotaData
     let staff: Staff
@@ -30,7 +29,6 @@ struct DocumentiView: View {
         fiscalLedger: any FiscalDocumentData,
         checkout: CheckoutStores,
         devices: any HardwareAdminData,
-        register: any RegisterData,
         regolarizzazione: any RegolarizzazioneData,
         primaNota: any PrimaNotaData,
         staff: Staff
@@ -38,7 +36,6 @@ struct DocumentiView: View {
         self.fiscalLedger = fiscalLedger
         self.checkout = checkout
         self.devices = devices
-        self.register = register
         self.regolarizzazione = regolarizzazione
         self.primaNota = primaNota
         self.staff = staff
@@ -89,7 +86,7 @@ struct DocumentiView: View {
         }
         .navigationTitle("Documenti")
         .navigationDestination(for: EMCoreDomain.FiscalDocument.self) { doc in
-            ResoView(checkout: checkout, devices: devices, register: register,
+            ResoView(checkout: checkout, devices: devices,
                      documento: doc, staffId: staff.id)
         }
         .toolbar {

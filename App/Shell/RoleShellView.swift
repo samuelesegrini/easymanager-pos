@@ -262,7 +262,6 @@ struct RoleShellView: View {
         case .documenti: DocumentiView(fiscalLedger: data.fiscalDocuments,
                                        checkout: data.checkout,
                                        devices: data.hardware,
-                                       register: data.register,
                                        regolarizzazione: data.regolarizzazione,
                                        primaNota: data.primaNota, staff: staff)
         case .integrazioni: IntegrazioniView(integrations: data.integrationLog, menu: data.menuAdmin)
@@ -280,22 +279,41 @@ struct RoleShellView: View {
 /// niente da dire non occupa spazio.
 private struct AvvisiDelloShell: View {
     let model: AppModel
+    @Environment(\.verticalSizeClass) private var altezza
 
     var body: some View {
-        // Lo spazio sta sotto ogni avviso e non fra l'uno e l'altro: l'ultimo non
-        // deve toccare la schermata, e senza avvisi non deve restarne.
-        VStack(spacing: 0) {
-            if let richiesta = model.requiredVersion {
-                AvvisoVersione(richiesta: richiesta)
-                    .padding(.bottom, 8)
+        if altezza == .compact {
+            // Con l'iPhone in orizzontale tre avvisi uno sopra l'altro coprivano
+            // il pulsante della comanda: qui stanno in fila, alti come uno solo.
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    avvisi.containerRelativeFrame(.horizontal) { larghezza, _ in larghezza * 0.9 }
+                }
+                .scrollTargetLayout()
             }
-            if model.isOffline {
-                EMNotice(EMNoticeState(.avviso, String(localized: "Senza rete: le comande partono appena torna. Incassi, storni e sconti aspettano.")))
-                    .padding(.bottom, 8)
-            }
-            OrderDeliveryLifecycleBanner(model: model)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollIndicators(.hidden)
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            // Lo spazio sta sotto ogni avviso e non fra l'uno e l'altro: l'ultimo non
+            // deve toccare la schermata, e senza avvisi non deve restarne.
+            VStack(spacing: 0) { avvisi }
+                .padding(.horizontal)
         }
-        .padding(.horizontal)
+    }
+
+    @ViewBuilder
+    private var avvisi: some View {
+        if let richiesta = model.requiredVersion {
+            AvvisoVersione(richiesta: richiesta)
+                .padding(.bottom, 8)
+        }
+        if model.isOffline {
+            EMNotice(EMNoticeState(.avviso, String(localized: "Senza rete: le comande partono appena torna. Incassi, storni e sconti aspettano.")))
+                .padding(.bottom, 8)
+        }
+        OrderDeliveryLifecycleBanner(model: model)
     }
 }
 

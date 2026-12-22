@@ -141,6 +141,8 @@ public struct CheckoutFiscalRecord: Sendable, Equatable {
     public let vatBreakdown: [CheckoutVATAmount]?
     /// Come si è restituito il denaro di un reso.
     public let refundMethod: CheckoutPaymentMethod?
+    /// Le voci del conto tornate indietro con un reso.
+    public let refundedItems: [CheckoutRefundedItem]?
 
     public init(
         kind: FiscalDocumentKind,
@@ -151,8 +153,10 @@ public struct CheckoutFiscalRecord: Sendable, Equatable {
         transmission: CheckoutTransmissionOutcome,
         staffID: UUID? = nil,
         vatBreakdown: [CheckoutVATAmount]? = nil,
-        refundMethod: CheckoutPaymentMethod? = nil
+        refundMethod: CheckoutPaymentMethod? = nil,
+        refundedItems: [CheckoutRefundedItem]? = nil
     ) {
+        self.refundedItems = refundedItems
         self.vatBreakdown = vatBreakdown
         self.refundMethod = refundMethod
         self.kind = kind

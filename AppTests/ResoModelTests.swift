@@ -3,8 +3,10 @@ import Testing
 import EMCheckout
 import EMCore
 import EMCoreDomain
+import EMDesignSystem
 import EMFiscalIT
 import EMHardwareKit
+import EMOrderTaking
 @testable import EasyManager
 
 /// Una RT che risponde come le si dice, e ricorda cosa le è stato chiesto di battere.
@@ -24,6 +26,8 @@ private final class RTDoppia: CheckoutFiscalIssuing, @unchecked Sendable {
 private final class RegistroDoppio: CheckoutPaymentDataStore, @unchecked Sendable {
     var storeCapabilities: CheckoutStoreCapabilities { CheckoutStoreCapabilities() }
     private(set) var registrati: [CheckoutFiscalRecord] = []
+    /// Un reso di prima della 0.9: si sa quanto, non cosa.
+    var resoSenzaVoci: Int?
 
     func payments(orderId: UUID) async throws(CheckoutDataFailure) -> [EMCheckout.Payment] { [] }
     func recordPayment(_ payment: CheckoutPaymentIntake) async throws(CheckoutDataFailure) -> UUID {
@@ -37,7 +41,21 @@ private final class RegistroDoppio: CheckoutPaymentDataStore, @unchecked Sendabl
         registrati.append(document)
         return UUID()
     }
-    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [EMCheckout.FiscalDocument] { [] }
+    func fiscalDocuments(orderId: UUID) async throws(CheckoutDataFailure) -> [EMCheckout.FiscalDocument] {
+        registrati.map { documento(di: $0.parentDocumentID, totale: $0.total.cents, voci: $0.refundedItems) }
+            + (resoSenzaVoci.map { [documento(di: originale, totale: $0, voci: nil)] } ?? [])
+    }
+    var originale: UUID?
+
+    private func documento(
+        di padre: UUID?, totale: Int, voci: [CheckoutRefundedItem]?
+    ) -> EMCheckout.FiscalDocument {
+        EMCheckout.FiscalDocument(
+            id: UUID(), kind: .reso, orderId: nil, parentDocumentId: padre, docNumber: "1",
+            docDate: Date(timeIntervalSince1970: 0), totalCents: totale, transmissionStatus: .ok,
+            transmissionDetail: nil, createdAt: Date(timeIntervalSince1970: 0), refundedItems: voci
+        )
+    }
 }
 
 private struct DispositiviDoppio: HardwareAdminData {
@@ -52,23 +70,26 @@ private struct DispositiviDoppio: HardwareAdminData {
     func save(_ device: DeviceConfiguration) async throws(AdminDataFailure) {}
 }
 
-private struct ContoDoppio: RegisterData {
-    var righe: [OrderLine] = []
-    func todayRevenueCents() async throws(AdminDataFailure) -> Int { 0 }
-    func lines(orderID: UUID) async throws(AdminDataFailure) -> [OrderLine] { righe }
-    func cancelOrder(_ orderID: UUID) async throws(AdminDataFailure) {}
-    func voidLine(_ lineID: UUID, quantity: Int, reason: String) async throws(AdminDataFailure) {}
-    func moveOrder(
-        _ orderID: UUID, toTable tableID: UUID, merging: Bool
-    ) async throws(AdminDataFailure) -> UUID { orderID }
-    func fireCourse(orderID: UUID, course: Int) async throws(AdminDataFailure) -> [OrderLine] { [] }
-    func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order] { [] }
+private struct ContoDoppio: CheckoutOrderDataStore {
+    var righe: [EMOrderTaking.OrderLine] = []
+    var sconto = 0
+    var coperti = 0
+
+    func bill(orderID: UUID) async throws(CheckoutDataFailure) -> CheckoutBillData {
+        CheckoutBillData(
+            order: EMOrderTaking.Order(
+                id: orderID, tableId: nil, channel: .sala, covers: coperti, coverChargeCents: 200,
+                status: .chiuso, openedAt: Date(timeIntervalSince1970: 0), discountCents: sconto
+            ),
+            lines: righe
+        )
+    }
 }
 
 private func riga(
     _ nome: String, prezzo: Int, quantita: Int, id: UUID = UUID()
-) -> OrderLine {
-    OrderLine(
+) -> EMOrderTaking.OrderLine {
+    EMOrderTaking.OrderLine(
         id: id, orderId: UUID(), menuItemId: UUID(), itemName: nome,
         unitPriceCents: prezzo, department: "1", vatRate: 10, quantity: quantita,
         variants: [], note: nil, course: 1, status: .servita,
@@ -96,7 +117,9 @@ private func documento(
 @Suite("Reso")
 struct ResoModelTests {
     private func modello(
-        righe: [OrderLine] = [],
+        righe: [EMOrderTaking.OrderLine] = [],
+        sconto: Int = 0,
+        coperti: Int = 0,
         documento doc: EMCoreDomain.FiscalDocument = documento(),
         dispositivi: DispositiviDoppio = DispositiviDoppio(),
         registro: RegistroDoppio = RegistroDoppio(),
@@ -104,7 +127,7 @@ struct ResoModelTests {
     ) -> ResoModel {
         ResoModel(
             registry: registro, devices: dispositivi,
-            register: ContoDoppio(righe: righe), documento: doc,
+            bills: ContoDoppio(righe: righe, sconto: sconto, coperti: coperti), documento: doc,
             staffID: nil, issuer: { _ in rt }
         )
     }
@@ -227,5 +250,91 @@ struct ResoModelTests {
         #expect(!model.fatto)
         #expect(model.avviso != nil)
         #expect(!model.inCorso)
+    }
+
+    @Test("Si rende quello che è stato pagato: sconto tolto, coperto compreso")
+    func theDiscountIsNotGivenBack() async {
+        let linea = UUID()
+        let rt = RTDoppia()
+        let model = modello(
+            righe: [riga("Diavola", prezzo: 1_000, quantita: 2, id: linea)],
+            sconto: 400, coperti: 2, rt: rt
+        )
+        await model.carica()
+
+        #expect(model.righe.map(\.paid.cents) == [1_667, 333])
+        for riga in model.righe { model.quantita[riga.id] = riga.refundable }
+        await model.emetti()
+
+        #expect(rt.resi.first?.total.cents == 2_000)
+    }
+
+    @Test("Quello che è già tornato indietro non si rende di nuovo, da nessuna cassa")
+    func whatWentBackCannotGoBackAgain() async {
+        let linea = UUID()
+        let rt = RTDoppia()
+        let registro = RegistroDoppio()
+        let doc = documento()
+        let righe = [riga("Margherita", prezzo: 1_000, quantita: 2, id: linea)]
+        let prima = modello(righe: righe, documento: doc, registro: registro, rt: rt)
+        let seconda = modello(righe: righe, documento: doc, registro: registro, rt: rt)
+        await prima.carica()
+        await seconda.carica()
+        prima.quantita[linea] = 1
+        seconda.quantita[linea] = 2
+
+        await prima.emetti()
+        await seconda.emetti()
+
+        #expect(rt.resi.count == 1)
+        #expect(!seconda.fatto)
+        #expect(seconda.avviso?.contains("già reso") == true)
+        #expect(seconda.righe.first?.refundable == 1)
+    }
+
+    @Test("Un reso senza voci limita comunque il totale")
+    func anOldRefundStillLimitsTheTotal() async {
+        let linea = UUID()
+        let rt = RTDoppia()
+        let registro = RegistroDoppio()
+        let doc = documento()
+        registro.originale = doc.id
+        registro.resoSenzaVoci = 1_500
+        let model = modello(
+            righe: [riga("Margherita", prezzo: 1_000, quantita: 2, id: linea)],
+            documento: doc, registro: registro, rt: rt
+        )
+        await model.carica()
+        model.quantita[linea] = 1
+
+        await model.emetti()
+
+        #expect(rt.resi.isEmpty)
+        #expect(model.avviso?.contains(EMMoneyFormat.testo(cents: 500)) == true)
+    }
+
+    @Test("Se la risposta si perde non si ribatte: si registra il numero stampato")
+    func aLostAnswerIsNotPrintedTwice() async {
+        let linea = UUID()
+        let rt = RTDoppia()
+        rt.guasto = URLError(.timedOut)
+        let registro = RegistroDoppio()
+        let model = modello(
+            righe: [riga("Margherita", prezzo: 1_000, quantita: 2, id: linea)],
+            registro: registro, rt: rt
+        )
+        await model.carica()
+        model.quantita[linea] = 1
+
+        await model.emetti()
+        #expect(model.esitoIncerto)
+        await model.emetti()
+        #expect(rt.resi.count == 1)
+
+        await model.registraStampato(numero: " 0001-0043 ")
+        #expect(model.fatto)
+        #expect(!model.esitoIncerto)
+        #expect(registro.registrati.map(\.docNumber) == ["0001-0043"])
+        #expect(registro.registrati.first?.refundedItems == [CheckoutRefundedItem(id: linea, quantity: 1)])
     }
 }
