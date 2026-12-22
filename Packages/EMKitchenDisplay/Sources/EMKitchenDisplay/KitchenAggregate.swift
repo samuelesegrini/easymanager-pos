@@ -22,7 +22,8 @@ public struct KitchenAggregate: Identifiable, Sendable, Equatable {
 
 /// Somma le righe per piatto + varianti (il friggitore vede "8 fritture"),
 /// contando solo il lavoro ancora da fare (`inviata`/`in preparazione`). Le pronte
-/// non si sommano: sono già fatte, aspettano solo il ritiro.
+/// non si sommano: sono già fatte, aspettano solo il ritiro. Nemmeno quelle di una
+/// portata non ancora chiamata: contarle farebbe buttare otto fritture in anticipo.
 public func kitchenAggregates(from lines: [KitchenLine]) -> [KitchenAggregate] {
     func key(_ l: KitchenLine) -> String {
         let v = l.variants
@@ -32,14 +33,16 @@ public func kitchenAggregates(from lines: [KitchenLine]) -> [KitchenAggregate] {
         return "\(l.itemName)#\(v)"
     }
 
-    let todo = lines.filter { $0.status == .inviata || $0.status == .inPreparazione }
+    let todo = lines.filter {
+        !$0.isHeld && ($0.status == .inviata || $0.status == .inPreparazione)
+    }
     return Dictionary(grouping: todo, by: key).map { key, group in
         KitchenAggregate(
             id: key,
             itemName: group[0].itemName,
             variants: group[0].variants,
             totalQuantity: group.reduce(0) { $0 + $1.quantity },
-            oldestCreatedAt: group.map(\.createdAt).min()!  // group non vuoto
+            oldestCreatedAt: group.map(\.waitingSince).min()!  // group non vuoto
         )
     }
     .sorted { $0.oldestCreatedAt < $1.oldestCreatedAt }

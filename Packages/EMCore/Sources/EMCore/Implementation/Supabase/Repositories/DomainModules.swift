@@ -47,6 +47,14 @@ struct SupabaseKitchen: KitchenBackend {
             try await orders.advanceLine(lineID, to: status)
         }
     }
+
+    func revert(
+        _ lineID: UUID,
+        from current: OrderLineStatus,
+        to previous: OrderLineStatus
+    ) async throws(EMCoreError) -> Bool {
+        try await orders.revertLine(lineID, from: current, to: previous)
+    }
 }
 
 /// Authentication, station lookup, and PIN verification for one host session.

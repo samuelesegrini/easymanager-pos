@@ -175,6 +175,11 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
     /// `nil` per una riga normale. Una figlia vale `0`: il prezzo sta tutto sul
     /// contenitore.
     public let parentLineId: UUID?
+    // Facoltativo: una ricevuta scritta prima delle portate resta leggibile.
+    private let held: Bool?
+
+    /// `true` finché la sala non chiama la portata di questa riga.
+    public var isHeld: Bool { held ?? false }
 
     public init(
         id: UUID,
@@ -190,7 +195,8 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         course: Int,
         status: OrderLineStatus,
         createdAt: Date,
-        parentLineId: UUID? = nil
+        parentLineId: UUID? = nil,
+        isHeld: Bool = false
     ) {
         self.id = id
         self.orderId = orderId
@@ -206,6 +212,7 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         self.status = status
         self.createdAt = createdAt
         self.parentLineId = parentLineId
+        self.held = isHeld
     }
 
 }

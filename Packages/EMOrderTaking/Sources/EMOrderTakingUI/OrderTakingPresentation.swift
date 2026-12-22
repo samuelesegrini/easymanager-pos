@@ -35,13 +35,19 @@ public extension Allergen {
 }
 
 public extension ComboGroup {
-    var selectionRule: String {
-        if minChoices == maxChoices {
-            return String(localized: "Scegli \(minChoices)", bundle: .module)
-        }
-        if minChoices == 0 {
-            return String(localized: "Fino a \(maxChoices), facoltativo", bundle: .module)
-        }
-        return String(localized: "Scegli da \(minChoices) a \(maxChoices)", bundle: .module)
+    var selectionRule: String { choiceRule(min: minChoices, max: maxChoices) }
+}
+
+public extension MenuItem.VariantGroup {
+    var selectionRule: String { choiceRule(min: minChoices, max: maxChoices) }
+}
+
+private func choiceRule(min: Int, max: Int) -> String {
+    if min == max {
+        return String(localized: "Scegli \(min)", bundle: .module)
     }
+    if min == 0 {
+        return String(localized: "Fino a \(max), facoltativo", bundle: .module)
+    }
+    return String(localized: "Scegli da \(min) a \(max)", bundle: .module)
 }

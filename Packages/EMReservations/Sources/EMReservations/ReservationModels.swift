@@ -36,6 +36,8 @@ public enum ReservationStatus: String, Codable, Sendable, CaseIterable {
     case arrivata
     /// Non si è presentato.
     case noShow = "no_show"
+    /// Il cliente ha disdetto: il tavolo è libero e non risulta un'assenza.
+    case disdetta
 
     // Nessuna etichetta da mostrare qui: EMCore è il livello dei dati e non ha un
     // catalogo di stringhe, quindi un testo definito qui non sarebbe traducibile.
@@ -43,7 +45,7 @@ public enum ReservationStatus: String, Codable, Sendable, CaseIterable {
 
     /// `true` se la prenotazione occupa ancora il suo slot: è la stessa condizione
     /// del vincolo anti-sovrapposizione sul database.
-    public var occupiesSlot: Bool { self != .noShow }
+    public var occupiesSlot: Bool { self != .noShow && self != .disdetta }
 }
 
 /// Una prenotazione in agenda (vista `reservations_day`).

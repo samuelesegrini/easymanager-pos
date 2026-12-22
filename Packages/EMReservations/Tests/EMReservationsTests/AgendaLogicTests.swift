@@ -76,3 +76,14 @@ struct OverlapTests {
         #expect(conflict(for: mine, among: [mine]) == nil)
     }
 }
+
+@Test func aCancelledReservationFreesItsTable() {
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let mine = res("Rossi", start: start, hours: 2)
+    let cancelled = Reservation(
+        id: UUID(), customerName: "Neri", phone: nil, startsAt: start,
+        endsAt: start.addingTimeInterval(7200), covers: 2, tableId: mine.tableId,
+        tableName: "1", status: .disdetta, note: nil, customerId: nil, orderId: nil)
+    #expect(!ReservationStatus.disdetta.occupiesSlot)
+    #expect(conflict(for: mine, among: [cancelled]) == nil)
+}

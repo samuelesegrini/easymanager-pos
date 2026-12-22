@@ -19,8 +19,14 @@ public enum OrderPrintBuilder {
             var printed: [OrderPrintTicket.Line] = []
             let byCourse = Dictionary(grouping: departmentLines, by: \.course)
             for course in byCourse.keys.sorted() {
+                let courseLines = byCourse[course] ?? []
                 printed.append(.init(text: courseTitle(course), emphasis: .big))
-                for line in (byCourse[course] ?? []).sorted(
+                // La carta esce tutta insieme, così il reparto si organizza: ma
+                // deve dire che cosa non va ancora cucinato.
+                if courseLines.allSatisfy(\.isHeld) {
+                    printed.append(.init(text: "ASPETTA LA CHIAMATA"))
+                }
+                for line in courseLines.sorted(
                     by: { $0.itemName < $1.itemName }
                 ) {
                     printed.append(.init(text: line.itemName, quantity: line.quantity))
@@ -39,7 +45,8 @@ public enum OrderPrintBuilder {
         }
     }
 
-    private static func courseTitle(_ course: Int) -> String {
+    /// Il titolo di una portata come si stampa: «2ª PORTATA», «DESSERT».
+    public static func courseTitle(_ course: Int) -> String {
         switch course {
         case 1: "1ª PORTATA"
         case 2: "2ª PORTATA"

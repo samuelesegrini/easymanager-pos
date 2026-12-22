@@ -40,6 +40,7 @@ package protocol OrdersBackend: Sendable {
     ) async throws(EMCoreError)
     func setChannel(orderId: UUID, channel: OrderChannel) async throws(EMCoreError) -> UUID?
     func requestBill(orderId: UUID) async throws(EMCoreError) -> Date
+    func fireCourse(orderId: UUID, course: Int) async throws(EMCoreError) -> [OrderLine]
 }
 
 /// Order lifecycle and coherent order reads.
@@ -155,5 +156,15 @@ public struct Orders: Sendable {
     @discardableResult
     public func requestBill(orderId: UUID) async throws(EMCoreError) -> Date {
         try await backend.requestBill(orderId: orderId)
+    }
+
+    /// Chiama una portata: «via i secondi» (`fire_course`, `00046`).
+    ///
+    /// Fa partire anche le portate precedenti, se qualcuna aspettava ancora.
+    /// - Returns: Le righe partite con questa chiamata; vuoto se la portata era
+    ///   già stata chiamata da un'altra postazione.
+    @discardableResult
+    public func fireCourse(orderId: UUID, course: Int) async throws(EMCoreError) -> [OrderLine] {
+        try await backend.fireCourse(orderId: orderId, course: course)
     }
 }

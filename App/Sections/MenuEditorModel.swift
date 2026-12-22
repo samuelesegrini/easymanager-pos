@@ -15,6 +15,7 @@ final class MenuEditorModel {
     /// Perché un piatto non è salvabile.
     enum Problema: Equatable {
         case nomeMancante, prezzoNonValido, varianteSenzaNome, variantePortaSottoZero
+        case gruppoSenzaScelte(String), variantiOmonime
     }
 
     var draft: MenuItemInput
@@ -46,7 +47,59 @@ final class MenuEditorModel {
         if draft.variants.contains(where: { draft.priceCents + $0.priceDeltaCents < 0 }) {
             return .variantePortaSottoZero
         }
+        for gruppo in draft.variantGroups
+        where draft.variants.count(where: { $0.group == gruppo.name }) < max(1, gruppo.minChoices) {
+            return .gruppoSenzaScelte(gruppo.name)
+        }
+        // La riga d'ordine porta il nome della variante e non il suo gruppo: due
+        // omonime non si distinguerebbero, e il server le rifiuta.
+        if !draft.variantGroups.isEmpty {
+            let nomi = draft.variants.map { $0.name.trimmingCharacters(in: .whitespaces) }
+            if Set(nomi).count < nomi.count { return .variantiOmonime }
+        }
         return nil
+    }
+
+    // MARK: - Gruppi di varianti
+
+    /// Aggiunge un gruppo «scegli una». Il nome lega le varianti al gruppo,
+    /// quindi vuoto o ripetuto non entra.
+    func aggiungiGruppo(_ nome: String) {
+        guard let nome = nomeLibero(nome) else { return }
+        draft.variantGroups.append(.init(name: nome))
+    }
+
+    /// Rinomina un gruppo e porta con sé le sue varianti.
+    func rinominaGruppo(_ vecchio: String, in nome: String) {
+        guard nome.trimmingCharacters(in: .whitespaces) != vecchio,
+              let nome = nomeLibero(nome),
+              let indice = draft.variantGroups.firstIndex(where: { $0.name == vecchio })
+        else { return }
+        draft.variantGroups[indice].name = nome
+        spostaVarianti(da: vecchio, a: nome)
+    }
+
+    /// Toglie un gruppo; le sue varianti restano, libere.
+    func eliminaGruppo(_ nome: String) {
+        draft.variantGroups.removeAll { $0.name == nome }
+        spostaVarianti(da: nome, a: nil)
+    }
+
+    private func nomeLibero(_ nome: String) -> String? {
+        let nome = nome.trimmingCharacters(in: .whitespaces)
+        guard !nome.isEmpty, !draft.variantGroups.contains(where: { $0.name == nome }) else {
+            avviso = String(localized: "Un gruppo deve avere un nome, diverso dagli altri.")
+            return nil
+        }
+        avviso = nil
+        return nome
+    }
+
+    private func spostaVarianti(da vecchio: String, a nuovo: String?) {
+        draft.variants = draft.variants.map {
+            $0.group == vecchio
+                ? .init(name: $0.name, priceDeltaCents: $0.priceDeltaCents, group: nuovo) : $0
+        }
     }
 
     func salva() async {
@@ -90,6 +143,10 @@ final class MenuEditorModel {
         case .varianteSenzaNome: String(localized: "Ogni variante deve avere un nome.")
         case .variantePortaSottoZero:
             String(localized: "Una variante porta il prezzo sotto zero.")
+        case .gruppoSenzaScelte(let nome):
+            String(localized: "Il gruppo «\(nome)» non ha abbastanza varianti fra cui scegliere.")
+        case .variantiOmonime:
+            String(localized: "Due varianti hanno lo stesso nome.")
         }
     }
 }

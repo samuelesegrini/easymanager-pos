@@ -23,6 +23,22 @@ struct EMCoreKitchenData: KitchenData {
             throw KitchenDataFailure(error)
         }
     }
+
+    func revert(
+        lineID: UUID,
+        from current: EMKitchenDisplay.OrderLineStatus,
+        to previous: EMKitchenDisplay.OrderLineStatus
+    ) async throws(KitchenDataFailure) {
+        let tornata: Bool
+        do {
+            tornata = try await kitchen.revert(
+                lineID, from: EMCoreDomain.OrderLineStatus(current),
+                to: EMCoreDomain.OrderLineStatus(previous))
+        } catch {
+            throw KitchenDataFailure(error)
+        }
+        guard tornata else { throw .lineChanged }
+    }
 }
 
 extension KitchenDataFailure {
@@ -64,7 +80,9 @@ extension EMKitchenDisplay.KitchenLine {
             channel: EMKitchenDisplay.OrderChannel(value.channel),
             orderOpenedAt: value.orderOpenedAt,
             tableName: value.tableName,
-            parentLineId: value.parentLineId
+            parentLineId: value.parentLineId,
+            firedAt: value.firedAt,
+            isHeld: value.held ?? false
         )
     }
 }

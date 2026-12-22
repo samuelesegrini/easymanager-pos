@@ -24,6 +24,11 @@ struct KitchenOverviewBar: View {
             Label(waitText(overview.oldestWaitSeconds), systemImage: "clock")
                 .monospacedDigit()
             Spacer()
+            if overview.inAttesa > 0 {
+                Label("\(overview.inAttesa)", systemImage: "hourglass")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("\(overview.inAttesa) in attesa della chiamata", bundle: .module))
+            }
             Text("\(overview.inviate) inviate · \(overview.inPreparazione) in corso · \(overview.pronte) pronte", bundle: .module)
                 .foregroundStyle(.secondary)
         }
@@ -86,16 +91,42 @@ struct KitchenTicketColumn: View {
             Divider()
             // Le scelte di un menù composto vanno lette sotto il loro menù,
             // non sparse fra le altre righe nell'ordine di arrivo.
-            ForEach(nestChildren(ticket.lines)) { line in
-                Button { onTap(line) } label: {
-                    KitchenLineRow(line: line, now: now, thresholds: thresholds)
+            ForEach(ticket.courses) { course in
+                if ticket.courses.count > 1 || course.isHeld {
+                    KitchenCourseHeader(course: course)
                 }
-                .buttonStyle(.plain)
+                ForEach(course.lines) { line in
+                    Button { onTap(line) } label: {
+                        KitchenLineRow(line: line, now: now, thresholds: thresholds)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(line.isHeld)
+                }
             }
         }
         .padding()
         .frame(width: 240, alignment: .leading)
         .background(.quaternary, in: .rect(cornerRadius: 12))
+    }
+}
+
+/// Il titolo di una portata, con lo stato quando la sala non l'ha ancora chiamata.
+struct KitchenCourseHeader: View {
+    let course: KitchenTicket.Course
+
+    var body: some View {
+        HStack {
+            Text("Portata \(course.number)", bundle: .module)
+                .font(.caption.bold()).foregroundStyle(.secondary)
+            Spacer()
+            if course.isHeld {
+                EMStatusBadge(EMStatus(role: .neutro, symbol: "hourglass",
+                                       label: String(localized: "Aspetta la chiamata", bundle: .module)),
+                              size: .compatto)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -105,7 +136,7 @@ struct KitchenLineRow: View {
     let thresholds: WaitThresholds
 
     var body: some View {
-        let level = WaitLevel.of(ageSeconds: now.timeIntervalSince(line.createdAt),
+        let level = WaitLevel.of(ageSeconds: now.timeIntervalSince(line.waitingSince),
                                  thresholds: thresholds)
         HStack(alignment: .top) {
             // Una scelta dentro un menù rientra sotto il suo contenitore: si
@@ -128,14 +159,19 @@ struct KitchenLineRow: View {
                 }
             }
             Spacer()
-            EMStatusBadge(EMStatus(line: line.status), size: .compatto)
-            EMStatusBadge(level.status, size: .compatto)
+            // Una portata non chiamata non è né inviata né in ritardo: lo dice il
+            // titolo della portata, qui non c'è niente da misurare.
+            if !line.isHeld {
+                EMStatusBadge(EMStatus(line: line.status), size: .compatto)
+                EMStatusBadge(level.status, size: .compatto)
+            }
         }
         .padding(.horizontal, 8)
         .emTapTarget(.riga, allargaInLarghezza: true)
         .background(line.status == .inPreparazione
                     ? AnyShapeStyle(EMPalette.fondo(.corso)) : AnyShapeStyle(.clear),
                     in: RoundedRectangle(cornerRadius: 8))
+        .foregroundStyle(line.isHeld ? .secondary : .primary)
     }
 }
 

@@ -76,6 +76,7 @@ public func applyPriceList(_ overrides: [UUID: Int], to items: [MenuItem]) -> [M
                         priceCents: prezzo, vatRate: item.vatRate,
                         department: item.department, variants: item.variants,
                         allergens: item.allergens, soldOut: item.soldOut,
-                        soldOutAt: item.soldOutAt, sort: item.sort)
+                        soldOutAt: item.soldOutAt, sort: item.sort,
+                        variantGroups: item.variantGroups)
     }
 }

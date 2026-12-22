@@ -78,6 +78,7 @@ extension EMReservations.ReservationStatus {
         case .confermata: self = .confermata
         case .arrivata: self = .arrivata
         case .noShow: self = .noShow
+        case .disdetta: self = .disdetta
         }
     }
 }
@@ -89,6 +90,7 @@ extension EMCoreDomain.ReservationStatus {
         case .confermata: self = .confermata
         case .arrivata: self = .arrivata
         case .noShow: self = .noShow
+        case .disdetta: self = .disdetta
         }
     }
 }

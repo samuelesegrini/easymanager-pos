@@ -14,6 +14,7 @@ private final class ContoRegistrato: RegisterData {
     let guasto: AdminDataFailure?
     let storni = Mutex<[Storno]>([])
     let mosse = Mutex<[Mossa]>([])
+    let chiamate = Mutex<[Int]>([])
 
     init(righe: [EMCoreDomain.OrderLine], guasto: AdminDataFailure? = nil) {
         self.righe = righe
@@ -34,6 +35,16 @@ private final class ContoRegistrato: RegisterData {
         mosse.withLock { $0.append(Mossa(tavolo: tableID, unione: merging)) }
         return orderID
     }
+    func fireCourse(
+        orderID: UUID, course: Int
+    ) async throws(AdminDataFailure) -> [EMCoreDomain.OrderLine] {
+        if let guasto { throw guasto }
+        let prima = chiamate.withLock { chiamate in
+            defer { chiamate.append(course) }
+            return chiamate.isEmpty
+        }
+        return prima ? righe.filter { $0.held == true && $0.course <= course } : []
+    }
     func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [EMCoreDomain.Order] { [] }
 }
 
@@ -52,13 +63,14 @@ private final class CartaRaccolta: Sendable {
 
 private func riga(
     _ nome: String, quantita: Int = 1, reparto: String = "cucina",
-    stato: EMCoreDomain.OrderLineStatus = .inviata, id: UUID = UUID(), padre: UUID? = nil
+    stato: EMCoreDomain.OrderLineStatus = .inviata, id: UUID = UUID(), padre: UUID? = nil,
+    portata: Int = 1, inAttesa: Bool? = nil
 ) -> EMCoreDomain.OrderLine {
     EMCoreDomain.OrderLine(
         id: id, orderId: UUID(), menuItemId: UUID(), itemName: nome,
         unitPriceCents: padre == nil ? 1_000 : 0, department: reparto, vatRate: 10,
-        quantity: quantita, variants: [], note: nil, course: 1, status: stato,
-        createdAt: Date(timeIntervalSince1970: 0), parentLineId: padre
+        quantity: quantita, variants: [], note: nil, course: portata, status: stato,
+        createdAt: Date(timeIntervalSince1970: 0), parentLineId: padre, held: inAttesa
     )
 }
 
@@ -204,5 +216,49 @@ struct ComandaModelTests {
 
         #expect(await model.storna(try #require(model.voci.first), quantita: 1, motivo: "errore"))
         #expect(model.avviso?.contains("cucina") == true)
+    }
+
+    @Test("Si chiama la prima portata che aspetta, e la carta esce una volta sola")
+    func callingACoursePrintsOnce() async throws {
+        let conto = ContoRegistrato(righe: [
+            riga("Lasagne"),
+            riga("Tagliata", portata: 2, inAttesa: true),
+            riga("Vino", reparto: "bar", portata: 2, inAttesa: true),
+            riga("Tiramisù", portata: 3, inAttesa: true)
+        ])
+        let carta = CartaRaccolta()
+        let model = try modello(conto: conto, carta: carta)
+        await model.carica()
+
+        #expect(model.portate.map(\.numero) == [1, 2, 3])
+        #expect(model.portate.map(\.inAttesa) == [false, true, true])
+        #expect(model.prossimaPortata == 2)
+
+        #expect(await model.chiama(portata: 2))
+        let biglietti = carta.biglietti.withLock { $0 }
+        #expect(biglietti.map(\.department) == ["bar", "cucina"])
+        #expect(biglietti.last?.title == "VIA 2ª PORTATA TAVOLO 7")
+        #expect(biglietti.last?.lines.map(\.text) == ["Tagliata"])
+
+        // La seconda chiamata trova tutto già partito: niente seconda carta.
+        #expect(await model.chiama(portata: 2))
+        #expect(carta.biglietti.withLock { $0.count } == 2)
+        #expect(model.conferma?.contains("già") == true)
+    }
+
+    @Test("Un database senza portate non mostra niente da chiamare")
+    func nothingToCallWithoutHeldLines() async throws {
+        let model = try modello(conto: ContoRegistrato(righe: [riga("Pizza", portata: 2)]))
+        await model.carica()
+        #expect(model.prossimaPortata == nil)
+    }
+
+    @Test("Con comande in coda la portata non si chiama")
+    func aPendingQueueBlocksTheCall() async throws {
+        let conto = ContoRegistrato(righe: [riga("Tagliata", portata: 2, inAttesa: true)])
+        let model = try modello(conto: conto, inCoda: 1)
+        await model.carica()
+        #expect(await !model.chiama(portata: 2))
+        #expect(conto.chiamate.withLock { $0.isEmpty })
     }
 }

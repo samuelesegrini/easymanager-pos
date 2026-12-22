@@ -70,10 +70,17 @@ public struct ComboOption: Codable, Sendable, Identifiable, Equatable, Hashable 
 public struct ComboChoice: Codable, Sendable, Equatable, Hashable {
     public let groupId: UUID
     public let menuItemId: UUID
+    // Facoltativo perché una comanda in coda scritta prima delle varianti nei
+    // menù deve restare leggibile, e perché senza varianti il campo non parte.
+    private let variants: [OrderVariant]?
 
-    public init(groupId: UUID, menuItemId: UUID) {
+    /// Le varianti del piatto scelto: la cottura della tagliata dentro un menù.
+    public var chosenVariants: [OrderVariant] { variants ?? [] }
+
+    public init(groupId: UUID, menuItemId: UUID, variants: [OrderVariant] = []) {
         self.groupId = groupId
         self.menuItemId = menuItemId
+        self.variants = variants.isEmpty ? nil : variants
     }
 
 }

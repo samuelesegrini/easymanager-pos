@@ -43,7 +43,8 @@ final class MenuDoppio: MenuAdminData, @unchecked Sendable {
             id: input.id ?? UUID(), categoryId: input.categoryId, name: input.name,
             priceCents: input.priceCents, vatRate: input.vatRate,
             department: input.department, variants: input.variants,
-            allergens: input.allergens, soldOut: false, sort: input.sort
+            allergens: input.allergens, soldOut: false, sort: input.sort,
+            variantGroups: input.variantGroups
         )
     }
 

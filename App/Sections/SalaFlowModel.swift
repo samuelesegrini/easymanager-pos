@@ -287,6 +287,16 @@ final class SalaFlowModel {
                     + outcome.printFailures.map(\.department).joined(separator: ", ")
                     + (hasRemainingDraft ? ". Restano righe da inviare." : "")
             }
+            // Una portata che nessuno chiama non esce mai: si dice subito, a chi
+            // l'ha appena mandata.
+            switch outcome.delivery {
+            case .delivered(let receipt), .deliveredPendingCleanup(let receipt, _):
+                if receipt.lines.contains(where: \.isHeld), let messaggio = lastMessage {
+                    lastMessage = messaggio + " Le portate successive aspettano la tua chiamata."
+                }
+            case .queued, .rejected:
+                break
+            }
             return true
         } catch let error as OrderSubmissionError where error == .inProgress {
             lastError = "Invio già in corso: attendi."

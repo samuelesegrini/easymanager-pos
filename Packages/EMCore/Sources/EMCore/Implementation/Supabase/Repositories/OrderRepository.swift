@@ -161,6 +161,29 @@ struct SupabaseOrders: OrdersBackend {
         }
     }
 
+    /// Riporta una riga allo stato di prima, solo se è ancora in quello che la
+    /// postazione stava guardando.
+    /// - Returns: `false` se nel frattempo la riga è cambiata, e non si è scritto.
+    func revertLine(
+        _ id: UUID,
+        from current: OrderLineStatus,
+        to previous: OrderLineStatus
+    ) async throws(EMCoreError) -> Bool {
+        try await SupabaseFailureTranslation.call(
+            operation: "orders.revertLine",
+            disposition: .mayHaveCommitted
+        ) {
+            struct Patch: Encodable { let status: String }
+            struct Touched: Decodable { let id: UUID }
+            let touched: [Touched] = try await client.from("order_lines")
+                .update(Patch(status: previous.rawValue))
+                .eq("id", value: id)
+                .eq("status", value: current.rawValue)
+                .select("id").execute().value
+            return !touched.isEmpty
+        }
+    }
+
     /// L'incasso di oggi in centesimi: la somma delle righe degli ordini chiusi
     /// nella giornata locale.
     ///
@@ -285,6 +308,19 @@ struct SupabaseOrders: OrdersBackend {
         ) {
             try await client.rpc("request_bill", params: RPCParams.postgres([
                 "order_id": orderId,
+            ])).execute().value
+        }
+    }
+
+    /// Chiama `fire_course` (`00046`).
+    func fireCourse(orderId: UUID, course: Int) async throws(EMCoreError) -> [OrderLine] {
+        try await SupabaseFailureTranslation.call(
+            operation: "orders.fireCourse",
+            disposition: .mayHaveCommitted
+        ) {
+            try await client.rpc("fire_course", params: RPCParams.postgres([
+                "order_id": orderId,
+                "course": course,
             ])).execute().value
         }
     }

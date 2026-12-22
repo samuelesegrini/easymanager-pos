@@ -183,7 +183,9 @@ struct ComposizioneCassaTests {
 struct PrimaNotaModelTests {
     private func modello(_ data: PreviewPrimaNotaData) -> PrimaNotaModel {
         PrimaNotaModel(data: data, workforce: PreviewWorkforceAdminData(),
-                       devices: PreviewHardwareAdminData())
+                       // Vuoto di proposito: con i dispositivi d'esempio la prima
+                       // nota interrogherebbe davvero la rete del locale.
+                       devices: PreviewHardwareAdminData(devices: []))
     }
 
     @Test("Si apre con il fondo, si muove denaro, si conta e si chiude")

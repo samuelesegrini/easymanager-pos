@@ -61,6 +61,7 @@ private struct ContoDoppio: RegisterData {
     func moveOrder(
         _ orderID: UUID, toTable tableID: UUID, merging: Bool
     ) async throws(AdminDataFailure) -> UUID { orderID }
+    func fireCourse(orderID: UUID, course: Int) async throws(AdminDataFailure) -> [OrderLine] { [] }
     func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order] { [] }
 }
 

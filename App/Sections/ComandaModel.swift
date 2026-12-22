@@ -3,10 +3,10 @@ import Observation
 import EMCoreDomain
 import EMOrderTaking
 
-/// La comanda di un tavolo aperto: cosa è già partito, cosa si toglie, dove si
-/// sposta.
+/// La comanda di un tavolo aperto: cosa è già partito, quale portata si chiama,
+/// cosa si toglie, dove si sposta.
 ///
-/// Le regole le tiene il server (00039): permesso, motivo, magazzino, conto già
+/// Le regole le tiene il server (00039, 00046): permesso, motivo, magazzino, conto già
 /// incassato. Qui si decide che cosa chiedere, che cosa dire quando dice di no,
 /// e quale reparto va avvisato su carta.
 @Observable
@@ -17,6 +17,14 @@ final class ComandaModel {
         let riga: EMCoreDomain.OrderLine
         let scelte: [EMCoreDomain.OrderLine]
         var id: UUID { riga.id }
+    }
+
+    /// Le voci di una portata, e se aspetta ancora la chiamata della sala.
+    struct Portata: Identifiable, Equatable {
+        let numero: Int
+        let voci: [Voce]
+        var inAttesa: Bool { voci.contains { $0.riga.held == true } }
+        var id: Int { numero }
     }
 
     private(set) var tavolo: TableStatus
@@ -60,6 +68,15 @@ final class ComandaModel {
     var totaleRigheCents: Int {
         voci.reduce(0) { $0 + $1.riga.unitPriceCents * $1.riga.quantity }
     }
+
+    var portate: [Portata] {
+        Dictionary(grouping: voci, by: \.riga.course)
+            .map { Portata(numero: $0.key, voci: $0.value) }
+            .sorted { $0.numero < $1.numero }
+    }
+
+    /// La portata che la sala può chiamare adesso: la prima che aspetta.
+    var prossimaPortata: Int? { portate.first(where: \.inAttesa)?.numero }
 
     func carica() async {
         guard let orderID = tavolo.orderId else { return }
@@ -105,6 +122,42 @@ final class ComandaModel {
         return true
     }
 
+    /// «Via i secondi»: la portata parte, e i reparti che la cucinano lo leggono
+    /// anche su carta.
+    @discardableResult
+    func chiama(portata: Int) async -> Bool {
+        guard let orderID = tavolo.orderId else { return false }
+        guard await inizia() else { return false }
+        defer { inCorso = false }
+
+        let partite: [EMCoreDomain.OrderLine]
+        do {
+            partite = try await register.fireCourse(orderID: orderID, course: portata)
+        } catch {
+            avviso = Self.rifiuto(error, altrimenti: String(
+                localized: "Portata non chiamata: il conto non è più aperto."))
+            await carica()
+            return false
+        }
+        if partite.isEmpty {
+            // Il server ha già fatto partire tutto: la carta è uscita da chi ha
+            // chiamato per primo, e una seconda farebbe cucinare due volte.
+            conferma = String(localized: "Portata già chiamata da un'altra postazione.")
+        } else {
+            let mancati = await carta.stampa(cartaChiamata(portata, partite))
+            conferma = String(localized: "Chiamata: \(Self.nome(portata: portata)).")
+            avvisaReparti(mancati)
+        }
+        await carica()
+        return true
+    }
+
+    nonisolated static func nome(portata: Int) -> String {
+        portata == 3
+            ? String(localized: "Dessert")
+            : String(localized: "\(portata)ª portata")
+    }
+
     /// Porta il conto su un altro tavolo. Se è occupato i due conti diventano
     /// uno: la vista lo ha già chiesto, e il server rifiuta se nel frattempo
     /// quel tavolo è cambiato.
@@ -145,7 +198,8 @@ final class ComandaModel {
         conferma = nil
         guard await inCoda() == 0 else {
             avviso = String(localized: """
-                Ci sono comande in attesa della rete: storni e spostamenti si fanno quando sono partite.
+                Ci sono comande in attesa della rete: chiamate, storni e spostamenti si fanno \
+                quando sono partite.
                 """)
             inCorso = false
             return false
@@ -189,6 +243,27 @@ final class ComandaModel {
                               quantity: $0.quantity * quantita / voce.riga.quantity,
                               emphasis: .big)
                     }
+                )
+            }
+    }
+
+    private func cartaChiamata(
+        _ portata: Int, _ partite: [EMCoreDomain.OrderLine]
+    ) -> [OrderPrintTicket] {
+        Dictionary(grouping: partite, by: \.department)
+            .sorted { $0.key < $1.key }
+            .map { department, righe in
+                OrderPrintTicket(
+                    department: department,
+                    title: "VIA \(OrderPrintBuilder.courseTitle(portata)) TAVOLO \(tavolo.name)",
+                    subtitle: firma,
+                    lines: righe.sorted { ($0.course, $0.itemName) < ($1.course, $1.itemName) }
+                        .flatMap { riga in
+                            [OrderPrintTicket.Line(
+                                text: riga.itemName, quantity: riga.quantity, emphasis: .big)]
+                                + riga.variants.map { .init(text: $0.name, indented: true) }
+                                + (riga.note.map { [.init(text: $0, indented: true)] } ?? [])
+                        }
                 )
             }
     }
