@@ -42,6 +42,19 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/app.xcresult" CODE_SIGNING_ALLOWED=NO \
             | grep -E "error:|warning: unre|✘|Test run with|Suite .* failed|\*\* TEST"
 
+  # I test compilano in Debug: senza questo, una build da pubblicare che non si
+  # compila la si scopre il giorno della pubblicazione.
+  release:
+    name: Release build
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Project generator
+        run: brew install xcodegen
+      - name: Archive
+        run: ./scripts/check_release.sh
+
   emcore:
     name: EMCore
     runs-on: xcode-27
@@ -72,3 +85,5 @@ jobs:
         run: ./scripts/check_emcore_integration.sh
       - name: Backup and restore
         run: EM_AZZERA_LOCALE=1 ./scripts/check_backup.sh
+      - name: First installation
+        run: EM_AZZERA_LOCALE=1 ./scripts/check_prima_installazione.sh

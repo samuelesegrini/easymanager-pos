@@ -24,6 +24,8 @@ struct StationSetupView: View {
     }
 }
 
+// I dati di prova delle anteprime esistono solo in Debug.
+#if DEBUG
 #Preview("Da configurare") {
     StationSetupView(model: .preview(.needsSetup))
 }
@@ -33,4 +35,4 @@ struct StationSetupView: View {
     StationSetupView(model: .preview(.needsSetup,
                                      error: "Accesso postazione fallito: Invalid login credentials"))
 }
-
+#endif

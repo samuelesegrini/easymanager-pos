@@ -10,6 +10,7 @@
 // momento nessun iPad del locale è acceso.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { chiaveDiServizio } from "../_shared/chiavi.ts";
 import { isSignatureValid, json } from "../_shared/verify.ts";
 
 const SOURCE = "deliverect";
@@ -71,7 +72,7 @@ Deno.serve(async (req) => {
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    chiaveDiServizio(),
   );
 
   const externalId = payload.channelOrderId ?? crypto.randomUUID();
