@@ -42,7 +42,7 @@ public struct ECR17PaymentDevice: PaymentInquiryDevice {
     ///
     /// - Throws: Un `HardwareIssue` solo se il terminale non può aver ricevuto
     ///   l'importo. Se è partito e la risposta manca o non si legge, l'esito è
-    ///   ``EMHardwareKit/PaymentOutcome/uncertain(reason:)``.
+    ///   `PaymentOutcome.uncertain(reason:)`.
     public func pay(_ amount: Money) async throws -> PaymentOutcome {
         let request = try ECR17Request.payment(amount, configuration: configuration)
         do {
