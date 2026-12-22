@@ -104,6 +104,18 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # iPadOS mette l'app in finestra: Apple vuole tutti gli orientamenti.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # Solo HTTPS e le impronte per l'accesso: niente cifratura da dichiarare.
+        ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: La fotocamera serve a leggere i codici a barre dei prodotti in magazzino.
         NSLocalNetworkUsageDescription: L'app parla in rete locale con le stampanti di comanda, il registratore di cassa e il POS del locale.
         NSBonjourServices:
@@ -124,6 +136,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.easymanager.app
         CODE_SIGN_ENTITLEMENTS: App/Resources/EasyManager.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Default di sviluppo locale: la build di produzione sovrascrive questi
         # due valori da riga di comando (xcodebuild EM_SUPABASE_URL=...) o con
         # un .xcconfig non versionato. Non committare la chiave di produzione.

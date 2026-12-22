@@ -37,6 +37,8 @@ struct RootView: View {
     }
 }
 
+// I dati di prova delle anteprime esistono solo in Debug.
+#if DEBUG
 #Preview("Da configurare") {
     RootView(model: .preview(.needsSetup))
 }
@@ -54,3 +56,4 @@ struct RootView: View {
 #Preview("Pronta — admin") {
     RootView(model: .preview(.ready(.previewAdmin, .previewMario)))
 }
+#endif

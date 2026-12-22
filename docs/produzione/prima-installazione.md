@@ -93,8 +93,14 @@ xcodebuild archive -project EasyManager.xcodeproj -scheme EasyManager \
   EM_SUPABASE_URL="$EM_SUPABASE_URL" EM_SUPABASE_ANON_KEY="$EM_SUPABASE_ANON_KEY"
 ```
 
+Serve una versione definitiva di Xcode: Apple non accetta sull'App Store le app
+compilate con una beta. Prima, `./scripts/check_release.sh` fa la stessa cosa
+senza firma e controlla quello che Apple rifiuterebbe.
+
 Il numero di build sale a ogni caricamento. L'archivio si carica dall'Organizer di
-Xcode, con il canale scelto per la distribuzione.
+Xcode, con il canale scelto per la distribuzione. In App Store Connect il
+questionario sulla privacy va compilato a mano: l'app conserva nomi e recapiti dei
+clienti e misure sul proprio funzionamento.
 
 ## 7. Il primo iPad
 
