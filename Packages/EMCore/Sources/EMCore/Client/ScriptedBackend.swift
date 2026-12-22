@@ -70,6 +70,7 @@ extension ScriptedBackend: CheckoutLedgerBackend {
     package func openPosAttempt(orderId: UUID) async throws(EMCoreError) -> PosAttempt? { throw Self.failure }
     package func beginPosAttempt( id: UUID, orderId: UUID, amountCents: Int, terminal: String, staffId: UUID? ) async throws(EMCoreError) { throw Self.failure }
     package func closePosAttempt( id: UUID, status: PosAttemptStatus, reference: String?, detail: String?, staffId: UUID?, customerId: UUID? ) async throws(EMCoreError) -> UUID? { throw Self.failure }
+    package func documentsToRegularize() async throws(EMCoreError) -> [FiscalDocument] { throw Self.failure }
     package func regularize(documentId: UUID, reference: String) async throws(EMCoreError) { throw Self.failure }
     package func unfiscalizedOrders(from: Date, to: Date) async throws(EMCoreError) -> [UnfiscalizedOrder] { throw Self.failure }
 }

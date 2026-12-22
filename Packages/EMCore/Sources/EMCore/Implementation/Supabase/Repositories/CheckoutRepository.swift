@@ -291,6 +291,16 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
         }
     }
 
+    /// Le vendite in emergenza senza `regularized_at`.
+    func documentsToRegularize() async throws(EMCoreError) -> [FiscalDocument] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "checkout.toRegularize") {
+            try await client.from("fiscal_documents").select()
+                .eq("kind", value: FiscalDocumentKind.emergenza.rawValue)
+                .is("regularized_at", value: nil)
+                .order("created_at").execute().value
+        }
+    }
+
     /// Chiama `regularize_fiscal_document` (`00043`).
     func regularize(documentId: UUID, reference: String) async throws(EMCoreError) {
         try await SupabaseFailureTranslation.call(

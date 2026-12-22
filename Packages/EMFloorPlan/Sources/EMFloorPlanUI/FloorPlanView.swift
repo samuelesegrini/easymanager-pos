@@ -90,6 +90,10 @@ public struct FloorPlanView: View {
                 Text("\(table.readyCount) al passe", bundle: .module)
                     .font(.caption.bold())
             }
+            if table.occupied, table.billRequestedAt != nil {
+                Text("Conto chiesto", bundle: .module)
+                    .font(.caption.bold())
+            }
             if !table.occupied, let reservedAt = table.reservedAt {
                 Label(reservedAt.formatted(date: .omitted, time: .shortened),
                       systemImage: "calendar.badge.clock")

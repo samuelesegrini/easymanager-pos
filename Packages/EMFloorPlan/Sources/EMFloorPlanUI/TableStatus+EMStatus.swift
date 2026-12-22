@@ -9,7 +9,10 @@ public import EMDesignSystem
 public enum PrecedenzaTavolo {
     /// Ha piatti pronti al passe: è la sola informazione che chiede un'azione
     /// immediata, quindi passa davanti a tutto.
-    public static let daServire = 3
+    public static let daServire = 4
+    /// Ha il preconto sul tavolo: chi passa deve incassare, non riproporre il
+    /// dolce. Cede solo ai piatti che si raffreddano al passe.
+    public static let contoChiesto = 3
     /// C'è gente che mangia: servizio in corso.
     public static let occupato = 2
     /// Attende qualcuno più tardi.
@@ -29,6 +32,10 @@ public extension EMStatus {
             self.init(role: .richiamo, symbol: "bell.badge.fill",
                       label: String(localized: "Da servire", bundle: .module),
                       priority: PrecedenzaTavolo.daServire)
+        } else if table.occupied, table.billRequestedAt != nil {
+            self.init(role: .attesa, symbol: "eurosign.circle.fill",
+                      label: String(localized: "Conto chiesto", bundle: .module),
+                      priority: PrecedenzaTavolo.contoChiesto)
         } else if table.occupied {
             self.init(role: .corso, symbol: "person.2.fill",
                       label: String(localized: "Occupato", bundle: .module),

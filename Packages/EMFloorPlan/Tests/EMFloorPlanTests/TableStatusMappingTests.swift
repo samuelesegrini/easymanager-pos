@@ -11,7 +11,7 @@ import EMDesignSystem
 /// piatti al passe — era proprio quello che mostrava due colori insieme.
 struct FloorTableMappingTests {
     private func tavolo(occupied: Bool = false, reservedAt: Date? = nil,
-                        readyCount: Int = 0) -> FloorTable {
+                        readyCount: Int = 0, billRequestedAt: Date? = nil) -> FloorTable {
         FloorTable(tableId: UUID(), roomId: UUID(), name: "7", seats: 4,
                     posX: 0, posY: 0, shape: "square",
                     orderId: occupied ? UUID() : nil,
@@ -19,7 +19,20 @@ struct FloorTableMappingTests {
                     openedAt: occupied ? Date() : nil,
                     occupied: occupied, reservedAt: reservedAt,
                     reservedName: reservedAt != nil ? "Bianchi" : nil,
-                    readyCount: readyCount)
+                    readyCount: readyCount, billRequestedAt: billRequestedAt)
+    }
+
+    @Test func aTableThatAskedForTheBillSaysSo() {
+        let stato = EMStatus(table: tavolo(occupied: true, billRequestedAt: Date()))
+        #expect(stato.role == .attesa)
+        #expect(stato.priority == PrecedenzaTavolo.contoChiesto)
+    }
+
+    /// Il piatto al passe si raffredda, il conto aspetta un minuto.
+    @Test func aReadyDishWinsOverTheBill() {
+        let stato = EMStatus(table: tavolo(occupied: true, readyCount: 1, billRequestedAt: Date()))
+        #expect(stato.priority == PrecedenzaTavolo.daServire)
+        #expect(PrecedenzaTavolo.contoChiesto > PrecedenzaTavolo.occupato)
     }
 
     @Test func anEmptyTableIsAtRest() {

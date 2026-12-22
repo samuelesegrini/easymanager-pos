@@ -49,6 +49,7 @@ package protocol CheckoutLedgerBackend: Sendable {
         id: UUID, status: PosAttemptStatus, reference: String?, detail: String?,
         staffId: UUID?, customerId: UUID?
     ) async throws(EMCoreError) -> UUID?
+    func documentsToRegularize() async throws(EMCoreError) -> [FiscalDocument]
     func regularize(documentId: UUID, reference: String) async throws(EMCoreError)
     func unfiscalizedOrders(from: Date, to: Date) async throws(EMCoreError) -> [UnfiscalizedOrder]
 }
@@ -212,6 +213,13 @@ public struct CheckoutLedger: Sendable {
     }
 
     // MARK: - Il servizio con il registratore fermo
+
+    /// Le vendite chiuse senza scontrino che aspettano ancora il documento, dalla
+    /// più vecchia: tutte, senza un periodo, perché una dimenticata è proprio
+    /// quella che non si andrebbe a cercare.
+    public func documentsToRegularize() async throws(EMCoreError) -> [FiscalDocument] {
+        try await backend.documentsToRegularize()
+    }
 
     /// Segna che una vendita in emergenza ha avuto il suo documento.
     /// - Parameter reference: Il numero del documento emesso con la procedura di

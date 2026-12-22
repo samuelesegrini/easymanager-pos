@@ -60,8 +60,10 @@ public struct CashSession: Codable, Sendable, Identifiable, Equatable {
 
 /// Denaro entrato o uscito dal cassetto senza una vendita.
 public struct CashMovement: Codable, Sendable, Identifiable, Equatable {
-    public enum Kind: String, Codable, Sendable, CaseIterable {
+    public enum Kind: String, Codable, Sendable, CaseIterable, Identifiable {
         case versamento, prelievo
+
+        public var id: Self { self }
     }
 
     public let id: UUID

@@ -54,6 +54,15 @@ struct RCHCommandsTests {
         #expect(throws: HardwareIssue.self) { try RCHCommands.receipt(buono, profile: .rchPrintF) }
     }
 
+    /// Meglio non stampare che stampare uno scontrino senza il dato richiesto.
+    @Test("Un dato del cliente si rifiuta, invece di perderlo")
+    func customerDataIsRejected() throws {
+        let scontrino = FiscalReceipt(lines: [try riga("Menù", 1, 1000)],
+                                      payments: [.init(method: .elettronico, amount: Money(cents: 1000))],
+                                      customer: .lottery("AB12CD34"))
+        #expect(throws: HardwareIssue.self) { try RCHCommands.receipt(scontrino, profile: .rchPrintF) }
+    }
+
     @Test("Il saldo di un non riscosso si rifiuta")
     func settlementIsRejected() throws {
         let saldo = FiscalReceipt(lines: [try riga("Menù", 1, 1000)],
