@@ -12,19 +12,31 @@ import EMHardwareKit
 struct CheckoutHardware: Sendable {
     /// Il registratore fiscale, se configurato: senza non si batte.
     var fiscal: (any CheckoutFiscalIssuing)?
-    /// Il terminale di pagamento, se configurato: senza il POS si registra a mano.
-    var terminal: (any CheckoutPaymentAuthorizing)?
+    /// I terminali di pagamento configurati: senza, il POS si registra a mano.
+    var terminals: [any CheckoutPaymentAuthorizing]
     /// Apre il cassetto dei contanti, se la postazione sa chi lo comanda.
     var cassetto: (@Sendable () async throws -> Void)?
 
-    static let none = CheckoutHardware(fiscal: nil, terminal: nil, cassetto: nil)
+    static let none = CheckoutHardware(fiscal: nil, terminals: [], cassetto: nil)
 
-    static func from(_ hub: HardwareHub) async -> CheckoutHardware {
-        CheckoutHardware(
+    static func from(_ composizione: HardwareComposer.Result) async -> CheckoutHardware {
+        let hub = composizione.hub
+        var terminals: [any CheckoutPaymentAuthorizing] = composizione.terminali.map {
+            HardwareCheckoutPaymentAuthorizer(hub: hub, deviceID: $0.id, displayName: $0.nome)
+        }
+        // Satispay non legge carte: accanto resta il POS che la cassa non vede.
+        if !terminals.isEmpty, composizione.terminali.allSatisfy({ $0.driver == "satispay" }) {
+            terminals.insert(CartaAMano(), at: 0)
+        }
+        return CheckoutHardware(
             fiscal: await hub.hasDevice(role: .fiscal) ? HardwareCheckoutFiscalIssuer(hub: hub) : nil,
-            terminal: await hub.hasDevice(role: .payment) ? HardwareCheckoutPaymentAuthorizer(hub: hub) : nil,
-            cassetto: await hub.hasCashDrawer ? { @Sendable in try await hub.openCashDrawer() } : nil
+            terminals: terminals,
+            cassetto: await cassetto(hub)
         )
+    }
+
+    static func cassetto(_ hub: HardwareHub) async -> (@Sendable () async throws -> Void)? {
+        await hub.hasCashDrawer ? { @Sendable in try await hub.openCashDrawer() } : nil
     }
 
     /// Le regole della cassa con questi dispositivi.

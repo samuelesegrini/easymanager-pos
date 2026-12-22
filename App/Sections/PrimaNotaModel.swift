@@ -73,7 +73,7 @@ final class PrimaNotaModel {
             persone = Dictionary(tutti.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         }
         if cassetto == nil, let rows = try? await devices.active() {
-            cassetto = await CheckoutHardware.from(await registro(rows)).cassetto
+            cassetto = await CheckoutHardware.cassetto(await registro(rows))
             haCassetto = cassetto != nil
         }
     }

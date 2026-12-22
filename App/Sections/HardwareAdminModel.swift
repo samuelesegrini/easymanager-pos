@@ -25,14 +25,15 @@ final class HardwareAdminModel {
         dispositivi: [DeviceConfiguration] = [],
         stato: [String: HardwareStatus] = [:],
         avviso: String? = nil,
-        registro: @escaping @MainActor ([DeviceConfiguration]) async -> HardwareHub
-            = { await HardwareComposer.buildRegistry(from: $0) }
+        registro: (@MainActor ([DeviceConfiguration]) async -> HardwareHub)? = nil
     ) {
         self.devices = devices
         self.dispositivi = dispositivi
         self.stato = stato
         self.avviso = avviso
-        self.registro = registro
+        self.registro = registro ?? { rows in
+            await HardwareComposer.buildRegistry(from: rows, online: devices.online.map { .init(servizio: $0) })
+        }
     }
 
     /// Quelli che la postazione userebbe: una RT dismessa accanto a quella nuova
@@ -48,7 +49,8 @@ final class HardwareAdminModel {
     /// cassetto si deve vedere senza aprire ogni scheda.
     static func descrizione(_ row: DeviceConfiguration) -> String {
         [
-            DispositivoEditorModel.modello(row.driver), row.host, row.department,
+            CatalogoModelli.modello(row.model)?.titolo ?? DispositivoEditorModel.modello(row.driver),
+            row.driver == "satispay" ? nil : row.host, row.department,
             row.printsBill ? String(localized: "preconti") : nil,
             row.opensDrawer ? String(localized: "cassetto") : nil,
             row.active ? nil : String(localized: "fuori servizio"),
@@ -61,7 +63,7 @@ final class HardwareAdminModel {
         return switch row.kind {
         case "receipt_printer": Self.destinazione(row).flatMap { stato[$0] }
         case "fiscal_register": stato[HardwareRole.fiscal.rawValue]
-        case "payment_terminal": stato[HardwareRole.payment.rawValue]
+        case "payment_terminal": HardwareComposer.idTerminale(row).flatMap { stato[$0.rawValue] }
         default: nil
         }
     }
@@ -97,7 +99,10 @@ final class HardwareAdminModel {
         defer { inCorso = false }
         let snapshot = await registro(inServizio).diagnosticSnapshot()
         stato = Dictionary(
-            snapshot.entries.map { entry in (entry.key ?? entry.role.rawValue, entry.status) },
+            snapshot.entries.map { entry in
+                // I terminali possono essere più d'uno: si ritrovano per nome.
+                (entry.role == .payment ? entry.id.rawValue : entry.key ?? entry.role.rawValue, entry.status)
+            },
             uniquingKeysWith: { first, _ in first }
         )
     }

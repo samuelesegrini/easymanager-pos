@@ -24,6 +24,7 @@ struct CassaView: View {
     var titolo: String?
 
     @State private var hardware: CheckoutHardware?
+    @State private var attesa = AttesaPagamento()
     @State private var errore: String?
     @State private var tentativo = 0
 
@@ -35,7 +36,7 @@ struct CassaView: View {
                         orderID: orderID,
                         staffID: staff.id,
                         fiscal: hardware.fiscal ?? RegistratoreAssente(),
-                        terminal: hardware.terminal,
+                        terminals: hardware.terminals,
                         configuration: hardware.configurazione
                     ),
                     openCashDrawer: apriCassetto(hardware),
@@ -53,12 +54,18 @@ struct CassaView: View {
                 ProgressView()
             }
         }
+        .sheet(item: $attesa.richiesta) { richiesta in
+            AttesaPagamentoView(richiesta: richiesta, attesa: attesa)
+        }
         .task(id: tentativo) {
             guard hardware == nil else { return }
             errore = nil
             do {
                 let rows = try await devices.active()
-                hardware = await .from(HardwareComposer.buildRegistry(from: rows))
+                hardware = await .from(HardwareComposer.build(
+                    from: rows,
+                    online: devices.online.map { .init(servizio: $0, attesa: attesa) }
+                ))
             } catch {
                 errore = error.messaggioPerOperatore
             }
