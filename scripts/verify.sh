@@ -38,7 +38,7 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_edge_functions.sh
   ./scripts/check_postazioni_edge.sh
   echo "== EMCore integration =="
-  EM_IT=1 swift test --package-path Packages/EMCore --filter EMCoreIntegrationTests
+  EM_IT=1 swift test --package-path Packages/EMCore --no-parallel --filter EMCoreIntegrationTests
 fi
 
 echo "== Diff hygiene =="
