@@ -40,6 +40,25 @@ struct SlotTests {
     }
 }
 
+struct AgendaStartTests {
+    @Test func theFirstReservationIsNeverLeftOut() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Rome"))
+        let alle = { (h: Int, m: Int) in
+            try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: h, minute: m)))
+        }
+        let prima = try alle(19, 30)
+
+        let from = agendaStart(for: prima, calendar: calendar)
+        #expect(from == (try alle(19, 0)))
+        #expect(agendaStart(for: from, calendar: calendar) == from)
+
+        let grouped = group([res("Rossi", start: prima, hours: 2)],
+                            into: slots(from: from, to: prima.addingTimeInterval(1800)))
+        #expect(grouped.flatMap(\.items).map(\.customerName) == ["Rossi"])
+    }
+}
+
 struct OverlapTests {
     let noon = Date(timeIntervalSince1970: 1_800_000_000)
 

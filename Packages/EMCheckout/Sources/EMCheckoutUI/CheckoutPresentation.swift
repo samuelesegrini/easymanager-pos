@@ -41,6 +41,9 @@ private struct CheckoutPrimaryActionStyle: ViewModifier {
 
 extension View {
     func checkoutPrimaryActionStyle() -> some View {
-        modifier(CheckoutPrimaryActionStyle())
+        // In una List l'icona prende il colore d'accento, lo stesso del fondo del
+        // pulsante: resterebbe solo un buco davanti al testo.
+        labelStyle(.titleOnly)
+            .modifier(CheckoutPrimaryActionStyle())
     }
 }

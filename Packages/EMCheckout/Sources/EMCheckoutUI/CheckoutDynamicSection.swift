@@ -99,7 +99,7 @@ private struct CheckoutCollectPaymentRecommendation: View {
     let takeElectronic: (Money) async -> Void
 
     var body: some View {
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: 12) {
             Text("Incassa ancora \(EMMoneyFormat.testo(cents: amount.cents))", bundle: .module)
                 .bold()
             ForEach(methods, id: \.rawValue) { method in
@@ -111,6 +111,10 @@ private struct CheckoutCollectPaymentRecommendation: View {
                 )
             }
         }
+        // Due pulsanti nella stessa riga di una List: senza uno stile proprio il
+        // tocco sulla riga li aziona tutti e due.
+        .buttonStyle(.bordered)
+        .controlSize(.large)
     }
 }
 

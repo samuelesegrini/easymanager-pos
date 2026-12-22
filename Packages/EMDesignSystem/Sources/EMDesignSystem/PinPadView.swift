@@ -55,7 +55,11 @@ public struct PinPadView: View {
                             case .some(let d):
                                 key("\(d)") { onDigit(d) }
                             case nil:
-                                Color.clear.emTapTarget(.primario)
+                                // Un tasto invisibile, non `Color.clear`: un colore
+                                // si allarga a tutto lo spazio e scompone la griglia.
+                                Text("0").font(.title)
+                                    .emTapTarget(.primario)
+                                    .hidden()
                             }
                         }
                     }

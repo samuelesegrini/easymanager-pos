@@ -43,6 +43,8 @@ struct SplitControls: View {
                 AsyncButton(String(localized: "Elettronico", bundle: .module)) { awaiting = nil; await onPay(quota, .pos) }
             }
         }
+        // Senza uno stile proprio il tocco sulla riga li aziona tutti e due.
+        .buttonStyle(.bordered)
         if !bill.lines.isEmpty {
             DisclosureGroup(String(localized: "Per piatti", bundle: .module)) {
                 ForEach(openLines) { line in

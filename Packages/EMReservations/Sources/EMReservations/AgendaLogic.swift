@@ -17,6 +17,14 @@ public func slots(from: Date, to: Date, step: TimeInterval = 1800) -> [Date] {
     return out
 }
 
+/// L'ora piena da cui far partire l'agenda: quella in cui cade la prima prenotazione.
+///
+/// Sempre indietro, mai avanti: con la prima alle 19:30 si parte dalle 19:00,
+/// altrimenti quella prenotazione resterebbe fuori da ogni fascia.
+package func agendaStart(for first: Date, calendar: Calendar = .current) -> Date {
+    calendar.dateInterval(of: .hour, for: first)?.start ?? first
+}
+
 /// Distribuisce le prenotazioni nello slot in cui cadono, ordinate per orario.
 ///
 /// Uno slot senza prenotazioni resta nell'elenco, vuoto: l'agenda deve mostrare

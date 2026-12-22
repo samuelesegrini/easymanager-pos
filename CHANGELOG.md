@@ -48,6 +48,10 @@ All notable changes to EasyManagerKit are documented here. The format follows
 - `ReservationStatus.disdetta`: a cancelled reservation frees its table and does
   not count as a no-show.
 
+- `HardwareHub.hasDevice(role:)` and `HardwareHub.capabilities(role:)` answer from
+  the configuration, without asking the devices over the network.
+- `CheckoutView` accepts a `title`.
+
 ### Changed
 
 - **Source breaking:** `ReservationStatus.disdetta` and
@@ -58,6 +62,15 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ### Fixed
 
+- The recommended cash and electronic buttons in the checkout are separate
+  controls: they shared a list row, where one tap could trigger both.
+- The agenda starts from the hour of the first reservation. When that one was
+  not on the hour the list started from the next hour and left it out.
+- The order screen fills the width of an iPad in portrait. In the order summary
+  the quantity buttons sit below the dish name, so names no longer break
+  mid-word and the buttons stay put between taps.
+- `PinPadView` keeps its keys together on wide screens, and the kitchen board
+  stays at the top of the screen with few tickets.
 - `KitchenBoard.arrivals` also counts the first order that lands on an empty
   board, which used to arrive in silence.
 - `ReservationsModel` explains a double booking (`23P01`) and a reservation

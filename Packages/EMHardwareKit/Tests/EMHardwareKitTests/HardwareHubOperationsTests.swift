@@ -47,8 +47,31 @@ struct HardwareHubOperationsTests {
     }
 }
 
+/// Una stampante spenta: chi le chiede lo stato aspetta il timeout.
+private actor StampanteSpenta: PrintDevice {
+    nonisolated let id = HardwareDeviceID("spenta")
+    private(set) var domande = 0
+    func print(_ document: PrintDocument) async throws { throw HardwareIssue.notReachable(endpoint: "spenta") }
+    func status() async -> HardwareStatus {
+        domande += 1
+        return .unavailable(.notReachable(endpoint: "spenta"))
+    }
+}
+
 @Suite("Cassetto e destinazioni di stampa")
 struct HubDrawerAndRoutingTests {
+    @Test("Sapere cosa è configurato non interroga la rete")
+    func configurationIsKnownWithoutAskingTheDevice() async throws {
+        let hub = HardwareHub()
+        let stampante = StampanteSpenta()
+        try await hub.registerPrintDevice(stampante, department: "bar")
+
+        #expect(await hub.hasDevice(role: .productionPrint))
+        #expect(await !hub.hasDevice(role: .payment))
+        #expect(await hub.capabilities(role: .productionPrint) == [.printDocument])
+        #expect(await stampante.domande == 0)
+    }
+
     @Test("Il cassetto si apre dal dispositivo a cui è collegato")
     func theDrawerOpensFromItsDevice() async throws {
         let hub = HardwareHub()
