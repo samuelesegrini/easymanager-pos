@@ -54,5 +54,7 @@ struct EMCoreClientTests {
         _ = client.integrations
         _ = client.reservations
         _ = client.reports
+        _ = client.cashRegister
+        _ = client.venue
     }
 }

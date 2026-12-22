@@ -29,7 +29,9 @@ package protocol CheckoutLedgerBackend: Sendable {
         transmissionStatus: TransmissionStatus,
         transmissionDetail: String?,
         rawResponse: String?,
-        staffId: UUID?
+        staffId: UUID?,
+        vatBreakdown: [VATAmount]?,
+        refundMethod: RefundMethod?
     ) async throws(EMCoreError) -> UUID
     func fiscalDocuments(orderId: UUID) async throws(EMCoreError) -> [FiscalDocument]
     func fiscalDocuments(from: Date, to: Date) async throws(EMCoreError) -> [FiscalDocument]
@@ -39,6 +41,16 @@ package protocol CheckoutLedgerBackend: Sendable {
         detail: String?,
         raw: String?
     ) async throws(EMCoreError) -> Int
+    func openPosAttempt(orderId: UUID) async throws(EMCoreError) -> PosAttempt?
+    func beginPosAttempt(
+        id: UUID, orderId: UUID, amountCents: Int, terminal: String, staffId: UUID?
+    ) async throws(EMCoreError)
+    func closePosAttempt(
+        id: UUID, status: PosAttemptStatus, reference: String?, detail: String?,
+        staffId: UUID?, customerId: UUID?
+    ) async throws(EMCoreError) -> UUID?
+    func regularize(documentId: UUID, reference: String) async throws(EMCoreError)
+    func unfiscalizedOrders(from: Date, to: Date) async throws(EMCoreError) -> [UnfiscalizedOrder]
 }
 
 /// Payments and fiscal records without exposing their persistence adapter.
@@ -124,7 +136,9 @@ public struct CheckoutLedger: Sendable {
         transmissionStatus: TransmissionStatus,
         transmissionDetail: String?,
         rawResponse: String?,
-        staffId: UUID?
+        staffId: UUID?,
+        vatBreakdown: [VATAmount]? = nil,
+        refundMethod: RefundMethod? = nil
     ) async throws(EMCoreError) -> UUID {
         try await backend.recordFiscalDocument(
             kind: kind,
@@ -135,7 +149,9 @@ public struct CheckoutLedger: Sendable {
             transmissionStatus: transmissionStatus,
             transmissionDetail: transmissionDetail,
             rawResponse: rawResponse,
-            staffId: staffId
+            staffId: staffId,
+            vatBreakdown: vatBreakdown,
+            refundMethod: refundMethod
         )
     }
 
@@ -160,5 +176,53 @@ public struct CheckoutLedger: Sendable {
             detail: detail,
             raw: raw
         )
+    }
+
+    // MARK: - Il pagamento mandato al POS
+
+    /// Il pagamento con carta di cui non si conosce l'esito su un conto, se c'è.
+    public func openPosAttempt(orderId: UUID) async throws(EMCoreError) -> PosAttempt? {
+        try await backend.openPosAttempt(orderId: orderId)
+    }
+
+    /// Annota l'importo **prima** di mandarlo al terminale.
+    ///
+    /// Fallisce con il codice `55006` se su quel conto o su quel terminale c'è
+    /// già un pagamento da verificare.
+    public func beginPosAttempt(
+        id: UUID, orderId: UUID, amountCents: Int, terminal: String, staffId: UUID?
+    ) async throws(EMCoreError) {
+        try await backend.beginPosAttempt(
+            id: id, orderId: orderId, amountCents: amountCents, terminal: terminal, staffId: staffId
+        )
+    }
+
+    /// Scrive com'è finito. Con `approvato` registra anche l'incasso, nella
+    /// stessa transazione, e ripeterla restituisce lo stesso incasso.
+    /// - Returns: L'incasso registrato; `nil` per ogni altro esito.
+    @discardableResult
+    public func closePosAttempt(
+        id: UUID, status: PosAttemptStatus, reference: String?, detail: String?,
+        staffId: UUID?, customerId: UUID?
+    ) async throws(EMCoreError) -> UUID? {
+        try await backend.closePosAttempt(
+            id: id, status: status, reference: reference, detail: detail,
+            staffId: staffId, customerId: customerId
+        )
+    }
+
+    // MARK: - Il servizio con il registratore fermo
+
+    /// Segna che una vendita in emergenza ha avuto il suo documento.
+    /// - Parameter reference: Il numero del documento emesso con la procedura di
+    ///   emergenza.
+    public func regularize(documentId: UUID, reference: String) async throws(EMCoreError) {
+        try await backend.regularize(documentId: documentId, reference: reference)
+    }
+
+    /// I conti incassati di cui non risulta nessun documento: l'app chiusa fra
+    /// l'incasso e lo scontrino, o la registrazione mai arrivata.
+    public func unfiscalizedOrders(from: Date, to: Date) async throws(EMCoreError) -> [UnfiscalizedOrder] {
+        try await backend.unfiscalizedOrders(from: from, to: to)
     }
 }

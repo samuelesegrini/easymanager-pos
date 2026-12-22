@@ -63,10 +63,15 @@ extension ScriptedBackend: CheckoutLedgerBackend {
     package func suspendOrder(orderId: UUID, customerId: UUID) async throws(EMCoreError) { throw Self.failure }
     package func applyDiscount( orderId: UUID, discountCents: Int, staffId: UUID?, reason: String? ) async throws(EMCoreError) { throw Self.failure }
     package func recordTip(orderId: UUID, amountCents: Int, staffId: UUID?) async throws(EMCoreError) { throw Self.failure }
-    package func recordFiscalDocument( kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?, docNumber: String?, totalCents: Int, transmissionStatus: TransmissionStatus, transmissionDetail: String?, rawResponse: String?, staffId: UUID? ) async throws(EMCoreError) -> UUID { throw Self.failure }
+    package func recordFiscalDocument( kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?, docNumber: String?, totalCents: Int, transmissionStatus: TransmissionStatus, transmissionDetail: String?, rawResponse: String?, staffId: UUID?, vatBreakdown: [VATAmount]?, refundMethod: RefundMethod? ) async throws(EMCoreError) -> UUID { throw Self.failure }
     package func fiscalDocuments(orderId: UUID) async throws(EMCoreError) -> [FiscalDocument] { throw Self.failure }
     package func fiscalDocuments(from: Date, to: Date) async throws(EMCoreError) -> [FiscalDocument] { throw Self.failure }
     package func setTransmissionStatus( date: Date, status: TransmissionStatus, detail: String?, raw: String? ) async throws(EMCoreError) -> Int { throw Self.failure }
+    package func openPosAttempt(orderId: UUID) async throws(EMCoreError) -> PosAttempt? { throw Self.failure }
+    package func beginPosAttempt( id: UUID, orderId: UUID, amountCents: Int, terminal: String, staffId: UUID? ) async throws(EMCoreError) { throw Self.failure }
+    package func closePosAttempt( id: UUID, status: PosAttemptStatus, reference: String?, detail: String?, staffId: UUID?, customerId: UUID? ) async throws(EMCoreError) -> UUID? { throw Self.failure }
+    package func regularize(documentId: UUID, reference: String) async throws(EMCoreError) { throw Self.failure }
+    package func unfiscalizedOrders(from: Date, to: Date) async throws(EMCoreError) -> [UnfiscalizedOrder] { throw Self.failure }
 }
 
 extension ScriptedBackend: DevicesBackend {
@@ -155,6 +160,7 @@ extension ScriptedBackend: OrdersBackend {
     ) async throws(EMCoreError) -> UUID { throw Self.failure }
     package func setPriceList( orderId: UUID, priceListId: UUID?, staffId: UUID? ) async throws(EMCoreError) { throw Self.failure }
     package func setChannel(orderId: UUID, channel: OrderChannel) async throws(EMCoreError) -> UUID? { throw Self.failure }
+    package func requestBill(orderId: UUID) async throws(EMCoreError) -> Date { throw Self.failure }
 }
 
 extension ScriptedBackend: ReservationsBackend {
@@ -206,4 +212,21 @@ extension ScriptedBackend: WorkforceBackend {
 extension ScriptedBackend: ReportsBackend {
     package func day(_ day: Date?) async throws(EMCoreError) -> DayReport { try scripted(dayReport) }
     package func period(from: Date, through: Date) async throws(EMCoreError) -> [PeriodDay] { try scripted(period) }
+    package func vat(from: Date, through: Date) async throws(EMCoreError) -> [VATDay] { throw Self.failure }
+}
+
+extension ScriptedBackend: CashRegisterBackend {
+    package func openSession() async throws(EMCoreError) -> CashSession? { throw Self.failure }
+    package func recentSessions(limit: Int) async throws(EMCoreError) -> [CashSession] { throw Self.failure }
+    package func movements(sessionId: UUID) async throws(EMCoreError) -> [CashMovement] { throw Self.failure }
+    package func totals() async throws(EMCoreError) -> CashSessionTotals? { throw Self.failure }
+    package func open(floatCents: Int) async throws(EMCoreError) -> UUID { throw Self.failure }
+    package func recordMovement( kind: CashMovement.Kind, amountCents: Int, reason: String ) async throws(EMCoreError) -> UUID { throw Self.failure }
+    package func close(sessionId: UUID, count: CashCount) async throws(EMCoreError) -> CashSessionTotals { throw Self.failure }
+    package func logDrawerOpening(reason: String?) async throws(EMCoreError) { throw Self.failure }
+}
+
+extension ScriptedBackend: VenueBackend {
+    package func settings() async throws(EMCoreError) -> VenueSettings { throw Self.failure }
+    package func save(_ settings: VenueSettings) async throws(EMCoreError) { throw Self.failure }
 }

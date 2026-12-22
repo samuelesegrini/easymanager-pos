@@ -31,6 +31,17 @@ struct SupabaseReports: ReportsBackend {
                 .execute().value
         }
     }
+
+    /// Chiama `vat_report` (migrazione `00043`).
+    func vat(from: Date, through: Date) async throws(EMCoreError) -> [VATDay] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "reports.vat") {
+            try await client.rpc("vat_report", params: RPCParams.postgres([
+                "dal": Reports.dayString(from),
+                "al": Reports.dayString(through),
+            ]))
+                .execute().value
+        }
+    }
 }
 
 extension Reports {

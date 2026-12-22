@@ -267,3 +267,58 @@ public struct PrepTime: Decodable, Sendable, Equatable {
         case prepSeconds = "preparazioneSecondi", maxWaitSeconds = "attesaMassimaSecondi"
     }
 }
+
+/// I corrispettivi di una giornata a un'aliquota: una riga del registro.
+public struct VATDay: Decodable, Sendable, Equatable, Identifiable {
+    public let day: Date
+    /// L'aliquota in percentuale; `nil` per i documenti precedenti la 0.5, di
+    /// cui non si è conservata la scomposizione.
+    public let rate: Double?
+    /// Scontrini usciti dal registratore.
+    public let salesCents: Int
+    /// Vendite chiuse con il registratore fermo, regolarizzate o no.
+    public let emergencyCents: Int
+    /// La parte di ``emergencyCents`` che aspetta ancora il suo documento.
+    public let toRegularizeCents: Int
+    public let refundsCents: Int
+    /// Vendite ed emergenze meno resi, IVA compresa.
+    public let netCents: Int
+    /// Il netto senza IVA; `nil` quando l'aliquota non è nota.
+    public let taxableCents: Int?
+
+    public var id: String { "\(day.timeIntervalSinceReferenceDate)-\(rate ?? -1)" }
+
+    /// L'IVA compresa nel netto; `nil` quando l'aliquota non è nota.
+    public var vatCents: Int? { taxableCents.map { netCents - $0 } }
+
+    public init(day: Date, rate: Double?, salesCents: Int, emergencyCents: Int = 0,
+                toRegularizeCents: Int = 0, refundsCents: Int = 0, netCents: Int,
+                taxableCents: Int?) {
+        self.day = day
+        self.rate = rate
+        self.salesCents = salesCents
+        self.emergencyCents = emergencyCents
+        self.toRegularizeCents = toRegularizeCents
+        self.refundsCents = refundsCents
+        self.netCents = netCents
+        self.taxableCents = taxableCents
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case day = "giornata", rate = "aliquota", salesCents = "venditeCents"
+        case emergencyCents = "emergenzaCents", toRegularizeCents = "daRegolarizzareCents"
+        case refundsCents = "resiCents", netCents = "nettoCents", taxableCents = "imponibileCents"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        day = try PostgresDay<RomeDay>.date(c.decode(String.self, forKey: .day))
+        rate = try c.decodeIfPresent(Double.self, forKey: .rate)
+        salesCents = try c.decode(Int.self, forKey: .salesCents)
+        emergencyCents = try c.decode(Int.self, forKey: .emergencyCents)
+        toRegularizeCents = try c.decode(Int.self, forKey: .toRegularizeCents)
+        refundsCents = try c.decode(Int.self, forKey: .refundsCents)
+        netCents = try c.decode(Int.self, forKey: .netCents)
+        taxableCents = try c.decodeIfPresent(Int.self, forKey: .taxableCents)
+    }
+}

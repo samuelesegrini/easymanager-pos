@@ -47,6 +47,14 @@ struct UnavailableClientTests {
         }
         await expectUnavailable { _ = try await client.orders.setChannel(orderId: UUID(), channel: .asporto) }
         await expectUnavailable { _ = try await client.reports.period(from: Date(), through: Date()) }
+        await expectUnavailable { _ = try await client.reports.vat(from: Date(), through: Date()) }
+        await expectUnavailable { _ = try await client.orders.requestBill(orderId: UUID()) }
+        await expectUnavailable { _ = try await client.checkout.openPosAttempt(orderId: UUID()) }
+        await expectUnavailable {
+            _ = try await client.checkout.unfiscalizedOrders(from: Date(), to: Date())
+        }
+        await expectUnavailable { _ = try await client.cashRegister.totals() }
+        await expectUnavailable { _ = try await client.venue.settings() }
         await expectUnavailable { _ = try await client.station.restore() }
         await expectUnavailable { _ = try await client.kitchen.activeLines(department: "cucina") }
     }

@@ -276,6 +276,18 @@ struct SupabaseOrders: OrdersBackend {
             ])).execute().value
         }
     }
+
+    /// Chiama `request_bill` (`00042`).
+    func requestBill(orderId: UUID) async throws(EMCoreError) -> Date {
+        try await SupabaseFailureTranslation.call(
+            operation: "orders.requestBill",
+            disposition: .mayHaveCommitted
+        ) {
+            try await client.rpc("request_bill", params: RPCParams.postgres([
+                "order_id": orderId,
+            ])).execute().value
+        }
+    }
 }
 
 extension Orders {

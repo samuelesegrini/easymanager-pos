@@ -9,6 +9,17 @@ public struct DeviceConfiguration: Sendable, Identifiable, Equatable {
     public let host: String
     public let department: String?
     public let active: Bool
+    /// Stampa i preconti. Al più un dispositivo attivo.
+    public let printsBill: Bool
+    /// Ha il cassetto dei contanti collegato. Al più un dispositivo attivo.
+    public let opensDrawer: Bool
+    /// Il numero del terminale, per un POS Protocollo 17.
+    public let terminalId: String?
+    /// Il numero della cassa che il POS si aspetta.
+    public let cashRegisterId: String?
+    /// Come il POS calcola il controllo dei messaggi (`std`, `stx`, `noext`,
+    /// `stx_noext`); `nil` per provare il più diffuso.
+    public let lrcMode: String?
 
     public init(
         id: UUID,
@@ -17,7 +28,12 @@ public struct DeviceConfiguration: Sendable, Identifiable, Equatable {
         driver: String,
         host: String,
         department: String?,
-        active: Bool
+        active: Bool,
+        printsBill: Bool = false,
+        opensDrawer: Bool = false,
+        terminalId: String? = nil,
+        cashRegisterId: String? = nil,
+        lrcMode: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -26,6 +42,11 @@ public struct DeviceConfiguration: Sendable, Identifiable, Equatable {
         self.host = host
         self.department = department
         self.active = active
+        self.printsBill = printsBill
+        self.opensDrawer = opensDrawer
+        self.terminalId = terminalId
+        self.cashRegisterId = cashRegisterId
+        self.lrcMode = lrcMode
     }
 }
 

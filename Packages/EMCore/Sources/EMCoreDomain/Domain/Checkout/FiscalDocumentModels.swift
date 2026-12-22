@@ -21,6 +21,11 @@ public enum FiscalDocumentKind: String, Codable, Sendable, CaseIterable {
     /// pasto. Per le prestazioni di servizi va emesso comunque, perché il
     /// momento impositivo IVA è il pagamento (circolare AdE 3/E del 21/02/2020).
     case saldoSospeso = "saldo_sospeso"
+    /// Una vendita chiusa con il registratore fermo o assente: **non** è un
+    /// documento commerciale, è la traccia di quello da emettere con la
+    /// procedura di emergenza. Il totale per aliquota è obbligatorio, perché
+    /// serve a farlo; si chiude indicando il riferimento con cui si è regolarizzata.
+    case emergenza
 
     /// L'etichetta da mostrare nel registro.
     public var etichetta: String {
@@ -29,6 +34,7 @@ public enum FiscalDocumentKind: String, Codable, Sendable, CaseIterable {
         case .reso: String(localized: "Reso", bundle: .module)
         case .preconto: String(localized: "Preconto", bundle: .module)
         case .saldoSospeso: String(localized: "Saldo sospeso", bundle: .module)
+        case .emergenza: String(localized: "Da regolarizzare", bundle: .module)
         }
     }
 }
@@ -69,6 +75,17 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     /// Il dettaglio dell'esito, per chi deve capire cosa è successo.
     public let transmissionDetail: String?
     public let createdAt: Date
+    /// Il totale scomposto per aliquota; `nil` sui documenti precedenti la 0.5.
+    public let vatBreakdown: [VATAmount]?
+    /// Come è stato rimborsato, per i resi.
+    public let refundMethod: RefundMethod?
+    /// Quando una vendita in emergenza è stata regolarizzata.
+    public let regularizedAt: Date?
+    /// Il documento con cui è stata regolarizzata.
+    public let regularizedReference: String?
+
+    /// Una vendita in emergenza che aspetta ancora il suo documento.
+    public var needsRegularization: Bool { kind == .emergenza && regularizedAt == nil }
 
     /// Costruisce un documento fiscale da valori espliciti.
     ///
@@ -77,7 +94,9 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     public init(id: UUID, kind: FiscalDocumentKind, orderId: UUID?,
                 parentDocumentId: UUID?, docNumber: String?, docDate: Date,
                 totalCents: Int, transmissionStatus: TransmissionStatus,
-                transmissionDetail: String?, createdAt: Date) {
+                transmissionDetail: String?, createdAt: Date,
+                vatBreakdown: [VATAmount]? = nil, refundMethod: RefundMethod? = nil,
+                regularizedAt: Date? = nil, regularizedReference: String? = nil) {
         self.id = id
         self.kind = kind
         self.orderId = orderId
@@ -88,11 +107,16 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
         self.transmissionStatus = transmissionStatus
         self.transmissionDetail = transmissionDetail
         self.createdAt = createdAt
+        self.vatBreakdown = vatBreakdown
+        self.refundMethod = refundMethod
+        self.regularizedAt = regularizedAt
+        self.regularizedReference = regularizedReference
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, kind, orderId, parentDocumentId, docNumber, docDate, totalCents
         case transmissionStatus, transmissionDetail, createdAt
+        case vatBreakdown, refundMethod, regularizedAt, regularizedReference
     }
 
     public init(from decoder: any Decoder) throws {
@@ -108,6 +132,10 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
         transmissionStatus = try container.decode(TransmissionStatus.self, forKey: .transmissionStatus)
         transmissionDetail = try container.decodeIfPresent(String.self, forKey: .transmissionDetail)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
+        vatBreakdown = try container.decodeIfPresent([VATAmount].self, forKey: .vatBreakdown)
+        refundMethod = try container.decodeIfPresent(RefundMethod.self, forKey: .refundMethod)
+        regularizedAt = try container.decodeIfPresent(Date.self, forKey: .regularizedAt)
+        regularizedReference = try container.decodeIfPresent(String.self, forKey: .regularizedReference)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -122,6 +150,10 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
         try container.encode(transmissionStatus, forKey: .transmissionStatus)
         try container.encodeIfPresent(transmissionDetail, forKey: .transmissionDetail)
         try container.encode(createdAt, forKey: .createdAt)
+        try container.encodeIfPresent(vatBreakdown, forKey: .vatBreakdown)
+        try container.encodeIfPresent(refundMethod, forKey: .refundMethod)
+        try container.encodeIfPresent(regularizedAt, forKey: .regularizedAt)
+        try container.encodeIfPresent(regularizedReference, forKey: .regularizedReference)
     }
 
 

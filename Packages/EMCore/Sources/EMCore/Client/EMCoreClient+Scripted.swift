@@ -35,7 +35,9 @@ extension EMCoreClient {
             devices: Devices(backend: backend),
             integrations: Integrations(backend: backend),
             reservations: Reservations(backend: backend),
-            reports: Reports(backend: backend)
+            reports: Reports(backend: backend),
+            cashRegister: CashRegister(backend: backend),
+            venue: Venue(backend: backend)
         )
     }
 }

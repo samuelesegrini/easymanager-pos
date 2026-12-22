@@ -164,7 +164,8 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
     func recordFiscalDocument(
         kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?,
         docNumber: String?, totalCents: Int, transmissionStatus: TransmissionStatus,
-        transmissionDetail: String?, rawResponse: String?, staffId: UUID?
+        transmissionDetail: String?, rawResponse: String?, staffId: UUID?,
+        vatBreakdown: [VATAmount]?, refundMethod: RefundMethod?
     ) async throws(EMCoreError) -> UUID {
         try await SupabaseFailureTranslation.call(
             operation: "checkout.recordFiscalDocument",
@@ -180,6 +181,8 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
                 "transmission_detail": transmissionDetail,
                 "raw_response": rawResponse,
                 "staff_id": staffId,
+                "vat_breakdown": vatBreakdown,
+                "refund_method": refundMethod,
             ])).execute().value
         }
     }
@@ -235,6 +238,79 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
                                             "raw": raw,
                                         ]))
                 .execute().value
+        }
+    }
+
+    /// Il tentativo ancora aperto su un conto: ce n'è al più uno, lo garantisce
+    /// un indice.
+    func openPosAttempt(orderId: UUID) async throws(EMCoreError) -> PosAttempt? {
+        try await SupabaseFailureTranslation.read(client: client, operation: "checkout.openPosAttempt") {
+            let rows: [PosAttempt] = try await client.from("pos_attempts").select()
+                .eq("order_id", value: orderId)
+                .in("status", values: PosAttemptStatus.allCases.filter(\.isOpen).map(\.rawValue))
+                .limit(1).execute().value
+            return rows.first
+        }
+    }
+
+    /// Chiama `begin_pos_attempt` (`00041`).
+    func beginPosAttempt(
+        id: UUID, orderId: UUID, amountCents: Int, terminal: String, staffId: UUID?
+    ) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "checkout.beginPosAttempt",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.rpc("begin_pos_attempt", params: RPCParams.postgres([
+                "id": id,
+                "order_id": orderId,
+                "amount_cents": amountCents,
+                "terminal": terminal,
+                "staff_id": staffId,
+            ])).execute()
+        }
+    }
+
+    /// Chiama `close_pos_attempt` (`00041`).
+    func closePosAttempt(
+        id: UUID, status: PosAttemptStatus, reference: String?, detail: String?,
+        staffId: UUID?, customerId: UUID?
+    ) async throws(EMCoreError) -> UUID? {
+        try await SupabaseFailureTranslation.call(
+            operation: "checkout.closePosAttempt",
+            disposition: .mayHaveCommitted
+        ) {
+            try await client.rpc("close_pos_attempt", params: RPCParams.postgres([
+                "id": id,
+                "status": status,
+                "reference": reference,
+                "detail": detail,
+                "staff_id": staffId,
+                "customer_id": customerId,
+            ])).execute().value
+        }
+    }
+
+    /// Chiama `regularize_fiscal_document` (`00043`).
+    func regularize(documentId: UUID, reference: String) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "checkout.regularize",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.rpc("regularize_fiscal_document", params: RPCParams.postgres([
+                "id": documentId,
+                "reference": reference,
+            ])).execute()
+        }
+    }
+
+    /// Chiama `unfiscalized_orders` (`00043`).
+    func unfiscalizedOrders(from: Date, to: Date) async throws(EMCoreError) -> [UnfiscalizedOrder] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "checkout.unfiscalizedOrders") {
+            try await client.rpc("unfiscalized_orders", params: RPCParams.postgres([
+                "dal": FiscalDocument.day(from),
+                "al": FiscalDocument.day(to),
+            ])).execute().value
         }
     }
 }
