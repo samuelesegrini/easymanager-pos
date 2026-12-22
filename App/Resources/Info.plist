@@ -29,6 +29,10 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>EMProvaSupabaseAnonKey</key>
+	<string>$(EM_PROVA_SUPABASE_ANON_KEY)</string>
+	<key>EMProvaSupabaseURL</key>
+	<string>$(EM_PROVA_SUPABASE_URL)</string>
 	<key>EMSupabaseAnonKey</key>
 	<string>$(EM_SUPABASE_ANON_KEY)</string>
 	<key>EMSupabaseURL</key>

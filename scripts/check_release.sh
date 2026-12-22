@@ -11,6 +11,7 @@ if ! xcodebuild archive -project EasyManager.xcodeproj -scheme EasyManager \
     -destination 'generic/platform=iOS' -archivePath "$CARTELLA/app.xcarchive" \
     CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=7 \
     EM_SUPABASE_URL=https://prova.supabase.co EM_SUPABASE_ANON_KEY=sb_publishable_prova \
+    EM_PROVA_SUPABASE_URL=https://revisione.supabase.co EM_PROVA_SUPABASE_ANON_KEY=sb_publishable_revisione \
     > "$CARTELLA/log" 2>&1; then
   grep -E "error:" "$CARTELLA/log" | sort -u >&2 || tail -40 "$CARTELLA/log" >&2
   echo "FAIL: l'app non si compila per la pubblicazione" >&2; exit 1
@@ -25,6 +26,8 @@ atteso() {  # atteso <valore> <cartella> <chiave>
 }
 atteso https://prova.supabase.co "$APP" EMSupabaseURL
 atteso sb_publishable_prova "$APP" EMSupabaseAnonKey
+atteso https://revisione.supabase.co "$APP" EMProvaSupabaseURL
+atteso sb_publishable_revisione "$APP" EMProvaSupabaseAnonKey
 atteso false "$APP" ITSAppUsesNonExemptEncryption
 atteso AppIcon "$APP" CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName
 for cartella in "$APP" "$WIDGET"; do

@@ -32,8 +32,9 @@ struct KeychainStore: SecretStore {
 }
 
 extension OfflineAccess {
-    static func live(cache: any LocalCache = FileCache.app) -> OfflineAccess {
-        OfflineAccess(cache: cache, secrets: KeychainStore(account: "pin")) { message, key in
+    static func live(ambiente: Ambiente) -> OfflineAccess {
+        OfflineAccess(cache: FileCache.app(ambiente),
+                      secrets: KeychainStore(account: ambiente.voceDeiPIN)) { message, key in
             Data(HMAC<SHA256>.authenticationCode(for: message, using: SymmetricKey(data: key)))
         }
     }

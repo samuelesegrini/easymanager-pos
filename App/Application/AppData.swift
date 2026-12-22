@@ -209,11 +209,10 @@ enum IntentData {
 extension OrderDelivery {
     /// La consegna durevole dell'app, con la coda su disco che sopravvive al
     /// processo.
-    static func live(orders: Orders) -> OrderDelivery {
+    static func live(orders: Orders, ambiente: Ambiente) -> OrderDelivery {
         OrderDelivery(
             outbox: FileOrderOutbox(
-                directory: URL.applicationSupportDirectory
-                    .appending(path: "EasyManager", directoryHint: .isDirectory)
+                directory: ambiente.cartella
                     .appending(path: "pending-orders", directoryHint: .isDirectory)
             ),
             transport: EMCoreOrderTransport(orders: orders)

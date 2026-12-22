@@ -169,6 +169,7 @@ struct RoleShellView: View {
         // sotto ci sono i comandi della sezione.
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 8) {
+                if model.ambiente == .prova { AvvisoProva() }
                 if let richiesta = model.requiredVersion {
                     AvvisoVersione(richiesta: richiesta)
                 }

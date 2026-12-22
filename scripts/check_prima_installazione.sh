@@ -76,5 +76,24 @@ PERSONA="$(api "rest/v1/staff?select=id,name" | jq -r '.[0].id')"
   '{"name":"Sala","role":"sala","email":"sala@prova.local","password":"password-lunga"}' \
   | jq -r '.id // empty')" ] || { echo "FAIL: l'admin non crea una postazione" >&2; exit 1; }
 
+echo "-- il progetto di prova per Apple"
+fallisce "i dati di prova sono entrati in un progetto in uso" \
+  ./scripts/prepara_prova.sh <<<"password-per-apple"
+azzera --no-seed
+./scripts/prepara_prova.sh <<<"password-per-apple"
+entra() {  # entra <email> <password>, stampa il codice HTTP
+  curl -s -o /dev/null -w '%{http_code}' -m 20 -X POST \
+    "$EM_SUPABASE_URL/auth/v1/token?grant_type=password" -H "apikey: $EM_SUPABASE_ANON_KEY" \
+    -H "Content-Type: application/json" -d "{\"email\":\"$1\",\"password\":\"$2\"}"
+}
+for postazione in admin cassa sala1 cucina; do
+  [ "$(entra $postazione@dev.local password-per-apple)" = "200" ] \
+    || { echo "FAIL: $postazione non entra nel progetto di prova" >&2; exit 1; }
+done
+[ "$(entra admin@dev.local dev-password)" = "400" ] \
+  || { echo "FAIL: vale ancora la password scritta nel repository" >&2; exit 1; }
+assert 0 "nessun dispositivo: un incasso di prova non cerca una cassa vera" "select count(*) from devices"
+fallisce "un progetto di prova e' passato per produzione" ./scripts/check_produzione.sh
+
 azzera
 echo "PRIMA INSTALLAZIONE OK"

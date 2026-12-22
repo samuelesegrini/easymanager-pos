@@ -39,6 +39,8 @@ final class AppModel {
     /// L'ultimo errore da mostrare, `nil` se l'ultima operazione è riuscita.
     var lastError: String?
 
+    /// Il progetto con cui lavora questo modello, deciso quando nasce.
+    let ambiente: Ambiente
     /// La sessione di postazione: l'unica cosa che questo modello autentica.
     let session: any AppSession
     /// Le dipendenze strette che lo shell distribuisce alle sezioni.
@@ -79,8 +81,10 @@ final class AppModel {
         data: AppData,
         offline: OfflineAccess? = nil,
         carta: CartaReparto? = nil,
-        version: AppVersion? = AppModel.installedVersion
+        version: AppVersion? = AppModel.installedVersion,
+        ambiente: Ambiente = .locale
     ) {
+        self.ambiente = ambiente
         self.version = version
         self.carta = carta
         self.offline = offline
@@ -89,26 +93,28 @@ final class AppModel {
         self.data = data
     }
 
-    /// Compone il modello vivo: un solo client per processo, costruito qui.
+    /// Compone il modello vivo: un solo client alla volta, costruito qui.
     ///
     /// La configurazione non valida resta un errore del processo ospite —
     /// EMCore la riporta, l'app decide che è fatale.
     static func live(
-        configuration: EMCoreConfiguration = EMCoreHostConfiguration.resolve()
+        ambiente: Ambiente = .corrente
     ) -> AppModel {
+        let configuration = EMCoreHostConfiguration.resolve(ambiente: ambiente)
         let client: EMCoreClient
         do {
             client = try EMCoreClient.live(configuration: configuration)
         } catch {
             preconditionFailure("Configurazione EMCore non valida: \(error)")
         }
-        let data = AppData(client: client, cache: FileCache.app)
+        let data = AppData(client: client, cache: FileCache.app(ambiente))
         return AppModel(
             session: EMCoreAppSession(session: client.station),
-            orderDelivery: .live(orders: client.orders),
+            orderDelivery: .live(orders: client.orders, ambiente: ambiente),
             data: data,
-            offline: .live(),
-            carta: .live(devices: data.hardware)
+            offline: .live(ambiente: ambiente),
+            carta: .live(devices: data.hardware),
+            ambiente: ambiente
         )
     }
 
@@ -305,6 +311,16 @@ final class AppModel {
         Task { try? await session.endShift() }
     }
 
+    /// Torna alla configurazione per entrare con un'altra postazione.
+    ///
+    /// Solo nell'ambiente di prova, dove una persona sola le guarda tutte: un
+    /// iPad del locale non deve potersi scollegare per sbaglio in servizio.
+    func cambiaPostazione() {
+        guard ambiente == .prova, case .locked = phase else { return }
+        lastError = nil
+        phase = .needsSetup
+    }
+
     /// Restores or retries the durable order pipeline at the executable
     /// lifecycle boundary, independent of which role screen is open.
     func repairOrderDelivery() async {
@@ -402,11 +418,14 @@ extension AppModel.Phase {
 extension AppModel {
     /// Modello fermo in una fase precisa per le preview. Sta in questo file
     /// perché il setter di `phase` è privato al file.
-    static func preview(_ phase: Phase, error: String? = nil) -> AppModel {
+    static func preview(
+        _ phase: Phase, error: String? = nil, ambiente: Ambiente = .locale
+    ) -> AppModel {
         let m = AppModel(
             session: PreviewStationSession(),
             orderDelivery: .preview,
-            data: .preview
+            data: .preview,
+            ambiente: ambiente
         )
         m.phase = phase
         m.lastError = error

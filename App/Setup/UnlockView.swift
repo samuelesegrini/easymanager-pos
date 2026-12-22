@@ -6,11 +6,16 @@ import EMDesignSystem
 struct UnlockView: View {
     let model: AppModel
     let station: Station
+    let cambiaAmbiente: (Ambiente) -> Void
     @State private var staffList: [Staff]
     @State private var selected: Staff?
     @State private var pinPad = PinPadModel()
 
-    init(model: AppModel, station: Station, staffList: [Staff] = []) {
+    init(
+        model: AppModel, station: Station, staffList: [Staff] = [],
+        cambiaAmbiente: @escaping (Ambiente) -> Void = { _ in }
+    ) {
+        self.cambiaAmbiente = cambiaAmbiente
         self.model = model
         self.station = station
         _staffList = State(initialValue: staffList)
@@ -18,6 +23,7 @@ struct UnlockView: View {
 
     var body: some View {
         VStack(spacing: 24) {
+            if model.ambiente == .prova { AvvisoProva() }
             if let richiesta = model.requiredVersion { AvvisoVersione(richiesta: richiesta) }
             Text(station.name).font(.largeTitle.bold())
             Picker("Chi sei?", selection: $selected) {
@@ -30,6 +36,12 @@ struct UnlockView: View {
                        onDelete: { pinPad.deleteLast() })
 
             if let err = model.lastError { EMNotice(EMNoticeState(.errore, err)) }
+            if model.ambiente == .prova {
+                HStack(spacing: 24) {
+                    Button("Cambia postazione") { model.cambiaPostazione() }
+                    Button("Torna al locale") { cambiaAmbiente(.locale) }
+                }
+            }
         }
         .padding()
         .task {
@@ -53,6 +65,12 @@ struct UnlockView: View {
 #if DEBUG
 #Preview("Postazione bloccata") {
     UnlockView(model: .preview(.locked(.previewCassa)),
+               station: .previewCassa,
+               staffList: Staff.previewList)
+}
+
+#Preview("Ambiente di prova") {
+    UnlockView(model: .preview(.locked(.previewCassa), ambiente: .prova),
                station: .previewCassa,
                staffList: Staff.previewList)
 }

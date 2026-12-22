@@ -129,6 +129,8 @@ targets:
             CFBundleURLSchemes: [easymanager]
         EMSupabaseURL: $(EM_SUPABASE_URL)
         EMSupabaseAnonKey: $(EM_SUPABASE_ANON_KEY)
+        EMProvaSupabaseURL: $(EM_PROVA_SUPABASE_URL)
+        EMProvaSupabaseAnonKey: $(EM_PROVA_SUPABASE_ANON_KEY)
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -142,6 +144,10 @@ targets:
         # un .xcconfig non versionato. Non committare la chiave di produzione.
         EM_SUPABASE_URL: http://127.0.0.1:54321
         EM_SUPABASE_ANON_KEY: ""
+        # Il progetto con i dati finti, per la revisione di Apple. Vuoto: l'app
+        # non mostra l'ambiente di prova. Vedi docs/produzione/revisione-apple.md.
+        EM_PROVA_SUPABASE_URL: ""
+        EM_PROVA_SUPABASE_ANON_KEY: ""
   EasyManagerTests:
     type: bundle.unit-test
     platform: iOS

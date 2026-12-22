@@ -27,11 +27,10 @@ extension LocalCache {
 struct FileCache: LocalCache {
     let directory: URL
 
-    static let app = FileCache(
-        directory: URL.applicationSupportDirectory
-            .appending(path: "EasyManager", directoryHint: .isDirectory)
-            .appending(path: "last-known", directoryHint: .isDirectory)
-    )
+    static func app(_ ambiente: Ambiente) -> FileCache {
+        FileCache(directory: ambiente.cartella
+            .appending(path: "last-known", directoryHint: .isDirectory))
+    }
 
     func data(for key: String) -> Data? {
         try? Data(contentsOf: file(key))
