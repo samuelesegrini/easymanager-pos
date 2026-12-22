@@ -104,9 +104,13 @@ The public API is stable from this version: see *Versioning* in the README.
 - **Source breaking:** `OrderLine` no longer defaults `vatRate` to `0`. A caller
   that left it out compiled, and every dish was rung up on the fallback
   department at 22%.
-- **Source breaking:** `ReservationStatus.disdetta` and
-  `KitchenDataFailure.lineChanged` are new cases; exhaustive switches over these
-  enums need a branch for them.
+- **Source breaking:** existing enums have new cases, and exhaustive switches over
+  them need a branch: `PaymentOutcome`, `ReservationStatus`, `KitchenDataFailure`,
+  `FiscalDocumentKind`, `CheckoutFailure`, `CheckoutDataFailure`,
+  `CheckoutBlocker`, `CheckoutPhase`, `CheckoutOperation`, `CheckoutIntent`,
+  `CheckoutCommand`, `CheckoutEvent`, `CheckoutPaymentAuthorization`,
+  `CheckoutManualReviewReason`, `CheckoutRepairSuggestion` and
+  `CheckoutActionRecommendation`.
 - The checkout's split by line becomes a split by dish built on `ItemSplit`:
   quantities can be split, covers can be chosen and paid dishes leave the list.
 
