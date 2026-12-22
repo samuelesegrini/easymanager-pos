@@ -50,8 +50,7 @@ public final class ReservationsModel {
     public func agenda(step: TimeInterval = 1800) -> [(slot: Date, items: [Reservation])] {
         guard let first = reservations.map(\.startsAt).min(),
               let last = reservations.map(\.startsAt).max() else { return [] }
-        let calendar = Calendar.current
-        let from = calendar.date(bySetting: .minute, value: 0, of: first) ?? first
+        let from = agendaStart(for: first)
         let to = last.addingTimeInterval(step)
         return group(reservations, into: slots(from: from, to: to, step: step), step: step)
     }

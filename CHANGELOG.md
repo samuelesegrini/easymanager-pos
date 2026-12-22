@@ -64,6 +64,11 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 - The recommended cash and electronic buttons in the checkout are separate
   controls: they shared a list row, where one tap could trigger both.
+- The agenda starts from the hour of the first reservation. When that one was
+  not on the hour the list started from the next hour and left it out.
+- Dish names in the order summary no longer break mid-word on iPad.
+- `PinPadView` keeps its keys together on wide screens, and the kitchen board
+  stays at the top of the screen with few tickets.
 - `KitchenBoard.arrivals` also counts the first order that lands on an empty
   board, which used to arrive in silence.
 - `ReservationsModel` explains a double booking (`23P01`) and a reservation

@@ -315,48 +315,76 @@ public struct OrderTakingView: View {
         }
     }
 
+    private func menoUno(_ line: OrderDraft.DraftLine) -> some View {
+        Button { draft.changeQuantity(line.id, to: line.quantity - 1) } label: {
+            Image(systemName: "minus.circle")
+                .frame(minWidth: EMTheme.tapTargetMinHeight,
+                       minHeight: EMTheme.tapTargetMinHeight)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(!OrderTakingViewState.allowsDraftInteraction(
+            isSending: isSending
+        ))
+        .accessibilityLabel(Text("Togli uno", bundle: .module))
+    }
+
+    private func piuUno(_ line: OrderDraft.DraftLine) -> some View {
+        Button { draft.changeQuantity(line.id, to: line.quantity + 1) } label: {
+            Image(systemName: "plus.circle")
+                .frame(minWidth: EMTheme.tapTargetMinHeight,
+                       minHeight: EMTheme.tapTargetMinHeight)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(
+            line.quantity >= Self.maxQuantitaPerRiga
+                || !OrderTakingViewState.allowsDraftInteraction(
+                    isSending: isSending
+                )
+        )
+        .accessibilityLabel(Text("Aggiungi uno", bundle: .module))
+    }
+
+    @ViewBuilder
+    private func prezzo(_ line: OrderDraft.DraftLine) -> some View {
+        if line.priceOverrideCents != nil {
+            // Un prezzo concordato deve vedersi: al passaggio
+            // di consegne fra camerieri, un totale strano
+            // senza spiegazione sembra un errore di battitura.
+            Image(systemName: "pencil.circle.fill")
+                .foregroundStyle(EMPalette.accento(.richiamo))
+                .accessibilityLabel(Text("Prezzo concordato, non di listino", bundle: .module))
+        }
+        EMMoneyText(cents: line.total.cents)
+    }
+
     private var summaryContent: some View {
         VStack(spacing: 0) {
             List {
                 ForEach(draft.items) { line in
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Button { draft.changeQuantity(line.id, to: line.quantity - 1) } label: {
-                                Image(systemName: "minus.circle")
-                                    .frame(minWidth: EMTheme.tapTargetMinHeight,
-                                           minHeight: EMTheme.tapTargetMinHeight)
-                                    .contentShape(.rect)
+                        // Nella colonna stretta dell'iPad il nome fra i due tasti
+                        // andrebbe a capo a metà parola: lì i tasti scendono sotto.
+                        ViewThatFits(in: .horizontal) {
+                            HStack {
+                                menoUno(line)
+                                Text("\(line.quantity) × \(line.effectiveName)")
+                                piuUno(line)
+                                Spacer()
+                                prezzo(line)
                             }
-                            .buttonStyle(.plain)
-                            .disabled(!OrderTakingViewState.allowsDraftInteraction(
-                                isSending: isSending
-                            ))
-                            .accessibilityLabel(Text("Togli uno", bundle: .module))
-                            Text("\(line.quantity) × \(line.effectiveName)")
-                            Button { draft.changeQuantity(line.id, to: line.quantity + 1) } label: {
-                                Image(systemName: "plus.circle")
-                                    .frame(minWidth: EMTheme.tapTargetMinHeight,
-                                           minHeight: EMTheme.tapTargetMinHeight)
-                                    .contentShape(.rect)
+                            VStack(alignment: .leading, spacing: 0) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text("\(line.quantity) × \(line.effectiveName)")
+                                    Spacer()
+                                    prezzo(line)
+                                }
+                                HStack {
+                                    menoUno(line)
+                                    piuUno(line)
+                                }
                             }
-                            .buttonStyle(.plain)
-                            .disabled(
-                                line.quantity >= Self.maxQuantitaPerRiga
-                                    || !OrderTakingViewState.allowsDraftInteraction(
-                                        isSending: isSending
-                                    )
-                            )
-                            .accessibilityLabel(Text("Aggiungi uno", bundle: .module))
-                            Spacer()
-                            if line.priceOverrideCents != nil {
-                                // Un prezzo concordato deve vedersi: al passaggio
-                                // di consegne fra camerieri, un totale strano
-                                // senza spiegazione sembra un errore di battitura.
-                                Image(systemName: "pencil.circle.fill")
-                                    .foregroundStyle(EMPalette.accento(.richiamo))
-                                    .accessibilityLabel(Text("Prezzo concordato, non di listino", bundle: .module))
-                            }
-                            EMMoneyText(cents: line.total.cents)
                         }
                         ForEach(line.variants, id: \.self) { variant in
                             Text("  \(variant.name)")
