@@ -20,6 +20,21 @@ enum SalaHomeNavigation {
     }
 }
 
+/// Legge la bozza nel proprio `body`: letta dentro `.toolbar`, il menu non si
+/// aggiornava quando si aggiungeva un piatto e restava attivo.
+private struct ContoSpento: ViewModifier {
+    let orderID: UUID
+    let draft: OrderDraft
+    let inCoda: Int
+    let flow: SalaFlowModel
+
+    func body(content: Content) -> some View {
+        content.disabled(!SalaHomeNavigation.puoChiudere(
+            orderID: orderID, draftIsEmpty: draft.isEmpty,
+            inCoda: inCoda, invio: flow.sending))
+    }
+}
+
 struct SalaHomeView: View {
     let floorPlan: any FloorPlanData
     let orderTaking: OrderTakingStores
@@ -198,9 +213,8 @@ struct SalaHomeView: View {
                         }
                     }
                 }
-                .disabled(!SalaHomeNavigation.puoChiudere(
-                    orderID: orderID, draftIsEmpty: draft.isEmpty,
-                    inCoda: pendingOrders, invio: flow.sending))
+                .modifier(ContoSpento(orderID: orderID, draft: draft,
+                                      inCoda: pendingOrders, flow: flow))
             }
         }
     }
