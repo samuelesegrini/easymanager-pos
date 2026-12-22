@@ -381,13 +381,17 @@ struct CollaudoTests {
         defer { schermo.stop() }
 
         try await Locale.guasto("rete", "spento")
-        try await sala.ordina([("Bruschetta", 1, 1)], al: sala.tavolo("D2"))
-        let ordine = try #require(try await sala.tavolo("D2").orderId)
+        try await sala.ordina([("Bruschetta", 1, 1)], al: sala.tavolo("4"))
+        let ordine = try #require(try await sala.tavolo("4").orderId)
         #expect(!schermo.lines.contains { $0.orderId == ordine })
+        // Un tocco al passe rilegge, e qui ricomincia l'ascolto senza rete.
+        let tocco = Task { await schermo.start() }
+        try await Task.sleep(for: .seconds(1))
 
         // Nessuno tocca lo schermo: torna la rete, e la comanda si vede.
         try await Locale.guasto("rete", "ok")
         #expect(try await finche(30) { schermo.lines.contains { $0.orderId == ordine } })
+        await tocco.value
 
         let cassa = try await IPad.cassa()
         let conto = try await cassa.conto(ordine)

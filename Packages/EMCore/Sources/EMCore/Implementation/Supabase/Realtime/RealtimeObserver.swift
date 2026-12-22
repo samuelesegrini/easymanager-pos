@@ -79,11 +79,13 @@ actor RealtimeObserver {
             resumeSubscription = nil
             await client.removeChannel(channel)
             self.channel = nil
-            throw SupabaseFailureTranslation.translate(
-                error,
-                operation: "observation.subscribe",
-                disposition: .notSent
-            )
+            guard !Task.isCancelled else { throw .cancelled(.notSent) }
+            // Se il socket cade durante l'iscrizione la libreria annulla il
+            // tentativo, e quel `CancellationError` non viene da chi ascolta.
+            // Qualunque sia la causa si riprova: preso per una rinuncia, lo
+            // schermo della cucina restava fermo finché nessuno lo riapriva.
+            throw .connectivity(ConnectivityFailure(
+                disposition: .notSent, diagnosticCode: "observation-subscribe"))
         }
         logger.debug("realtime iscritto tabella=\(table, privacy: .public)")
 
