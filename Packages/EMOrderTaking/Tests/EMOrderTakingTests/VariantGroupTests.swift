@@ -55,7 +55,7 @@ private func steak(min: Int = 1, max: Int = 1) -> MenuItem {
     func line(_ name: String, course: Int, held: Bool) -> OrderLine {
         OrderLine(
             id: UUID(), orderId: UUID(), menuItemId: UUID(), itemName: name, unitPriceCents: 1,
-            department: "cucina", quantity: 1, variants: [], note: nil, course: course,
+            department: "cucina", vatRate: 10, quantity: 1, variants: [], note: nil, course: course,
             status: .inviata, createdAt: .now, isHeld: held)
     }
     let job = try #require(OrderPrintBuilder.jobs(

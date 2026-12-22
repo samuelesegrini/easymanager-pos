@@ -1,28 +1,40 @@
 import Foundation
 import Testing
+import EMCheckout
 import EMCoreDomain
 import EMHardwareKit
+import EMOrderTaking
 @testable import EasyManager
 
 private let tavolo = UUID(uuidString: "00000000-0000-0000-0000-0000000000A1")!
 
 private func riga(
     _ nome: String, prezzo: Int, quantita: Int = 1, portata: Int = 1,
-    id: UUID = UUID(), di padre: UUID? = nil, varianti: [OrderVariant] = [], nota: String? = nil
-) -> OrderLine {
-    OrderLine(id: id, orderId: tavolo, menuItemId: UUID(), itemName: nome,
+    id: UUID = UUID(), di padre: UUID? = nil, varianti: [EMCoreDomain.OrderVariant] = [], nota: String? = nil
+) -> EMCoreDomain.OrderLine {
+    EMCoreDomain.OrderLine(id: id, orderId: tavolo, menuItemId: UUID(), itemName: nome,
               unitPriceCents: prezzo, department: "cucina", vatRate: 10, quantity: quantita,
               variants: varianti, note: nota, course: portata, status: .servita,
               createdAt: Date(timeIntervalSince1970: 0), parentLineId: padre)
 }
 
-private func conto(_ righe: [OrderLine], coperti: Int = 2, sconto: Int = 0) -> OrderBill {
+private func conto(_ righe: [EMCoreDomain.OrderLine], coperti: Int = 2, sconto: Int = 0) -> OrderBill {
     OrderBill(
-        order: Order(id: tavolo, tableId: UUID(), channel: .sala, covers: coperti,
+        order: EMCoreDomain.Order(id: tavolo, tableId: UUID(), channel: .sala, covers: coperti,
                      coverChargeCents: 250, waiterId: nil, status: .aperto,
                      openedAt: Date(timeIntervalSince1970: 0), closedAt: nil,
                      discountCents: sconto),
         lines: righe)
+}
+
+/// Fra il database e la RT una riga passa per due vocabolari: se l'aliquota si
+/// perde per strada, tutto va sul reparto di riserva e si dichiara il 22%.
+@Test("L'aliquota del piatto arriva fino al reparto della RT")
+func theVATRateReachesTheRegister() throws {
+    let righe = [riga("Carbonara", prezzo: 1_200)].map(EMOrderTaking.OrderLine.init)
+    let scontrino = try buildFiscalReceipt(
+        bill: Bill(lines: righe, covers: 0, coverChargeCents: 0, discountCents: 0), payments: [])
+    #expect(checkoutVATBreakdown(of: scontrino.lines).map(\.rate) == [10])
 }
 
 /// Il foglio che va al tavolo: quello che c'è scritto è quello che il cliente paga.

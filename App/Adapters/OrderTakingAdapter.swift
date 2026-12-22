@@ -351,6 +351,7 @@ extension EMOrderTaking.OrderLine {
             itemName: value.itemName,
             unitPriceCents: value.unitPriceCents,
             department: value.department,
+            vatRate: value.vatRate,
             quantity: value.quantity,
             variants: value.variants.map { EMOrderTaking.OrderVariant($0) },
             note: value.note,
