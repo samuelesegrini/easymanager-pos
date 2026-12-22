@@ -41,7 +41,7 @@ struct CheckoutHardware: Sendable {
         CheckoutHardware(
             fiscal: await hub.hasDevice(role: .fiscal) ? HardwareCheckoutFiscalIssuer(hub: hub) : nil,
             terminal: await hub.hasDevice(role: .payment) ? HardwareCheckoutPaymentAuthorizer(hub: hub) : nil,
-            cassetto: await hub.hasCashDrawer ? { try await hub.openCashDrawer() } : nil
+            cassetto: await hub.hasCashDrawer ? { @Sendable in try await hub.openCashDrawer() } : nil
         )
     }
 

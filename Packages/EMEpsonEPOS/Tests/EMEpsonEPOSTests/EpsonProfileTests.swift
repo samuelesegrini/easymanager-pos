@@ -37,7 +37,7 @@ struct EpsonProfileTests {
         let ultimaRiga = try #require(xml.range(of: "<printRecItem ", options: .backwards))
         let pagamento = try #require(xml.range(of: "<printRecTotal "))
         #expect(ultimaRiga.lowerBound < codice.lowerBound)
-        #expect(codice.upperBound < pagamento.lowerBound)
+        #expect(codice.upperBound <= pagamento.lowerBound)
     }
 
     @Test("Un pagamento fuori profilo non si batte")

@@ -57,7 +57,7 @@ struct CassaView: View {
                 let rows = try await devices.active()
                 hardware = await .from(HardwareComposer.buildRegistry(from: rows))
             } catch {
-                errore = error.displayMessage
+                errore = error.messaggioPerOperatore
             }
         }
     }
