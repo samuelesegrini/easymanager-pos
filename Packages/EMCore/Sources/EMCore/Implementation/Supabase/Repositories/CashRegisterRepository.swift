@@ -10,7 +10,7 @@ struct SupabaseCashRegister: CashRegisterBackend {
 
     func openSession() async throws(EMCoreError) -> CashSession? {
         try await SupabaseFailureTranslation.read(client: client, operation: "cashRegister.openSession") {
-            let rows: [CashSession] = try await client.from("cash_sessions").select()
+            let rows: [CashSession] = try await client.query("cash_sessions").select()
                 .is("closed_at", value: nil)
                 .limit(1).execute().value
             return rows.first
@@ -19,7 +19,7 @@ struct SupabaseCashRegister: CashRegisterBackend {
 
     func recentSessions(limit: Int) async throws(EMCoreError) -> [CashSession] {
         try await SupabaseFailureTranslation.read(client: client, operation: "cashRegister.sessions") {
-            try await client.from("cash_sessions").select()
+            try await client.query("cash_sessions").select()
                 .order("opened_at", ascending: false)
                 .limit(limit).execute().value
         }
@@ -27,7 +27,7 @@ struct SupabaseCashRegister: CashRegisterBackend {
 
     func movements(sessionId: UUID) async throws(EMCoreError) -> [CashMovement] {
         try await SupabaseFailureTranslation.read(client: client, operation: "cashRegister.movements") {
-            try await client.from("cash_movements").select()
+            try await client.query("cash_movements").select()
                 .eq("session_id", value: sessionId)
                 .order("created_at", ascending: false).execute().value
         }

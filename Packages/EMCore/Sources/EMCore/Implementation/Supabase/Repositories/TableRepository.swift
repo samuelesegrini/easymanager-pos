@@ -16,7 +16,7 @@ struct SupabaseTables: TablesBackend {
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
     func rooms() async throws(EMCoreError) -> [Room] {
         try await SupabaseFailureTranslation.read(client: client, operation: "tables.rooms") {
-            try await client.from("rooms").select().order("sort").execute().value
+            try await client.query("rooms").select().order("sort").execute().value
         }
     }
 
@@ -25,7 +25,7 @@ struct SupabaseTables: TablesBackend {
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
     func tableStatus() async throws(EMCoreError) -> [TableStatus] {
         try await SupabaseFailureTranslation.read(client: client, operation: "tables.tableStatus") {
-            try await client.from("table_status").select()
+            try await client.query("table_status").select()
                 .order("room_id").order("name").execute().value
         }
     }
@@ -70,7 +70,7 @@ struct SupabaseTables: TablesBackend {
             operation: "tables.saveRoom",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("rooms")
+            _ = try await client.query("rooms")
                 .upsert(RPCParams(["id": id, "name": name, "sort": sort]))
                 .execute()
         }
@@ -87,7 +87,7 @@ struct SupabaseTables: TablesBackend {
             operation: "tables.deleteRoom",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("rooms").delete().eq("id", value: id).execute()
+            _ = try await client.query("rooms").delete().eq("id", value: id).execute()
         }
     }
 
@@ -101,7 +101,7 @@ struct SupabaseTables: TablesBackend {
             operation: "tables.saveTable",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("tables")
+            _ = try await client.query("tables")
                 .upsert(RPCParams([
                     "id": id, "room_id": roomId, "name": name, "seats": seats,
                     "pos_x": posX, "pos_y": posY, "shape": shape,
@@ -122,7 +122,7 @@ struct SupabaseTables: TablesBackend {
             operation: "tables.deleteTable",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("tables").delete().eq("id", value: id).execute()
+            _ = try await client.query("tables").delete().eq("id", value: id).execute()
         }
     }
 }

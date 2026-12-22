@@ -134,7 +134,7 @@ struct SupabaseDevices: DevicesBackend {
     /// - Throws: Un errore di rete o di decodifica.
     func devices() async throws(EMCoreError) -> [DeviceConfiguration] {
         try await SupabaseFailureTranslation.read(client: client, operation: "devices.all") {
-            let records: [DeviceRecord] = try await client.from("devices")
+            let records: [DeviceRecord] = try await client.query("devices")
                 .select().order("name").execute().value
             return records.map(\.domain)
         }
@@ -153,7 +153,7 @@ struct SupabaseDevices: DevicesBackend {
             operation: "devices.save",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("devices").upsert(DeviceRecord(domain: device)).execute()
+            _ = try await client.query("devices").upsert(DeviceRecord(domain: device)).execute()
         }
     }
 
@@ -167,7 +167,7 @@ struct SupabaseDevices: DevicesBackend {
             operation: "devices.delete",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("devices").delete().eq("id", value: id).execute()
+            _ = try await client.query("devices").delete().eq("id", value: id).execute()
         }
     }
 }

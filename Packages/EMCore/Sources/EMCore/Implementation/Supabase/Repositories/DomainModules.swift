@@ -101,7 +101,7 @@ struct SupabaseStationSession: StationSessionBackend {
         let requirement: Requirement = try await SupabaseFailureTranslation.read(
             client: client, operation: "station.minimumAppVersion"
         ) {
-            try await client.from("app_requirements").select("minimum_version")
+            try await client.query("app_requirements").select("minimum_version")
                 .single().execute().value
         }
         guard let version = AppVersion(requirement.minimumVersion) else {

@@ -19,7 +19,7 @@ struct SupabaseWorkforce: WorkforceBackend {
     /// - Throws: Un errore di rete o di decodifica.
     func allStaff() async throws(EMCoreError) -> [Staff] {
         try await SupabaseFailureTranslation.read(client: client, operation: "workforce.allStaff") {
-            try await client.from("staff").select("id, name, permissions, active")
+            try await client.query("staff").select("id, name, permissions, active")
                 .order("name").execute().value
         }
     }
@@ -74,7 +74,7 @@ struct SupabaseWorkforce: WorkforceBackend {
             operation: "workforce.updateStaff",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("staff")
+            _ = try await client.query("staff")
                 .update(RPCParams([
                     "name": name,
                     "permissions": permissions,
@@ -86,7 +86,7 @@ struct SupabaseWorkforce: WorkforceBackend {
 
     func activeStaff() async throws(EMCoreError) -> [Staff] {
         try await SupabaseFailureTranslation.read(client: client, operation: "workforce.activeStaff") {
-            try await client.from("staff")
+            try await client.query("staff")
                 .select("id, name, permissions, active")
                 .eq("active", value: true)
                 .order("name").execute().value
@@ -128,7 +128,7 @@ struct StationSettings: Sendable {
     ///   errore di rete se la query fallisce.
     func myStation() async throws -> Station {
         let userId = try await client.auth.session.user.id
-        let rows: [Station] = try await client.from("stations")
+        let rows: [Station] = try await client.query("stations")
             .select().eq("auth_user_id", value: userId).execute().value
         guard let station = rows.first else { throw NoStationForUser() }
         return station

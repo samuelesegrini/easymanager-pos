@@ -203,7 +203,7 @@ private func makeAuthoritativeLine(
 ) -> OrderLine {
     OrderLine(
         id: UUID(), orderId: orderID, menuItemId: UUID(), itemName: itemName,
-        unitPriceCents: 800, department: department, quantity: quantity,
+        unitPriceCents: 800, department: department, vatRate: 10, quantity: quantity,
         variants: [], note: nil, course: 1, status: .inviata,
         createdAt: Date(timeIntervalSince1970: 1_000)
     )
@@ -387,10 +387,11 @@ func loadPublishesMenu() async throws {
     #expect(model.lastError == nil)
 }
 
-/// Le stampanti si leggono quando si invia, non quando si apre la sala: una
-/// stampante aggiunta a servizio iniziato deve ricevere la comanda successiva.
+/// Le stampanti si leggono quando si stampa: una aggiunta a servizio iniziato
+/// deve ricevere la comanda successiva, e senza rete non si aspetta un elenco per
+/// mettere in coda.
 @Test
-func liveSubmissionReadsActiveDevicesWhenItBuildsTheService() async {
+func liveSubmissionReadsActiveDevicesOnlyWhenItPrints() async {
     let devices = [DeviceConfiguration(
         id: UUID(uuidString: "00000000-0000-0000-0000-000000000333")!,
         name: "Pizzeria",
@@ -410,8 +411,13 @@ func liveSubmissionReadsActiveDevicesWhenItBuildsTheService() async {
         }
     )
 
-    _ = await builder.makeService()
+    let service = await builder.makeService()
+    #expect(await composed.events.isEmpty)
 
+    let failure = OrderPrintFailure(department: "pizzeria", diagnosticDetail: "", job: OrderPrintTicket(
+        department: "pizzeria", title: "TAVOLO 1", subtitle: "", lines: [], cutAtEnd: true))
+    _ = await service.reprint([failure])
+    _ = await service.reprint([failure])
     #expect(await composed.events == ["Pizzeria"])
 }
 
@@ -528,7 +534,7 @@ func failedPrintCanBeReprintedWithoutSendingTheOrderAgain() async throws {
             await recorder.append("submit")
             return lines.map {
                 OrderLine(id: UUID(), orderId: UUID(), menuItemId: $0.menuItemId,
-                          itemName: "Caffè", unitPriceCents: 150, department: "bar",
+                          itemName: "Caffè", unitPriceCents: 150, department: "bar", vatRate: 10,
                           quantity: $0.quantity, variants: [], note: nil,
                           course: $0.course, status: .inviata, createdAt: Date())
             }

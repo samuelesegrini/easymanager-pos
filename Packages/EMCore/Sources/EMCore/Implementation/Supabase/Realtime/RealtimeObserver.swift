@@ -11,6 +11,10 @@ enum TableChange: Sendable {
     case update(JSONObject)
     /// Riga cancellata.
     case delete
+    /// Il server ha appena agganciato la tabella: la prima volta, e ogni volta
+    /// che la rete torna. Quello che è cambiato prima non arriverà mai come
+    /// evento, quindi chi osserva deve rileggere.
+    case resumed
 }
 
 /// Wrapper minimo su Realtime v2: una subscription per tabella, eventi come
@@ -27,6 +31,7 @@ actor RealtimeObserver {
     private let client: SupabaseClient
     private var channel: RealtimeChannelV2?
     private var listenTask: Task<Void, Never>?
+    private var resumeSubscription: RealtimeSubscription?
 
     /// Crea un observer sul client Supabase condiviso.
     init(client: SupabaseClient) { self.client = client }
@@ -59,12 +64,19 @@ actor RealtimeObserver {
         // non aggiunge il filtro (vedi RealtimeChannelV2._onPostgresChange).
         let actions = channel.postgresChange(AnyAction.self, schema: "public", table: table)
         let (stream, continuation) = AsyncStream.makeStream(of: TableChange.self)
+        // Dopo una caduta la libreria si reiscrive da sola e lo stream non
+        // finisce: senza questo, una comanda battuta mentre il Wi-Fi della cucina
+        // era giù resterebbe invisibile fino al cambiamento successivo.
+        resumeSubscription = channel.onSystem { message in
+            if message.status == .ok { continuation.yield(.resumed) }
+        }
 
         do {
             try await channel.subscribeWithError()
         } catch {
             logger.error("realtime subscribe fallito tabella=\(table, privacy: .public): \(String(describing: error), privacy: .public)")
             continuation.finish()
+            resumeSubscription = nil
             await client.removeChannel(channel)
             self.channel = nil
             throw SupabaseFailureTranslation.translate(
@@ -94,6 +106,7 @@ actor RealtimeObserver {
         listenTask?.cancel()
         await listenTask?.value
         listenTask = nil
+        resumeSubscription = nil
 
         if let channel {
             await client.removeChannel(channel)

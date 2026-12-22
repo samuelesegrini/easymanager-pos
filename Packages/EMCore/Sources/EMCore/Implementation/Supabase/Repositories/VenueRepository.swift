@@ -9,7 +9,7 @@ struct SupabaseVenue: VenueBackend {
 
     func settings() async throws(EMCoreError) -> VenueSettings {
         try await SupabaseFailureTranslation.read(client: client, operation: "venue.settings") {
-            try await client.from("venue_settings").select("name, bill_footer")
+            try await client.query("venue_settings").select("name, bill_footer")
                 .single().execute().value
         }
     }
@@ -22,7 +22,7 @@ struct SupabaseVenue: VenueBackend {
             operation: "venue.save",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("venue_settings").update(settings)
+            _ = try await client.query("venue_settings").update(settings)
                 .eq("id", value: true)
                 .select("name").single().execute()
         }

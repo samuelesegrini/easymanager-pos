@@ -78,7 +78,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
                 id: signposter.makeSignpostID()
             )
             defer { signposter.endInterval("load menu categories", state) }
-            return try await client.from("menu_categories").select()
+            return try await client.query("menu_categories").select()
                 .order("sort").execute().value
         }
     }
@@ -93,7 +93,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
                 id: signposter.makeSignpostID()
             )
             defer { signposter.endInterval("load menu items", state) }
-            return try await client.from("menu_items").select()
+            return try await client.query("menu_items").select()
                 .order("sort").execute().value
         }
     }
@@ -127,10 +127,10 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
         ) {
             let payload = MenuItemPayload(domain: input)
             if let id = input.id {
-                return try await client.from("menu_items").update(payload)
+                return try await client.query("menu_items").update(payload)
                     .eq("id", value: id).select().single().execute().value
             }
-            return try await client.from("menu_items").insert(payload)
+            return try await client.query("menu_items").insert(payload)
                 .select().single().execute().value
         }
     }
@@ -146,7 +146,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.deleteItem",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("menu_items").delete().eq("id", value: itemId).execute()
+            _ = try await client.query("menu_items").delete().eq("id", value: itemId).execute()
         }
     }
 
@@ -161,7 +161,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.saveCategory",
             disposition: .mayHaveCommitted
         ) {
-            try await client.from("menu_categories").upsert(category)
+            try await client.query("menu_categories").upsert(category)
                 .select().single().execute().value
         }
     }
@@ -178,7 +178,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.deleteCategory",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("menu_categories").delete().eq("id", value: id).execute()
+            _ = try await client.query("menu_categories").delete().eq("id", value: id).execute()
         }
     }
 
@@ -192,7 +192,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.setCoverCharge",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("rooms")
+            _ = try await client.query("rooms")
                 .update(RPCParams(["cover_charge_cents": cents]))
                 .eq("id", value: roomId).execute()
         }
@@ -203,7 +203,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
     func priceLists() async throws(EMCoreError) -> [PriceList] {
         try await SupabaseFailureTranslation.read(client: client, operation: "menu.priceLists") {
-            try await client.from("price_lists").select().order("name").execute().value
+            try await client.query("price_lists").select().order("name").execute().value
         }
     }
 
@@ -220,7 +220,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.setCounterRoom",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("rooms")
+            _ = try await client.query("rooms")
                 .update(RPCParams(["is_counter": isCounter]))
                 .eq("id", value: roomId).execute()
         }
@@ -232,14 +232,14 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
     /// a schermo, invece di una query a ogni tap sul menù.
     func comboGroups() async throws(EMCoreError) -> [ComboGroup] {
         try await SupabaseFailureTranslation.read(client: client, operation: "menu.comboGroups") {
-            try await client.from("combo_groups").select().order("sort").execute().value
+            try await client.query("combo_groups").select().order("sort").execute().value
         }
     }
 
     /// Le opzioni di tutti i gruppi.
     func comboOptions() async throws(EMCoreError) -> [ComboOption] {
         try await SupabaseFailureTranslation.read(client: client, operation: "menu.comboOptions") {
-            try await client.from("combo_options").select().execute().value
+            try await client.query("combo_options").select().execute().value
         }
     }
 
@@ -252,7 +252,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.saveComboGroup",
             disposition: .mayHaveCommitted
         ) {
-            try await client.from("combo_groups").upsert(group)
+            try await client.query("combo_groups").upsert(group)
                 .select().single().execute().value
         }
     }
@@ -263,7 +263,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.deleteComboGroup",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("combo_groups").delete().eq("id", value: id).execute()
+            _ = try await client.query("combo_groups").delete().eq("id", value: id).execute()
         }
     }
 
@@ -274,7 +274,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.saveComboOption",
             disposition: .mayHaveCommitted
         ) {
-            try await client.from("combo_options").upsert(option)
+            try await client.query("combo_options").upsert(option)
                 .select().single().execute().value
         }
     }
@@ -285,7 +285,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.deleteComboOption",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("combo_options").delete().eq("id", value: id).execute()
+            _ = try await client.query("combo_options").delete().eq("id", value: id).execute()
         }
     }
 
@@ -314,7 +314,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
     func priceListItems(listId: UUID) async throws(EMCoreError) -> [PriceListItem] {
         try await SupabaseFailureTranslation.read(client: client, operation: "menu.priceListItems") {
-            try await client.from("price_list_items").select()
+            try await client.query("price_list_items").select()
                 .eq("price_list_id", value: listId).execute().value
         }
     }
@@ -340,7 +340,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.savePriceList",
             disposition: .mayHaveCommitted
         ) {
-            try await client.from("price_lists").upsert(list)
+            try await client.query("price_lists").upsert(list)
                 .select().single().execute().value
         }
     }
@@ -356,7 +356,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.deletePriceList",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("price_lists").delete().eq("id", value: id).execute()
+            _ = try await client.query("price_lists").delete().eq("id", value: id).execute()
         }
     }
 
@@ -367,7 +367,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.setListPrice",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("price_list_items")
+            _ = try await client.query("price_list_items")
                 .upsert(PriceListItem(
                     priceListId: listId,
                     menuItemId: itemId,
@@ -384,7 +384,7 @@ struct SupabaseMenuCatalog: MenuCatalogBackend {
             operation: "menu.removeListPrice",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("price_list_items").delete()
+            _ = try await client.query("price_list_items").delete()
                 .eq("price_list_id", value: listId)
                 .eq("menu_item_id", value: itemId).execute()
         }
