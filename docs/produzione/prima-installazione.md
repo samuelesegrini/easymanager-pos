@@ -34,8 +34,11 @@ rifiutano tutto, ed è giusto così.
 supabase secrets set DELIVERECT_WEBHOOK_SECRET=… THEFORK_WEBHOOK_SECRET=… GOOGLE_WEBHOOK_SECRET=…
 ```
 
+Lo stesso vale per i pagamenti in rete: si mettono solo le chiavi dei servizi che il
+locale usa davvero, come in [pagamenti-online.md](pagamenti-online.md).
+
 Chi può chiamarle lo decide `config.toml`: i due webhook rispondono senza token perché li
-difende la firma, `crea-postazione` lo pretende.
+difende la firma, `crea-postazione` e `pagamenti` lo pretendono.
 
 ## 3. Le postazioni
 
