@@ -56,6 +56,7 @@ public struct CheckoutRefundPlan: Sendable, Equatable {
     /// - Parameters:
     ///   - bill: Il conto com'è stato battuto.
     ///   - refunded: Le voci dei resi già emessi su quel documento.
+    ///   - fiscalProfile: I reparti della RT e l'aliquota del coperto.
     public init(
         bill: Bill,
         refunded: [CheckoutRefundedItem] = [],

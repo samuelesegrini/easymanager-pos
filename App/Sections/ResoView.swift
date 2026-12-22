@@ -63,6 +63,8 @@ struct ResoView: View {
                             }
                         }
                         .disabled(riga.refundable == 0 || model.esitoIncerto)
+                        // Lo Stepper spento, da solo, resta del colore di quello acceso.
+                        .opacity(riga.refundable == 0 || model.esitoIncerto ? 0.4 : 1)
                     }
                 } header: {
                     Text("Righe da rendere")
@@ -116,6 +118,6 @@ struct ResoView: View {
         let pagato = EMMoneyFormat.testo(cents: riga.paid.cents)
         return riga.refunded == 0
             ? Text("\(pagato) · \(riga.quantity) in tutto")
-            : Text("\(pagato) · \(riga.quantity) in tutto, \(riga.refunded) già resi")
+            : Text("\(pagato) · \(riga.quantity) in tutto, già resi: \(riga.refunded)")
     }
 }

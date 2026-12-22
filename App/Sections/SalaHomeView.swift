@@ -163,7 +163,6 @@ struct SalaHomeView: View {
             .interactiveDismissDisabled()
         }
         .overlay(alignment: .bottom) { banner }
-        .overlay(alignment: .top) { offlineBadge }
         // L'invio di una comanda non si torna indietro: il polpastrello lo sente
         // senza dover guardare, che in servizio è la differenza fra accorgersene
         // e non accorgersene.
@@ -203,28 +202,6 @@ struct SalaHomeView: View {
                     orderID: orderID, draftIsEmpty: draft.isEmpty,
                     inCoda: pendingOrders, invio: flow.sending))
             }
-        }
-    }
-
-    /// L'avviso richiesto dalla spec §3: «offline — N comande in attesa».
-    ///
-    /// Sta in alto e non si può chiudere finché la coda non è vuota: è
-    /// un'informazione che il servizio deve avere sempre sott'occhio, non una
-    /// notifica da scartare.
-    @ViewBuilder
-    private var offlineBadge: some View {
-        if pendingOrders > 0 {
-            let stato = EMStatus(role: .attesa, symbol: "arrow.triangle.2.circlepath",
-                                 label: String(localized: "Comande in attesa di invio"))
-            Label("Offline — \(pendingOrders) comande in attesa",
-                  systemImage: "arrow.triangle.2.circlepath")
-                .font(.callout.bold())
-                .foregroundStyle(EMPalette.suFondo)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(EMPalette.fondo(stato.role), in: Capsule())
-                .overlay(Capsule().stroke(EMPalette.accento(stato.role), lineWidth: 1.5))
-                .padding(.top, 8)
-                .accessibilityLabel(Text(stato.label))
         }
     }
 

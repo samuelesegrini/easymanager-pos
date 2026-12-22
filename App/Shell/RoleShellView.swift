@@ -329,7 +329,7 @@ private struct OrderDeliveryLifecycleBanner: View {
         case .ready(let pending):
             banner(
                 text: model.orderDeliveryIncidents.isEmpty
-                    ? "\(pending) comande attendono la consegna"
+                    ? (pending == 1 ? "1 comanda attende la consegna" : "\(pending) comande attendono la consegna")
                     : "\(model.orderDeliveryIncidents.count) elementi della coda richiedono verifica",
                 systemImage: "arrow.triangle.2.circlepath"
             )

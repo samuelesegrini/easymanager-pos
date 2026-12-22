@@ -64,9 +64,21 @@ public struct FloorPlanView: View {
                                        systemImage: "square.grid.2x2")
             }
 
-            if let error = model.lastError {
+            if let error = model.lastFailure.map(Self.testo) ?? model.lastError {
                 EMNotice(EMNoticeState(.errore, error)).padding(.horizontal)
             }
+        }
+    }
+
+    /// Un guasto come lo legge chi serve, senza il nome interno dell'errore.
+    static func testo(_ failure: FloorPlanDataFailure) -> String {
+        switch failure {
+        case .unauthenticated:
+            String(localized: "Postazione scollegata: la sala non si aggiorna finché non la ricolleghi.", bundle: .module)
+        case .invalidConfiguration:
+            String(localized: "La sala non si aggiorna: controlla la configurazione della postazione.", bundle: .module)
+        case .unavailable, .cancelled, .backend:
+            String(localized: "La sala non si aggiorna: i tavoli potrebbero essere cambiati.", bundle: .module)
         }
     }
 
