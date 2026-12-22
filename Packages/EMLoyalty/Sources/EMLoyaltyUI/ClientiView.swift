@@ -21,9 +21,13 @@ public struct ClientiView: View {
     @State private var selected: CustomerPoints?
     private let managesPersonalData: Bool
 
-    /// - Parameter managesPersonalData: Apre la scheda del cliente, da cui i
-    ///   suoi dati si esportano e si cancellano. Da accendere solo per chi può
-    ///   farlo; il permesso lo controlla comunque il server.
+    /// Crea l'anagrafica clienti.
+    /// - Parameters:
+    ///   - data: Da dove arrivano clienti, punti e sospesi.
+    ///   - scanner: Il lettore di tessere, se la postazione ne ha uno.
+    ///   - managesPersonalData: Apre la scheda del cliente, da cui i suoi dati si
+    ///     esportano e si cancellano. Da accendere solo per chi può farlo; il
+    ///     permesso lo controlla comunque il server.
     public init(
         data: any LoyaltyData,
         scanner: (any ScanDevice)? = nil,

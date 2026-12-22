@@ -55,7 +55,9 @@ public struct PinPadView: View {
                             case .some(let d):
                                 key("\(d)") { onDigit(d) }
                             case nil:
-                                Color.clear.emTapTarget(.primario)
+                                // Senza questo la cella vuota prende tutto lo spazio
+                                // libero e su iPad stacca le colonne tra loro.
+                                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
                             }
                         }
                     }

@@ -70,6 +70,8 @@ All notable changes to EasyManagerKit are documented here. The format follows
   database error.
 - `OrderDelivery.drain()` skips orders that `deliver(_:)` is still sending, so
   a replay running at the same moment can no longer send and report them twice.
+- `PinPadView` keeps its shape on wide screens: the empty cell no longer takes
+  all the free space and pushes the columns apart.
 
 ## [0.2.0] - 2026-12-16
 

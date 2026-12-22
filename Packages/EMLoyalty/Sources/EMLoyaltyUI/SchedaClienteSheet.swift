@@ -57,6 +57,7 @@ struct SchedaClienteSheet: View {
                         Label { Text("Cancella i suoi dati", bundle: .module) }
                             icon: { Image(systemName: "person.crop.circle.badge.xmark") }
                     }
+                    .tint(EMPalette.accento(.urgenza))
                 } header: {
                     Text("Dati personali", bundle: .module)
                 } footer: {
