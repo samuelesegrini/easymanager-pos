@@ -140,19 +140,13 @@ struct RoleShellView: View {
     }
 
     var body: some View {
-        TabView(selection: selection) {
-            ForEach(sections) { section in
-                Tab(section.title, systemImage: section.icon,
-                    value: section, role: section.tabRole) {
-                    NavigationStack {
-                        content(for: section)
-                            .toolbar { OperatorMenu(model: model, station: station, staff: staff,
-                                                    feedbackAperto: $feedbackAperto) }
-                    }
-                }
-            }
+        // Gli avvisi stanno sopra la TabView e non dentro: su iPad la barra delle
+        // sezioni ignora un safeAreaInset, e un avviso che resta per tutto il
+        // servizio coprirebbe la barra e il menu operatore.
+        VStack(spacing: 0) {
+            AvvisiDelloShell(model: model)
+            sezioni
         }
-        .tabViewStyle(.sidebarAdaptable)
         // Le impostazioni di avviso della postazione valgono per tutto lo shell:
         // una sola iniezione, e ogni .emFeedback dentro le rispetta.
         .environment(\.emFeedbackSettings,
@@ -161,22 +155,6 @@ struct RoleShellView: View {
                                         volume: station.soundVolume))
         .sheet(isPresented: $feedbackAperto) {
             NavigationStack { FeedbackPostazioneView(model: model, station: station) }
-        }
-        .overlay(alignment: .top) {
-            OrderDeliveryLifecycleBanner(model: model)
-        }
-        // Fa spazio invece di coprire: può restare lì per tutto il servizio, e
-        // sotto ci sono i comandi della sezione.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 8) {
-                if let richiesta = model.requiredVersion {
-                    AvvisoVersione(richiesta: richiesta)
-                }
-                if model.isOffline {
-                    EMNotice(EMNoticeState(.avviso, String(localized: "Senza rete: le comande partono appena torna. Incassi, storni e sconti aspettano.")))
-                }
-            }
-            .padding(.horizontal)
         }
         .alert("Comande in coda", isPresented: Binding(
             get: { !model.avvisiCoda.isEmpty },
@@ -194,6 +172,22 @@ struct RoleShellView: View {
             else { return }
             selection.wrappedValue = target
         }
+    }
+
+    private var sezioni: some View {
+        TabView(selection: selection) {
+            ForEach(sections) { section in
+                Tab(section.title, systemImage: section.icon,
+                    value: section, role: section.tabRole) {
+                    NavigationStack {
+                        content(for: section)
+                            .toolbar { OperatorMenu(model: model, station: station, staff: staff,
+                                                    feedbackAperto: $feedbackAperto) }
+                    }
+                }
+            }
+        }
+        .tabViewStyle(.sidebarAdaptable)
     }
 
     @ViewBuilder
@@ -272,6 +266,25 @@ struct RoleShellView: View {
 
 }
 
+/// Quello che chi lavora deve sapere qualunque schermata abbia aperta. Senza
+/// niente da dire non occupa spazio.
+private struct AvvisiDelloShell: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if let richiesta = model.requiredVersion {
+                AvvisoVersione(richiesta: richiesta)
+            }
+            if model.isOffline {
+                EMNotice(EMNoticeState(.avviso, String(localized: "Senza rete: le comande partono appena torna. Incassi, storni e sconti aspettano.")))
+            }
+            OrderDeliveryLifecycleBanner(model: model)
+        }
+        .padding(.horizontal)
+    }
+}
+
 private struct OrderDeliveryLifecycleBanner: View {
     let model: AppModel
 
@@ -309,7 +322,6 @@ private struct OrderDeliveryLifecycleBanner: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(.regularMaterial, in: Capsule())
-        .padding()
     }
 }
 
