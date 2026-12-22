@@ -97,6 +97,61 @@ public final class LoyaltyModel {
         }
     }
 
+    /// I dati di un cliente come testo JSON, da consegnargli.
+    /// - Returns: `nil` se non è riuscito; la ragione è in ``lastError``.
+    public func export(_ customer: CustomerPoints) async -> String? {
+        do {
+            let text = try await data.exportCustomer(id: customer.id)
+            lastError = nil
+            return text
+        } catch {
+            lastError = Self.readable(error)
+            return nil
+        }
+    }
+
+    /// Cancella i dati personali di un cliente. Non si torna indietro.
+    /// - Returns: `false` se non è riuscito; la ragione è in ``lastError``.
+    public func erase(_ customer: CustomerPoints) async -> Bool {
+        do {
+            try await data.eraseCustomer(id: customer.id)
+        } catch {
+            lastError = Self.readable(error)
+            return false
+        }
+        if scanned?.id == customer.id { clearScanned() }
+        // Via subito anche se la rilettura qui sotto non riesce.
+        customers.removeAll { $0.id == customer.id }
+        await load()
+        return true
+    }
+
+    /// Dimentica l'errore dell'operazione precedente.
+    public func clearError() { lastError = nil }
+
+    /// Perché i dati non si sono potuti consegnare o cancellare, detto a chi
+    /// deve sapere che cosa chiudere prima.
+    static func readable(_ error: LoyaltyDataFailure) -> String {
+        switch error {
+        case .backend("EMDEB"):
+            String(localized: "Ha ancora un conto da saldare: va chiuso prima di cancellare i suoi dati.", bundle: .module)
+        case .backend("EMPRE"):
+            String(localized: "Ha una prenotazione in arrivo: va disdetta o servita prima di cancellare i suoi dati.", bundle: .module)
+        case .rejected("forbidden"):
+            String(localized: "Serve il titolare: entra con il suo PIN e riprova.", bundle: .module)
+        case .rejected("23503"):
+            String(localized: "Questo cliente non c'è più: qualcuno lo ha già cancellato.", bundle: .module)
+        case .mutationMayHaveCommitted:
+            String(localized: "Esito incerto: ricarica l'elenco e controlla prima di riprovare.", bundle: .module)
+        case .unavailable:
+            String(localized: "Server non raggiungibile.", bundle: .module)
+        case .unauthenticated:
+            String(localized: "Sessione scaduta: accedi di nuovo.", bundle: .module)
+        case .cancelled, .notFound, .rejected, .invalidResponse, .backend:
+            String(localized: "Operazione non riuscita.", bundle: .module)
+        }
+    }
+
     /// Dimentica il cliente corrente.
     public func clearScanned() {
         scanned = nil

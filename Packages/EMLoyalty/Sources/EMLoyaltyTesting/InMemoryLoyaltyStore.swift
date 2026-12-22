@@ -23,6 +23,10 @@ public actor InMemoryLoyaltyStore {
     /// valore, che è anche ciò che un test vuole controllare.
     public private(set) var savedSettings: [(centsPerPoint: Int, pointValueCents: Int)] = []
 
+    /// I clienti cancellati e quelli esportati, nell'ordine in cui è successo.
+    public private(set) var erasedCustomers: [UUID] = []
+    public private(set) var exportedCustomers: [UUID] = []
+
     public var failure: LoyaltyDataFailure?
 
     public init(
@@ -83,6 +87,12 @@ extension InMemoryLoyaltyStore {
         ) async throws(LoyaltyDataFailure) -> Int {
             try await store.redeem(customerID: customerID, points: points)
         }
+        public func exportCustomer(id: UUID) async throws(LoyaltyDataFailure) -> String {
+            try await store.export(id: id)
+        }
+        public func eraseCustomer(id: UUID) async throws(LoyaltyDataFailure) {
+            try await store.erase(id: id)
+        }
     }
 
     func readOverview() throws(LoyaltyDataFailure) -> LoyaltyOverview {
@@ -114,6 +124,24 @@ extension InMemoryLoyaltyStore {
         createdCustomers.append((name, cardCode))
         if let cardCode { cards[cardCode] = id }
         return id
+    }
+    func export(id: UUID) throws(LoyaltyDataFailure) -> String {
+        try guardFailure()
+        guard let customer = customers[id] else { throw .rejected("23503") }
+        exportedCustomers.append(id)
+        return "{\"nome\": \"\(customer.name)\"}"
+    }
+    /// Toglie il cliente dall'elenco e dalle tessere, come fa il database.
+    func erase(id: UUID) throws(LoyaltyDataFailure) {
+        try guardFailure()
+        guard customers.removeValue(forKey: id) != nil else { throw .rejected("23503") }
+        erasedCustomers.append(id)
+        cards = cards.filter { $0.value != id }
+        overviewValue = LoyaltyOverview(
+            customers: overviewValue.customers.filter { $0.id != id },
+            openBalances: overviewValue.openBalances,
+            settings: overviewValue.settings
+        )
     }
     /// Riscatta, e restituisce i punti rimasti.
     func redeem(customerID: UUID, points: Int) throws(LoyaltyDataFailure) -> Int {
