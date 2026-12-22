@@ -14,9 +14,14 @@ public final class KitchenBoard {
     public private(set) var lines: [KitchenLine] = []
     /// `true` durante una lettura.
     public private(set) var isLoading = false
-    /// Cresce a ogni nuova riga comparsa dopo la prima lettura: la view ci
-    /// aggancia il suono di "nuova comanda".
+    /// Cresce a ogni riga da cucinare comparsa dopo la prima lettura: una comanda
+    /// nuova o una portata appena chiamata. La view ci aggancia il suono.
     public private(set) var arrivals = 0
+    /// L'ultimo tap che si può ancora annullare; `nil` se non ce n'è.
+    ///
+    /// Una riga `servita` lascia la board, quindi senza questo non ci sarebbe
+    /// più niente da toccare per rimediare.
+    public var undoableTap: Tap? { taps.last }
     /// L'ultimo errore da mostrare al passe, `nil` se l'ultima operazione è andata.
     ///
     /// Al passe si tocca «pronta» e ci si volta subito: un fallimento muto farebbe
@@ -33,6 +38,18 @@ public final class KitchenBoard {
 
     private let data: any KitchenData
     private var pump: Task<Void, Never>?
+    /// Gli ultimi tap di questa postazione, dal più vecchio.
+    private var taps: [Tap] = []
+    /// Le righe già annunciate, o già presenti alla prima lettura (`nil` finché
+    /// non c'è stata). Restano anche dopo che la riga è uscita: riportare
+    /// indietro un piatto servito per errore non è una comanda nuova.
+    private var announced: Set<UUID>?
+
+    /// Un tap andato a buon fine: la riga com'era prima, e dove è finita.
+    public struct Tap: Sendable, Equatable {
+        public let line: KitchenLine
+        public let status: OrderLineStatus
+    }
 
     public init(
         data: any KitchenData,
@@ -85,9 +102,12 @@ public final class KitchenBoard {
     /// Un tap al passe: porta la riga allo stato successivo e ricarica. `servita`
     /// la toglie dalla board.
     public func advance(_ line: KitchenLine) async {
-        guard let next = line.status.next else { return }
+        // Una portata non chiamata si guarda e basta.
+        guard !line.isHeld, let next = line.status.next else { return }
         do {
             try await data.advance(lineID: line.id, to: next)
+            taps.append(Tap(line: line, status: next))
+            if taps.count > Self.maxTaps { taps.removeFirst() }
             lastError = nil
             lastFailure = nil
         } catch {
@@ -95,6 +115,31 @@ public final class KitchenBoard {
             // resta dov'era e il cuoco vede che è ancora da fare.
             lastFailure = error
             lastError = "\(line.itemName): \(String(describing: error))"
+            return
+        }
+        await start()
+    }
+
+    private static let maxTaps = 20
+
+    /// Annulla l'ultimo tap: la riga torna allo stato di prima.
+    ///
+    /// Si può ripetere, un tap alla volta. Se nel frattempo un'altra postazione ha
+    /// mosso la riga, resta com'è e si dice perché.
+    public func undoLastTap() async {
+        guard let tap = taps.popLast() else { return }
+        do {
+            try await data.revert(lineID: tap.line.id, from: tap.status, to: tap.line.status)
+            lastError = nil
+            lastFailure = nil
+        } catch {
+            // Dopo un guasto di rete si deve poter riprovare; su una riga che è
+            // cambiata, riprovare darebbe lo stesso no.
+            if error != .lineChanged { taps.append(tap) }
+            lastFailure = error
+            lastError = error == .lineChanged
+                ? "\(tap.line.itemName): un'altra postazione l'ha già cambiata"
+                : "\(tap.line.itemName): \(String(describing: error))"
             return
         }
         await start()
@@ -119,10 +164,10 @@ public final class KitchenBoard {
     }
 
     private func apply(_ fresh: [KitchenLine]) {
-        let known = Set(lines.map(\.id))
-        let newOnes = fresh.filter { !known.contains($0.id) }
+        let toCook = Set(fresh.filter { !$0.isHeld }.map(\.id))
         // Solo dopo la prima lettura: il carico iniziale non è un "arrivo".
-        if !lines.isEmpty, !newOnes.isEmpty { arrivals += newOnes.count }
+        if let announced { arrivals += toCook.subtracting(announced).count }
+        announced = (announced ?? []).union(toCook)
         lines = fresh
     }
 

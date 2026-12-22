@@ -20,6 +20,9 @@ public extension EMStatus {
         case .noShow:
             self.init(role: .neutro, symbol: "person.slash",
                       label: String(localized: "Non presentato", bundle: .module))
+        case .disdetta:
+            self.init(role: .neutro, symbol: "calendar.badge.minus",
+                      label: String(localized: "Disdetta", bundle: .module))
         }
     }
 }

@@ -9,6 +9,7 @@ public struct MenuItemInput: Sendable {
     public var vatRate: Double
     public var department: String
     public var variants: [MenuItem.Variant]
+    public var variantGroups: [MenuItem.VariantGroup]
     public var allergens: [Allergen]
     public var sort: Int
 
@@ -21,7 +22,8 @@ public struct MenuItemInput: Sendable {
         department: String,
         variants: [MenuItem.Variant],
         allergens: [Allergen],
-        sort: Int
+        sort: Int,
+        variantGroups: [MenuItem.VariantGroup] = []
     ) {
         self.id = id
         self.categoryId = categoryId
@@ -32,6 +34,7 @@ public struct MenuItemInput: Sendable {
         self.variants = variants
         self.allergens = allergens
         self.sort = sort
+        self.variantGroups = variantGroups
     }
 
     public init(from item: MenuItem, priceCents: Int? = nil, name: String? = nil) {
@@ -44,5 +47,6 @@ public struct MenuItemInput: Sendable {
         variants = item.variants
         allergens = item.allergens
         sort = item.sort
+        variantGroups = item.variantGroups
     }
 }

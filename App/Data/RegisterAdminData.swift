@@ -83,6 +83,8 @@ protocol RegisterData: Sendable {
     func moveOrder(
         _ orderID: UUID, toTable tableID: UUID, merging: Bool
     ) async throws(AdminDataFailure) -> UUID
+    /// Chiama una portata, e restituisce le righe partite con questa chiamata.
+    func fireCourse(orderID: UUID, course: Int) async throws(AdminDataFailure) -> [OrderLine]
     /// I conti che un cliente ha lasciato in sospeso, da saldare.
     ///
     /// Stava nella superficie di `EMLoyalty`; dalla 0.1 il pacchetto clienti
@@ -116,6 +118,10 @@ struct EMCoreRegisterData: RegisterData {
         try await admin {
             try await orders.moveOrder(orderID, toTable: tableID, merging: merging)
         }
+    }
+
+    func fireCourse(orderID: UUID, course: Int) async throws(AdminDataFailure) -> [OrderLine] {
+        try await admin { try await orders.fireCourse(orderId: orderID, course: course) }
     }
 
     func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order] {

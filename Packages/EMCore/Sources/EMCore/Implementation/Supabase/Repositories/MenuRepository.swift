@@ -9,6 +9,7 @@ struct MenuItemPayload: Encodable, Sendable {
     let vatRate: Double
     let department: String
     let variants: [MenuItem.Variant]
+    let variantGroups: [MenuItem.VariantGroup]
     let allergens: [Allergen]
     let sort: Int
 
@@ -19,6 +20,7 @@ struct MenuItemPayload: Encodable, Sendable {
         vatRate = domain.vatRate
         department = domain.department
         variants = domain.variants
+        variantGroups = domain.variantGroups
         allergens = domain.allergens
         sort = domain.sort
     }

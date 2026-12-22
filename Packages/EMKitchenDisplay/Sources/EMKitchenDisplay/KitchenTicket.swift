@@ -20,6 +20,23 @@ public struct KitchenTicket: Identifiable, Sendable, Equatable {
         self.openedAt = openedAt
         self.lines = lines
     }
+
+    /// The lines of one course, as the pass reads them.
+    public struct Course: Identifiable, Sendable, Equatable {
+        public let number: Int
+        /// The lines, each choice of a composed menu under its container.
+        public let lines: [KitchenLine]
+        public var id: Int { number }
+        /// `true` while the whole course waits for the dining room's call.
+        public var isHeld: Bool { lines.allSatisfy(\.isHeld) }
+    }
+
+    /// The ticket split by course, in serving order.
+    public var courses: [Course] {
+        Dictionary(grouping: lines, by: \.course)
+            .sorted { $0.key < $1.key }
+            .map { Course(number: $0.key, lines: nestChildren($0.value)) }
+    }
 }
 
 /// Raggruppa le righe vive in ticket per ordine — i più vecchi prima — e dentro

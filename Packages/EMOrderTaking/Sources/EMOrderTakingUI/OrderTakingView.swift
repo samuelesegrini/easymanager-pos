@@ -46,6 +46,20 @@ enum OrderTakingViewState {
         return updated
     }
 
+    /// Tocca una variante di un gruppo rispettandone il massimo.
+    ///
+    /// Con «scegli una» un'altra opzione vuol dire cambiare idea, e sostituisce;
+    /// con più scelte ammesse, a gruppo pieno bisogna prima toglierne una.
+    static func toggling(
+        _ variant: MenuItem.Variant, in group: MenuItem.VariantGroup,
+        selection: Set<MenuItem.Variant>
+    ) -> Set<MenuItem.Variant> {
+        if selection.contains(variant) { return selection.subtracting([variant]) }
+        let chosen = selection.filter { $0.group == group.name }
+        if group.maxChoices == 1 { return selection.subtracting(chosen).union([variant]) }
+        return chosen.count < group.maxChoices ? selection.union([variant]) : selection
+    }
+
     static func formattedVariantDelta(_ priceDeltaCents: Int) -> String {
         let formatted = Money(cents: priceDeltaCents).formatted()
         return priceDeltaCents > 0 ? "+\(formatted)" : formatted
@@ -211,7 +225,7 @@ public struct OrderTakingView: View {
                                       choices: scelte, deltaCents: supplemento)
                 rejectedLineWarning = added
                     ? nil
-                    : "\(item.name) non aggiunto: quantità o prezzo non validi."
+                    : "\(item.name) non aggiunto: quantità, prezzo o scelte non validi."
             }
         }
     }
@@ -529,6 +543,11 @@ private func previewOrder(draft: OrderDraft, isSending: Bool) -> some View {
 
 #Preview("Scheda piatto — senza varianti") {
     DishConfigurationView(item: .previewPlain, isSending: false,
+                          gruppi: [], opzioni: [], piatti: []) { _, _, _, _, _, _ in }
+}
+
+#Preview("Scheda piatto — cottura obbligatoria") {
+    DishConfigurationView(item: .previewWithRequiredChoice, isSending: false,
                           gruppi: [], opzioni: [], piatti: []) { _, _, _, _, _, _ in }
 }
 #endif

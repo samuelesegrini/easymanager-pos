@@ -78,6 +78,8 @@ if [ "${EM_IT:-0}" = "1" ]; then
   ./scripts/check_storno_db.sh
   echo "== Cassa 0.5 DB harness =="
   ./scripts/check_cassa_db.sh
+  echo "== Sala e cucina 0.6 DB harness =="
+  ./scripts/check_sala_cucina_db.sh
   echo "== Feedback DB harness =="
   ./scripts/check_feedback_db.sh
   echo "== Edge Functions =="

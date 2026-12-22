@@ -34,6 +34,19 @@ All notable changes to EasyManagerKit are documented here. The format follows
   already serves a department, or to one that serves none.
 - `FloorTable.billRequestedAt`: a table that asked for the bill says so on the
   floor plan.
+- Courses wait for the dining room. `KitchenLine.isHeld`, `firedAt` and
+  `waitingSince`, `KitchenTicket.courses` and `KitchenOverview.inAttesa`: the
+  pass shows a held course without counting it as work, and waits are measured
+  from the call. `OrderLine.isHeld` marks it on the printed ticket too.
+- `KitchenBoard.undoLastTap()` takes back a tap made by mistake, a served dish
+  included. `KitchenData.revert(lineID:from:to:)` has a default implementation,
+  so existing conformances keep compiling.
+- `MenuItem.VariantGroup`, `MenuItem.Variant.group` and
+  `MenuItem.unsatisfiedVariantGroup(in:)`: mandatory choices such as the cooking
+  of a steak. `OrderDraft.add` refuses a dish without them, and `ComboChoice`
+  carries the variants of a dish chosen inside a menu.
+- `ReservationStatus.disdetta`: a cancelled reservation frees its table and does
+  not count as a no-show.
 
 - `HardwareHub.hasDevice(role:)` and `HardwareHub.capabilities(role:)` answer from
   the configuration, without asking the devices over the network.
@@ -41,6 +54,9 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ### Changed
 
+- **Source breaking:** `ReservationStatus.disdetta` and
+  `KitchenDataFailure.lineChanged` are new cases; exhaustive switches over these
+  enums need a branch for them.
 - The checkout's split by line becomes a split by dish built on `ItemSplit`:
   quantities can be split, covers can be chosen and paid dishes leave the list.
 
@@ -48,6 +64,8 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 - The recommended cash and electronic buttons in the checkout are separate
   controls: they shared a list row, where one tap could trigger both.
+- `KitchenBoard.arrivals` also counts the first order that lands on an empty
+  board, which used to arrive in silence.
 - `ReservationsModel` explains a double booking (`23P01`) and a reservation
   over the capacity limit (`EMCAP`) in plain words instead of showing the raw
   database error.

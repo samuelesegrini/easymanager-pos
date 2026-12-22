@@ -53,3 +53,22 @@ private let primi = MenuCategory(id: UUID(), name: "Primi", sort: 1)
     #expect(OrderTakingViewState.allowsDraftInteraction(isSending: false))
     #expect(!OrderTakingViewState.allowsDraftInteraction(isSending: true))
 }
+
+private let rare = MenuItem.Variant(name: "Al sangue", priceDeltaCents: 0, group: "Cottura")
+private let medium = MenuItem.Variant(name: "Media", priceDeltaCents: 0, group: "Cottura")
+private let noSalt = MenuItem.Variant(name: "Senza sale", priceDeltaCents: 0)
+
+@Test func choosingOneReplacesThePreviousChoiceAndKeepsFreeVariants() {
+    let group = MenuItem.VariantGroup(name: "Cottura")
+    let selection = OrderTakingViewState.toggling(medium, in: group, selection: [rare, noSalt])
+    #expect(selection == [medium, noSalt])
+    #expect(OrderTakingViewState.toggling(medium, in: group, selection: selection) == [noSalt])
+}
+
+@Test func aFullGroupAsksToFreeAPlaceFirst() {
+    let group = MenuItem.VariantGroup(name: "Cottura", minChoices: 0, maxChoices: 2)
+    let third = MenuItem.Variant(name: "Ben cotta", priceDeltaCents: 0, group: "Cottura")
+    #expect(OrderTakingViewState.toggling(third, in: group, selection: [rare]) == [rare, third])
+    #expect(OrderTakingViewState.toggling(third, in: group, selection: [rare, medium])
+        == [rare, medium])
+}

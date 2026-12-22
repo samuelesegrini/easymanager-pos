@@ -207,6 +207,11 @@ struct PreviewRegisterData: RegisterData {
         return orderID
     }
 
+    func fireCourse(orderID: UUID, course: Int) async throws(AdminDataFailure) -> [OrderLine] {
+        if let failure { throw failure }
+        return lines.filter { $0.held == true && $0.course <= course }
+    }
+
     func suspendedOrders(customerID: UUID) async throws(AdminDataFailure) -> [Order] {
         if let failure { throw failure }
         return suspended

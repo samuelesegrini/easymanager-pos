@@ -39,6 +39,18 @@ public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
     public let orderOpenedAt: Date
     public let tableName: String?
     public let parentLineId: UUID?
+    /// When the course was sent to the kitchen; `nil` when the backend does not
+    /// say, or while the line is still held.
+    public let firedAt: Date?
+    // Optional so that lines encoded before courses could wait still decode.
+    private let held: Bool?
+
+    /// `true` while the line waits for the dining room to call its course: the
+    /// pass shows it, but nobody cooks it yet.
+    public var isHeld: Bool { held ?? false }
+
+    /// When the wait began: the call of the course, not the order.
+    public var waitingSince: Date { firedAt ?? createdAt }
 
     public init(
         id: UUID,
@@ -54,7 +66,9 @@ public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
         channel: OrderChannel,
         orderOpenedAt: Date,
         tableName: String?,
-        parentLineId: UUID? = nil
+        parentLineId: UUID? = nil,
+        firedAt: Date? = nil,
+        isHeld: Bool = false
     ) {
         self.id = id
         self.orderId = orderId
@@ -70,5 +84,7 @@ public struct KitchenLine: Codable, Sendable, Identifiable, Equatable {
         self.orderOpenedAt = orderOpenedAt
         self.tableName = tableName
         self.parentLineId = parentLineId
+        self.firedAt = firedAt
+        self.held = isHeld
     }
 }

@@ -68,6 +68,10 @@ private struct ScriptedOrders: OrdersBackend {
         try unavailable()
     }
 
+    func fireCourse(orderId: UUID, course: Int) async throws(EMCoreError) -> [OrderLine] {
+        try unavailable()
+    }
+
     private func unavailable<T: Sendable>() throws(EMCoreError) -> T {
         throw .backend(BackendFailure(operation: "scripted.orders.unavailable"))
     }

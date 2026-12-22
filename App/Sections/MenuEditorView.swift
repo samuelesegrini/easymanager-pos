@@ -49,6 +49,10 @@ struct MenuEditorView: View {
 
     @State private var model: MenuEditorModel
     @State private var chiedeConfermaEliminazione = false
+    @State private var chiedeNomeGruppo = false
+    @State private var nomeGruppo = ""
+    /// Il gruppo che l'alert rinomina; `nil` se ne sta creando uno.
+    @State private var gruppoDaRinominare: String?
     @Environment(\.dismiss) private var dismiss
 
     /// Apre la scheda di un piatto esistente, o quella di un piatto nuovo.
@@ -81,6 +85,7 @@ struct MenuEditorView: View {
         Form {
             sezionePiatto
             sezioneVarianti
+            sezioneGruppi
             sezioneAllergeni
             if let avviso = model.avviso {
                 Section { EMNotice(EMNoticeState(.errore, avviso)) }
@@ -96,7 +101,8 @@ struct MenuEditorView: View {
                                            name: model.draft.name, priceCents: model.draft.priceCents,
                                            vatRate: model.draft.vatRate, department: model.draft.department,
                                            variants: model.draft.variants, allergens: model.draft.allergens,
-                                           soldOut: false, sort: model.draft.sort),
+                                           soldOut: false, sort: model.draft.sort,
+                                           variantGroups: model.draft.variantGroups),
                             piatti: tuttiIPiatti)
                     } label: {
                         Label("Composizione", systemImage: "square.stack.3d.up")
@@ -112,7 +118,8 @@ struct MenuEditorView: View {
                                            name: model.draft.name, priceCents: model.draft.priceCents,
                                            vatRate: model.draft.vatRate, department: model.draft.department,
                                            variants: model.draft.variants, allergens: model.draft.allergens,
-                                           soldOut: false, sort: model.draft.sort))
+                                           soldOut: false, sort: model.draft.sort,
+                                           variantGroups: model.draft.variantGroups))
                     } label: {
                         Label("Ricetta e costo", systemImage: "list.bullet.clipboard")
                     }
@@ -189,25 +196,98 @@ struct MenuEditorView: View {
             // `MenuItem.Variant` ha campi `let`: il binding ricostruisce il
             // valore invece di mutarlo sul posto.
             ForEach(model.draft.variants.indices, id: \.self) { i in
-                HStack {
-                    TextField("Nome", text: Binding(
-                        get: { model.draft.variants[i].name },
-                        set: { model.draft.variants[i] = .init(
-                            name: $0, priceDeltaCents: model.draft.variants[i].priceDeltaCents) }))
-                    TextField("Differenza", value: Binding(
-                        get: { Self.euro(daCentesimi: model.draft.variants[i].priceDeltaCents) },
-                        set: { model.draft.variants[i] = .init(
-                            name: model.draft.variants[i].name,
-                            priceDeltaCents: Money(euro: $0).cents) }),
-                        format: .currency(code: "EUR"))
-                        .keyboardType(.numbersAndPunctuation)
-                        .multilineTextAlignment(.trailing)
-                        .labelsHidden()
+                VStack(alignment: .leading) {
+                    HStack {
+                        TextField("Nome", text: Binding(
+                            get: { model.draft.variants[i].name },
+                            set: { cambiaVariante(i, nome: $0) }))
+                        TextField("Differenza", value: Binding(
+                            get: { Self.euro(daCentesimi: model.draft.variants[i].priceDeltaCents) },
+                            set: { cambiaVariante(i, differenza: Money(euro: $0).cents) }),
+                            format: .currency(code: "EUR"))
+                            .keyboardType(.numbersAndPunctuation)
+                            .multilineTextAlignment(.trailing)
+                            .labelsHidden()
+                    }
+                    if !model.draft.variantGroups.isEmpty {
+                        Picker("Gruppo", selection: Binding(
+                            get: { model.draft.variants[i].group },
+                            set: { cambiaVariante(i, gruppo: $0) })) {
+                            Text("Libera").tag(String?.none)
+                            ForEach(model.draft.variantGroups) { gruppo in
+                                Text(gruppo.name).tag(String?.some(gruppo.name))
+                            }
+                        }
+                    }
                 }
             }
             .onDelete { model.draft.variants.remove(atOffsets: $0) }
             Button("Aggiungi variante", systemImage: "plus") {
                 model.draft.variants.append(.init(name: "", priceDeltaCents: 0))
+            }
+        }
+    }
+
+    private func cambiaVariante(_ i: Int, nome: String? = nil, differenza: Int? = nil) {
+        let variante = model.draft.variants[i]
+        model.draft.variants[i] = .init(
+            name: nome ?? variante.name,
+            priceDeltaCents: differenza ?? variante.priceDeltaCents, group: variante.group)
+    }
+
+    private func cambiaVariante(_ i: Int, gruppo: String?) {
+        let variante = model.draft.variants[i]
+        model.draft.variants[i] = .init(
+            name: variante.name, priceDeltaCents: variante.priceDeltaCents, group: gruppo)
+    }
+
+    private var sezioneGruppi: some View {
+        Section {
+            ForEach($model.draft.variantGroups) { $gruppo in
+                VStack(alignment: .leading) {
+                    HStack {
+                        Text(gruppo.name).font(.headline)
+                        Spacer()
+                        Button("Rinomina", systemImage: "pencil") {
+                            nomeGruppo = gruppo.name
+                            gruppoDaRinominare = gruppo.name
+                            chiedeNomeGruppo = true
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Rinomina \(gruppo.name)")
+                    }
+                    Stepper("Minimo: \(gruppo.minChoices)",
+                            value: $gruppo.minChoices, in: 0...gruppo.maxChoices)
+                    Stepper("Massimo: \(gruppo.maxChoices)",
+                            value: $gruppo.maxChoices,
+                            in: max(1, gruppo.minChoices)...max(10, gruppo.maxChoices))
+                }
+            }
+            .onDelete { indici in
+                for nome in indici.map({ model.draft.variantGroups[$0].name }) {
+                    model.eliminaGruppo(nome)
+                }
+            }
+            Button("Aggiungi gruppo", systemImage: "plus") {
+                nomeGruppo = ""
+                gruppoDaRinominare = nil
+                chiedeNomeGruppo = true
+            }
+        } header: {
+            Text("Scelte obbligatorie")
+        } footer: {
+            Text("Con minimo 1 e massimo 1 la sala deve sceglierne una, per esempio la cottura: senza, il piatto non si aggiunge alla comanda.")
+        }
+        .alert("Nome del gruppo", isPresented: $chiedeNomeGruppo) {
+            TextField("Cottura", text: $nomeGruppo)
+            Button("Annulla", role: .cancel) {}
+            Button("Salva") {
+                if let vecchio = gruppoDaRinominare {
+                    model.rinominaGruppo(vecchio, in: nomeGruppo)
+                } else {
+                    model.aggiungiGruppo(nomeGruppo)
+                }
             }
         }
     }
