@@ -146,4 +146,121 @@ struct XonXoffFiscalDeviceTests {
     func unreadableConfirmation(text: String) {
         #expect(XonXoffConfirmation(in: Self.confirmation(text)) == nil)
     }
+
+    // MARK: DTR
+
+    /// Una DTR finta: tiene i contatori, e chiude un documento a ogni pagamento.
+    private func dtr(prints: Bool = true, error: String = "000", paperOut: Bool = false) -> FakeSocketServer {
+        FakeSocketServer { bytes in
+            let received = String(decoding: bytes, as: UTF8.self)
+            guard received.hasSuffix("2X") else { return [0x11] }
+            let documents = prints && received.contains("T2X") ? 8 : 7
+            let close = prints && received.contains("1F2X") ? 43 : 42
+            return Array("2X4HDC2B000001H0H0H0H\(error)H\(paperOut ? 1 : 0)H1305H221226H000\(documents)H00\(close)H2X".utf8)
+        }
+    }
+
+    @Test("Uno scontrino DTR: sconto sull'articolo, lotteria e carta")
+    func dtrReceipt() throws {
+        let commands = try XonXoffCommands.receipt(
+            receipt(discount: true, customer: .lottery("ABCD1234"), payment: .elettronico), profile: .dtr
+        )
+        #expect(commands == ["K", "\"Caffe 'speciale'\"2*150H1R", "50H3M", "\"ABCD1234\"L", "250H3T"])
+    }
+
+    @Test("Lo sconto DTR si divide fra gli articoli del suo reparto")
+    func dtrSplitsDiscount() throws {
+        func line(_ cents: Int, _ department: Int) throws -> FiscalReceipt.Line {
+            try .init(description: "x", quantity: 1, unitPrice: Money(cents: cents), department: department)
+        }
+        func commands(discount: Int) throws -> [String] {
+            let lines = try [line(100, 1), line(900, 2), line(500, 1), line(-discount, 1)]
+            return try XonXoffCommands.receipt(
+                FiscalReceipt(lines: lines, payments: [.init(method: .contanti, amount: Money(cents: 1500 - discount))]),
+                profile: .dtr
+            )
+        }
+        #expect(try commands(discount: 300) == [
+            "K", "\"x\"100H1R", "100H3M", "\"x\"900H2R", "\"x\"500H1R", "200H3M", "1200H1T",
+        ])
+        #expect(throws: HardwareIssue.self) { try commands(discount: 601) }
+    }
+
+    @Test("Il non riscosso DTR si rifiuta: la specifica non dice quale usare")
+    func dtrUnpaid() throws {
+        #expect(throws: HardwareIssue.self) {
+            try XonXoffCommands.receipt(receipt(payment: .nonRiscosso), profile: .dtr)
+        }
+    }
+
+    @Test("Il contatore DTR che avanza dà numero e chiusura")
+    func dtrCounted() async throws {
+        let server = dtr()
+        let outcome = try await device(server, .dtr).receipt(receipt())
+        #expect(outcome.documentNumber == "0042-0008")
+        #expect(outcome.zNumber == "0042")
+    }
+
+    @Test("Un contatore DTR fermo è un esito incerto")
+    func dtrNotCounted() async throws {
+        let server = dtr(prints: false)
+        do {
+            _ = try await device(server, .dtr).receipt(receipt())
+            Issue.record("uno scontrino non contato è passato per emesso")
+        } catch HardwareIssue.malformedResponse {
+            // Si guarda la carta.
+        }
+    }
+
+    @Test("Una DTR senza carta o in errore non riceve lo scontrino")
+    func dtrNotReady() async throws {
+        let ready = dtr(), noPaper = dtr(paperOut: true), broken = dtr(error: "097")
+        for server in [noPaper, broken] {
+            do {
+                _ = try await device(server, .dtr).receipt(receipt())
+                Issue.record("lo scontrino è partito lo stesso")
+            } catch HardwareIssue.malformedResponse {
+                Issue.record("un rifiuto sicuro è diventato un esito incerto")
+            } catch {}
+            #expect(String(decoding: server.received, as: UTF8.self) == "K2X")
+        }
+        #expect(await device(noPaper, .dtr).status() == .unavailable(.paperOut))
+        #expect(await device(ready, .dtr).status() == .ready)
+    }
+
+    @Test("Una DTR muta prima dello scontrino è un rifiuto, non un dubbio")
+    func dtrSilent() async throws {
+        let server = FakeSocketServer { _ in [] }
+        do {
+            _ = try await device(server, .dtr, timeout: .milliseconds(200)).receipt(receipt())
+            Issue.record("senza stato non si doveva partire")
+        } catch HardwareIssue.rejected {
+            #expect(String(decoding: server.received, as: UTF8.self) == "K2X")
+        }
+    }
+
+    @Test("Il reso DTR richiama l'originale con la matricola della RT")
+    func dtrRefund() async throws {
+        let refund = FiscalRefund(
+            lines: [try .init(description: "Caffe", quantity: 1, unitPrice: Money(cents: 200), department: 1)],
+            originalDocumentNumber: "159-3", originalDate: Date(timeIntervalSince1970: 1_571_400_000)
+        )
+        let server = dtr()
+        let outcome = try await device(server, .dtr).refund(refund)
+        #expect(outcome.documentNumber == "0042-0008")
+        #expect(String(decoding: server.received, as: UTF8.self)
+            == "K2X\"0159-0003-18102019-DC2B000001\"104M\"Caffe\"200H1R1T2X")
+        await #expect(throws: HardwareIssue.rejected(code: "no-refund", message: "i resi vanno fatti dal registratore")) {
+            try await device(server).refund(refund)
+        }
+    }
+
+    @Test("La chiusura DTR vale se il numero di chiusura avanza")
+    func dtrDailyClose() async throws {
+        let closing = dtr(), stuck = dtr(prints: false)
+        try await device(closing, .dtr).dailyClose()
+        await #expect(throws: HardwareIssue.malformedResponse("la RT non ha confermato la chiusura: guarda se è uscita")) {
+            try await device(stuck, .dtr).dailyClose()
+        }
+    }
 }

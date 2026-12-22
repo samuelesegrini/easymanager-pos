@@ -124,6 +124,7 @@ enum HardwareComposer {
         case "rch_printf": RCHFiscalDevice(host: row.host)
         case "custom_xml": CustomFiscalDevice(host: row.host, serialNumber: row.serialNumber)
         case "xonxoff_epson": XonXoffFiscalDevice(host: row.host, profile: .epson)
+        case "xonxoff_dtr": XonXoffFiscalDevice(host: row.host, profile: .dtr)
         case "xonxoff_edit":
             XonXoffFiscalDevice(
                 host: row.host,

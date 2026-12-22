@@ -62,7 +62,7 @@ All notable changes to EasyManagerKit are documented here. The format follows
 - `EMCustomRT`: Custom fiscal registers through their XML web service, with
   sales, refunds, X and Z reports and customer data.
 - `EMXonXoff`: fiscal registers that accept the XON/XOFF protocol over the
-  network, with one `XonXoffProfile` per brand (Epson and EDIT). A receipt the
+  network, with one `XonXoffProfile` per brand (Epson, EDIT and DTR). A receipt the
   register does not confirm is reported as unknown, never as issued.
 - A checkout can offer several payment terminals: `HardwareHub` accepts additional
   payment devices, `CheckoutModel` takes a list of terminals, and `CheckoutView`

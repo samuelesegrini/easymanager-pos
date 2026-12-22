@@ -21,6 +21,10 @@ vocabolario non ancora scritto.
 | `EMHardwareKit` | driver, hub dei dispositivi, diagnostica | — |
 | `EMEpsonEPOS` | protocollo Epson per RT e stampanti | — |
 | `EMRCHPrintF` | protocollo RCH (Print!F) per RT | — |
+| `EMCustomRT` | protocollo XML di Custom per RT | — |
+| `EMXonXoff` | protocollo XON/XOFF per RT, un dialetto per marca | — |
+| `EMESCPOS` | stampanti termiche ESC/POS e Star | — |
+| `EMECR17` | Protocollo 17 per i POS | — |
 | `EMDesignSystem` | componenti e vocabolari di stato dell'interfaccia | — |
 | `EMOrderTaking` | comande, invii, righe d'ordine, consegna durevole | — |
 | `EMKitchenDisplay` | monitor di cucina, tempi, stati di preparazione | — |

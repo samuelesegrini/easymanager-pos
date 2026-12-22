@@ -111,6 +111,10 @@ enum CatalogoModelli {
             id: "edit-xonxoff", marca: "EDIT", nome: String(localized: "RT con protocollo XON/XOFF"),
             genere: "fiscal_register", driver: "xonxoff_edit",
             nota: String(localized: "Sulla RT, menu 820, va accesa la riga di chiusura al PC. I resi e la chiusura di giornata si fanno dalla RT.")),
+        ModelloDispositivo(
+            id: "dtr-xonxoff", marca: "DTR", nome: "DCash, DPalm, DPrint e DFlex RT",
+            genere: "fiscal_register", driver: "xonxoff_dtr",
+            nota: String(localized: "Il tecnico deve scegliere Ethernet in SET FP PORT. I conti sospesi e gli altri importi non riscossi si fanno dalla RT.")),
     ]
 
     // MARK: POS

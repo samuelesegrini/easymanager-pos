@@ -11,27 +11,47 @@ public struct XonXoffProfile: Sendable, Equatable {
     public var fiscal: FiscalDeviceProfile
     /// La lunghezza massima di una descrizione.
     public var maxDescription: Int
-    /// `true` se uno sconto a valore si può battere su un reparto.
-    public var discountsOnDepartment: Bool
-    /// `true` se la RT accetta il codice lotteria; il codice fiscale e la partita
-    /// IVA li accettano tutte.
-    public var acceptsLottery: Bool
-    /// `true` se anche la chiusura giornaliera manda la conferma.
-    public var confirmsDailyClose: Bool
-    /// `true` se la RT ripete la conferma finché la cassa non risponde.
-    public var wantsAcknowledgement: Bool
+    /// Dove la RT accetta uno sconto a valore.
+    public var discounts: Discounts
+    /// Il comando che segue il codice lotteria fra virgolette; `nil` se la
+    /// specifica non lo prevede. Il codice fiscale e la partita IVA li accettano
+    /// tutte.
+    public var lotteryCommand: String?
+    /// Come si viene a sapere che un documento è uscito.
+    public var confirmation: Confirmation
+
+    /// Dove si può battere uno sconto a valore.
+    public enum Discounts: Sendable, Equatable {
+        /// La specifica non lo descrive: il driver lo rifiuta.
+        case unsupported
+        /// Su un reparto, da solo.
+        case onDepartment
+        /// Solo sull'ultimo articolo battuto: il driver lo divide fra gli
+        /// articoli dello stesso reparto.
+        case onLastItem
+    }
+
+    /// Come la RT dice che un documento è uscito.
+    public enum Confirmation: Sendable, Equatable {
+        /// Manda da sola una riga a documento chiuso, se è stata accesa.
+        /// `dailyClose` dice se la manda anche per la chiusura, `acknowledged` se
+        /// la ripete finché la cassa non risponde.
+        case endLine(dailyClose: Bool, acknowledged: Bool)
+        /// Risponde alla domanda sullo stato con i suoi contatori: il documento è
+        /// uscito se il numero è avanzato.
+        case status
+    }
 
     /// Crea un dialetto.
     public init(
-        fiscal: FiscalDeviceProfile, maxDescription: Int, discountsOnDepartment: Bool,
-        acceptsLottery: Bool, confirmsDailyClose: Bool, wantsAcknowledgement: Bool
+        fiscal: FiscalDeviceProfile, maxDescription: Int, discounts: Discounts,
+        lotteryCommand: String?, confirmation: Confirmation
     ) {
         self.fiscal = fiscal
         self.maxDescription = maxDescription
-        self.discountsOnDepartment = discountsOnDepartment
-        self.acceptsLottery = acceptsLottery
-        self.confirmsDailyClose = confirmsDailyClose
-        self.wantsAcknowledgement = wantsAcknowledgement
+        self.discounts = discounts
+        self.lotteryCommand = lotteryCommand
+        self.confirmation = confirmation
     }
 
     /// Epson serie FP, dalla specifica XON/XOFF revisione 6.1.
@@ -45,8 +65,8 @@ public struct XonXoffProfile: Sendable, Equatable {
             .buonoPasto: .init(type: 301, label: "Buono pasto"),
             .nonRiscosso: .init(type: 50, label: "Non riscosso"),
         ]),
-        maxDescription: 38, discountsOnDepartment: true, acceptsLottery: true,
-        confirmsDailyClose: true, wantsAcknowledgement: false
+        maxDescription: 38, discounts: .onDepartment, lotteryCommand: "@39F",
+        confirmation: .endLine(dailyClose: true, acknowledged: false)
     )
 
     /// EDIT, dalla specifica dell'aprile 2012, che è anteriore alle RT.
@@ -59,8 +79,22 @@ public struct XonXoffProfile: Sendable, Equatable {
         fiscal: FiscalDeviceProfile(operatorID: "1", paymentCodes: [
             .contanti: .init(type: 1, label: "Contante"),
         ]),
-        maxDescription: 22, discountsOnDepartment: false, acceptsLottery: false,
-        confirmsDailyClose: false, wantsAcknowledgement: true
+        maxDescription: 22, discounts: .unsupported, lotteryCommand: nil,
+        confirmation: .endLine(dailyClose: false, acknowledged: true)
+    )
+
+    /// DTR (Dcash, Dpalm, Dprint, Dflex), dalla specifica XON/XOFF revisione 2.1.
+    ///
+    /// Sulla RT, in assetto `SET`, `SET FP PORT` va messo su Ethernet. Il non
+    /// riscosso manca perché la specifica ne ha tre e non dice quale spetta alla
+    /// ristorazione: si rifiuta.
+    public static let dtr = XonXoffProfile(
+        fiscal: FiscalDeviceProfile(operatorID: "1", paymentCodes: [
+            .contanti: .init(type: 1, label: "Contanti"),
+            .elettronico: .init(type: 3, label: "Carta di credito"),
+            .buonoPasto: .init(type: 5, label: "Ticket"),
+        ], referenceDateFormat: "ddMMyyyy"),
+        maxDescription: 22, discounts: .onLastItem, lotteryCommand: "L", confirmation: .status
     )
 
     /// Lo stesso dialetto con il codice con cui questa RT registra la carta.
