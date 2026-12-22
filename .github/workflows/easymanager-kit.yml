@@ -3,7 +3,7 @@ name: EasyManagerKit
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release-**"]
     tags: ["v*"]
 
 permissions:

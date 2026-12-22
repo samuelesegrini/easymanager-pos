@@ -6,7 +6,7 @@ adapters, and deterministic testing products from one versioned distribution.
 
 The repository also contains the private EasyManager app and its Supabase
 backend. They are downstream consumers, not dependencies of the public package.
-The app consumes the 0.1 API from the root package and translates the private
+The app consumes the package from the repository root and translates the private
 EMCore domain into each feature's own vocabulary in `App/Adapters`.
 
 > **Latest release:** `0.2.0`. This is a clean-slate API with no compatibility
@@ -20,6 +20,20 @@ EMCore domain into each feature's own vocabulary in `App/Adapters`.
 - Xcode 27 or a compatible Swift 6.3 installation
 
 The package has no remote dependencies.
+
+## Versioning
+
+From 1.0.0 the package follows [Semantic Versioning](https://semver.org): a
+minor release does not break code that uses the public API, with two exceptions.
+
+- Public enums may gain cases in a minor release: new failures, statuses and
+  payment outcomes. Keep a `default` branch in a `switch` over them. The
+  changelog lists every new case.
+- `*Testing` products may change in a minor release. They exist for tests and
+  previews only.
+
+A device driver says in its documentation whether it has been tried on a real
+device. Fixing what a driver sends to a device is a patch, not a breaking change.
 
 ## Installation
 
@@ -112,7 +126,7 @@ package release.
 ## Documentation and support
 
 Run `./scripts/docs.sh` to generate a DocC archive for every public module under
-`DerivedData/docc-archives/`. Architecture decisions and the 0.1 design live in
+`DerivedData/docc-archives/`. Architecture decisions and the design live in
 [`docs`](docs).
 
 - Contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md)
