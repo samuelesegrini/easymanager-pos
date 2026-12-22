@@ -10,7 +10,7 @@ struct SceltaModelloView: View {
     @Environment(\.dismiss) private var dismiss
 
     /// Le marche nell'ordine dell'elenco, che tiene in fondo «Altra marca».
-    static func perMarca(_ genere: String, ricerca: String) -> [(marca: String, modelli: [ModelloDispositivo])] {
+    nonisolated static func perMarca(_ genere: String, ricerca: String) -> [(marca: String, modelli: [ModelloDispositivo])] {
         let modelli = CatalogoModelli.modelli(genere).filter {
             ricerca.isEmpty || $0.titolo.localizedStandardContains(ricerca)
         }

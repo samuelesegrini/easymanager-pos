@@ -196,7 +196,7 @@ final class DispositivoEditorModel {
         await conServizio { online in
             self.lettori = try await online.lettori(fornitore: self.driver)
             if self.lettori.isEmpty {
-                self.avviso = EMNoticeState(.attesa, String(localized: "Nessun lettore registrato presso il servizio."))
+                self.avviso = EMNoticeState(.avviso, String(localized: "Nessun lettore registrato presso il servizio."))
             } else if self.host.isEmpty, self.lettori.count == 1 {
                 self.host = self.lettori[0].id
             }

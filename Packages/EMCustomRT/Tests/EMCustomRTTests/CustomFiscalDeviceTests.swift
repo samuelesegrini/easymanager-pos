@@ -5,27 +5,28 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-import Synchronization
 import Testing
 @testable import EMCustomRT
 
 /// Una RT Custom finta: conserva le richieste e risponde secondo copione.
-private final class FakeCustom: Sendable {
-    private let state: Mutex<(requests: [URLRequest], replies: [CustomFiscalDevice.Response])>
+private final class FakeCustom: @unchecked Sendable {
+    private let lock = NSLock()
+    private var log: [URLRequest] = []
+    private var replies: [CustomFiscalDevice.Response]
 
     init(_ bodies: String..., code: Int = 200) {
-        state = Mutex(([], bodies.map { .init(statusCode: code, body: $0) }))
+        replies = bodies.map { .init(statusCode: code, body: $0) }
     }
 
-    var requests: [URLRequest] { state.withLock { $0.requests } }
+    var requests: [URLRequest] { lock.withLock { log } }
     var bodies: [String] { requests.map { String(decoding: $0.httpBody ?? Data(), as: UTF8.self) } }
 
     func device(serial: String? = "STMTE500432", host: String = "192.0.2.9") -> CustomFiscalDevice {
         CustomFiscalDevice(host: host, serialNumber: serial) { request in
-            try self.state.withLock {
-                $0.requests.append(request)
-                guard !$0.replies.isEmpty else { throw URLError(.timedOut) }
-                return $0.replies.removeFirst()
+            try self.lock.withLock {
+                self.log.append(request)
+                guard !self.replies.isEmpty else { throw URLError(.timedOut) }
+                return self.replies.removeFirst()
             }
         }
     }

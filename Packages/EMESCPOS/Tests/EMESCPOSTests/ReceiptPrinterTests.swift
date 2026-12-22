@@ -1,24 +1,25 @@
 import EMHardwareKit
 import EMHardwareKitTesting
 import Foundation
-import Synchronization
 import Testing
 @testable import EMESCPOS
 
 /// Una stampante finta: conserva quello che riceve e risponde secondo copione.
-private final class FakePrinter: PrinterConnection {
+private final class FakePrinter: PrinterConnection, @unchecked Sendable {
     let identifier = "finta"
     let endpoint: HardwareEndpoint? = nil
-    private let state: Mutex<(received: [[UInt8]], replies: [[UInt8]])>
+    private let lock = NSLock()
+    private var log: [[UInt8]] = []
+    private var replies: [[UInt8]]
 
-    init(replies: [[UInt8]] = []) { state = Mutex(([], replies)) }
+    init(replies: [[UInt8]] = []) { self.replies = replies }
 
-    var received: [[UInt8]] { state.withLock { $0.received } }
+    var received: [[UInt8]] { lock.withLock { log } }
 
     func send(_ bytes: [UInt8], replyLength: Int, timeout: Duration) async throws -> [UInt8] {
-        state.withLock {
-            $0.received.append(bytes)
-            return replyLength == 0 || $0.replies.isEmpty ? [] : $0.replies.removeFirst()
+        lock.withLock {
+            log.append(bytes)
+            return replyLength == 0 || replies.isEmpty ? [] : replies.removeFirst()
         }
     }
 }
