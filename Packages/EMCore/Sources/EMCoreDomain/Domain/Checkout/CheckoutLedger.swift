@@ -31,7 +31,8 @@ package protocol CheckoutLedgerBackend: Sendable {
         rawResponse: String?,
         staffId: UUID?,
         vatBreakdown: [VATAmount]?,
-        refundMethod: RefundMethod?
+        refundMethod: RefundMethod?,
+        refundedItems: [RefundedItem]?
     ) async throws(EMCoreError) -> UUID
     func fiscalDocuments(orderId: UUID) async throws(EMCoreError) -> [FiscalDocument]
     func fiscalDocuments(from: Date, to: Date) async throws(EMCoreError) -> [FiscalDocument]
@@ -139,7 +140,8 @@ public struct CheckoutLedger: Sendable {
         rawResponse: String?,
         staffId: UUID?,
         vatBreakdown: [VATAmount]? = nil,
-        refundMethod: RefundMethod? = nil
+        refundMethod: RefundMethod? = nil,
+        refundedItems: [RefundedItem]? = nil
     ) async throws(EMCoreError) -> UUID {
         try await backend.recordFiscalDocument(
             kind: kind,
@@ -152,7 +154,8 @@ public struct CheckoutLedger: Sendable {
             rawResponse: rawResponse,
             staffId: staffId,
             vatBreakdown: vatBreakdown,
-            refundMethod: refundMethod
+            refundMethod: refundMethod,
+            refundedItems: refundedItems
         )
     }
 

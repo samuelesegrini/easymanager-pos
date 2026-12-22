@@ -17,7 +17,7 @@ func authoritativeLine(
 ) -> OrderLine {
     OrderLine(
         id: UUID(), orderId: orderID, menuItemId: UUID(), itemName: itemName,
-        unitPriceCents: unitPriceCents, department: department, quantity: quantity,
+        unitPriceCents: unitPriceCents, department: department, vatRate: 10, quantity: quantity,
         variants: variants, note: note, course: course, status: .inviata,
         createdAt: Date(timeIntervalSince1970: 1_000)
     )

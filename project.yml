@@ -22,7 +22,7 @@ schemes:
 # non raggiunge. Il numero di build sale a ogni caricamento.
 settings:
   base:
-    MARKETING_VERSION: "0.8.0"
+    MARKETING_VERSION: "0.9.0"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   # Il pacchetto pubblico, dalla radice del repository: un solo manifest,

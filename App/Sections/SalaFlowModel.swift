@@ -34,11 +34,36 @@ final class SalaFlowModel {
         let buildRegistry: @Sendable ([DeviceConfiguration]) async -> HardwareHub
 
         func makeService() async -> OrderSubmissionService {
-            let hub = await buildRegistry(await activeDevices())
-            return OrderSubmissionService(dependencies: OrderSubmissionDependencies(
+            OrderSubmissionService(dependencies: OrderSubmissionDependencies(
                 delivery: delivery,
-                printer: HardwareOrderPrinter(hub: hub)
+                printer: StampantiAlBisogno(activeDevices: activeDevices, buildRegistry: buildRegistry)
             ))
+        }
+    }
+
+    /// Le stampanti, lette alla prima stampa e non prima di inviare: senza rete
+    /// chi prende l'ordine aspetterebbe un elenco che non gli serve, perché una
+    /// comanda in coda non si stampa.
+    private actor StampantiAlBisogno: OrderPrinting {
+        private let activeDevices: @Sendable () async -> [DeviceConfiguration]
+        private let buildRegistry: @Sendable ([DeviceConfiguration]) async -> HardwareHub
+        private var lettura: Task<HardwareOrderPrinter, Never>?
+
+        init(
+            activeDevices: @escaping @Sendable () async -> [DeviceConfiguration],
+            buildRegistry: @escaping @Sendable ([DeviceConfiguration]) async -> HardwareHub
+        ) {
+            self.activeDevices = activeDevices
+            self.buildRegistry = buildRegistry
+        }
+
+        func print(_ ticket: OrderPrintTicket) async throws {
+            // Una lettura sola anche se i reparti stampano insieme.
+            let lettura = lettura ?? Task { [activeDevices, buildRegistry] in
+                HardwareOrderPrinter(hub: await buildRegistry(await activeDevices()))
+            }
+            self.lettura = lettura
+            try await lettura.value.print(ticket)
         }
     }
 

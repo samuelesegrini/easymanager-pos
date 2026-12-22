@@ -169,12 +169,17 @@ public struct CheckoutFiscalRefund: Sendable, Equatable {
     public let lines: [CheckoutFiscalReceipt.Line]
     public let originalDocumentNumber: String
     public let originalDate: Date
+    /// Which bill items the lines give back, so a later refund starts from what
+    /// is left. Empty when the refund does not come from a bill.
+    public let items: [CheckoutRefundedItem]
 
     public init(
         lines: [CheckoutFiscalReceipt.Line],
         originalDocumentNumber: String,
-        originalDate: Date
+        originalDate: Date,
+        items: [CheckoutRefundedItem] = []
     ) {
+        self.items = items
         self.lines = lines
         self.originalDocumentNumber = originalDocumentNumber
         self.originalDate = originalDate

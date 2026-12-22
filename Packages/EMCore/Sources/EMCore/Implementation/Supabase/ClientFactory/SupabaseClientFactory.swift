@@ -1,6 +1,9 @@
 internal import EMCoreDomain
 internal import Foundation
 import Supabase
+#if canImport(FoundationNetworking)
+internal import FoundationNetworking
+#endif
 
 /// Internal vendor-client factory from explicit EMCore configuration.
 enum SupabaseConfig {
@@ -25,7 +28,9 @@ enum SupabaseConfig {
                 supabaseKey: publicKey,
                 options: .init(
                     db: .init(encoder: EMJSON.encoder, decoder: EMJSON.decoder),
-                    auth: .init(emitLocalSessionAsInitialSession: true)
+                    auth: .init(emitLocalSessionAsInitialSession: true),
+                    global: .init(session: session),
+                    realtime: .init(session: .shared)
                 )
             )
         }
@@ -38,9 +43,29 @@ enum SupabaseConfig {
                 auth: .init(
                     storage: InMemoryAuthStorage(),
                     emitLocalSessionAsInitialSession: true
-                )
+                ),
+                global: .init(session: session),
+                realtime: .init(session: .shared)
             )
         )
+    }
+
+    /// Con il Wi-Fi agganciato e Internet che non risponde, il minuto di attesa
+    /// di sistema blocca chi sta lavorando. Realtime resta sulla sessione di
+    /// sistema: tace fra un battito e l'altro, e un limite breve lo farebbe cadere.
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 15
+        return URLSession(configuration: configuration)
+    }()
+}
+
+extension SupabaseClient {
+    /// Una lettura che non si ripete da sola: i tentativi li conta
+    /// ``SupabaseFailureTranslation``, e sommati a quelli della libreria
+    /// tenevano ferma una schermata mezzo minuto a ogni caduta di rete.
+    func query(_ table: String) -> PostgrestQueryBuilder {
+        from(table).retry(enabled: false)
     }
 }
 

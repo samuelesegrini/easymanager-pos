@@ -34,7 +34,7 @@ struct SupabaseIntegrations: IntegrationsBackend {
     /// - Parameter limit: Quanti eventi leggere.
     func recentEvents(limit: Int) async throws(EMCoreError) -> [IntegrationEvent] {
         try await SupabaseFailureTranslation.read(client: client, operation: "integrations.recentEvents") {
-            let records: [IntegrationEventRecord] = try await client.from("webhook_events")
+            let records: [IntegrationEventRecord] = try await client.query("webhook_events")
                 .select("id,source,external_id,kind,received_at,processed_at,error")
                 .order("received_at", ascending: false)
                 .limit(limit)
@@ -47,7 +47,7 @@ struct SupabaseIntegrations: IntegrationsBackend {
 extension SupabaseIntegrations {
     func itemsToMap() async throws(EMCoreError) -> [ExternalItemToMap] {
         try await SupabaseFailureTranslation.read(client: client, operation: "integrations.itemsToMap") {
-            try await client.from("external_items_to_map")
+            try await client.query("external_items_to_map")
                 .select("source,external_ref,external_name,eventi,ultimo")
                 .order("eventi", ascending: false)
                 .execute().value
@@ -59,7 +59,7 @@ extension SupabaseIntegrations {
             operation: "integrations.mapItem",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("external_menu_map")
+            _ = try await client.query("external_menu_map")
                 .upsert(RPCParams([
                     "source": source,
                     "external_ref": externalRef,

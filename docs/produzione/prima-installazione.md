@@ -118,6 +118,7 @@ clienti e misure sul proprio funzionamento.
 5. Una prova intera prima di aprire: comanda, stampa in cucina, preconto,
    pagamento, scontrino, chiusura. Lo scontrino di prova è vero: lo si fa con il
    commercialista avvisato, o con il registratore in modalità demo.
+   Le prove da fare su ogni apparecchio nuovo sono in [collaudo.md](collaudo.md).
 
 ## Aggiornare
 

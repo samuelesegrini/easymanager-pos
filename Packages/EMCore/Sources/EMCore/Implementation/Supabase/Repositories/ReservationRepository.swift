@@ -35,7 +35,7 @@ struct SupabaseReservations: ReservationsBackend {
             let calendar = Calendar.current
             let from = calendar.startOfDay(for: date)
             let to = calendar.date(byAdding: .day, value: 1, to: from) ?? from
-            return try await client.from("reservations_day").select()
+            return try await client.query("reservations_day").select()
                 .gte("starts_at", value: Self.iso.format(from))
                 .lt("starts_at", value: Self.iso.format(to))
                 .order("starts_at").execute().value
@@ -124,7 +124,7 @@ extension SupabaseReservations {
 
     func capacity() async throws(EMCoreError) -> Int? {
         try await SupabaseFailureTranslation.read(client: client, operation: "reservations.capacity") {
-            let righe: [Impostazioni] = try await client.from("reservation_settings")
+            let righe: [Impostazioni] = try await client.query("reservation_settings")
                 .select("max_covers").limit(1).execute().value
             return righe.first?.maxCovers
         }
@@ -137,7 +137,7 @@ extension SupabaseReservations {
         ) {
             // `update` senza filtro non passa da PostgREST: la riga e' una sola
             // e la chiave e' `true`.
-            _ = try await client.from("reservation_settings")
+            _ = try await client.query("reservation_settings")
                 .update(RPCParams(["max_covers": maxCovers]))
                 .eq("id", value: true)
                 .execute()

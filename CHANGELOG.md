@@ -71,9 +71,20 @@ All notable changes to EasyManagerKit are documented here. The format follows
   simulated devices only.
 - `RCHFiscalDevice` reports the document number when the register's counter
   proves which one it is.
+- `CheckoutRefundPlan`: what a receipt can still give back. It takes the bill
+  discount off each dish, includes covers and starts from what earlier refunds
+  returned, so partial refunds never add up to more than the receipt.
+- `CheckoutRefundedItem`, `CheckoutFiscalRefund.items`,
+  `CheckoutFiscalRecord.refundedItems` and `FiscalDocument.refundedItems` record
+  which dishes went back.
+- `CheckoutFiscalEmitter.recordPrintedRefund` records a refund the register
+  printed without answering.
 
 ### Changed
 
+- **Source breaking:** `OrderLine` no longer defaults `vatRate` to `0`. A caller
+  that left it out compiled, and every dish was rung up on the fallback
+  department at 22%.
 - **Source breaking:** `ReservationStatus.disdetta` and
   `KitchenDataFailure.lineChanged` are new cases; exhaustive switches over these
   enums need a branch for them.

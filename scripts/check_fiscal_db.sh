@@ -80,6 +80,25 @@ select parent_document_id = current_setting('em20.padre')::uuid
   from fiscal_documents where id = current_setting('em20.reso')::uuid;
 rollback;"
 
+assert "1|" "il registro ricorda quali voci sono state rese, e solo sui resi (00052)" "
+begin;
+set local \"request.jwt.claims\" = '{\"app_metadata\":{\"station_role\":\"cassa\"}}';
+set local role authenticated;
+do \$\$
+declare v_padre uuid; v_reso uuid;
+begin
+  v_padre := record_fiscal_document('scontrino', null, null, '0003', 1000, 'ok', null, null, null,
+                                    null, null, '[{\"id\":\"x\",\"quantity\":1}]');
+  v_reso := record_fiscal_document('reso', null, v_padre, '0004', 400, 'ok', null, null, null,
+                                   null, 'contanti', '[{\"id\":\"x\",\"quantity\":1}]');
+  perform set_config('em52.reso', v_reso::text, true);
+  perform set_config('em52.padre', v_padre::text, true);
+end \$\$;
+select r.refunded_items->0->>'quantity', p.refunded_items
+  from fiscal_documents r, fiscal_documents p
+ where r.id = current_setting('em52.reso')::uuid and p.id = current_setting('em52.padre')::uuid;
+rollback;"
+
 # Un reso senza originale non e' un reso, e' una vendita negativa.
 assert_sql_fails_with 23514 "un reso senza documento originale viene rifiutato" "
 begin;

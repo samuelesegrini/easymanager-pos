@@ -20,6 +20,21 @@ enum SalaHomeNavigation {
     }
 }
 
+/// Legge la bozza nel proprio `body`: letta dentro `.toolbar`, il menu non si
+/// aggiornava quando si aggiungeva un piatto e restava attivo.
+private struct ContoSpento: ViewModifier {
+    let orderID: UUID
+    let draft: OrderDraft
+    let inCoda: Int
+    let flow: SalaFlowModel
+
+    func body(content: Content) -> some View {
+        content.disabled(!SalaHomeNavigation.puoChiudere(
+            orderID: orderID, draftIsEmpty: draft.isEmpty,
+            inCoda: inCoda, invio: flow.sending))
+    }
+}
+
 struct SalaHomeView: View {
     let floorPlan: any FloorPlanData
     let orderTaking: OrderTakingStores
@@ -163,7 +178,6 @@ struct SalaHomeView: View {
             .interactiveDismissDisabled()
         }
         .overlay(alignment: .bottom) { banner }
-        .overlay(alignment: .top) { offlineBadge }
         // L'invio di una comanda non si torna indietro: il polpastrello lo sente
         // senza dover guardare, che in servizio è la differenza fra accorgersene
         // e non accorgersene.
@@ -199,32 +213,9 @@ struct SalaHomeView: View {
                         }
                     }
                 }
-                .disabled(!SalaHomeNavigation.puoChiudere(
-                    orderID: orderID, draftIsEmpty: draft.isEmpty,
-                    inCoda: pendingOrders, invio: flow.sending))
+                .modifier(ContoSpento(orderID: orderID, draft: draft,
+                                      inCoda: pendingOrders, flow: flow))
             }
-        }
-    }
-
-    /// L'avviso richiesto dalla spec §3: «offline — N comande in attesa».
-    ///
-    /// Sta in alto e non si può chiudere finché la coda non è vuota: è
-    /// un'informazione che il servizio deve avere sempre sott'occhio, non una
-    /// notifica da scartare.
-    @ViewBuilder
-    private var offlineBadge: some View {
-        if pendingOrders > 0 {
-            let stato = EMStatus(role: .attesa, symbol: "arrow.triangle.2.circlepath",
-                                 label: String(localized: "Comande in attesa di invio"))
-            Label("Offline — \(pendingOrders) comande in attesa",
-                  systemImage: "arrow.triangle.2.circlepath")
-                .font(.callout.bold())
-                .foregroundStyle(EMPalette.suFondo)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(EMPalette.fondo(stato.role), in: Capsule())
-                .overlay(Capsule().stroke(EMPalette.accento(stato.role), lineWidth: 1.5))
-                .padding(.top, 8)
-                .accessibilityLabel(Text(stato.label))
         }
     }
 

@@ -17,7 +17,7 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
     func payments(orderId: UUID) async throws(EMCoreError) -> [Payment] {
         try await SupabaseFailureTranslation.read(client: client, operation: "checkout.payments") {
-            try await client.from("payments").select()
+            try await client.query("payments").select()
                 .eq("order_id", value: orderId)
                 .order("created_at").execute().value
         }
@@ -165,7 +165,8 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
         kind: FiscalDocumentKind, orderId: UUID?, parentDocumentId: UUID?,
         docNumber: String?, totalCents: Int, transmissionStatus: TransmissionStatus,
         transmissionDetail: String?, rawResponse: String?, staffId: UUID?,
-        vatBreakdown: [VATAmount]?, refundMethod: RefundMethod?
+        vatBreakdown: [VATAmount]?, refundMethod: RefundMethod?,
+        refundedItems: [RefundedItem]?
     ) async throws(EMCoreError) -> UUID {
         try await SupabaseFailureTranslation.call(
             operation: "checkout.recordFiscalDocument",
@@ -183,6 +184,7 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
                 "staff_id": staffId,
                 "vat_breakdown": vatBreakdown,
                 "refund_method": refundMethod,
+                "refunded_items": refundedItems,
             ])).execute().value
         }
     }
@@ -195,7 +197,7 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
     /// - Throws: Un errore di rete o di decodifica.
     func fiscalDocuments(orderId: UUID) async throws(EMCoreError) -> [FiscalDocument] {
         try await SupabaseFailureTranslation.read(client: client, operation: "checkout.fiscalDocuments") {
-            try await client.from("fiscal_documents").select()
+            try await client.query("fiscal_documents").select()
                 .eq("order_id", value: orderId)
                 .order("created_at", ascending: false).execute().value
         }
@@ -208,7 +210,7 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
     /// - Throws: Un errore di rete o di decodifica.
     func fiscalDocuments(from: Date, to: Date) async throws(EMCoreError) -> [FiscalDocument] {
         try await SupabaseFailureTranslation.read(client: client, operation: "checkout.fiscalDocumentsRange") {
-            try await client.from("fiscal_documents").select()
+            try await client.query("fiscal_documents").select()
                 .gte("doc_date", value: FiscalDocument.day(from))
                 .lte("doc_date", value: FiscalDocument.day(to))
                 .order("created_at", ascending: false).execute().value
@@ -245,7 +247,7 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
     /// un indice.
     func openPosAttempt(orderId: UUID) async throws(EMCoreError) -> PosAttempt? {
         try await SupabaseFailureTranslation.read(client: client, operation: "checkout.openPosAttempt") {
-            let rows: [PosAttempt] = try await client.from("pos_attempts").select()
+            let rows: [PosAttempt] = try await client.query("pos_attempts").select()
                 .eq("order_id", value: orderId)
                 .in("status", values: PosAttemptStatus.allCases.filter(\.isOpen).map(\.rawValue))
                 .limit(1).execute().value
@@ -294,7 +296,7 @@ struct SupabaseCheckoutLedger: CheckoutLedgerBackend {
     /// Le vendite in emergenza senza `regularized_at`.
     func documentsToRegularize() async throws(EMCoreError) -> [FiscalDocument] {
         try await SupabaseFailureTranslation.read(client: client, operation: "checkout.toRegularize") {
-            try await client.from("fiscal_documents").select()
+            try await client.query("fiscal_documents").select()
                 .eq("kind", value: FiscalDocumentKind.emergenza.rawValue)
                 .is("regularized_at", value: nil)
                 .order("created_at").execute().value

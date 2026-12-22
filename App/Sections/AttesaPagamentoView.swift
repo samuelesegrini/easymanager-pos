@@ -8,6 +8,7 @@ import SwiftUI
 struct AttesaPagamentoView: View {
     let richiesta: AttesaPagamento.Richiesta
     let attesa: AttesaPagamento
+    @Environment(\.dynamicTypeSize) private var testo
 
     var body: some View {
         // Con il testo molto grande scorre: è il QR che non deve rimpicciolire.
@@ -29,10 +30,9 @@ struct AttesaPagamentoView: View {
 
     private var contenuto: some View {
         VStack(spacing: 24) {
-            Text(richiesta.nome).font(.headline)
-            Text(EMMoneyFormat.testo(cents: richiesta.importo.cents))
-                .font(.largeTitle.bold())
-                .monospacedDigit()
+            // Con il testo molto grande il codice va per primo: il cliente deve
+            // poterlo inquadrare senza che nessuno scorra.
+            if !primaIlCodice { importo }
             if let qr = richiesta.qr, let immagine = Self.immagine(qr) {
                 Image(decorative: immagine, scale: 1)
                     .interpolation(.none)
@@ -50,10 +50,21 @@ struct AttesaPagamentoView: View {
                 Text("Il cliente paga sul lettore.")
                     .foregroundStyle(.secondary)
             }
+            if primaIlCodice { importo }
             ProgressView()
         }
         .multilineTextAlignment(.center)
         .padding(32)
+    }
+
+    private var primaIlCodice: Bool { richiesta.qr != nil && testo.isAccessibilitySize }
+
+    @ViewBuilder
+    private var importo: some View {
+        Text(richiesta.nome).font(.headline)
+        Text(EMMoneyFormat.testo(cents: richiesta.importo.cents))
+            .font(.largeTitle.bold())
+            .monospacedDigit()
     }
 
     static func immagine(_ testo: String) -> CGImage? {

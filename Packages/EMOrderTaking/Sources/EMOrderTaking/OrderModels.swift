@@ -188,7 +188,7 @@ public struct OrderLine: Codable, Sendable, Identifiable, Equatable {
         itemName: String,
         unitPriceCents: Int,
         department: String,
-        vatRate: Double = 0,
+        vatRate: Double,
         quantity: Int,
         variants: [OrderVariant],
         note: String?,

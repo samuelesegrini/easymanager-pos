@@ -15,6 +15,7 @@ import EMCheckout
 /// cui in tutta l'app non esiste un bottone «annulla scontrino».
 struct ResoView: View {
     @State private var model: ResoModel
+    @State private var numero = ""
     private let documento: EMCoreDomain.FiscalDocument
     @Environment(\.dismiss) private var dismiss
 
@@ -23,14 +24,13 @@ struct ResoView: View {
     init(
         checkout: CheckoutStores,
         devices: any HardwareAdminData,
-        register: any RegisterData,
         documento: EMCoreDomain.FiscalDocument,
         staffId: UUID?
     ) {
         self.documento = documento
         _model = State(
             wrappedValue: ResoModel(
-                registry: checkout.payments, devices: devices, register: register,
+                registry: checkout.payments, devices: devices, bills: checkout.bills,
                 documento: documento, staffID: staffId
             )
         )
@@ -45,15 +45,15 @@ struct ResoView: View {
                         description: Text("Questo documento non è legato a un ordine con righe."))
                 }
             } else {
-                Section("Righe da rendere") {
+                Section {
                     ForEach(model.righe) { riga in
                         Stepper(value: Binding(get: { model.quantita[riga.id] ?? 0 },
                                                set: { model.quantita[riga.id] = $0 }),
-                                in: 0...riga.quantity) {
+                                in: 0...riga.refundable) {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(riga.itemName)
-                                    Text("\(EMMoneyFormat.testo(cents: riga.unitPriceCents)) · \(riga.quantity) vendut\(riga.quantity == 1 ? "o" : "i")")
+                                    Text(riga.name)
+                                    dettaglio(riga)
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -62,7 +62,14 @@ struct ResoView: View {
                                     .foregroundStyle((model.quantita[riga.id] ?? 0) > 0 ? .primary : .secondary)
                             }
                         }
+                        .disabled(riga.refundable == 0 || model.esitoIncerto)
+                        // Lo Stepper spento, da solo, resta del colore di quello acceso.
+                        .opacity(riga.refundable == 0 || model.esitoIncerto ? 0.4 : 1)
                     }
+                } header: {
+                    Text("Righe da rendere")
+                } footer: {
+                    Text("Se il conto aveva uno sconto, si restituisce quello che il cliente ha pagato davvero.")
                 }
             }
 
@@ -83,6 +90,20 @@ struct ResoView: View {
             if let avviso = model.avviso {
                 Section { EMNotice(EMNoticeState(.errore, avviso)) }
             }
+
+            if model.esitoIncerto {
+                Section {
+                    TextField("Numero del documento di reso", text: $numero)
+                        .keyboardType(.numbersAndPunctuation)
+                        .autocorrectionDisabled()
+                    Button("È uscito: registralo") { Task { await model.registraStampato(numero: numero) } }
+                        .disabled(numero.trimmingCharacters(in: .whitespaces).isEmpty || model.inCorso)
+                    Button("Non è uscito niente") { model.nonStampato() }
+                        .disabled(model.inCorso)
+                } footer: {
+                    Text("Se la carta è uscita copia il numero stampato in fondo: ribatterlo sarebbe un secondo reso.")
+                }
+            }
         }
         .navigationTitle("Reso \(documento.docNumber ?? "")")
         .task { await model.carica() }
@@ -91,5 +112,12 @@ struct ResoView: View {
         } message: {
             Text("Il documento di reso è stato battuto e registrato.")
         }
+    }
+
+    private func dettaglio(_ riga: CheckoutRefundPlan.Item) -> Text {
+        let pagato = EMMoneyFormat.testo(cents: riga.paid.cents)
+        return riga.refunded == 0
+            ? Text("\(pagato) · \(riga.quantity) in tutto")
+            : Text("\(pagato) · \(riga.quantity) in tutto, già resi: \(riga.refunded)")
     }
 }

@@ -120,6 +120,7 @@ public struct OrderTakingView: View {
         let kind: Kind
     }
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     /// Crea la schermata di presa comanda.
     /// - Parameters:
@@ -171,7 +172,9 @@ public struct OrderTakingView: View {
 
     public var body: some View {
         Group {
-            if horizontalSizeClass == .compact {
+            if horizontalSizeClass == .compact, verticalSizeClass == .compact {
+                lowLayout
+            } else if horizontalSizeClass == .compact {
                 compactLayout
             } else {
                 regularLayout
@@ -232,7 +235,7 @@ public struct OrderTakingView: View {
 
     private var regularLayout: some View {
         HStack(spacing: 0) {
-            categoryColumn
+            categoryColumn.frame(width: 200)
             Divider()
             dishGrid.frame(maxWidth: .infinity)
             Divider()
@@ -251,11 +254,23 @@ public struct OrderTakingView: View {
         }
     }
 
+    /// L'iPhone in orizzontale: categorie di fianco ai piatti e pulsante nella
+    /// barra. Sopra e sotto, con gli avvisi aperti, ai piatti restava una striscia.
+    private var lowLayout: some View {
+        HStack(spacing: 0) {
+            categoryColumn.frame(width: 240)
+            Divider()
+            dishGrid.frame(maxWidth: .infinity)
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { barDraftSummaryButton }
+        }
+    }
+
     private var categoryColumn: some View {
         List(categories, selection: $selectedCategoryID) { category in
             Text(category.name).font(.title3).tag(category.id)
         }
-        .frame(width: 200)
     }
 
     private var compactCategoryPicker: some View {
@@ -493,14 +508,38 @@ public struct OrderTakingView: View {
         .buttonStyle(.borderedProminent)
         .disabled(!OrderTakingViewState.allowsDraftInteraction(isSending: isSending))
         .padding([.horizontal, .top])
-        .accessibilityLabel(
-            isSending ? OrderTakingViewState.sendingAnnouncement : "Apri comanda"
-        )
-        .accessibilityValue(
-            isSending
-                ? OrderTakingViewState.sendingAnnouncement
-                : "\(draft.items.count) righe, totale \(draft.total.formatted())"
-        )
+        .accessibilityLabel(draftSummaryLabel)
+        .accessibilityValue(draftSummaryValue)
+    }
+
+    /// Lo stesso pulsante, alto quanto la barra.
+    private var barDraftSummaryButton: some View {
+        Button { isShowingDraftSummary = true } label: {
+            HStack(spacing: 8) {
+                Text("Comanda", bundle: .module)
+                if isSending {
+                    ProgressView()
+                } else {
+                    EMMoneyText(cents: draft.total.cents)
+                }
+            }
+            .lineLimit(1)
+            .fixedSize()
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(!OrderTakingViewState.allowsDraftInteraction(isSending: isSending))
+        .accessibilityLabel(draftSummaryLabel)
+        .accessibilityValue(draftSummaryValue)
+    }
+
+    private var draftSummaryLabel: String {
+        isSending ? OrderTakingViewState.sendingAnnouncement : "Apri comanda"
+    }
+
+    private var draftSummaryValue: String {
+        guard !isSending else { return OrderTakingViewState.sendingAnnouncement }
+        let righe = draft.items.count == 1 ? "1 riga" : "\(draft.items.count) righe"
+        return "\(righe), totale \(draft.total.formatted())"
     }
 
     private func reconcileCategorySelection(for categories: [MenuCategory]) {

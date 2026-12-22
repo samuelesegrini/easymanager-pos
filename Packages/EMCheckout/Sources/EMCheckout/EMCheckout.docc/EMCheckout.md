@@ -102,6 +102,8 @@ add SwiftUI (`EMCheckoutUI`), Italian HardwareHub adapters
 - ``CheckoutFiscalDocument``
 - ``CheckoutFiscalReceipt``
 - ``CheckoutFiscalRefund``
+- ``CheckoutRefundPlan``
+- ``CheckoutRefundedItem``
 - ``CheckoutFiscalIssuance``
 - ``CheckoutFiscalTransmission``
 - ``CheckoutFiscalPaymentMethod``

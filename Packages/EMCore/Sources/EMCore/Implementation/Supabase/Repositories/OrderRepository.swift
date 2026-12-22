@@ -90,7 +90,7 @@ struct SupabaseOrders: OrdersBackend {
     ///   l'ordine non esiste.
     func order(id: UUID) async throws(EMCoreError) -> Order {
         try await SupabaseFailureTranslation.read(client: client, operation: "orders.order") {
-            try await client.from("orders").select()
+            try await client.query("orders").select()
                 .eq("id", value: id).single().execute().value
         }
     }
@@ -103,7 +103,7 @@ struct SupabaseOrders: OrdersBackend {
         try await SupabaseFailureTranslation.read(client: client, operation: "orders.lines") {
             let state = signposter.beginInterval("load order lines", id: signposter.makeSignpostID())
             defer { signposter.endInterval("load order lines", state) }
-            return try await client.from("order_lines").select()
+            return try await client.query("order_lines").select()
                 .eq("order_id", value: orderId)
                 .order("course").order("created_at").execute().value
         }
@@ -133,7 +133,7 @@ struct SupabaseOrders: OrdersBackend {
         department: String
     ) async throws(EMCoreError) -> [KitchenLine] {
         try await SupabaseFailureTranslation.read(client: client, operation: "orders.activeKitchenLines") {
-            try await client.from("kitchen_lines").select()
+            try await client.query("kitchen_lines").select()
                 .eq("department", value: department)
                 .order("created_at")
                 .execute().value
@@ -155,7 +155,7 @@ struct SupabaseOrders: OrdersBackend {
             disposition: .mayHaveCommitted
         ) {
             struct Patch: Encodable { let status: String }
-            _ = try await client.from("order_lines")
+            _ = try await client.query("order_lines")
                 .update(Patch(status: status.rawValue))
                 .eq("id", value: id).execute()
         }
@@ -175,7 +175,7 @@ struct SupabaseOrders: OrdersBackend {
         ) {
             struct Patch: Encodable { let status: String }
             struct Touched: Decodable { let id: UUID }
-            let touched: [Touched] = try await client.from("order_lines")
+            let touched: [Touched] = try await client.query("order_lines")
                 .update(Patch(status: previous.rawValue))
                 .eq("id", value: id)
                 .eq("status", value: current.rawValue)

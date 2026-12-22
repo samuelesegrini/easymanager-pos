@@ -61,6 +61,8 @@ enum SupabaseFailureTranslation {
 
                 guard case .connectivity(let detail) = failure,
                       detail.disposition == .notSent,
+                      // Chi ha già aspettato una risposta non aspetta altre tre volte.
+                      detail.diagnosticCode != String(URLError.Code.timedOut.rawValue),
                       connectivityAttempts < policy.maximumImmediateAttempts else {
                     throw failure
                 }

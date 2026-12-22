@@ -53,6 +53,18 @@ public enum TransmissionStatus: String, Codable, Sendable, CaseIterable {
     case errore
 }
 
+/// Quante unità di una voce del conto sono tornate indietro con un reso.
+public struct RefundedItem: Codable, Sendable, Hashable {
+    /// La riga d'ordine, o l'identificativo del coperto.
+    public let id: UUID
+    public let quantity: Int
+
+    public init(id: UUID, quantity: Int) {
+        self.id = id
+        self.quantity = quantity
+    }
+}
+
 /// Un documento emesso, come sta nel registro.
 public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashable {
     public let id: UUID
@@ -79,6 +91,8 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     public let vatBreakdown: [VATAmount]?
     /// Come è stato rimborsato, per i resi.
     public let refundMethod: RefundMethod?
+    /// Le voci tornate indietro con un reso; `nil` sui resi precedenti la 0.9.
+    public let refundedItems: [RefundedItem]?
     /// Quando una vendita in emergenza è stata regolarizzata.
     public let regularizedAt: Date?
     /// Il documento con cui è stata regolarizzata.
@@ -96,7 +110,9 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
                 totalCents: Int, transmissionStatus: TransmissionStatus,
                 transmissionDetail: String?, createdAt: Date,
                 vatBreakdown: [VATAmount]? = nil, refundMethod: RefundMethod? = nil,
-                regularizedAt: Date? = nil, regularizedReference: String? = nil) {
+                regularizedAt: Date? = nil, regularizedReference: String? = nil,
+                refundedItems: [RefundedItem]? = nil) {
+        self.refundedItems = refundedItems
         self.id = id
         self.kind = kind
         self.orderId = orderId
@@ -116,7 +132,7 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     private enum CodingKeys: String, CodingKey {
         case id, kind, orderId, parentDocumentId, docNumber, docDate, totalCents
         case transmissionStatus, transmissionDetail, createdAt
-        case vatBreakdown, refundMethod, regularizedAt, regularizedReference
+        case vatBreakdown, refundMethod, refundedItems, regularizedAt, regularizedReference
     }
 
     public init(from decoder: any Decoder) throws {
@@ -134,6 +150,7 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         vatBreakdown = try container.decodeIfPresent([VATAmount].self, forKey: .vatBreakdown)
         refundMethod = try container.decodeIfPresent(RefundMethod.self, forKey: .refundMethod)
+        refundedItems = try container.decodeIfPresent([RefundedItem].self, forKey: .refundedItems)
         regularizedAt = try container.decodeIfPresent(Date.self, forKey: .regularizedAt)
         regularizedReference = try container.decodeIfPresent(String.self, forKey: .regularizedReference)
     }
@@ -152,6 +169,7 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
         try container.encode(createdAt, forKey: .createdAt)
         try container.encodeIfPresent(vatBreakdown, forKey: .vatBreakdown)
         try container.encodeIfPresent(refundMethod, forKey: .refundMethod)
+        try container.encodeIfPresent(refundedItems, forKey: .refundedItems)
         try container.encodeIfPresent(regularizedAt, forKey: .regularizedAt)
         try container.encodeIfPresent(regularizedReference, forKey: .regularizedReference)
     }

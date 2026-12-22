@@ -229,6 +229,36 @@
           }
         }
       }
+    },
+    "La sala non si aggiorna: controlla la configurazione della postazione.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The floor plan isn't updating: check the station's configuration."
+          }
+        }
+      }
+    },
+    "La sala non si aggiorna: i tavoli potrebbero essere cambiati.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The floor plan isn't updating: tables may have changed."
+          }
+        }
+      }
+    },
+    "Postazione scollegata: la sala non si aggiorna finché non la ricolleghi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Station disconnected: the floor plan won't update until you reconnect it."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

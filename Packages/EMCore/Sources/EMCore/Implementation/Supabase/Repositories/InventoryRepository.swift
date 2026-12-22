@@ -44,7 +44,7 @@ struct SupabaseInventory: InventoryBackend {
 
     func stock() async throws(EMCoreError) -> [ProductStock] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.stock") {
-            try await client.from("product_stock").select().order("name").execute().value
+            try await client.query("product_stock").select().order("name").execute().value
         }
     }
 
@@ -54,7 +54,7 @@ struct SupabaseInventory: InventoryBackend {
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
     func productBy(barcode: String) async throws(EMCoreError) -> ProductStock? {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.productByBarcode") {
-            let rows: [ProductStock] = try await client.from("product_stock").select()
+            let rows: [ProductStock] = try await client.query("product_stock").select()
                 .eq("barcode", value: barcode).limit(1).execute().value
             return rows.first
         }
@@ -71,7 +71,7 @@ struct SupabaseInventory: InventoryBackend {
             disposition: .mayHaveCommitted
         ) {
             struct Created: Decodable { let id: UUID }
-            let created: Created = try await client.from("products")
+            let created: Created = try await client.query("products")
                 .insert(RPCParams([
                     "barcode": barcode,
                     "name": name,
@@ -115,7 +115,7 @@ struct SupabaseInventory: InventoryBackend {
     /// - Throws: Un errore di rete o di decodifica.
     func costs() async throws(EMCoreError) -> [ProductCost] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.costs") {
-            try await client.from("product_cost").select().order("name").execute().value
+            try await client.query("product_cost").select().order("name").execute().value
         }
     }
 
@@ -123,7 +123,7 @@ struct SupabaseInventory: InventoryBackend {
     /// - Throws: Un errore di rete o di decodifica.
     func dishCosts() async throws(EMCoreError) -> [DishCost] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.dishCosts") {
-            try await client.from("dish_cost").select().order("name").execute().value
+            try await client.query("dish_cost").select().order("name").execute().value
         }
     }
 
@@ -161,7 +161,7 @@ struct SupabaseInventory: InventoryBackend {
 
     func recipe(menuItemId: UUID) async throws(EMCoreError) -> [RecipeItem] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.recipe") {
-            try await client.from("recipe_items").select()
+            try await client.query("recipe_items").select()
                 .eq("menu_item_id", value: menuItemId).execute().value
         }
     }
@@ -177,7 +177,7 @@ struct SupabaseInventory: InventoryBackend {
             operation: "inventory.saveRecipeItem",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("recipe_items")
+            _ = try await client.query("recipe_items")
                 .upsert(RPCParams([
                     "menu_item_id": menuItemId,
                     "product_id": productId,
@@ -194,7 +194,7 @@ struct SupabaseInventory: InventoryBackend {
             operation: "inventory.deleteRecipeItem",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("recipe_items").delete().eq("id", value: id).execute()
+            _ = try await client.query("recipe_items").delete().eq("id", value: id).execute()
         }
     }
 
@@ -202,7 +202,7 @@ struct SupabaseInventory: InventoryBackend {
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
     func expiring() async throws(EMCoreError) -> [ExpiringLot] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.expiring") {
-            try await client.from("expiring_lots").select().execute().value
+            try await client.query("expiring_lots").select().execute().value
         }
     }
 
@@ -210,7 +210,7 @@ struct SupabaseInventory: InventoryBackend {
     /// - Throws: Un errore di rete o di decodifica se la query fallisce.
     func shoppingList() async throws(EMCoreError) -> [ShoppingItem] {
         try await SupabaseFailureTranslation.read(client: client, operation: "inventory.shoppingList") {
-            try await client.from("shopping_list").select().order("name").execute().value
+            try await client.query("shopping_list").select().order("name").execute().value
         }
     }
 }

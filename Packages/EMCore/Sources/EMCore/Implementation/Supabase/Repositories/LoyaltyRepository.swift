@@ -39,7 +39,7 @@ struct SupabaseLoyalty: LoyaltyBackend {
 
     func customers() async throws(EMCoreError) -> [CustomerPoints] {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.customers") {
-            try await client.from("customer_points").select().order("name").execute().value
+            try await client.query("customer_points").select().order("name").execute().value
         }
     }
 
@@ -48,7 +48,7 @@ struct SupabaseLoyalty: LoyaltyBackend {
     /// - Returns: Il ``CustomerPoints``, o `nil` se la tessera non è censita.
     func byCard(_ code: String) async throws(EMCoreError) -> CustomerPoints? {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.byCard") {
-            let rows: [CustomerPoints] = try await client.from("customer_points").select()
+            let rows: [CustomerPoints] = try await client.query("customer_points").select()
                 .eq("card_code", value: code).limit(1).execute().value
             return rows.first
         }
@@ -57,7 +57,7 @@ struct SupabaseLoyalty: LoyaltyBackend {
     /// Il cliente per identificativo, per ricaricare il saldo dopo un movimento.
     func byId(_ id: UUID) async throws(EMCoreError) -> CustomerPoints? {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.byId") {
-            let rows: [CustomerPoints] = try await client.from("customer_points").select()
+            let rows: [CustomerPoints] = try await client.query("customer_points").select()
                 .eq("customer_id", value: id).limit(1).execute().value
             return rows.first
         }
@@ -79,7 +79,7 @@ struct SupabaseLoyalty: LoyaltyBackend {
             operation: "loyalty.saveSettings",
             disposition: .mayHaveCommitted
         ) {
-            _ = try await client.from("loyalty_settings")
+            _ = try await client.query("loyalty_settings")
                 .update(RPCParams([
                     "cents_per_point": centsPerPoint,
                     "point_value_cents": pointValueCents,
@@ -90,7 +90,7 @@ struct SupabaseLoyalty: LoyaltyBackend {
 
     func settings() async throws(EMCoreError) -> LoyaltySettings {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.settings") {
-            let rows: [LoyaltySettings] = try await client.from("loyalty_settings")
+            let rows: [LoyaltySettings] = try await client.query("loyalty_settings")
                 .select("cents_per_point,point_value_cents").limit(1).execute().value
             return rows.first ?? .standard
         }
@@ -106,7 +106,7 @@ struct SupabaseLoyalty: LoyaltyBackend {
             disposition: .mayHaveCommitted
         ) {
             struct Created: Decodable { let id: UUID }
-            let created: Created = try await client.from("customers")
+            let created: Created = try await client.query("customers")
                 .insert(RPCParams([
                     "name": name,
                     "contact": contact,
@@ -178,7 +178,7 @@ struct SupabaseLoyalty: LoyaltyBackend {
     /// - Throws: Un errore di rete o di decodifica.
     func openBalances() async throws(EMCoreError) -> [CustomerOpenBalance] {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.openBalances") {
-            try await client.from("customer_open_balance").select()
+            try await client.query("customer_open_balance").select()
                 .order("balance_cents", ascending: false).execute().value
         }
     }
@@ -188,7 +188,7 @@ struct SupabaseLoyalty: LoyaltyBackend {
     /// - Throws: Un errore di rete o di decodifica.
     func suspendedOrders(customerId: UUID) async throws(EMCoreError) -> [Order] {
         try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.suspendedOrders") {
-            try await client.from("orders").select()
+            try await client.query("orders").select()
                 .eq("settled_customer_id", value: customerId)
                 .eq("status", value: "chiuso")
                 .order("closed_at").execute().value
