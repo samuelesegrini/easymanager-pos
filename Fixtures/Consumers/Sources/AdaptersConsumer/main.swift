@@ -1,4 +1,5 @@
 import EMCheckoutFiscalIT
+import EMECR17
 import EMEpsonEPOS
 import EMFiscalIT
 import EMHardwareKit
@@ -15,4 +16,5 @@ _ = checkoutAuthorizer
 _ = orderPrinter
 _ = FiscalDeviceProfile.epsonFP
 _ = RCHFiscalDevice(host: "192.0.2.1").capabilities
+_ = ECR17PaymentDevice(configuration: ECR17Configuration(host: "192.0.2.2", terminalID: "1")).capabilities
 print(payment.formatted())
