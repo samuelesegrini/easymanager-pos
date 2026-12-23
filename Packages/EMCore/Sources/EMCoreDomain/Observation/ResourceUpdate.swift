@@ -47,8 +47,9 @@ public extension AsyncStream {
         )
         let upstream = self
         let pump = Task {
+            // No early exit on cancellation: only `next()` in a cancelled task
+            // ends the upstream, and leaving the loop would keep it open.
             for await update in upstream {
-                guard !Task.isCancelled else { break }
                 continuation.yield(update.map(
                     value: transformValue,
                     failure: transformFailure

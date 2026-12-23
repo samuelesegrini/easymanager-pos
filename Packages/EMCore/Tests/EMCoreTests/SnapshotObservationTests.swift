@@ -15,18 +15,6 @@ private enum MappedObservationFailure: Error, Sendable, Equatable {
     }
 }
 
-private actor StreamTerminationProbe {
-    private var count = 0
-
-    func cancelled() {
-        count += 1
-    }
-
-    func cancellationCount() -> Int {
-        count
-    }
-}
-
 @Test func resourceUpdateMapsCurrentValueAndStaleFailure() {
     let current = ResourceUpdate<Int, EMCoreError>.current(2)
     let stale = ResourceUpdate<Int, EMCoreError>.stale(
@@ -44,30 +32,35 @@ private actor StreamTerminationProbe {
     )
 }
 
-@Test func mappedResourceUpdateStreamCancelsUpstream() async {
-    let probe = StreamTerminationProbe()
-    let (upstream, continuation) = AsyncStream.makeStream(
-        of: ResourceUpdate<Int, EMCoreError>.self
-    )
-    continuation.onTermination = { @Sendable _ in
-        Task { await probe.cancelled() }
-    }
-    let mapped = upstream.mapResourceUpdates(
-        value: String.init,
-        failure: MappedObservationFailure.init
-    )
-    let consumer = Task {
-        for await _ in mapped {}
-    }
+@Test(.timeLimit(.minutes(1)))
+func mappedResourceUpdateStreamCancelsUpstream() async {
+    // The cancellation can land at any point of the forwarding loop: one run almost
+    // always misses the narrow ones.
+    await withTaskGroup(of: Void.self) { group in
+        for _ in 0 ..< 1_000 {
+            group.addTask {
+                let (ended, end) = AsyncStream.makeStream(of: Void.self)
+                let (upstream, continuation) = AsyncStream.makeStream(
+                    of: ResourceUpdate<Int, EMCoreError>.self
+                )
+                continuation.onTermination = { @Sendable _ in end.finish() }
+                let mapped = upstream.mapResourceUpdates(
+                    value: { String($0) },
+                    failure: MappedObservationFailure.init
+                )
+                let consumer = Task {
+                    for await _ in mapped {}
+                }
 
-    continuation.yield(.current(1))
-    consumer.cancel()
-    _ = await consumer.value
-    for _ in 0 ..< 100 where await probe.cancellationCount() == 0 {
-        await Task.yield()
+                continuation.yield(.current(1))
+                consumer.cancel()
+                await consumer.value
+                for await _ in ended {}
+                // Without this the upstream could end because nobody holds it.
+                withExtendedLifetime(upstream) {}
+            }
+        }
     }
-
-    #expect(await probe.cancellationCount() == 1)
 }
 
 private actor SnapshotLoadScript {
@@ -218,7 +211,8 @@ private actor ObservationGate {
     #expect(loadCount == 2)
 }
 
-@Test func cancellingObservationCleansUpItsSubscription() async {
+@Test(.timeLimit(.minutes(1)))
+func cancellingObservationCleansUpItsSubscription() async {
     let probe = SubscriptionCancellationProbe()
     let stream = SnapshotObservation.updates(
         subscribe: {
@@ -240,12 +234,12 @@ private actor ObservationGate {
         for await _ in stream {}
     }
 
-    for _ in 0 ..< 100 where await probe.subscriptionCount() == 0 {
+    while await probe.subscriptionCount() == 0, !Task.isCancelled {
         await Task.yield()
     }
     consumer.cancel()
     _ = await consumer.value
-    for _ in 0 ..< 100 where await probe.cancellationCount() == 0 {
+    while await probe.cancellationCount() == 0, !Task.isCancelled {
         await Task.yield()
     }
 

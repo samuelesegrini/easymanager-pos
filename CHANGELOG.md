@@ -121,6 +121,9 @@ Epson ePOS driver refuses receipts with a codice fiscale or a partita IVA.
 
 ### Fixed
 
+- `AsyncStream.mapResourceUpdates` always ends the upstream when its consumer
+  stops. A cancellation that arrived while an update was being forwarded left the
+  upstream subscription open for as long as someone held it.
 - The recommended cash and electronic buttons in the checkout are separate
   controls: they shared a list row, where one tap could trigger both.
 - The agenda starts from the hour of the first reservation. When that one was

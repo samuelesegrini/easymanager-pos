@@ -36,3 +36,34 @@ func mappedStreamForwardsUpdates() async {
     #expect(await iterator.next() == .current(21))
     #expect(await iterator.next() == nil)
 }
+
+@Test("Cancelling a mapped stream always ends the upstream", .timeLimit(.minutes(1)))
+func cancellingMappedStreamEndsUpstream() async {
+    // The cancellation can land at any point of the forwarding loop: one run almost
+    // always misses the narrow ones.
+    await withTaskGroup(of: Void.self) { group in
+        for _ in 0 ..< 1_000 {
+            group.addTask {
+                let (ended, end) = AsyncStream.makeStream(of: Void.self)
+                let (upstream, continuation) = AsyncStream.makeStream(
+                    of: ResourceUpdate<Int, ExampleFailure>.self
+                )
+                continuation.onTermination = { @Sendable _ in end.finish() }
+                let mapped = upstream.mapResourceUpdates(
+                    value: { String($0) },
+                    failure: { $0 }
+                )
+                let consumer = Task {
+                    for await _ in mapped {}
+                }
+
+                continuation.yield(.current(1))
+                consumer.cancel()
+                await consumer.value
+                for await _ in ended {}
+                // Without this the upstream could end because nobody holds it.
+                withExtendedLifetime(upstream) {}
+            }
+        }
+    }
+}
