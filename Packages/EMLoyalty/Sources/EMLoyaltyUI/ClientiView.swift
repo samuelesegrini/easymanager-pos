@@ -30,7 +30,7 @@ public struct ClientiView: View {
     ///     esportano e si cancellano. Da accendere solo per chi può farlo; il
     ///     permesso lo controlla comunque il server.
     ///   - showsProfiles: Apre la scheda con visite, nota, etichette e allergie.
-    ///     Da accendere solo se `data` implementa ``LoyaltyData/profile(customerID:)``.
+    ///     Da accendere solo se `data` implementa `LoyaltyData.profile(customerID:)`.
     public init(
         data: any LoyaltyData,
         scanner: (any ScanDevice)? = nil,

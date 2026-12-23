@@ -138,8 +138,13 @@ public final class LoyaltyModel {
     }
 
     /// Scrive nota, etichette e allergie di un cliente.
-    /// - Parameter consent: Il cliente ha appena detto che le sue allergie si
-    ///   possono segnare. Serve solo quando il testo è nuovo.
+    /// - Parameters:
+    ///   - customer: Il cliente a cui appartiene la scheda.
+    ///   - note: Quello che la sala deve sapere; vuota, si cancella.
+    ///   - tags: Le etichette, nell'ordine in cui si leggono.
+    ///   - allergies: Le allergie; vuote, si cancellano con il loro consenso.
+    ///   - consent: Il cliente ha appena detto che le sue allergie si possono
+    ///     segnare. Serve solo quando il testo è nuovo.
     /// - Returns: La scheda riletta, o `nil` se non è riuscito; la ragione è in
     ///   ``lastError``.
     public func saveProfile(

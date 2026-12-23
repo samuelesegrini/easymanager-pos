@@ -46,7 +46,8 @@ struct CustomerProfileTests {
 
         #expect(await model.saveProfile(
             of: giulia, note: "", tags: [], allergies: "noci", consent: false) == nil)
-        #expect(model.lastError?.contains("consenso") == true)
+        // «consenso» in italiano, «consent» in inglese: la lingua è quella della macchina.
+        #expect(model.lastError?.contains("consen") == true)
 
         let saved = await model.saveProfile(
             of: giulia, note: "finestra", tags: ["abituale"], allergies: "noci", consent: true)
