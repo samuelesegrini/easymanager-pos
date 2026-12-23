@@ -6,9 +6,14 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ## [Unreleased]
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 2026-12-23
 
 The public API is stable from this version: see *Versioning* in the README.
+
+**No driver has been tried on a real device.** Fiscal registers, printers, card
+terminals and Bluetooth were only tested against simulated devices. Before taking
+real payments, try a sale, a refund and a daily close on your own register. The
+Epson ePOS driver refuses receipts with a codice fiscale or a partita IVA.
 
 ### Added
 

@@ -9,9 +9,9 @@ backend. They are downstream consumers, not dependencies of the public package.
 The app consumes the package from the repository root and translates the private
 EMCore domain into each feature's own vocabulary in `App/Adapters`.
 
-> **Latest release:** `0.2.0`. This is a clean-slate API with no compatibility
-> promise for the repository's pre-release package layout. APIs may continue to
-> change incompatibly throughout the 0.x series.
+> **Latest release:** `1.0.0`. The public API is stable: see
+> [Versioning](#versioning). No device driver has been tried on a real device yet:
+> try a sale, a refund and a daily close on yours before relying on it.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ Add the package in Xcode, or declare only the products your module needs:
 dependencies: [
     .package(
         url: "https://github.com/samuelesegrini/easymanager-pos.git",
-        from: "0.2.0"
+        from: "1.0.0"
     ),
 ],
 targets: [
