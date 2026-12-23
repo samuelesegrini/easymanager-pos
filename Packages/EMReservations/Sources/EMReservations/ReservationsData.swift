@@ -27,4 +27,11 @@ public protocol ReservationsData: Sendable {
     ) async throws(ReservationsDataFailure) -> UUID
     func setStatus(id: UUID, status: ReservationStatus) async throws(ReservationsDataFailure)
     func seat(id: UUID, waiterID: UUID?) async throws(ReservationsDataFailure) -> UUID
+    /// How long parties stay, by size. The editor proposes it for new reservations.
+    func stays() async throws(ReservationsDataFailure) -> [ReservationStay]
+}
+
+extension ReservationsData {
+    /// Two hours for everyone, as before stays could be configured.
+    public func stays() async throws(ReservationsDataFailure) -> [ReservationStay] { [] }
 }

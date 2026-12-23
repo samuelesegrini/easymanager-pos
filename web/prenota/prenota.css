@@ -1,0 +1,135 @@
+:root {
+  color-scheme: light dark;
+  --fondo: light-dark(#fbfaf7, #171814);
+  --carta: light-dark(#ffffff, #21231d);
+  --testo: light-dark(#22241f, #eceae2);
+  --tenue: light-dark(#5d6156, #b0b3a6);
+  --bordo: light-dark(#7d8175, #868a7c);
+  --verde: light-dark(#2f5d3a, #9ccba6);
+  --su-verde: light-dark(#ffffff, #14251a);
+  --errore: light-dark(#a3271b, #ffb0a4);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0 auto;
+  max-width: 34rem;
+  min-height: 100dvh;
+  padding: 1.25rem;
+  background: var(--fondo);
+  color: var(--testo);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.locale { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+h1 {
+  margin: 1.5rem 0 1.25rem;
+  font: 500 clamp(1.75rem, 7vw, 2.25rem)/1.15 ui-serif, Georgia, serif;
+  text-wrap: balance;
+}
+h1:focus { outline: none; }
+h2 { margin: 0 0 .5rem; font-size: 1.25rem; line-height: 1.25; }
+
+.coppia { display: grid; grid-template-columns: 1fr 1.6fr; gap: 1rem; }
+.campo, fieldset { margin: 0 0 1.5rem; min-width: 0; }
+fieldset { padding: 0; border: 0; }
+label, legend { display: block; padding: 0; margin-block-end: .375rem; font-weight: 600; }
+
+input:not([type="radio"]), select, textarea {
+  width: 100%;
+  min-height: 3rem;
+  padding: .625rem .75rem;
+  border: 1px solid var(--bordo);
+  border-radius: .5rem;
+  background: var(--carta);
+  color: inherit;
+  font: inherit;
+}
+textarea { resize: vertical; }
+[aria-invalid="true"] { border-color: var(--errore) !important; }
+
+:is(input, select, textarea, button, a, summary):focus-visible,
+.orari input:focus-visible + label {
+  outline: 3px solid var(--verde);
+  outline-offset: 2px;
+}
+
+.orari { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: .5rem; }
+.orari > div { position: relative; }
+.orari input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.orari label {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  margin: 0;
+  border: 1px solid var(--bordo);
+  border-radius: .5rem;
+  background: var(--carta);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.orari input:checked + label { background: var(--verde); border-color: var(--verde); color: var(--su-verde); }
+.orari input:disabled + label {
+  border-style: dashed;
+  background: none;
+  color: var(--tenue);
+  text-decoration: line-through;
+}
+#orari-stato { margin: .5rem 0 0; color: var(--tenue); }
+#orari-stato:empty { margin: 0; }
+[data-invalido] #orari-stato { color: var(--errore); }
+
+.aiuto { margin: .375rem 0 0; color: var(--tenue); font-size: .875rem; }
+.errore { margin: .375rem 0 0; color: var(--errore); }
+
+button {
+  min-height: 3rem;
+  padding: .625rem 1.25rem;
+  border: 1px solid var(--verde);
+  border-radius: .5rem;
+  background: var(--verde);
+  color: var(--su-verde);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:disabled { opacity: .6; cursor: progress; }
+.secondario { background: none; color: var(--verde); }
+.testo { padding: .5rem; border-color: transparent; background: none; color: var(--verde); }
+#invia { width: 100%; margin-block-start: .5rem; }
+.pulsanti { display: flex; flex-wrap: wrap; gap: .75rem; }
+
+dl { margin: 0 0 1.5rem; border-block-start: 1px solid var(--bordo); }
+dl > div {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 1rem;
+  padding-block: .75rem;
+  border-block-end: 1px solid color-mix(in srgb, var(--bordo) 45%, transparent);
+}
+dt { color: var(--tenue); }
+dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+dialog {
+  max-width: min(26rem, calc(100vw - 2.5rem));
+  padding: 1.5rem;
+  border: 1px solid var(--bordo);
+  border-radius: .75rem;
+  background: var(--carta);
+  color: inherit;
+}
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+
+a { color: var(--verde); }
+footer { margin-block-start: 2.5rem; color: var(--tenue); font-size: .875rem; }
+summary { padding-block: .75rem; cursor: pointer; }

@@ -143,6 +143,22 @@ extension SupabaseReservations {
                 .execute()
         }
     }
+
+    func bookingRules() async throws(EMCoreError) -> BookingRules {
+        try await SupabaseFailureTranslation.read(client: client, operation: "reservations.bookingRules") {
+            try await client.rpc("booking_rules").execute().value
+        }
+    }
+
+    func saveBookingRules(_ rules: BookingRules) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "reservations.saveBookingRules",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.rpc("save_booking_rules",
+                                     params: RPCParams.postgres(["rules": rules])).execute()
+        }
+    }
 }
 
 extension Reservations {

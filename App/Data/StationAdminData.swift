@@ -181,3 +181,21 @@ struct EMCoreReservationCapacityData: ReservationCapacityData {
         try await admin { try await reservations.setCapacity(maxCovers) }
     }
 }
+
+/// Orari di servizio, durate e pagina di prenotazione. Scrive solo l'admin (`00054`).
+protocol BookingRulesData: Sendable {
+    func rules() async throws(AdminDataFailure) -> BookingRules
+    func save(_ rules: BookingRules) async throws(AdminDataFailure)
+}
+
+struct EMCoreBookingRulesData: BookingRulesData {
+    let reservations: Reservations
+
+    func rules() async throws(AdminDataFailure) -> BookingRules {
+        try await admin { try await reservations.bookingRules() }
+    }
+
+    func save(_ rules: BookingRules) async throws(AdminDataFailure) {
+        try await admin { try await reservations.saveBookingRules(rules) }
+    }
+}

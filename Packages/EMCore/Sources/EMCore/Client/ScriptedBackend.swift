@@ -189,6 +189,8 @@ extension ScriptedBackend: ReservationsBackend {
     package func seat(_ id: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID { throw Self.failure }
     package func capacity() async throws(EMCoreError) -> Int? { throw Self.failure }
     package func setCapacity(_ maxCovers: Int?) async throws(EMCoreError) { throw Self.failure }
+    package func bookingRules() async throws(EMCoreError) -> BookingRules { throw Self.failure }
+    package func saveBookingRules(_ rules: BookingRules) async throws(EMCoreError) { throw Self.failure }
 }
 
 extension ScriptedBackend: StationSessionBackend {

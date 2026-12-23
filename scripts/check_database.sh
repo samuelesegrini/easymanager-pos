@@ -57,5 +57,7 @@ echo "== Sala e cucina 0.6 DB harness =="
 ./scripts/check_sala_cucina_db.sh
 echo "== Versione minima e privacy DB harness =="
 ./scripts/check_privacy_db.sh
+echo "== Prenotazioni online DB harness =="
+./scripts/check_prenota_db.sh
 echo "== Feedback DB harness =="
 ./scripts/check_feedback_db.sh

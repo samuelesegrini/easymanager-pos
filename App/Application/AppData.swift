@@ -102,6 +102,7 @@ struct AppData: Sendable {
     let reports: any ReportData
     let actionLog: any ActionLogData
     let reservationCapacity: any ReservationCapacityData
+    let bookingRules: any BookingRulesData
     let primaNota: any PrimaNotaData
     let preconto: any PrecontoData
     let regolarizzazione: any RegolarizzazioneData
@@ -133,6 +134,7 @@ struct AppData: Sendable {
         reports: (any ReportData)? = nil,
         actionLog: (any ActionLogData)? = nil,
         reservationCapacity: (any ReservationCapacityData)? = nil,
+        bookingRules: (any BookingRulesData)? = nil,
         primaNota: (any PrimaNotaData)? = nil,
         preconto: (any PrecontoData)? = nil,
         regolarizzazione: (any RegolarizzazioneData)? = nil,
@@ -152,6 +154,7 @@ struct AppData: Sendable {
         self.actionLog = actionLog ?? EMCoreActionLogData(workforce: client.workforce)
         self.reservationCapacity = reservationCapacity
             ?? EMCoreReservationCapacityData(reservations: client.reservations)
+        self.bookingRules = bookingRules ?? EMCoreBookingRulesData(reservations: client.reservations)
         self.primaNota = primaNota ?? EMCorePrimaNotaData(cassa: client.cashRegister)
         self.preconto = preconto ?? EMCorePrecontoData(orders: client.orders, venue: client.venue)
         self.regolarizzazione = regolarizzazione ?? EMCoreRegolarizzazioneData(ledger: client.checkout)
@@ -286,6 +289,7 @@ extension AppData {
             reports: PreviewReportData(),
             actionLog: PreviewActionLogData(),
             reservationCapacity: PreviewReservationCapacityData(),
+            bookingRules: PreviewBookingRulesData(),
             primaNota: PreviewPrimaNotaData(),
             preconto: PreviewPrecontoData(),
             regolarizzazione: PreviewRegolarizzazioneData()
@@ -308,6 +312,7 @@ extension AppData {
             reports: PreviewReportData(failure: failure),
             actionLog: PreviewActionLogData(failure: failure),
             reservationCapacity: PreviewReservationCapacityData(failure: failure),
+            bookingRules: PreviewBookingRulesData(failure: failure),
             primaNota: PreviewPrimaNotaData(failure: failure),
             preconto: PreviewPrecontoData(failure: failure),
             regolarizzazione: PreviewRegolarizzazioneData(failure: failure)

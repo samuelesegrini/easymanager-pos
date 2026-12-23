@@ -29,6 +29,8 @@ package protocol ReservationsBackend: Sendable {
     func seat(_ id: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID
     func capacity() async throws(EMCoreError) -> Int?
     func setCapacity(_ maxCovers: Int?) async throws(EMCoreError)
+    func bookingRules() async throws(EMCoreError) -> BookingRules
+    func saveBookingRules(_ rules: BookingRules) async throws(EMCoreError)
 }
 
 /// Reservation agenda and reservation lifecycle.
@@ -99,5 +101,16 @@ public struct Reservations: Sendable {
     /// Imposta la capienza (solo admin); `nil` la toglie.
     public func setCapacity(_ maxCovers: Int?) async throws(EMCoreError) {
         try await backend.setCapacity(maxCovers)
+    }
+
+    /// Orari, durate e pagina pubblica (cassa e admin, dalla `00054`).
+    public func bookingRules() async throws(EMCoreError) -> BookingRules {
+        try await backend.bookingRules()
+    }
+
+    /// Sostituisce le regole per intero (solo admin). Accendere la pagina senza
+    /// nome, telefono o orari viene rifiutato con `EMWEB`.
+    public func saveBookingRules(_ rules: BookingRules) async throws(EMCoreError) {
+        try await backend.saveBookingRules(rules)
     }
 }

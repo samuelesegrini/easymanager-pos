@@ -41,6 +41,31 @@ struct ReservationLoyaltyIntegrationTests {
         try await repo.setStatus(reused, .noShow)   // pulizia per il run successivo
     }
 
+    @Test func bookingRulesSurviveARoundTrip() async throws {
+        let client = makeTestVendorClient()
+        _ = try await client.auth.signIn(email: "admin@dev.local", password: "dev-password")
+        let repo = Reservations(client: client)
+        let prima = try await repo.bookingRules()
+
+        let nuove = BookingRules(
+            onlineEnabled: true, onlineMaxParty: 6, onlineMaxCovers: 20, onlineNoticeMinutes: 60,
+            onlineDaysAhead: 30, slotMinutes: 15, venueName: "Prova", venuePhone: "055 1",
+            venueAddress: "Via Prova 1",
+            hours: [.init(weekday: 5, firstSeating: "19:30", lastSeating: "21:45")],
+            durations: [.init(minCovers: 1, minutes: 90), .init(minCovers: 5, minutes: 150)],
+            closedDays: ["2099-12-25"])
+        try await repo.saveBookingRules(nuove)
+        #expect(try await repo.bookingRules() == nuove)
+
+        // Senza un limite suo la pagina torna a usare tutta la capienza.
+        var senzaLimite = nuove
+        senzaLimite.onlineMaxCovers = nil
+        try await repo.saveBookingRules(senzaLimite)
+        #expect(try await repo.bookingRules() == senzaLimite)
+
+        try await repo.saveBookingRules(prima)
+    }
+
     @Test func seatingOpensTheOrderAndMarksArrived() async throws {
         let client = try await loggedCassa()
         let repo = Reservations(client: client)

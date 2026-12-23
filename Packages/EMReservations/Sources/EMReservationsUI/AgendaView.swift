@@ -82,7 +82,14 @@ public struct AgendaView: View {
         .sheet(item: $editing) { r in
             ReservationEditor(model: model, existing: r)
         }
-        .task { await model.load() }
+        .refreshable { await model.refresh() }
+        .task {
+            await model.load()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                await model.refresh()
+            }
+        }
     }
 }
 

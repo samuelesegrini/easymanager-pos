@@ -247,6 +247,8 @@ struct RoleShellView: View {
             AgendaView(data: data.reservations, staffID: staff.id)
                 .modifier(CapienzaButton(data: data.reservationCapacity,
                                          visibile: station.role == .admin))
+                .modifier(RegolePrenotazioniButton(data: data.bookingRules,
+                                                   visibile: station.role == .admin))
         case .clienti:
             ClientiView(data: data.loyalty,
                         scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil,

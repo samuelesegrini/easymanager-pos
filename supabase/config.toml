@@ -405,6 +405,11 @@ verify_jwt = false
 [functions.booking-webhook]
 verify_jwt = false
 
+# La pagina di prenotazione la apre un cliente, che un token non ce l'ha. Quello
+# che si può chiedere lo limita la funzione, e se c'è posto lo decide il database.
+[functions.prenota]
+verify_jwt = false
+
 [analytics]
 enabled = true
 port = 54327

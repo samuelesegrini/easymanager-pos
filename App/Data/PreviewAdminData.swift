@@ -274,6 +274,38 @@ struct PreviewIntegrationLogData: IntegrationLogData {
         return retryOutcome
     }
 }
+final class PreviewBookingRulesData: BookingRulesData, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: BookingRules
+    let failure: AdminDataFailure?
+
+    init(rules: BookingRules = .previewCena, failure: AdminDataFailure? = nil) {
+        stored = rules
+        self.failure = failure
+    }
+
+    func rules() async throws(AdminDataFailure) -> BookingRules {
+        if let failure { throw failure }
+        return lock.withLock { stored }
+    }
+
+    func save(_ rules: BookingRules) async throws(AdminDataFailure) {
+        if let failure { throw failure }
+        lock.withLock { stored = rules }
+    }
+}
+
+extension BookingRules {
+    /// Cena dal martedì alla domenica, pranzo nel fine settimana.
+    static var previewCena: BookingRules {
+        BookingRules(
+            onlineEnabled: true, venueName: "Da Mario", venuePhone: "055 123456",
+            hours: (2...7).map { Service(weekday: $0, firstSeating: "19:30", lastSeating: "21:30") }
+                + [6, 7].map { Service(weekday: $0, firstSeating: "12:30", lastSeating: "14:00") },
+            durations: [Stay(minCovers: 1, minutes: 90), Stay(minCovers: 5, minutes: 120)])
+    }
+}
+
 final class PreviewReservationCapacityData: ReservationCapacityData, @unchecked Sendable {
     private let lock = NSLock()
     private var stored: Int?

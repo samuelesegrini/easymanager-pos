@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Prenota un tavolo</title>
+  <link rel="stylesheet" href="prenota.css">
+  <script type="module" src="prenota.js"></script>
+</head>
+<body>
+  <header>
+    <p id="locale" class="locale"></p>
+    <button type="button" id="lingua" class="testo" lang="en">English</button>
+  </header>
+  <main>
+    <p id="attesa" role="status" data-t="caricamento">Un momento…</p>
+
+    <section id="chiusa" hidden>
+      <h1 data-t="chiusaTitolo" tabindex="-1"></h1>
+      <p id="chiusa-testo"></p>
+    </section>
+
+    <form id="modulo" method="post" aria-labelledby="titolo" novalidate hidden>
+      <h1 id="titolo" data-t="titolo"></h1>
+      <div class="coppia">
+        <div class="campo">
+          <label for="coperti" data-t="persone"></label>
+          <select id="coperti" name="coperti"></select>
+        </div>
+        <div class="campo">
+          <label for="giorno" data-t="giorno"></label>
+          <input type="date" id="giorno" name="giorno" required aria-describedby="giorno-errore">
+          <p id="giorno-errore" class="errore" hidden></p>
+        </div>
+      </div>
+      <fieldset id="orari" aria-describedby="orari-stato">
+        <legend data-t="orario"></legend>
+        <div id="orari-elenco" class="orari"></div>
+        <p id="orari-stato" role="status"></p>
+      </fieldset>
+      <div class="campo">
+        <label for="nome" data-t="nome"></label>
+        <input type="text" id="nome" name="nome" autocomplete="name" required minlength="2" maxlength="80"
+               enterkeyhint="next" aria-describedby="nome-errore">
+        <p id="nome-errore" class="errore" hidden></p>
+      </div>
+      <div class="campo">
+        <label for="telefono" data-t="telefono"></label>
+        <input type="tel" id="telefono" name="telefono" autocomplete="tel" required maxlength="30"
+               enterkeyhint="next" aria-describedby="telefono-errore telefono-aiuto">
+        <p id="telefono-aiuto" class="aiuto" data-t="telefonoAiuto"></p>
+        <p id="telefono-errore" class="errore" hidden></p>
+      </div>
+      <div class="campo">
+        <label for="nota" data-t="nota"></label>
+        <textarea id="nota" name="nota" rows="2" maxlength="300" aria-describedby="nota-aiuto"></textarea>
+        <p id="nota-aiuto" class="aiuto" data-t="notaAiuto"></p>
+      </div>
+      <p id="esito" class="errore" role="alert" hidden></p>
+      <button type="submit" id="invia" data-t="invia"></button>
+      <p id="gruppi" class="aiuto"></p>
+    </form>
+
+    <section id="prenotazione" hidden>
+      <h1 id="prenotazione-titolo" tabindex="-1"></h1>
+      <dl>
+        <div><dt data-t="quando"></dt><dd id="p-quando"></dd></div>
+        <div><dt data-t="persone"></dt><dd id="p-coperti"></dd></div>
+        <div><dt data-t="aNomeDi"></dt><dd id="p-nome"></dd></div>
+        <div id="p-indirizzo-riga"><dt data-t="dove"></dt><dd id="p-indirizzo"></dd></div>
+      </dl>
+      <div id="azioni">
+        <p data-t="tieniLink"></p>
+        <div class="pulsanti">
+          <button type="button" id="condividi" data-t="condividi"></button>
+          <button type="button" id="calendario" class="secondario" data-t="calendario"></button>
+          <button type="button" id="disdici" class="secondario" data-t="disdici"></button>
+        </div>
+      </div>
+      <p id="p-esito" role="status"></p>
+      <p><a id="nuova" href="./" data-t="nuova"></a></p>
+      <dialog id="conferma" aria-labelledby="conferma-titolo">
+        <h2 id="conferma-titolo" data-t="confermaTitolo"></h2>
+        <p data-t="confermaTesto"></p>
+        <form method="dialog" class="pulsanti">
+          <button value="si" data-t="confermaSi"></button>
+          <button value="no" class="secondario" data-t="confermaNo" autofocus></button>
+        </form>
+      </dialog>
+    </section>
+  </main>
+  <footer id="piede" hidden>
+    <p id="contatti"></p>
+    <details>
+      <summary data-t="privacyTitolo"></summary>
+      <p id="privacy"></p>
+    </details>
+  </footer>
+  <noscript><p>Per prenotare da questa pagina serve JavaScript. / This page needs JavaScript.</p></noscript>
+</body>
+</html>
