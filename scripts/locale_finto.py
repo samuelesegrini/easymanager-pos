@@ -31,6 +31,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from xml.etree import ElementTree
+from zoneinfo import ZoneInfo
 
 MODI = {
     "ok": "acceso",
@@ -179,7 +180,8 @@ class Registratore(Epson):
                 elif comando == "openDrawer":
                     self.esce("cassetto", "cassetto aperto")
                 elif comando == "queryPrinterStatus":
-                    return None, "<lastTransmissionOutcome>0</lastTransmissionOutcome>"
+                    return None, ("<lastTransmissionOutcome>0</lastTransmissionOutcome>"
+                                  f"<lastTransmissionDate>{datetime.now(ZoneInfo('Europe/Rome')):%d/%m/%Y}</lastTransmissionDate>")
             if any(c == "beginFiscalReceipt" for c, _ in comandi):
                 return self.documento(comandi)
         except (KeyError, ValueError) as problema:

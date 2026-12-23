@@ -3,28 +3,10 @@ public import Foundation
 /// A coherent inventory read used by the engine and its adapters.
 public struct InventoryOverview: Sendable, Equatable {
     public let stock: [ProductStock]
-    public let shoppingList: [ShoppingItem]
-    public let expiringLots: [ExpiringLot]
-    public let productCosts: [ProductCost]
+    public let expiring: [ExpiringLot]
+    public let shopping: [ShoppingItem]
+    public let costs: [ProductCost]
     public let dishCosts: [DishCost]
-
-    public var shopping: [ShoppingItem] { shoppingList }
-    public var expiring: [ExpiringLot] { expiringLots }
-    public var costs: [ProductCost] { productCosts }
-
-    public init(
-        stock: [ProductStock],
-        shoppingList: [ShoppingItem],
-        expiringLots: [ExpiringLot],
-        productCosts: [ProductCost],
-        dishCosts: [DishCost]
-    ) {
-        self.stock = stock
-        self.shoppingList = shoppingList
-        self.expiringLots = expiringLots
-        self.productCosts = productCosts
-        self.dishCosts = dishCosts
-    }
 
     public init(
         stock: [ProductStock],
@@ -33,13 +15,11 @@ public struct InventoryOverview: Sendable, Equatable {
         costs: [ProductCost],
         dishCosts: [DishCost] = []
     ) {
-        self.init(
-            stock: stock,
-            shoppingList: shopping,
-            expiringLots: expiring,
-            productCosts: costs,
-            dishCosts: dishCosts
-        )
+        self.stock = stock
+        self.expiring = expiring
+        self.shopping = shopping
+        self.costs = costs
+        self.dishCosts = dishCosts
     }
 }
 

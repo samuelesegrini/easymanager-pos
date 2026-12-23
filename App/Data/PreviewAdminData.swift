@@ -159,8 +159,18 @@ struct PreviewFiscalDocumentData: FiscalDocumentData {
         return documents
     }
 
+    func recordClosing(id: UUID, secondsAgo: Int, fromPanel: Bool) async throws(AdminDataFailure) -> Int {
+        if let failure { throw failure }
+        return documents.count
+    }
+
+    func latestClosings(limit: Int) async throws(AdminDataFailure) -> [FiscalClosing] {
+        if let failure { throw failure }
+        return []
+    }
+
     func setTransmission(
-        day: Date, status: TransmissionStatus, detail: String?, raw: String?
+        closingID: UUID, status: TransmissionStatus, detail: String?, raw: String?
     ) async throws(AdminDataFailure) -> Int {
         if let failure { throw failure }
         return documents.count

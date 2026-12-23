@@ -100,7 +100,7 @@ struct DocumentiView: View {
                 // La chiusura sta qui perché è il posto dove poi si controlla
                 // se l'invio dei corrispettivi è andato.
                 NavigationLink {
-                    ChiusuraGiornataView(devices: devices)
+                    ChiusuraGiornataView(devices: devices, documenti: fiscalLedger)
                 } label: {
                     Label("Chiusura giornata", systemImage: "lock.doc")
                 }

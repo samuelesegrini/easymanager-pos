@@ -6,6 +6,15 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-23
+
+The public API is stable from this version: see *Versioning* in the README.
+
+**No driver has been tried on a real device.** Fiscal registers, printers, card
+terminals and Bluetooth were only tested against simulated devices. Before taking
+real payments, try a sale, a refund and a daily close on your own register. The
+Epson ePOS driver refuses receipts with a codice fiscale or a partita IVA.
+
 ### Added
 
 - `OrderSessionData.setOrderChannel(orderID:channel:)` switches an open order
@@ -52,7 +61,6 @@ All notable changes to EasyManagerKit are documented here. The format follows
   throw `.rejected("unsupported")`, so existing conformances keep compiling.
 - `ClientiView(managesPersonalData:)` opens a customer's card, from which the
   owner exports or erases their data. Off by default.
-
 - `HardwareHub.hasDevice(role:)` and `HardwareHub.capabilities(role:)` answer from
   the configuration, without asking the devices over the network.
 - `CheckoutView` accepts a `title`.
@@ -74,25 +82,48 @@ All notable changes to EasyManagerKit are documented here. The format follows
 - `CheckoutRefundPlan`: what a receipt can still give back. It takes the bill
   discount off each dish, includes covers and starts from what earlier refunds
   returned, so partial refunds never add up to more than the receipt.
+- `FiscalOutcome.transmissionDate`: the day of the last transmission, when the
+  register reports it. Registers transmit later than they close, so without it an
+  outcome may belong to the previous closing. `EpsonFiscalDevice` reads it.
 - `CheckoutRefundedItem`, `CheckoutFiscalRefund.items`,
   `CheckoutFiscalRecord.refundedItems` and `FiscalDocument.refundedItems` record
   which dishes went back.
 - `CheckoutFiscalEmitter.recordPrintedRefund` records a refund the register
   printed without answering.
 
+### Removed
+
+- **Source breaking:** `FiscalXML.receipt(_:operatorID:)` and
+  `FiscalXML.refund(_:operatorID:)`. They trapped on a receipt the register does
+  not accept, such as one with a codice fiscale. Use
+  `receipt(_:profile:)` and `refund(_:profile:)`, which throw; the profile
+  defaults to `.epsonFP`, and `withOperator(_:)` sets the operator.
+- **Source breaking:** `FiscalPayment`, which nothing accepted. Use
+  `FiscalReceipt.Payment`.
+- **Source breaking:** the second set of names on `InventoryOverview`
+  (`shoppingList`, `expiringLots`, `productCosts` and their initializer). Use
+  `shopping`, `expiring` and `costs`.
+
 ### Changed
 
 - **Source breaking:** `OrderLine` no longer defaults `vatRate` to `0`. A caller
   that left it out compiled, and every dish was rung up on the fallback
   department at 22%.
-- **Source breaking:** `ReservationStatus.disdetta` and
-  `KitchenDataFailure.lineChanged` are new cases; exhaustive switches over these
-  enums need a branch for them.
+- **Source breaking:** existing enums have new cases, and exhaustive switches over
+  them need a branch: `PaymentOutcome`, `ReservationStatus`, `KitchenDataFailure`,
+  `FiscalDocumentKind`, `CheckoutFailure`, `CheckoutDataFailure`,
+  `CheckoutBlocker`, `CheckoutPhase`, `CheckoutOperation`, `CheckoutIntent`,
+  `CheckoutCommand`, `CheckoutEvent`, `CheckoutPaymentAuthorization`,
+  `CheckoutManualReviewReason`, `CheckoutRepairSuggestion` and
+  `CheckoutActionRecommendation`.
 - The checkout's split by line becomes a split by dish built on `ItemSplit`:
   quantities can be split, covers can be chosen and paid dishes leave the list.
 
 ### Fixed
 
+- `AsyncStream.mapResourceUpdates` always ends the upstream when its consumer
+  stops. A cancellation that arrived while an update was being forwarded left the
+  upstream subscription open for as long as someone held it.
 - The recommended cash and electronic buttons in the checkout are separate
   controls: they shared a list row, where one tap could trigger both.
 - The agenda starts from the hour of the first reservation. When that one was
@@ -172,6 +203,7 @@ All notable changes to EasyManagerKit are documented here. The format follows
   under `Incubator/Integrations`.
 - All compatibility promises for the pre-0.1 local package layout.
 
-[Unreleased]: https://github.com/samuelesegrini/easymanager-pos/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/samuelesegrini/easymanager-pos/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/samuelesegrini/easymanager-pos/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/samuelesegrini/easymanager-pos/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/samuelesegrini/easymanager-pos/releases/tag/v0.1.0

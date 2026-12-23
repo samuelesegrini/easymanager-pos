@@ -12,9 +12,10 @@ import EMHardwareKit
 struct ChiusuraGiornataView: View {
     @State private var model: ChiusuraGiornataModel
     @State private var confermaChiusura = false
+    @State private var confermaPannello = false
 
-    init(devices: any HardwareAdminData) {
-        _model = State(wrappedValue: ChiusuraGiornataModel(devices: devices))
+    init(devices: any HardwareAdminData, documenti: any FiscalDocumentData) {
+        _model = State(wrappedValue: ChiusuraGiornataModel(devices: devices, documenti: documenti))
     }
 
     var body: some View {
@@ -58,6 +59,21 @@ struct ChiusuraGiornataView: View {
                 Text("Chiude la giornata sulla RT e avvia l'invio dei corrispettivi all'Agenzia delle Entrate. Dopo la chiusura non si battono più scontrini su questa giornata.")
             }
 
+            if model.annotazioneInSospeso || !model.capacita.isEmpty {
+                Section {
+                    EMButton(model.annotazioneInSospeso ? "Annota la chiusura" : "Ho già chiuso dalla RT") {
+                        if model.annotazioneInSospeso {
+                            Task { await model.annotaChiusura() }
+                        } else {
+                            confermaPannello = true
+                        }
+                    }
+                    .disabled(model.inCorso != nil)
+                } footer: {
+                    Text("Se la giornata è stata chiusa dal pannello del registratore, o il rapporto Z è uscito e l'app ha dato errore. Non manda niente alla RT: serve a «Verifica invio» per sapere quali documenti sono partiti.")
+                }
+            }
+
             if let messaggio = model.messaggio {
                 Section { EMNotice(EMNoticeState(.conferma, messaggio)) }
             }
@@ -75,6 +91,16 @@ struct ChiusuraGiornataView: View {
             Button("Annulla", role: .cancel) {}
         } message: {
             Text("La RT stampa il rapporto Z e trasmette i corrispettivi. Non si annulla.")
+        }
+        .confirmationDialog("Il rapporto Z è uscito dalla RT?",
+                            isPresented: $confermaPannello,
+                            titleVisibility: .visible) {
+            Button("Sì, annota la chiusura") {
+                Task { await model.annotaChiusura() }
+            }
+            Button("Annulla", role: .cancel) {}
+        } message: {
+            Text("I documenti battuti fino a questo momento risulteranno chiusi.")
         }
         .emFeedback(.confermato, trigger: model.messaggio)
         .emFeedback(.errore, trigger: model.errore)

@@ -20,8 +20,8 @@ struct EpsonRefundTests {
     }
 
     @Test("Il reso porta le righe rese e il riferimento all'originale")
-    func buildsRefundRows() {
-        let xml = FiscalXML.refund(reso())
+    func buildsRefundRows() throws {
+        let xml = try FiscalXML.refund(reso())
         #expect(xml.contains("<printRecRefund"))
         #expect(xml.contains("description=\"Vino della casa\""))
         #expect(xml.contains("unitPrice=\"12.00\""))
@@ -33,10 +33,10 @@ struct EpsonRefundTests {
     }
 
     @Test("La data dell'originale non dipende dalla lingua del dispositivo")
-    func dateIsStable() {
+    func dateIsStable() throws {
         // Un formattatore che segue la lingua di sistema scriverebbe 8/1/2026 su
         // un iPad inglese, e la RT rifiuterebbe il riferimento.
-        #expect(FiscalXML.refund(reso()).contains("01/08/2026"))
+        #expect(try FiscalXML.refund(reso()).contains("01/08/2026"))
     }
 
     @Test("Il totale di un reso è la somma delle righe rese")
@@ -75,7 +75,7 @@ struct EpsonRefundTests {
     }
 
     @Test("Il saldo di un non riscosso richiama il documento originale")
-    func settlementRecallsTheOriginal() {
+    func settlementRecallsTheOriginal() throws {
         // Per una prestazione di servizi il momento impositivo IVA e' il
         // pagamento: alla riscossione va emesso un secondo documento che
         // richiama gli estremi del primo (circolare AdE 3/E del 21/02/2020).
@@ -88,15 +88,15 @@ struct EpsonRefundTests {
                                 calendar: Calendar(identifier: .gregorian),
                                 timeZone: TimeZone(identifier: "Europe/Rome"),
                                 year: 2026, month: 8, day: 1).date!))
-        let xml = FiscalXML.receipt(saldo)
+        let xml = try FiscalXML.receipt(saldo)
         #expect(xml.contains("SALDO DOC 0042"))
         #expect(xml.contains("01/08/2026"))
         #expect(xml.contains("<printRecMessage"))
     }
 
     @Test("Uno scontrino normale non richiama niente")
-    func plainReceiptHasNoReference() {
-        #expect(!FiscalXML.receipt(sampleReceipt()).contains("<printRecMessage"))
+    func plainReceiptHasNoReference() throws {
+        #expect(try !FiscalXML.receipt(sampleReceipt()).contains("<printRecMessage"))
     }
 
     @Test("Un driver che non sa fare resi lo dice invece di fingere")

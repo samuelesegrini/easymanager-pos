@@ -252,11 +252,23 @@ struct CollaudoTests {
         #expect(try await sala.tavolo("1").occupied == false)
 
         // Chiusura della RT e quadratura: tornano al centesimo.
-        let chiusura = ChiusuraGiornataModel(devices: cassa.data.hardware)
+        let chiusura = ChiusuraGiornataModel(
+            devices: cassa.data.hardware, documenti: cassa.data.fiscalDocuments)
         await chiusura.carica()
         await chiusura.rapportoX()
         await chiusura.chiusura()
         #expect(chiusura.errore == nil)
+        #expect(!chiusura.annotazioneInSospeso)
+        #expect(try await cassa.documenti(ordine).allSatisfy { $0.transmissionStatus == .sconosciuto })
+        let documenti = DocumentiModel(fiscalLedger: cassa.data.fiscalDocuments, devices: cassa.data.hardware)
+        await documenti.verificaInvio()
+        // Con due collaudi nello stesso giorno la RT non dice a quale chiusura si
+        // riferisce: l'esito vale solo per la prima.
+        let chiusure = try await cassa.data.fiscalDocuments.latestClosings(limit: 2)
+        let sola = chiusure.count == 1 || FiscalDocument.day(chiusure[1].closedAt) != FiscalDocument.day(.now)
+        #expect(try await cassa.documenti(ordine).allSatisfy {
+            $0.transmissionStatus == (sola ? .ok : .sconosciuto)
+        })
         let zeta = try #require(try await Locale.fogli("cassa", "chiusura").last)
         await primaNota.carica()
         let attesi = try #require(primaNota.totali)

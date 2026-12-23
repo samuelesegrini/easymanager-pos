@@ -178,3 +178,28 @@ public struct FiscalDocument: Codable, Sendable, Identifiable, Equatable, Hashab
     /// La giornata fiscale di una data, nella forma che il database si aspetta.
     public static func day(_ date: Date) -> String { PostgresDay<RomeDay>.stringa(date) }
 }
+
+/// Una chiusura giornaliera della RT (`00053`): i documenti che ha portato via
+/// condividono l'esito dell'invio.
+public struct FiscalClosing: Codable, Sendable, Identifiable, Equatable {
+    public let id: UUID
+    /// Quando la RT ha chiuso.
+    public let closedAt: Date
+    /// Chiusa dal pannello della RT, e solo annotata dall'app.
+    public let fromPanel: Bool
+    public let transmissionStatus: TransmissionStatus
+    public let transmissionDetail: String?
+    /// Quando si è chiesto l'esito alla RT; `nil` se nessuno l'ha ancora fatto.
+    public let verifiedAt: Date?
+
+    public init(id: UUID, closedAt: Date, fromPanel: Bool = false,
+                transmissionStatus: TransmissionStatus = .sconosciuto,
+                transmissionDetail: String? = nil, verifiedAt: Date? = nil) {
+        self.id = id
+        self.closedAt = closedAt
+        self.fromPanel = fromPanel
+        self.transmissionStatus = transmissionStatus
+        self.transmissionDetail = transmissionDetail
+        self.verifiedAt = verifiedAt
+    }
+}

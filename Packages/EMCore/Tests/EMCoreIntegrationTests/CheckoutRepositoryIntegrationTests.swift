@@ -44,4 +44,34 @@ struct CheckoutRepositoryIntegrationTests {
         #expect(try await Tables(client: client).tableStatus()
             .first { $0.name == "D1" }?.occupied == false)   // saldato -> tavolo libero
     }
+
+    /// La chiusura porta via i documenti battuti fin lì, e l'esito dell'invio va
+    /// su quelli: non sul giorno in cui lo si chiede.
+    @Test func aClosingOwnsItsDocuments() async throws {
+        let checkout = CheckoutLedger(client: try await loggedCassa())
+        func scontrino() async throws -> UUID {
+            try await checkout.recordFiscalDocument(
+                kind: .scontrino, orderId: nil, parentDocumentId: nil, docNumber: "0001", totalCents: 100,
+                transmissionStatus: .sconosciuto, transmissionDetail: nil, rawResponse: nil, staffId: nil)
+        }
+        func esito(_ id: UUID) async throws -> TransmissionStatus? {
+            try await checkout.fiscalDocuments(from: .now.addingTimeInterval(-86_400), to: .now)
+                .first { $0.id == id }?.transmissionStatus
+        }
+        let prima = try await scontrino()
+        let chiusura = UUID()
+        let quanti = try await checkout.recordFiscalClosing(id: chiusura, secondsAgo: 0, fromPanel: false)
+        #expect(quanti >= 1)
+        #expect(try await checkout.recordFiscalClosing(id: chiusura, secondsAgo: 0, fromPanel: false) == quanti)
+        let dopo = try await scontrino()
+
+        let ultima = try #require(try await checkout.latestFiscalClosings(limit: 1).first)
+        #expect(ultima.id == chiusura)
+        #expect(ultima.verifiedAt == nil)
+        #expect(try await checkout.setTransmissionStatus(
+            closingId: chiusura, status: .ok, detail: "esito 0", raw: "<x/>") == quanti)
+        #expect(try await esito(prima) == .ok)
+        #expect(try await esito(dopo) == .sconosciuto)
+        #expect(try await checkout.latestFiscalClosings(limit: 1).first?.transmissionStatus == .ok)
+    }
 }

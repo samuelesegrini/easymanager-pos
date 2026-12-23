@@ -7,9 +7,14 @@ import EMCoreDomain
 /// La superficie dei documenti fiscali posseduta dall'app.
 protocol FiscalDocumentData: Sendable {
     func documents(from: Date, to: Date) async throws(AdminDataFailure) -> [FiscalDocument]
-    /// Aggiorna l'esito di trasmissione di una giornata, e dice quanti ne ha toccati.
+    /// Annota una chiusura già fatta dalla RT, e dice quanti documenti ha preso.
+    /// Con lo stesso `id` si può ripetere senza farne due.
+    func recordClosing(id: UUID, secondsAgo: Int, fromPanel: Bool) async throws(AdminDataFailure) -> Int
+    /// Le ultime chiusure, dalla più recente.
+    func latestClosings(limit: Int) async throws(AdminDataFailure) -> [FiscalClosing]
+    /// Scrive l'esito dell'invio su una chiusura, e dice quanti documenti ha toccato.
     func setTransmission(
-        day: Date, status: TransmissionStatus, detail: String?, raw: String?
+        closingID: UUID, status: TransmissionStatus, detail: String?, raw: String?
     ) async throws(AdminDataFailure) -> Int
     func record(
         kind: FiscalDocumentKind,
@@ -31,12 +36,22 @@ struct EMCoreFiscalDocumentData: FiscalDocumentData {
         try await admin { try await ledger.fiscalDocuments(from: from, to: to) }
     }
 
+    func recordClosing(id: UUID, secondsAgo: Int, fromPanel: Bool) async throws(AdminDataFailure) -> Int {
+        try await admin {
+            try await ledger.recordFiscalClosing(id: id, secondsAgo: secondsAgo, fromPanel: fromPanel)
+        }
+    }
+
+    func latestClosings(limit: Int) async throws(AdminDataFailure) -> [FiscalClosing] {
+        try await admin { try await ledger.latestFiscalClosings(limit: limit) }
+    }
+
     func setTransmission(
-        day: Date, status: TransmissionStatus, detail: String?, raw: String?
+        closingID: UUID, status: TransmissionStatus, detail: String?, raw: String?
     ) async throws(AdminDataFailure) -> Int {
         try await admin {
             try await ledger.setTransmissionStatus(
-                date: day, status: status, detail: detail, raw: raw
+                closingId: closingID, status: status, detail: detail, raw: raw
             )
         }
     }

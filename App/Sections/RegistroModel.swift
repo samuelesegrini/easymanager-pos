@@ -82,6 +82,7 @@ final class RegistroModel {
         case .regolarizzazione: String(localized: "Vendita regolarizzata")
         case .clienteEsportato: String(localized: "Dati di un cliente esportati")
         case .clienteCancellato: String(localized: "Cliente cancellato")
+        case .chiusuraFiscale: String(localized: "Giornata fiscale chiusa")
         }
     }
 
@@ -111,6 +112,7 @@ final class RegistroModel {
         case .regolarizzazione: "doc.badge.checkmark"
         case .clienteEsportato: "person.crop.circle.badge.checkmark"
         case .clienteCancellato: "person.crop.circle.badge.xmark"
+        case .chiusuraFiscale: "lock.doc"
         }
     }
 
@@ -122,7 +124,7 @@ final class RegistroModel {
         case .sconto, .reso, .prezzoLibero, .cambioListino, .sospeso, .cassetto, .movimentoCassa,
              .clienteCancellato: .attesa
         case .riscattoPunti, .spostamento, .unione, .posVerificato, .preconto, .cassaAperta, .cassaChiusa,
-             .regolarizzazione, .clienteEsportato: .corso
+             .regolarizzazione, .clienteEsportato, .chiusuraFiscale: .corso
         case .turnoAperto, .turnoChiuso: .neutro
         }
     }

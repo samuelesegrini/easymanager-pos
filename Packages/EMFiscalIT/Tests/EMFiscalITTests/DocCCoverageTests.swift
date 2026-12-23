@@ -19,7 +19,7 @@ struct EMFiscalITDocCCoverageTests {
     @Test("La landing cita l'API fiscale pubblica")
     func landingCoversPublicAPI() throws {
         let landing = try String(contentsOf: doccURL.appending(path: "EMFiscalIT.md"), encoding: .utf8)
-        for simbolo in ["FiscalReceipt", "FiscalRefund", "FiscalPayment", "HardwareFiscalDocument",
+        for simbolo in ["FiscalReceipt", "FiscalRefund", "HardwareFiscalDocument",
                         "PaymentMethod", "FiscalOutcome", "FiscalTransmission", "FiscalDevice"] {
             #expect(landing.contains("``\(simbolo)``"), "Manca \(simbolo) nella landing DocC")
         }

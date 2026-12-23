@@ -13,8 +13,8 @@ func sampleReceipt() -> FiscalReceipt {
         payments: [.init(method: .contanti, amount: Money(cents: 1720))])
 }
 
-@Test func buildsAFiscalReceiptWithOneRowPerLine() {
-    let xml = FiscalXML.receipt(sampleReceipt())
+@Test func buildsAFiscalReceiptWithOneRowPerLine() throws {
+    let xml = try FiscalXML.receipt(sampleReceipt())
     #expect(xml.contains("<beginFiscalReceipt"))
     #expect(xml.contains("<endFiscalReceipt"))
     #expect(xml.contains("description=\"Margherita\""))
@@ -33,58 +33,58 @@ func sampleReceipt() -> FiscalReceipt {
 /// TICKET. Un conto sospeso sarebbe finito nella memoria fiscale come incassato
 /// in buoni pasto invece che come corrispettivo non riscosso — cioè come soldi
 /// entrati che non erano entrati.
-@Test func nonRiscossoIsFiveNotThree() {
+@Test func nonRiscossoIsFiveNotThree() throws {
     let sospeso = FiscalReceipt(
         lines: [try! FiscalReceipt.Line(description: "Cena", quantity: 1,
                       unitPrice: Money(cents: 5000), department: 2)],
         payments: [.init(method: .nonRiscosso, amount: Money(cents: 5000))])
-    let xml = FiscalXML.receipt(sospeso)
+    let xml = try FiscalXML.receipt(sospeso)
     #expect(xml.contains("paymentType=\"5\""))
     #expect(!xml.contains("paymentType=\"3\""))
     #expect(xml.contains("Non riscosso"))
 }
 
-@Test func ticketIsThreeWithItsOwnDescriptor() {
+@Test func ticketIsThreeWithItsOwnDescriptor() throws {
     let buoni = FiscalReceipt(
         lines: [try! FiscalReceipt.Line(description: "Pranzo", quantity: 1,
                       unitPrice: Money(cents: 800), department: 2)],
         payments: [.init(method: .buonoPasto, amount: Money(cents: 800))])
-    let xml = FiscalXML.receipt(buoni)
+    let xml = try FiscalXML.receipt(buoni)
     #expect(xml.contains("paymentType=\"3\""))
     #expect(xml.contains("index=\"1\""))
 }
 
-@Test func electronicUsesItsConfiguredDescriptor() {
+@Test func electronicUsesItsConfiguredDescriptor() throws {
     // Il progetto del 2023 mandava index 1 per l'elettronico su una FP vera;
     // prima qui era 0 per tutti.
     let carta = FiscalReceipt(
         lines: [try! FiscalReceipt.Line(description: "X", quantity: 1, unitPrice: Money(cents: 100), department: 1)],
         payments: [.init(method: .elettronico, amount: Money(cents: 100))])
-    let xml = FiscalXML.receipt(carta)
+    let xml = try FiscalXML.receipt(carta)
     #expect(xml.contains("paymentType=\"2\""))
     #expect(xml.contains("index=\"1\""))
 }
 
-@Test func cashKeepsTheFirstDescriptor() {
-    #expect(FiscalXML.receipt(sampleReceipt()).contains("paymentType=\"0\""))
-    #expect(FiscalXML.receipt(sampleReceipt()).contains("index=\"0\""))
+@Test func cashKeepsTheFirstDescriptor() throws {
+    #expect(try FiscalXML.receipt(sampleReceipt()).contains("paymentType=\"0\""))
+    #expect(try FiscalXML.receipt(sampleReceipt()).contains("index=\"0\""))
 }
 
-@Test func mapsPaymentMethodsToEpsonCodes() {
-    #expect(FiscalXML.receipt(sampleReceipt()).contains("paymentType=\"0\""))
+@Test func mapsPaymentMethodsToEpsonCodes() throws {
+    #expect(try FiscalXML.receipt(sampleReceipt()).contains("paymentType=\"0\""))
 
     let carta = FiscalReceipt(
         lines: [try! FiscalReceipt.Line(description: "X", quantity: 1, unitPrice: Money(cents: 100), department: 1)],
         payments: [.init(method: .elettronico, amount: Money(cents: 100))])
-    #expect(FiscalXML.receipt(carta).contains("paymentType=\"2\""))
+    #expect(try FiscalXML.receipt(carta).contains("paymentType=\"2\""))
 }
 
-@Test func escapesDescriptionsSoAQuoteCannotBreakTheDocument() {
+@Test func escapesDescriptionsSoAQuoteCannotBreakTheDocument() throws {
     let receipt = FiscalReceipt(
         lines: [try! FiscalReceipt.Line(description: "Vino \"della casa\" & co", quantity: 1,
                       unitPrice: Money(cents: 500), department: 1)],
         payments: [.init(method: .contanti, amount: Money(cents: 500))])
-    let xml = FiscalXML.receipt(receipt)
+    let xml = try FiscalXML.receipt(receipt)
     #expect(xml.contains("&quot;della casa&quot;"))
     #expect(xml.contains("&amp; co"))
 }

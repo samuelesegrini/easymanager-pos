@@ -15,7 +15,8 @@ struct InfoPlistTests {
     @Test("Il numero di versione è leggibile, altrimenti il controllo non confronta niente")
     func hasReadableVersion() throws {
         let version = try #require(AppModel.installedVersion)
-        #expect(version < AppVersion(major: 1, minor: 0, patch: 0), "la 1.0 non è ancora uscita")
+        #expect(version >= AppVersion(major: 1, minor: 0, patch: 0),
+                "il database (00053) chiede almeno la 1.0.0: più vecchia, l'app mostrerebbe l'avviso a ogni avvio")
     }
 
     @Test("La descrizione d'uso della rete locale c'è e non è vuota")

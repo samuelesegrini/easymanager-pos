@@ -23,8 +23,9 @@ extension AsyncStream {
         >.makeStream(bufferingPolicy: .bufferingNewest(1))
         let upstream = self
         let pump = Task {
+            // Senza uscita anticipata se il task è annullato: a chiudere il flusso
+            // d'origine è `next()`, e uscendo dal ciclo resterebbe aperto.
             for await update in upstream {
-                guard !Task.isCancelled else { break }
                 switch update {
                 case .current(let value):
                     continuation.yield(.current(transformValue(value)))

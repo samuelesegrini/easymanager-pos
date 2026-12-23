@@ -8,26 +8,14 @@ import EMMoney
 /// Struttura di uno scontrino: apertura, una riga per prodotto, i pagamenti,
 /// chiusura. Usato da ``EpsonFiscalDevice``.
 public enum FiscalXML {
-    /// Serializza uno scontrino fiscale nell'XML Fiscal ePOS-Print, con il
-    /// profilo di una FP.
-    /// - Parameters:
-    ///   - receipt: Le righe e i pagamenti del documento.
-    ///   - operatorID: L'identificativo operatore configurato sulla RT; `"1"` di default.
-    /// - Returns: Il corpo XML pronto per il POST al registratore.
-    public static func receipt(_ receipt: FiscalReceipt, operatorID: String = "1") -> String {
-        // Il profilo FP conosce tutti i mezzi di pagamento (lo verifica un
-        // test): qui il rifiuto non può arrivare.
-        try! self.receipt(receipt, profile: .epsonFP.withOperator(operatorID))
-    }
-
     /// Serializza uno scontrino fiscale nell'XML Fiscal ePOS-Print.
     /// - Parameters:
     ///   - receipt: Le righe e i pagamenti del documento.
-    ///   - profile: Codici di pagamento, operatore e testi dei richiami.
+    ///   - profile: Codici di pagamento, operatore e testi dei richiami; quello delle FP di default.
     /// - Returns: Il corpo XML pronto per il POST al registratore.
     /// - Throws: `HardwareIssue/rejected(code:message:)` se un pagamento usa un
     ///   mezzo che il profilo non prevede.
-    public static func receipt(_ receipt: FiscalReceipt, profile: FiscalDeviceProfile) throws -> String {
+    public static func receipt(_ receipt: FiscalReceipt, profile: FiscalDeviceProfile = .epsonFP) throws -> String {
         let operatorID = profile.operatorID
         var rows = "<beginFiscalReceipt operator=\"\(operatorID)\" />"
         // Il saldo di un corrispettivo non riscosso richiama il documento che
@@ -110,21 +98,11 @@ public enum FiscalXML {
     ///   `HardwareIssue`, che è il comportamento giusto.
     /// - Parameters:
     ///   - refund: Le righe rese e il riferimento all'originale.
-    ///   - operatorID: L'identificativo operatore; `"1"` di default.
-    /// - Returns: Il corpo XML pronto per il POST al registratore.
-    public static func refund(_ refund: FiscalRefund, operatorID: String = "1") -> String {
-        // Il reso si rimborsa in contanti, che il profilo FP prevede sempre.
-        try! self.refund(refund, profile: .epsonFP.withOperator(operatorID))
-    }
-
-    /// Serializza un documento di reso nell'XML Fiscal ePOS-Print.
-    /// - Parameters:
-    ///   - refund: Le righe rese e il riferimento all'originale.
-    ///   - profile: Codici di pagamento, operatore e testi dei richiami.
+    ///   - profile: Codici di pagamento, operatore e testi dei richiami; quello delle FP di default.
     /// - Returns: Il corpo XML pronto per il POST al registratore.
     /// - Throws: `HardwareIssue/rejected(code:message:)` se il profilo non
     ///   prevede il contante, con cui si rimborsa.
-    public static func refund(_ refund: FiscalRefund, profile: FiscalDeviceProfile) throws -> String {
+    public static func refund(_ refund: FiscalRefund, profile: FiscalDeviceProfile = .epsonFP) throws -> String {
         let operatorID = profile.operatorID
         let riferimento = escape(profile.refundMessage(documentNumber: refund.originalDocumentNumber,
                                                        date: refund.originalDate))
