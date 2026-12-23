@@ -145,6 +145,89 @@ extension SupabaseReservations {
     }
 }
 
+// MARK: - Il servizio (00054)
+
+extension SupabaseReservations {
+    func stays() async throws(EMCoreError) -> [StayEstimate] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "reservations.stays") {
+            try await client.rpc("stay_estimates").execute().value
+        }
+    }
+
+    func setStay(minCovers: Int, minutes: Int?) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "reservations.setStay",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.rpc("set_stay", params: RPCParams.postgres([
+                "min_covers": minCovers,
+                "minutes": minutes,
+            ])).execute()
+        }
+    }
+
+    func waitlist() async throws(EMCoreError) -> [WaitlistEntry] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "reservations.waitlist") {
+            try await client.rpc("waitlist").execute().value
+        }
+    }
+
+    func joinWaitlist(
+        id: UUID, name: String, covers: Int, phone: String?, note: String?
+    ) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "reservations.joinWaitlist",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.rpc("join_waitlist", params: RPCParams.postgres([
+                "id": id,
+                "name": name,
+                "covers": covers,
+                "phone": phone,
+                "note": note,
+            ])).execute()
+        }
+    }
+
+    func leaveWaitlist(id: UUID) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "reservations.leaveWaitlist",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.rpc("leave_waitlist", params: RPCParams.postgres([
+                "id": id,
+            ])).execute()
+        }
+    }
+
+    func seatWaitlist(id: UUID, tableId: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID {
+        try await SupabaseFailureTranslation.call(
+            operation: "reservations.seatWaitlist",
+            disposition: .mayHaveCommitted
+        ) {
+            try await client.rpc("seat_waitlist", params: RPCParams.postgres([
+                "id": id,
+                "table_id": tableId,
+                "waiter_id": waiterId,
+            ])).execute().value
+        }
+    }
+
+    func serviceSheet(from: Date, to: Date) async throws(EMCoreError) -> [ServiceSheetRow] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "reservations.serviceSheet") {
+            try await client.rpc("service_sheet", params: RPCParams.postgres([
+                "from": Self.iso.format(from), "to": Self.iso.format(to),
+            ])).execute().value
+        }
+    }
+
+    func guests(orderId: UUID) async throws(EMCoreError) -> [SeatedGuest] {
+        try await SupabaseFailureTranslation.read(client: client, operation: "reservations.guests") {
+            try await client.rpc("order_guest", params: RPCParams.postgres(["order_id": orderId])).execute().value
+        }
+    }
+}
+
 extension Reservations {
     init(client: SupabaseClient) {
         self.init(backend: SupabaseReservations(client: client))

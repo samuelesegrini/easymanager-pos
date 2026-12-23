@@ -218,6 +218,32 @@ struct SupabaseLoyalty: LoyaltyBackend {
             ])).execute()
         }
     }
+
+    func card(customerId: UUID) async throws(EMCoreError) -> CustomerCard? {
+        try await SupabaseFailureTranslation.read(client: client, operation: "loyalty.card") {
+            let rows: [CustomerCard] = try await client.rpc("customer_card", params: RPCParams.postgres([
+                "customer_id": customerId,
+            ])).execute().value
+            return rows.first
+        }
+    }
+
+    func saveProfile(
+        customerId: UUID, note: String, tags: [String], allergies: String, consent: Bool
+    ) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "loyalty.saveProfile",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.rpc("save_customer_profile", params: RPCParams.postgres([
+                "customer_id": customerId,
+                "note": note,
+                "tags": tags,
+                "allergies": allergies,
+                "consent": consent,
+            ])).execute()
+        }
+    }
 }
 
 extension Loyalty {

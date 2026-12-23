@@ -29,6 +29,16 @@ package protocol ReservationsBackend: Sendable {
     func seat(_ id: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID
     func capacity() async throws(EMCoreError) -> Int?
     func setCapacity(_ maxCovers: Int?) async throws(EMCoreError)
+    func stays() async throws(EMCoreError) -> [StayEstimate]
+    func setStay(minCovers: Int, minutes: Int?) async throws(EMCoreError)
+    func waitlist() async throws(EMCoreError) -> [WaitlistEntry]
+    func joinWaitlist(
+        id: UUID, name: String, covers: Int, phone: String?, note: String?
+    ) async throws(EMCoreError)
+    func leaveWaitlist(id: UUID) async throws(EMCoreError)
+    func seatWaitlist(id: UUID, tableId: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID
+    func serviceSheet(from: Date, to: Date) async throws(EMCoreError) -> [ServiceSheetRow]
+    func guests(orderId: UUID) async throws(EMCoreError) -> [SeatedGuest]
 }
 
 /// Reservation agenda and reservation lifecycle.
@@ -99,5 +109,49 @@ public struct Reservations: Sendable {
     /// Imposta la capienza (solo admin); `nil` la toglie.
     public func setCapacity(_ maxCovers: Int?) async throws(EMCoreError) {
         try await backend.setCapacity(maxCovers)
+    }
+
+    /// Quanto resta un gruppo: una riga per fascia, più quelle delle sale che
+    /// hanno abbastanza conti da averne una loro.
+    public func stays() async throws(EMCoreError) -> [StayEstimate] {
+        try await backend.stays()
+    }
+
+    /// Scrive la durata di una fascia (solo admin); `nil` torna a quella misurata.
+    public func setStay(minCovers: Int, minutes: Int?) async throws(EMCoreError) {
+        try await backend.setStay(minCovers: minCovers, minutes: minutes)
+    }
+
+    /// Chi aspetta un tavolo, in ordine d'arrivo.
+    public func waitlist() async throws(EMCoreError) -> [WaitlistEntry] {
+        try await backend.waitlist()
+    }
+
+    /// Mette in lista un gruppo. Con lo stesso `id` si può ripetere senza
+    /// metterlo in coda due volte.
+    public func joinWaitlist(
+        id: UUID, name: String, covers: Int, phone: String?, note: String?
+    ) async throws(EMCoreError) {
+        try await backend.joinWaitlist(id: id, name: name, covers: covers, phone: phone, note: note)
+    }
+
+    public func leaveWaitlist(id: UUID) async throws(EMCoreError) {
+        try await backend.leaveWaitlist(id: id)
+    }
+
+    /// Fa sedere un gruppo e ne apre il conto. Rifiuta con `EMOCC` se il tavolo
+    /// nel frattempo è stato preso.
+    public func seatWaitlist(id: UUID, tableId: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID {
+        try await backend.seatWaitlist(id: id, tableId: tableId, waiterId: waiterId)
+    }
+
+    /// Le prenotazioni attive fra due istanti con allergie, etichette e visite.
+    public func serviceSheet(from: Date, to: Date) async throws(EMCoreError) -> [ServiceSheetRow] {
+        try await backend.serviceSheet(from: from, to: to)
+    }
+
+    /// Chi è seduto a un conto: più di uno se due prenotazioni si sono unite.
+    public func guests(orderId: UUID) async throws(EMCoreError) -> [SeatedGuest] {
+        try await backend.guests(orderId: orderId)
     }
 }

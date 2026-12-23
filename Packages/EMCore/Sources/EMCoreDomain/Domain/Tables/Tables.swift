@@ -16,6 +16,7 @@ package protocol TablesBackend: Sendable {
         shape: String
     ) async throws(EMCoreError)
     func deleteTable(id: UUID) async throws(EMCoreError)
+    func markClean(tableId: UUID) async throws(EMCoreError)
 }
 
 /// Floor-plan reads, observation, and administration.
@@ -72,5 +73,10 @@ public struct Tables: Sendable {
 
     public func deleteTable(id: UUID) async throws(EMCoreError) {
         try await backend.deleteTable(id: id)
+    }
+
+    /// Il tavolo è stato sparecchiato (sala, cassa e admin).
+    public func markClean(tableId: UUID) async throws(EMCoreError) {
+        try await backend.markClean(tableId: tableId)
     }
 }

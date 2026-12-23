@@ -39,6 +39,12 @@ struct UnavailableClientTests {
         await expectUnavailable { _ = try await client.integrations.itemsToMap() }
         await expectUnavailable { _ = try await client.integrations.retry(eventId: UUID()) }
         await expectUnavailable { _ = try await client.reservations.capacity() }
+        await expectUnavailable { _ = try await client.reservations.stays() }
+        await expectUnavailable { _ = try await client.reservations.waitlist() }
+        await expectUnavailable { _ = try await client.reservations.serviceSheet(from: Date(), to: Date()) }
+        await expectUnavailable { _ = try await client.reservations.guests(orderId: UUID()) }
+        await expectUnavailable { _ = try await client.loyalty.card(customerId: UUID()) }
+        await expectUnavailable { try await client.tables.markClean(tableId: UUID()) }
         await expectUnavailable {
             try await client.orders.voidLine(UUID(), quantity: 1, reason: "x")
         }

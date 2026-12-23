@@ -38,6 +38,10 @@ package protocol LoyaltyBackend: Sendable {
     func suspendedOrders(customerId: UUID) async throws(EMCoreError) -> [Order]
     func exportCustomer(id: UUID) async throws(EMCoreError) -> String
     func eraseCustomer(id: UUID) async throws(EMCoreError)
+    func card(customerId: UUID) async throws(EMCoreError) -> CustomerCard?
+    func saveProfile(
+        customerId: UUID, note: String, tags: [String], allergies: String, consent: Bool
+    ) async throws(EMCoreError)
 }
 
 /// Loyalty register, rules, lookup, and redemption.
@@ -131,5 +135,21 @@ public struct Loyalty: Sendable {
     ///   dei soldi, `EMPRE` se ha una prenotazione da onorare.
     public func eraseCustomer(id: UUID) async throws(EMCoreError) {
         try await backend.eraseCustomer(id: id)
+    }
+
+    /// La scheda del cliente: visite, preferenze e allergie.
+    public func card(customerId: UUID) async throws(EMCoreError) -> CustomerCard? {
+        try await backend.card(customerId: customerId)
+    }
+
+    /// Scrive la scheda (cassa e admin, con un turno aperto).
+    ///
+    /// Le allergie sono dati sulla salute: un testo nuovo vuole `consent`, se no
+    /// il database rifiuta con `EMCON`. Testo vuoto cancella anche il consenso.
+    public func saveProfile(
+        customerId: UUID, note: String, tags: [String], allergies: String, consent: Bool
+    ) async throws(EMCoreError) {
+        try await backend.saveProfile(
+            customerId: customerId, note: note, tags: tags, allergies: allergies, consent: consent)
     }
 }
