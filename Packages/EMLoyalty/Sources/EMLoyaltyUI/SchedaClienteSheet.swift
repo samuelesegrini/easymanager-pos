@@ -1,22 +1,27 @@
 import CoreTransferable
 import EMDesignSystem
 import EMLoyalty
+import EMMoney
 #if DEBUG
 internal import EMLoyaltyTesting
 #endif
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// La scheda di un cliente, per il titolare: cosa il locale sa di lui, il file
-/// da consegnargli se lo chiede, e la cancellazione.
+/// La scheda di un cliente: abitudini, nota, allergie. Per il titolare anche il
+/// file da consegnargli se lo chiede, e la cancellazione.
 struct SchedaClienteSheet: View {
     let model: LoyaltyModel
     let customer: CustomerPoints
+    var managesPersonalData = true
+    var showsProfile = false
 
     @Environment(\.dismiss) private var dismiss
     @State private var export: CustomerDataFile?
     @State private var isWorking = false
     @State private var confirmsErasure = false
+    @State private var profile: CustomerProfile?
+    @State private var draft = ProfileDraft()
 
     var body: some View {
         NavigationStack {
@@ -39,7 +44,12 @@ struct SchedaClienteSheet: View {
                     }
                 }
 
-                Section {
+                if showsProfile, let profile {
+                    habits(profile)
+                    card
+                }
+
+                if managesPersonalData { Section {
                     // Due passi: il file si chiede al server, e solo quando c'è
                     // si può condividere. La richiesta resta nel registro.
                     if let export {
@@ -63,7 +73,7 @@ struct SchedaClienteSheet: View {
                 } footer: {
                     Text("Il file contiene scheda, punti, pagamenti e prenotazioni. Cancellando spariscono nome, contatto, tessera e punti; i conti già chiusi restano, senza dire di chi erano.", bundle: .module)
                 }
-                .disabled(isWorking)
+                .disabled(isWorking) }
 
                 if let error = model.lastError {
                     Section { EMNotice(EMNoticeState(.errore, error)) }
@@ -86,6 +96,90 @@ struct SchedaClienteSheet: View {
                 Text("Non si può annullare.", bundle: .module)
             }
             .onAppear { model.clearError() }
+            .task {
+                guard showsProfile, profile == nil else { return }
+                profile = await model.profile(of: customer)
+                draft = ProfileDraft(profile)
+            }
+        }
+    }
+
+    private func habits(_ profile: CustomerProfile) -> some View {
+        Section {
+            LabeledContent {
+                Text(profile.visits, format: .number).monospacedDigit()
+            } label: {
+                Text("Visite", bundle: .module)
+            }
+            if let lastVisit = profile.lastVisit {
+                LabeledContent {
+                    Text(lastVisit, format: .dateTime.day().month().year())
+                } label: {
+                    Text("Ultima visita", bundle: .module)
+                }
+            }
+            if profile.spentCents > 0 {
+                LabeledContent {
+                    EMMoneyText(cents: profile.spentCents)
+                } label: {
+                    Text("Speso dai suoi tavoli", bundle: .module)
+                }
+            }
+            if profile.noShows > 0 {
+                LabeledContent {
+                    Text(profile.noShows, format: .number).monospacedDigit()
+                } label: {
+                    Text("Non si è presentato", bundle: .module)
+                }
+            }
+            if !profile.favourites.isEmpty {
+                LabeledContent {
+                    Text(profile.favourites, format: .list(type: .and, width: .narrow))
+                } label: {
+                    Text("Ordina spesso", bundle: .module)
+                }
+            }
+        } header: {
+            Text("Abitudini", bundle: .module)
+        }
+    }
+
+    private var card: some View {
+        Section {
+            TextField(text: $draft.note, axis: .vertical) { Text("Nota", bundle: .module) }
+            TextField(text: $draft.tagText) {
+                Text("Etichette, separate da virgola", bundle: .module)
+            }
+            TextField(text: $draft.allergies, axis: .vertical) {
+                Text("Allergie e intolleranze", bundle: .module)
+            }
+            if draft.needsConsent {
+                Toggle(isOn: $draft.consent) {
+                    Text("Il cliente è d'accordo che lo segniamo", bundle: .module)
+                }
+            } else if !draft.allergies.isEmpty, let given = profile?.allergiesConsentAt {
+                Text("Consenso dato il \(given.formatted(date: .long, time: .omitted))", bundle: .module)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Button { Task { await saveCard() } } label: { Text("Salva scheda", bundle: .module) }
+                .disabled(!draft.canSave || isWorking)
+        } header: {
+            Text("Scheda", bundle: .module)
+        } footer: {
+            Text("La sala legge nota, etichette e allergie quando il cliente si siede. Le allergie sono dati sulla salute: si segnano solo se il cliente è d'accordo, e spariscono se cancelli il testo.", bundle: .module)
+        }
+    }
+
+    private func saveCard() async {
+        isWorking = true
+        defer { isWorking = false }
+        if let saved = await model.saveProfile(
+            of: customer, note: draft.note, tags: draft.tags,
+            allergies: draft.allergies, consent: draft.consent
+        ) {
+            profile = saved
+            draft = ProfileDraft(saved)
         }
     }
 

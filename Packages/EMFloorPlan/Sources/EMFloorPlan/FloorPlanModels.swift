@@ -101,6 +101,9 @@ public struct FloorTable: Codable, Sendable, Identifiable, Equatable, Hashable {
     ///
     /// Arrivata con la migrazione `00042`.
     public let billRequestedAt: Date?
+    /// Da quando il tavolo, liberato, aspetta di essere sparecchiato; `nil` se è
+    /// pulito o se la sala non usa questo stato.
+    public let cleaningSince: Date?
 
     public var id: UUID { tableId }
 
@@ -113,7 +116,7 @@ public struct FloorTable: Codable, Sendable, Identifiable, Equatable, Hashable {
                 covers: Int?, openedAt: Date?, occupied: Bool,
                 reservedAt: Date? = nil, reservedName: String? = nil,
                 readyCount: Int = 0, isCounter: Bool = false,
-                billRequestedAt: Date? = nil) {
+                billRequestedAt: Date? = nil, cleaningSince: Date? = nil) {
         self.tableId = tableId
         self.roomId = roomId
         self.name = name
@@ -130,12 +133,13 @@ public struct FloorTable: Codable, Sendable, Identifiable, Equatable, Hashable {
         self.readyCount = readyCount
         self.isCounter = isCounter
         self.billRequestedAt = billRequestedAt
+        self.cleaningSince = cleaningSince
     }
 
     private enum CodingKeys: String, CodingKey {
         case tableId, roomId, name, seats, posX, posY, shape, orderId, covers
         case openedAt, occupied, reservedAt, reservedName, readyCount, isCounter
-        case billRequestedAt
+        case billRequestedAt, cleaningSince
     }
 
     public init(from decoder: any Decoder) throws {
@@ -156,6 +160,7 @@ public struct FloorTable: Codable, Sendable, Identifiable, Equatable, Hashable {
         readyCount = try container.decodeIfPresent(Int.self, forKey: .readyCount) ?? 0
         isCounter = try container.decodeIfPresent(Bool.self, forKey: .isCounter) ?? false
         billRequestedAt = try container.decodeIfPresent(Date.self, forKey: .billRequestedAt)
+        cleaningSince = try container.decodeIfPresent(Date.self, forKey: .cleaningSince)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -176,6 +181,7 @@ public struct FloorTable: Codable, Sendable, Identifiable, Equatable, Hashable {
         try container.encode(readyCount, forKey: .readyCount)
         try container.encode(isCounter, forKey: .isCounter)
         try container.encodeIfPresent(billRequestedAt, forKey: .billRequestedAt)
+        try container.encodeIfPresent(cleaningSince, forKey: .cleaningSince)
     }
 
 }

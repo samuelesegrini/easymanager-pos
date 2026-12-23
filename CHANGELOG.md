@@ -6,6 +6,26 @@ All notable changes to EasyManagerKit are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `FloorTable.cleaningSince` and the "needs cleaning" state on the floor plan,
+  between occupied and reserved.
+- `OrderTakingView(sentLines:)` shows what the table has already ordered, and how
+  far along it is, below the draft.
+- `ReservationsData.stays()` and `ReservationStay`: the editor proposes how long a
+  party stays from its size. The requirement has a default implementation that
+  keeps proposing two hours.
+- `LoyaltyData.profile(customerID:)` and `saveProfile(…)`, with `CustomerProfile`:
+  visits, favourite dishes, a note, tags and allergies. Allergies are health data
+  and a new text needs the customer's consent. `ClientiView(showsProfiles:)` opens
+  the card; both requirements default to `.rejected("unsupported")`.
+
+### Changed
+
+- The agenda reloads every minute while it is on screen, and on pull to refresh.
+- The values of `PrecedenzaTavolo` moved to make room for `daPulire`; their order
+  is unchanged.
+
 ## [1.0.0] - 2026-12-23
 
 The public API is stable from this version: see *Versioning* in the README.

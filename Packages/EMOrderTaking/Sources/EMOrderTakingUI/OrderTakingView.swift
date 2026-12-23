@@ -60,6 +60,44 @@ enum OrderTakingViewState {
         return chosen.count < group.maxChoices ? selection.union([variant]) : selection
     }
 
+    /// Una riga già in cucina, con le scelte del suo menù composto.
+    struct SentLine: Identifiable, Equatable {
+        let line: OrderLine
+        let choices: [OrderLine]
+        var id: UUID { line.id }
+    }
+
+    /// Le righe già inviate come si leggono al tavolo: per portata, poi
+    /// nell'ordine in cui sono partite, con le scelte sotto il loro menù.
+    static func sentLines(_ lines: [OrderLine]) -> [SentLine] {
+        let choices = Dictionary(grouping: lines.filter { $0.parentLineId != nil }) { $0.parentLineId }
+        return lines.filter { $0.parentLineId == nil }
+            .sorted { ($0.course, $0.createdAt, $0.itemName) < ($1.course, $1.createdAt, $1.itemName) }
+            .map { SentLine(line: $0, choices: choices[$0.id] ?? []) }
+    }
+
+    /// A che punto è una riga già inviata.
+    static func progress(of line: OrderLine) -> EMStatus {
+        if line.isHeld {
+            return EMStatus(role: .programmato, symbol: "pause.circle",
+                            label: String(localized: "In attesa", bundle: .module), priority: 0)
+        }
+        return switch line.status {
+        case .inviata:
+            EMStatus(role: .corso, symbol: "paperplane",
+                     label: String(localized: "In cucina", bundle: .module), priority: 0)
+        case .inPreparazione:
+            EMStatus(role: .corso, symbol: "flame",
+                     label: String(localized: "In preparazione", bundle: .module), priority: 0)
+        case .pronta:
+            EMStatus(role: .richiamo, symbol: "bell.badge.fill",
+                     label: String(localized: "Pronta", bundle: .module), priority: 0)
+        case .servita:
+            EMStatus(role: .quiete, symbol: "checkmark",
+                     label: String(localized: "Servita", bundle: .module), priority: 0)
+        }
+    }
+
     static func formattedVariantDelta(_ priceDeltaCents: Int) -> String {
         let formatted = Money(cents: priceDeltaCents).formatted()
         return priceDeltaCents > 0 ? "+\(formatted)" : formatted
@@ -100,6 +138,9 @@ public struct OrderTakingView: View {
     let comboGroups: [ComboGroup]
     /// Le opzioni di quei gruppi.
     let comboOptions: [ComboOption]
+    /// Le righe già partite per questo tavolo: si leggono sotto la bozza, per
+    /// non ordinare due volte la stessa cosa.
+    let sentLines: [OrderLine]
     let onSend: () -> Void
 
     @State private var selectedCategoryID: UUID?
@@ -136,6 +177,7 @@ public struct OrderTakingView: View {
     ///   - onPriceListChange: Chiamata quando si sceglie un altro listino.
     ///   - comboGroups: I gruppi di scelta dei combo disponibili.
     ///   - comboOptions: Le opzioni appartenenti ai gruppi combo.
+    ///   - sentLines: Le righe già inviate per il tavolo; vuoto non mostra niente.
     ///   - onSend: Chiamata quando il cameriere conferma l'invio.
     public init(tableId: UUID, tableName: String,
                 categories: [MenuCategory], items: [MenuItem],
@@ -146,6 +188,7 @@ public struct OrderTakingView: View {
                 onPriceListChange: @escaping (UUID?) -> Void = { _ in },
                 comboGroups: [ComboGroup] = [],
                 comboOptions: [ComboOption] = [],
+                sentLines: [OrderLine] = [],
                 onSend: @escaping () -> Void) {
         self.tableId = tableId
         self.tableName = tableName
@@ -159,6 +202,7 @@ public struct OrderTakingView: View {
         self.onPriceListChange = onPriceListChange
         self.comboGroups = comboGroups
         self.comboOptions = comboOptions
+        self.sentLines = sentLines
         self.onSend = onSend
     }
 
@@ -430,6 +474,7 @@ public struct OrderTakingView: View {
                         }
                     }
                 }
+                alreadySent
             }
 
             HStack {
@@ -485,6 +530,38 @@ public struct OrderTakingView: View {
         }
     }
 
+    @ViewBuilder
+    private var alreadySent: some View {
+        let sent = OrderTakingViewState.sentLines(sentLines)
+        if !sent.isEmpty {
+            Section {
+                ForEach(sent) { entry in
+                    let progress = OrderTakingViewState.progress(of: entry.line)
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(entry.line.quantity) × \(entry.line.itemName)")
+                            ForEach(entry.choices) { choice in
+                                Text("  \(choice.itemName)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            ForEach(entry.line.variants, id: \.self) { variant in
+                                Text("  \(variant.name)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            if let note = entry.line.note {
+                                Text("  \(note)").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        EMStatusBadge(progress, size: .riga)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(Text(progress.label))
+                }
+            } header: {
+                Text("Già inviate", bundle: .module)
+            }
+        }
+    }
+
     private var compactDraftSummaryButton: some View {
         Button { isShowingDraftSummary = true } label: {
             HStack {
@@ -492,6 +569,11 @@ public struct OrderTakingView: View {
                     Text("Comanda", bundle: .module)
                     Text("\(draft.items.count) righe", bundle: .module)
                         .font(.caption)
+                    if !sentLines.isEmpty {
+                        Text("\(OrderTakingViewState.sentLines(sentLines).count) già inviate",
+                             bundle: .module)
+                            .font(.caption)
+                    }
                 }
                 Spacer()
                 if isSending {

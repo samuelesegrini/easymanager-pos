@@ -19,6 +19,8 @@ public final class ReservationsModel {
     public private(set) var reservations: [Reservation] = []
     /// I tavoli, per assegnare e per mostrare i nomi.
     public private(set) var tables: [ReservationTable] = []
+    /// Quanto resta un gruppo, secondo il locale.
+    public private(set) var stays: [ReservationStay] = []
     public private(set) var isLoading = false
     /// L'ultimo errore in forma leggibile (per esempio il tavolo già prenotato).
     public private(set) var lastError: String?
@@ -37,13 +39,28 @@ public final class ReservationsModel {
         isLoading = true
         defer { isLoading = false }
         do {
-            let agenda = try await data.agenda(day: day)
-            reservations = agenda.reservations
-            tables = agenda.tables
+            try await read()
             lastError = nil
         } catch {
             lastError = String(describing: error)
         }
+        // Senza le durate l'agenda funziona lo stesso: si propongono due ore.
+        if stays.isEmpty { stays = (try? await data.stays()) ?? [] }
+    }
+
+    /// Rilegge il giorno senza toccare quello che si sta leggendo a schermo: le
+    /// prenotazioni arrivano anche da fuori, mentre l'agenda è aperta.
+    public func refresh() async {
+        try? await read()
+    }
+
+    private func read() async throws(ReservationsDataFailure) {
+        let requested = day
+        let agenda = try await data.agenda(day: requested)
+        // Nel frattempo si è passati a un altro giorno: questa lettura è vecchia.
+        guard requested == day else { return }
+        reservations = agenda.reservations
+        tables = agenda.tables
     }
 
     /// L'agenda divisa per fasce, coi buchi visibili.

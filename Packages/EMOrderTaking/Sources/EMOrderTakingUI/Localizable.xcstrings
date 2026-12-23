@@ -1,12 +1,8 @@
 {
   "sourceLanguage" : "it",
   "strings" : {
-    "  %@" : {
-
-    },
-    "%lld" : {
-
-    },
+    "  %@" : {},
+    "%lld" : {},
     "%lld × %@" : {
       "localizations" : {
         "it" : {
@@ -275,9 +271,7 @@
         }
       }
     },
-    "piatto rimosso" : {
-
-    },
+    "piatto rimosso" : {},
     "Portata" : {
       "localizations" : {
         "en" : {
@@ -504,6 +498,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Options"
+          }
+        }
+      }
+    },
+    "%lld già inviate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld already sent"
+          }
+        }
+      }
+    },
+    "Già inviate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already sent"
+          }
+        }
+      }
+    },
+    "In attesa" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On hold"
+          }
+        }
+      }
+    },
+    "In cucina" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the kitchen"
+          }
+        }
+      }
+    },
+    "In preparazione" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cooking"
+          }
+        }
+      }
+    },
+    "Pronta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready"
+          }
+        }
+      }
+    },
+    "Servita" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Served"
           }
         }
       }

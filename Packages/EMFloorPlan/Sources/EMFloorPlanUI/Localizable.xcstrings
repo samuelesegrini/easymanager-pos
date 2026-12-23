@@ -259,6 +259,16 @@
           }
         }
       }
+    },
+    "Da pulire": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs cleaning"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

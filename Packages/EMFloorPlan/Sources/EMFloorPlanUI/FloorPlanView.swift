@@ -106,6 +106,10 @@ public struct FloorPlanView: View {
                 Text("Conto chiesto", bundle: .module)
                     .font(.caption.bold())
             }
+            if !table.occupied, table.cleaningSince != nil {
+                Text("Da pulire", bundle: .module)
+                    .font(.caption.bold())
+            }
             if !table.occupied, let reservedAt = table.reservedAt {
                 Label(reservedAt.formatted(date: .omitted, time: .shortened),
                       systemImage: "calendar.badge.clock")
