@@ -36,6 +36,16 @@ struct EMCoreReservationsData: ReservationsData {
     func seat(id: UUID, waiterID: UUID?) async throws(ReservationsDataFailure) -> UUID {
         try await ReservationsDataFailure.translating { try await reservations.seat(id, waiterId: waiterID) }
     }
+
+    func stays() async throws(ReservationsDataFailure) -> [ReservationStay] {
+        try await ReservationsDataFailure.translating {
+            // L'agenda propone la durata prima che si scelga il tavolo: valgono le
+            // fasce di tutto il locale, non quelle di una sala.
+            try await reservations.stays().filter { $0.roomId == nil }.map {
+                ReservationStay(minCovers: $0.minCovers, minutes: $0.minutes)
+            }
+        }
+    }
 }
 
 extension ReservationsDataFailure: EMCorePersistenceFailure {}

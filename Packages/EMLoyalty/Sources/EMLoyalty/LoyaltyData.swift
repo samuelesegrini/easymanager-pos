@@ -36,6 +36,16 @@ public protocol LoyaltyData: Sendable {
     /// Throw `.backend("EMDEB")` while the customer still owes money and
     /// `.backend("EMPRE")` while a future reservation needs the name.
     func eraseCustomer(id: UUID) async throws(LoyaltyDataFailure)
+    /// What the venue remembers about a customer; `nil` if they no longer exist.
+    func profile(customerID: UUID) async throws(LoyaltyDataFailure) -> CustomerProfile?
+    /// Writes the note, tags and allergies of a customer.
+    ///
+    /// Allergies are health data. `consent` says the customer has just agreed to
+    /// have them recorded; throw `.backend("EMCON")` for a new text without it.
+    /// An empty text must delete the allergies together with their consent.
+    func saveProfile(
+        customerID: UUID, note: String, tags: [String], allergies: String, consent: Bool
+    ) async throws(LoyaltyDataFailure)
 }
 
 public extension LoyaltyData {
@@ -45,6 +55,16 @@ public extension LoyaltyData {
     }
 
     func eraseCustomer(id: UUID) async throws(LoyaltyDataFailure) {
+        throw .rejected("unsupported")
+    }
+
+    func profile(customerID: UUID) async throws(LoyaltyDataFailure) -> CustomerProfile? {
+        throw .rejected("unsupported")
+    }
+
+    func saveProfile(
+        customerID: UUID, note: String, tags: [String], allergies: String, consent: Bool
+    ) async throws(LoyaltyDataFailure) {
         throw .rejected("unsupported")
     }
 }

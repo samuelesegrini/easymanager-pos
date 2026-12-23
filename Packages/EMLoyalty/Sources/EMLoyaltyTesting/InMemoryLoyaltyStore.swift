@@ -27,6 +27,10 @@ public actor InMemoryLoyaltyStore {
     public private(set) var erasedCustomers: [UUID] = []
     public private(set) var exportedCustomers: [UUID] = []
 
+    /// Le schede dei clienti; chi non c'è ne ha una vuota.
+    public private(set) var profiles: [UUID: CustomerProfile] = [:]
+    public func setProfile(_ profile: CustomerProfile) { profiles[profile.customerId] = profile }
+
     public var failure: LoyaltyDataFailure?
 
     public init(
@@ -93,6 +97,15 @@ extension InMemoryLoyaltyStore {
         public func eraseCustomer(id: UUID) async throws(LoyaltyDataFailure) {
             try await store.erase(id: id)
         }
+        public func profile(customerID: UUID) async throws(LoyaltyDataFailure) -> CustomerProfile? {
+            try await store.readProfile(customerID)
+        }
+        public func saveProfile(
+            customerID: UUID, note: String, tags: [String], allergies: String, consent: Bool
+        ) async throws(LoyaltyDataFailure) {
+            try await store.saveProfile(
+                customerID, note: note, tags: tags, allergies: allergies, consent: consent)
+        }
     }
 
     func readOverview() throws(LoyaltyDataFailure) -> LoyaltyOverview {
@@ -136,12 +149,34 @@ extension InMemoryLoyaltyStore {
         try guardFailure()
         guard customers.removeValue(forKey: id) != nil else { throw .rejected("23503") }
         erasedCustomers.append(id)
+        profiles[id] = nil
         cards = cards.filter { $0.value != id }
         overviewValue = LoyaltyOverview(
             customers: overviewValue.customers.filter { $0.id != id },
             openBalances: overviewValue.openBalances,
             settings: overviewValue.settings
         )
+    }
+    func readProfile(_ id: UUID) throws(LoyaltyDataFailure) -> CustomerProfile? {
+        try guardFailure()
+        guard customers[id] != nil else { return nil }
+        return profiles[id] ?? CustomerProfile(customerId: id)
+    }
+    /// Le stesse regole del database: niente allergie nuove senza consenso.
+    func saveProfile(
+        _ id: UUID, note: String, tags: [String], allergies: String, consent: Bool
+    ) throws(LoyaltyDataFailure) {
+        try guardFailure()
+        guard customers[id] != nil else { throw .rejected("23503") }
+        let old = profiles[id] ?? CustomerProfile(customerId: id)
+        let text = allergies.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.isEmpty || text == old.allergies || consent else { throw .backend("EMCON") }
+        profiles[id] = CustomerProfile(
+            customerId: id, note: note.isEmpty ? nil : note, tags: tags,
+            allergies: text.isEmpty ? nil : text,
+            allergiesConsentAt: text.isEmpty ? nil : text == old.allergies ? old.allergiesConsentAt : Date(),
+            visits: old.visits, lastVisit: old.lastVisit, spentCents: old.spentCents,
+            noShows: old.noShows, favourites: old.favourites)
     }
     /// Riscatta, e restituisce i punti rimasti.
     func redeem(customerID: UUID, points: Int) throws(LoyaltyDataFailure) -> Int {

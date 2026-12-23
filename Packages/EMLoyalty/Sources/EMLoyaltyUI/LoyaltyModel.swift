@@ -126,6 +126,41 @@ public final class LoyaltyModel {
         return true
     }
 
+    /// Quello che il locale ricorda di un cliente.
+    /// - Returns: `nil` se non si legge; la ragione è in ``lastError``.
+    public func profile(of customer: CustomerPoints) async -> CustomerProfile? {
+        do {
+            return try await data.profile(customerID: customer.id)
+        } catch {
+            lastError = Self.readable(error)
+            return nil
+        }
+    }
+
+    /// Scrive nota, etichette e allergie di un cliente.
+    /// - Parameters:
+    ///   - customer: Il cliente a cui appartiene la scheda.
+    ///   - note: Quello che la sala deve sapere; vuota, si cancella.
+    ///   - tags: Le etichette, nell'ordine in cui si leggono.
+    ///   - allergies: Le allergie; vuote, si cancellano con il loro consenso.
+    ///   - consent: Il cliente ha appena detto che le sue allergie si possono
+    ///     segnare. Serve solo quando il testo è nuovo.
+    /// - Returns: La scheda riletta, o `nil` se non è riuscito; la ragione è in
+    ///   ``lastError``.
+    public func saveProfile(
+        of customer: CustomerPoints, note: String, tags: [String], allergies: String, consent: Bool
+    ) async -> CustomerProfile? {
+        do {
+            try await data.saveProfile(
+                customerID: customer.id, note: note, tags: tags, allergies: allergies, consent: consent)
+            lastError = nil
+        } catch {
+            lastError = Self.readable(error)
+            return nil
+        }
+        return await profile(of: customer)
+    }
+
     /// Dimentica l'errore dell'operazione precedente.
     public func clearError() { lastError = nil }
 
@@ -137,6 +172,8 @@ public final class LoyaltyModel {
             String(localized: "Ha ancora un conto da saldare: va chiuso prima di cancellare i suoi dati.", bundle: .module)
         case .backend("EMPRE"):
             String(localized: "Ha una prenotazione in arrivo: va disdetta o servita prima di cancellare i suoi dati.", bundle: .module)
+        case .backend("EMCON"):
+            String(localized: "Per segnare le allergie serve il consenso del cliente.", bundle: .module)
         case .rejected("forbidden"):
             String(localized: "Serve il titolare: entra con il suo PIN e riprova.", bundle: .module)
         case .rejected("23503"):

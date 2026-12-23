@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import EMOrderTaking
 @testable import EMOrderTakingUI
+import EMDesignSystem
 
 private let antipasti = MenuCategory(id: UUID(), name: "Antipasti", sort: 0)
 private let primi = MenuCategory(id: UUID(), name: "Primi", sort: 1)
@@ -71,4 +72,32 @@ private let noSalt = MenuItem.Variant(name: "Senza sale", priceDeltaCents: 0)
     #expect(OrderTakingViewState.toggling(third, in: group, selection: [rare]) == [rare, third])
     #expect(OrderTakingViewState.toggling(third, in: group, selection: [rare, medium])
         == [rare, medium])
+}
+
+private func inviata(
+    _ name: String, course: Int = 1, at seconds: TimeInterval = 0, parent: UUID? = nil,
+    status: OrderLineStatus = .inviata, held: Bool = false
+) -> OrderLine {
+    OrderLine(
+        id: UUID(), orderId: UUID(), menuItemId: UUID(), itemName: name, unitPriceCents: 1_000,
+        department: "cucina", vatRate: 10, quantity: 1, variants: [], note: nil, course: course,
+        status: status, createdAt: Date(timeIntervalSince1970: seconds), parentLineId: parent,
+        isHeld: held)
+}
+
+@Test func sentLinesFollowTheCoursesAndKeepTheirChoices() {
+    let menu = inviata("Menù degustazione", at: 10)
+    let sent = OrderTakingViewState.sentLines([
+        inviata("Tagliata", course: 2, at: 5), menu,
+        inviata("Crostini", at: 1), inviata("Risotto", at: 10, parent: menu.id),
+    ])
+    #expect(sent.map(\.line.itemName) == ["Crostini", "Menù degustazione", "Tagliata"])
+    #expect(sent[1].choices.map(\.itemName) == ["Risotto"])
+}
+
+@Test func aHeldLineIsNotInTheKitchenYet() {
+    let held = OrderTakingViewState.progress(of: inviata("Tagliata", held: true))
+    #expect(held.role == .programmato)
+    #expect(OrderTakingViewState.progress(of: inviata("Tagliata")).role == .corso)
+    #expect(OrderTakingViewState.progress(of: inviata("Tagliata", status: .pronta)).role == .richiamo)
 }

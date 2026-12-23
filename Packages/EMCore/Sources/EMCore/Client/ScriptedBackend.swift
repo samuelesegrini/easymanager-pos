@@ -135,6 +135,8 @@ extension ScriptedBackend: LoyaltyBackend {
     package func openBalances() async throws(EMCoreError) -> [CustomerOpenBalance] { throw Self.failure }
     package func exportCustomer(id: UUID) async throws(EMCoreError) -> String { throw Self.failure }
     package func eraseCustomer(id: UUID) async throws(EMCoreError) { throw Self.failure }
+    package func card(customerId: UUID) async throws(EMCoreError) -> CustomerCard? { throw Self.failure }
+    package func saveProfile( customerId: UUID, note: String, tags: [String], allergies: String, consent: Bool ) async throws(EMCoreError) { throw Self.failure }
     package func suspendedOrders(customerId: UUID) async throws(EMCoreError) -> [Order] { throw Self.failure }
 }
 
@@ -189,6 +191,14 @@ extension ScriptedBackend: ReservationsBackend {
     package func seat(_ id: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID { throw Self.failure }
     package func capacity() async throws(EMCoreError) -> Int? { throw Self.failure }
     package func setCapacity(_ maxCovers: Int?) async throws(EMCoreError) { throw Self.failure }
+    package func stays() async throws(EMCoreError) -> [StayEstimate] { throw Self.failure }
+    package func setStay(minCovers: Int, minutes: Int?) async throws(EMCoreError) { throw Self.failure }
+    package func waitlist() async throws(EMCoreError) -> [WaitlistEntry] { throw Self.failure }
+    package func joinWaitlist( id: UUID, name: String, covers: Int, phone: String?, note: String? ) async throws(EMCoreError) { throw Self.failure }
+    package func leaveWaitlist(id: UUID) async throws(EMCoreError) { throw Self.failure }
+    package func seatWaitlist(id: UUID, tableId: UUID, waiterId: UUID?) async throws(EMCoreError) -> UUID { throw Self.failure }
+    package func serviceSheet(from: Date, to: Date) async throws(EMCoreError) -> [ServiceSheetRow] { throw Self.failure }
+    package func guests(orderId: UUID) async throws(EMCoreError) -> [SeatedGuest] { throw Self.failure }
 }
 
 extension ScriptedBackend: StationSessionBackend {
@@ -218,6 +228,7 @@ extension ScriptedBackend: TablesBackend {
     package func deleteRoom(id: UUID) async throws(EMCoreError) { throw Self.failure }
     package func saveTable( id: UUID, roomId: UUID, name: String, seats: Int, posX: Double, posY: Double, shape: String ) async throws(EMCoreError) { throw Self.failure }
     package func deleteTable(id: UUID) async throws(EMCoreError) { throw Self.failure }
+    package func markClean(tableId: UUID) async throws(EMCoreError) { throw Self.failure }
 }
 
 extension ScriptedBackend: WorkforceBackend {

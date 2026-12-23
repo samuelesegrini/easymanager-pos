@@ -1,9 +1,7 @@
 {
   "sourceLanguage" : "it",
   "strings" : {
-    "%lld punti" : {
-
-    },
+    "%lld punti" : {},
     "Annulla" : {
       "localizations" : {
         "en" : {
@@ -116,9 +114,7 @@
         }
       }
     },
-    "Da saldare" : {
-
-    },
+    "Da saldare" : {},
     "dal %@ · %lld cont%@" : {
       "localizations" : {
         "it" : {
@@ -287,9 +283,7 @@
         }
       }
     },
-    "senza tessera" : {
-
-    },
+    "senza tessera" : {},
     "Tessera" : {
       "localizations" : {
         "en" : {
@@ -338,6 +332,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un punto vale"
+          }
+        }
+      }
+    },
+    "Abitudini" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Habits"
+          }
+        }
+      }
+    },
+    "Allergie e intolleranze" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allergies and intolerances"
+          }
+        }
+      }
+    },
+    "Consenso dato il %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consent given on %@"
+          }
+        }
+      }
+    },
+    "Etichette, separate da virgola" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags, separated by commas"
+          }
+        }
+      }
+    },
+    "Il cliente è d'accordo che lo segniamo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The customer agrees to us recording this"
+          }
+        }
+      }
+    },
+    "La sala legge nota, etichette e allergie quando il cliente si siede. Le allergie sono dati sulla salute: si segnano solo se il cliente è d'accordo, e spariscono se cancelli il testo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiters see the note, tags and allergies when the customer is seated. Allergies are health data: record them only if the customer agrees; clearing the text deletes them."
+          }
+        }
+      }
+    },
+    "Non si è presentato" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No-shows"
+          }
+        }
+      }
+    },
+    "Nota" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        }
+      }
+    },
+    "Ordina spesso" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Often orders"
+          }
+        }
+      }
+    },
+    "Per segnare le allergie serve il consenso del cliente." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording allergies needs the customer's consent."
+          }
+        }
+      }
+    },
+    "Salva scheda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save card"
+          }
+        }
+      }
+    },
+    "Scheda" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card"
+          }
+        }
+      }
+    },
+    "Scheda salvata" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card saved"
+          }
+        }
+      }
+    },
+    "Speso dai suoi tavoli" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spent at their tables"
+          }
+        }
+      }
+    },
+    "Ultima visita" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last visit"
+          }
+        }
+      }
+    },
+    "Visite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visits"
           }
         }
       }

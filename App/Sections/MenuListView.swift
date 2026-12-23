@@ -17,13 +17,18 @@ struct MenuListView: View {
     let menu: any MenuAdminData
     let tables: any FloorAdminData
     let recipes: any RecipeData
+    let preconto: any PrecontoData
+    @State private var daStampare: ElencoAllergeni?
+    @State private var stampaImpossibile = false
     @State private var model: MenuListModel
 
     init(menu: any MenuAdminData, tables: any FloorAdminData, recipes: any RecipeData,
+         preconto: any PrecontoData,
          categories: [MenuCategory] = [], items: [MenuItem] = []) {
         self.menu = menu
         self.tables = tables
         self.recipes = recipes
+        self.preconto = preconto
         _model = State(wrappedValue: MenuListModel(menu: menu))
     }
 
@@ -102,6 +107,12 @@ struct MenuListView: View {
                           systemImage: "eurosign.arrow.circlepath")
                 }
             }
+            ToolbarItem(id: "allergeni", placement: .secondaryAction) {
+                Button("Elenco allergeni", systemImage: "allergens") {
+                    Task { await preparaAllergeni() }
+                }
+                .disabled(model.piatti.isEmpty)
+            }
             ToolbarItem(id: "new", placement: .primaryAction) {
                 // Senza categorie non c'è dove metterlo: prima si crea la categoria.
                 NavigationLink {
@@ -127,6 +138,30 @@ struct MenuListView: View {
             }
         }
         .task { await model.carica() }
+        // Un piatto senza allergeni può non averne, o può non averli scritti
+        // nessuno: prima di appenderlo in sala lo decide chi conosce la cucina.
+        .confirmationDialog(
+            "Elenco allergeni", isPresented: Binding { daStampare != nil } set: { if !$0 { daStampare = nil } },
+            titleVisibility: .visible, presenting: daStampare
+        ) { elenco in
+            Button("Stampa") { stampaImpossibile = !elenco.stampa() }
+        } message: { elenco in
+            Text(elenco.avviso)
+        }
+        .alert("Da questo dispositivo non si può stampare", isPresented: $stampaImpossibile) {
+            Button("OK", role: .cancel) {}
+        }
+    }
+
+    private func preparaAllergeni() async {
+        let elenco = ElencoAllergeni(
+            categorie: model.categorie, piatti: model.piatti,
+            locale: (try? await preconto.impostazioni())?.name ?? "")
+        if elenco.senzaIndicazioni.isEmpty {
+            stampaImpossibile = !elenco.stampa()
+        } else {
+            daStampare = elenco
+        }
     }
 
     private func riga(_ item: MenuItem) -> some View {
@@ -150,6 +185,7 @@ struct MenuListView: View {
     NavigationStack {
         MenuListView(menu: AppData.preview.menuAdmin, tables: AppData.preview.floor,
                      recipes: AppData.preview.recipes,
+                     preconto: AppData.preview.preconto,
                      categories: MenuCategory.previewList,
                      items: MenuItem.previewList)
     }

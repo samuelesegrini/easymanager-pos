@@ -105,6 +105,7 @@ struct AppData: Sendable {
     let primaNota: any PrimaNotaData
     let preconto: any PrecontoData
     let regolarizzazione: any RegolarizzazioneData
+    let servizio: any ServizioData
 
     // Interfacce possedute dai pacchetti, già adattate su EMCore.
     let checkout: CheckoutStores
@@ -136,6 +137,7 @@ struct AppData: Sendable {
         primaNota: (any PrimaNotaData)? = nil,
         preconto: (any PrecontoData)? = nil,
         regolarizzazione: (any RegolarizzazioneData)? = nil,
+        servizio: (any ServizioData)? = nil,
         cache: (any LocalCache)? = nil
     ) {
         self.menuAdmin = menuAdmin ?? EMCoreMenuAdminData(menu: client.menu)
@@ -155,6 +157,8 @@ struct AppData: Sendable {
         self.primaNota = primaNota ?? EMCorePrimaNotaData(cassa: client.cashRegister)
         self.preconto = preconto ?? EMCorePrecontoData(orders: client.orders, venue: client.venue)
         self.regolarizzazione = regolarizzazione ?? EMCoreRegolarizzazioneData(ledger: client.checkout)
+        self.servizio = servizio
+            ?? EMCoreServizioData(reservations: client.reservations, tables: client.tables)
         checkout = .emCore(
             orders: client.orders,
             ledger: client.checkout,
@@ -288,7 +292,8 @@ extension AppData {
             reservationCapacity: PreviewReservationCapacityData(),
             primaNota: PreviewPrimaNotaData(),
             preconto: PreviewPrecontoData(),
-            regolarizzazione: PreviewRegolarizzazioneData()
+            regolarizzazione: PreviewRegolarizzazioneData(),
+            servizio: PreviewServizioData()
         )
     }
 
@@ -310,7 +315,8 @@ extension AppData {
             reservationCapacity: PreviewReservationCapacityData(failure: failure),
             primaNota: PreviewPrimaNotaData(failure: failure),
             preconto: PreviewPrecontoData(failure: failure),
-            regolarizzazione: PreviewRegolarizzazioneData(failure: failure)
+            regolarizzazione: PreviewRegolarizzazioneData(failure: failure),
+            servizio: PreviewServizioData(failure: failure)
         )
     }
 }

@@ -125,6 +125,17 @@ struct SupabaseTables: TablesBackend {
             _ = try await client.query("tables").delete().eq("id", value: id).execute()
         }
     }
+
+    func markClean(tableId: UUID) async throws(EMCoreError) {
+        try await SupabaseFailureTranslation.call(
+            operation: "tables.markClean",
+            disposition: .mayHaveCommitted
+        ) {
+            _ = try await client.rpc("mark_table_clean", params: RPCParams.postgres([
+                "table_id": tableId,
+            ])).execute()
+        }
+    }
 }
 
 extension Tables {

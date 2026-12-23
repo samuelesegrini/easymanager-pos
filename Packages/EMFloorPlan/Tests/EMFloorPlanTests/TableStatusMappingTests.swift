@@ -11,7 +11,8 @@ import EMDesignSystem
 /// piatti al passe — era proprio quello che mostrava due colori insieme.
 struct FloorTableMappingTests {
     private func tavolo(occupied: Bool = false, reservedAt: Date? = nil,
-                        readyCount: Int = 0, billRequestedAt: Date? = nil) -> FloorTable {
+                        readyCount: Int = 0, billRequestedAt: Date? = nil,
+                        cleaningSince: Date? = nil) -> FloorTable {
         FloorTable(tableId: UUID(), roomId: UUID(), name: "7", seats: 4,
                     posX: 0, posY: 0, shape: "square",
                     orderId: occupied ? UUID() : nil,
@@ -19,7 +20,24 @@ struct FloorTableMappingTests {
                     openedAt: occupied ? Date() : nil,
                     occupied: occupied, reservedAt: reservedAt,
                     reservedName: reservedAt != nil ? "Bianchi" : nil,
-                    readyCount: readyCount, billRequestedAt: billRequestedAt)
+                    readyCount: readyCount, billRequestedAt: billRequestedAt,
+                    cleaningSince: cleaningSince)
+    }
+
+    @Test func aTableToCleanComesBeforeItsReservation() {
+        let stato = EMStatus(table: tavolo(reservedAt: Date(), cleaningSince: Date()))
+        #expect(stato.role == .attesa)
+        #expect(stato.priority == PrecedenzaTavolo.daPulire)
+        #expect(PrecedenzaTavolo.daPulire > PrecedenzaTavolo.prenotato)
+        #expect(PrecedenzaTavolo.occupato > PrecedenzaTavolo.daPulire)
+        // Riaperto prima che qualcuno lo segnasse pulito: c'è gente seduta.
+        #expect(EMStatus(table: tavolo(occupied: true, cleaningSince: Date())).role == .corso)
+    }
+
+    @Test func aTableToCleanSurvivesTheLocalCopy() throws {
+        let table = tavolo(cleaningSince: Date(timeIntervalSince1970: 1_000))
+        let copy = try JSONDecoder().decode(FloorTable.self, from: JSONEncoder().encode(table))
+        #expect(copy == table)
     }
 
     @Test func aTableThatAskedForTheBillSaysSo() {

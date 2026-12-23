@@ -26,6 +26,25 @@ public struct ReservationAgenda: Sendable, Equatable {
     }
 }
 
+/// Quanto resta al tavolo un gruppo da ``minCovers`` coperti in su.
+public struct ReservationStay: Sendable, Equatable {
+    public let minCovers: Int
+    public let minutes: Int
+
+    public init(minCovers: Int, minutes: Int) {
+        self.minCovers = minCovers
+        self.minutes = minutes
+    }
+}
+
+extension [ReservationStay] {
+    /// La durata per un gruppo: quella della riga col numero di coperti più alto
+    /// che non supera il suo. Due ore se nessuna riga lo riguarda.
+    public func minutes(covers: Int) -> Int {
+        filter { $0.minCovers <= covers }.max { $0.minCovers < $1.minCovers }?.minutes ?? 120
+    }
+}
+
 /// Lo stato di una prenotazione dal momento in cui si prende al servizio.
 public enum ReservationStatus: String, Codable, Sendable, CaseIterable {
     /// Presa, non ancora confermata col cliente.

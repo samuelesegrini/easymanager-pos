@@ -16,6 +16,8 @@ struct ReservationEditor: View {
     @State private var phone = ""
     @State private var startsAt = Date()
     @State private var durationHours = 2.0
+    /// La durata l'ha scelta l'operatore: cambiare i coperti non la tocca più.
+    @State private var durationChosen = false
     @State private var covers = 2
     @State private var tableId: UUID?
     @State private var note = ""
@@ -42,8 +44,12 @@ struct ReservationEditor: View {
                 Section("Quando") {
                     DatePicker("Inizio", selection: $startsAt)
                     Stepper("Durata \(durationHours, format: .number) h",
-                            value: $durationHours, in: 0.5...6, step: 0.5)
+                            value: Binding { durationHours } set: {
+                                durationHours = $0
+                                durationChosen = true
+                            }, in: 0.5...8, step: 0.5)
                     Stepper("\(covers) coperti", value: $covers, in: 1...30)
+                        .onChange(of: covers) { proposeDuration() }
                 }
                 Section("Tavolo") {
                     Picker("Tavolo", selection: $tableId) {
@@ -80,8 +86,10 @@ struct ReservationEditor: View {
                     // Nuova: parte dal giorno in agenda, alle 20:00, orario da cena.
                     startsAt = Calendar.current.date(bySettingHour: 20, minute: 0, second: 0,
                                                      of: model.day) ?? model.day
+                    proposeDuration()
                     return
                 }
+                durationChosen = true
                 name = existing.customerName
                 phone = existing.phone ?? ""
                 startsAt = existing.startsAt
@@ -91,6 +99,11 @@ struct ReservationEditor: View {
                 note = existing.note ?? ""
             }
         }
+    }
+
+    private func proposeDuration() {
+        guard !durationChosen else { return }
+        durationHours = Double(model.stays.minutes(covers: covers)) / 60
     }
 
     private func save() async {

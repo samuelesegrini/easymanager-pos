@@ -12,6 +12,10 @@ public actor InMemoryReservationsStore {
     public private(set) var statiImpostati: [(id: UUID, status: ReservationStatus)] = []
     public private(set) var sedute: [UUID] = []
 
+    /// Le durate che la superficie restituisce.
+    public var durate: [ReservationStay] = []
+    public func imposta(durate: [ReservationStay]) { self.durate = durate }
+
     public var failure: ReservationsDataFailure?
 
     public init(
@@ -56,6 +60,9 @@ extension InMemoryReservationsStore {
         ) async throws(ReservationsDataFailure) -> UUID {
             try await store.seat(id: id)
         }
+        public func stays() async throws(ReservationsDataFailure) -> [ReservationStay] {
+            try await store.readStays()
+        }
     }
 
     func readAgenda(day: Date) throws(ReservationsDataFailure) -> ReservationAgenda {
@@ -72,6 +79,10 @@ extension InMemoryReservationsStore {
     func setStatus(id: UUID, status: ReservationStatus) throws(ReservationsDataFailure) {
         try guardFailure()
         statiImpostati.append((id, status))
+    }
+    func readStays() throws(ReservationsDataFailure) -> [ReservationStay] {
+        try guardFailure()
+        return durate
     }
     func seat(id: UUID) throws(ReservationsDataFailure) -> UUID {
         try guardFailure()

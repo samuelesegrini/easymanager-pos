@@ -72,7 +72,8 @@ extension EMFloorPlan.FloorTable {
             reservedName: value.reservedName,
             readyCount: value.readyCount,
             isCounter: value.isCounter,
-            billRequestedAt: value.billRequestedAt
+            billRequestedAt: value.billRequestedAt,
+            cleaningSince: value.cleaningSince
         )
     }
 }

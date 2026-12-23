@@ -123,3 +123,10 @@ rientri e che il PIN apra il turno. Gira a ogni push nella CI.
   buttate dopo un tempo deciso, non tenute per sempre.
 - Non si cancellano da soli i testi scritti a mano altrove, come la nota di una
   comanda o il motivo di uno sconto: lì non vanno scritti nomi.
+
+Dalla 1.1 il locale può tenere anche una scheda del cliente: nota, etichette e
+allergie. Le allergie sono dati sulla salute, e la legge chiede il consenso della
+persona: l'app non le salva senza, e tiene la data e chi l'ha raccolto. La scheda
+entra nell'esportazione e sparisce con la cancellazione, o svuotando il campo.
+La lista d'attesa si cancella da sola ogni notte. Il foglio del servizio, una
+volta stampato, è carta con nomi e allergie: va distrutto a fine serata.

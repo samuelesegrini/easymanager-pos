@@ -20,6 +20,7 @@ public struct ClientiView: View {
     @State private var creating = false
     @State private var selected: CustomerPoints?
     private let managesPersonalData: Bool
+    private let showsProfiles: Bool
 
     /// Crea l'anagrafica clienti.
     /// - Parameters:
@@ -28,13 +29,17 @@ public struct ClientiView: View {
     ///   - managesPersonalData: Apre la scheda del cliente, da cui i suoi dati si
     ///     esportano e si cancellano. Da accendere solo per chi può farlo; il
     ///     permesso lo controlla comunque il server.
+    ///   - showsProfiles: Apre la scheda con visite, nota, etichette e allergie.
+    ///     Da accendere solo se `data` implementa `LoyaltyData.profile(customerID:)`.
     public init(
         data: any LoyaltyData,
         scanner: (any ScanDevice)? = nil,
-        managesPersonalData: Bool = false
+        managesPersonalData: Bool = false,
+        showsProfiles: Bool = false
     ) {
         self.data = data
         self.managesPersonalData = managesPersonalData
+        self.showsProfiles = showsProfiles
         _model = State(initialValue: LoyaltyModel(data: data, scanner: scanner))
     }
 
@@ -74,7 +79,7 @@ public struct ClientiView: View {
             }
             Section("Clienti") {
                 ForEach(shown) { customer in
-                    if managesPersonalData {
+                    if managesPersonalData || showsProfiles {
                         // Senza la forma, in mezzo alla riga il tocco cade nel vuoto.
                         Button { selected = customer } label: {
                             CustomerRow(customer: customer).contentShape(.rect)
@@ -125,7 +130,10 @@ public struct ClientiView: View {
         .sheet(isPresented: $creating) {
             NuovoClienteSheet(model: model)
         }
-        .sheet(item: $selected) { SchedaClienteSheet(model: model, customer: $0) }
+        .sheet(item: $selected) {
+            SchedaClienteSheet(model: model, customer: $0,
+                               managesPersonalData: managesPersonalData, showsProfile: showsProfiles)
+        }
         .task { await model.load() }
     }
 }

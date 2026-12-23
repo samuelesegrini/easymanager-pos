@@ -59,3 +59,5 @@ echo "== Versione minima e privacy DB harness =="
 ./scripts/check_privacy_db.sh
 echo "== Feedback DB harness =="
 ./scripts/check_feedback_db.sh
+echo "== Servizio 1.1 DB harness =="
+./scripts/check_servizio_db.sh
