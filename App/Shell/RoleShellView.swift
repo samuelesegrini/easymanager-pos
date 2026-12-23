@@ -211,6 +211,9 @@ struct RoleShellView: View {
             hardware: data.hardware,
             checkout: data.checkout,
             preconto: data.preconto,
+            register: data.register,
+            servizio: data.servizio,
+            tables: data.floor,
             staff: staff,
             repairDelivery: { await model.repairOrderDelivery() }
         )
@@ -225,7 +228,8 @@ struct RoleShellView: View {
         case .primaNota: PrimaNotaView(data: data.primaNota, workforce: data.staff,
                                        devices: data.hardware)
         case .hardware: HardwareAdminView(devices: data.hardware, preconto: data.preconto)
-        case .menu: MenuListView(menu: data.menuAdmin, tables: data.floor, recipes: data.recipes)
+        case .menu: MenuListView(menu: data.menuAdmin, tables: data.floor, recipes: data.recipes,
+                                         preconto: data.preconto)
         case .personale: PersonaleView(workforce: data.staff)
         case .magazzino:
             MagazzinoView(data: data.inventory, staffID: staff.id,
@@ -247,10 +251,14 @@ struct RoleShellView: View {
             AgendaView(data: data.reservations, staffID: staff.id)
                 .modifier(CapienzaButton(data: data.reservationCapacity,
                                          visibile: station.role == .admin))
+                .modifier(ServizioButtons(servizio: data.servizio, floor: data.floor,
+                                          preconto: data.preconto, staffID: staff.id,
+                                          durate: station.role == .admin))
         case .clienti:
             ClientiView(data: data.loyalty,
                         scanner: CameraScanDevice.isAvailable ? CameraScanDevice() : nil,
-                        managesPersonalData: staff.permissions.contains("titolare"))
+                        managesPersonalData: staff.permissions.contains("titolare"),
+                        showsProfiles: true)
                 // Un tap su un cliente con debito porta ai suoi conti sospesi, e
                 // da lì al checkout. Il legame fra EMLoyalty ed EMCheckout lo fa
                 // qui l'app, che è l'unico compositore (spec §4).

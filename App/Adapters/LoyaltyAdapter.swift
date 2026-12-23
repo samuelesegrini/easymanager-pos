@@ -47,9 +47,41 @@ struct EMCoreLoyaltyData: LoyaltyData {
     func eraseCustomer(id: UUID) async throws(LoyaltyDataFailure) {
         try await LoyaltyDataFailure.translating { try await loyalty.eraseCustomer(id: id) }
     }
+
+    func profile(customerID: UUID) async throws(LoyaltyDataFailure) -> CustomerProfile? {
+        try await LoyaltyDataFailure.translating {
+            try await loyalty.card(customerId: customerID).map(CustomerProfile.init)
+        }
+    }
+
+    func saveProfile(
+        customerID: UUID, note: String, tags: [String], allergies: String, consent: Bool
+    ) async throws(LoyaltyDataFailure) {
+        try await LoyaltyDataFailure.translating {
+            try await loyalty.saveProfile(
+                customerId: customerID, note: note, tags: tags, allergies: allergies, consent: consent)
+        }
+    }
 }
 
 extension LoyaltyDataFailure: EMCorePersistenceFailure {}
+
+extension CustomerProfile {
+    init(_ value: EMCoreDomain.CustomerCard) {
+        self.init(
+            customerId: value.customerId,
+            note: value.note,
+            tags: value.tags,
+            allergies: value.allergies,
+            allergiesConsentAt: value.allergiesConsentAt,
+            visits: value.visits,
+            lastVisit: value.lastVisit,
+            spentCents: value.spentCents,
+            noShows: value.noShows,
+            favourites: value.favourites
+        )
+    }
+}
 
 extension EMLoyalty.CustomerOpenBalance {
     init(_ value: EMCoreDomain.CustomerOpenBalance) {

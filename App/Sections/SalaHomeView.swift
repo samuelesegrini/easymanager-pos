@@ -41,6 +41,7 @@ struct SalaHomeView: View {
     let delivery: OrderDelivery
     let hardware: any HardwareAdminData
     let checkout: CheckoutStores
+    let servizio: any ServizioData
     let staff: Staff
     let repairDelivery: @MainActor @Sendable () async -> Void
 
@@ -57,6 +58,9 @@ struct SalaHomeView: View {
         hardware: any HardwareAdminData,
         checkout: CheckoutStores,
         preconto: any PrecontoData,
+        register: any RegisterData,
+        servizio: any ServizioData,
+        tables: any FloorAdminData,
         staff: Staff,
         repairDelivery: @escaping @MainActor @Sendable () async -> Void
     ) {
@@ -66,6 +70,10 @@ struct SalaHomeView: View {
         self.hardware = hardware
         self.checkout = checkout
         _preconti = State(initialValue: PrecontoModel(data: preconto, devices: hardware))
+        self.servizio = servizio
+        _aperto = State(initialValue: TavoloApertoModel(register: register, servizio: servizio))
+        _attesa = State(initialValue: ListaAttesaModel(data: servizio, floor: tables, staffID: staff.id))
+        datiPreconto = preconto
         self.staff = staff
         self.repairDelivery = repairDelivery
         let dependencies = SalaFlowModel.Dependencies.live(
@@ -83,6 +91,16 @@ struct SalaHomeView: View {
     }
 
     @State private var preconti: PrecontoModel
+    private let datiPreconto: any PrecontoData
+    /// Righe già inviate e ospiti del tavolo che si sta servendo.
+    @State private var aperto: TavoloApertoModel
+    @State private var attesa: ListaAttesaModel
+    @State private var attesaAperta = false
+    @State private var foglioAperto = false
+    /// Chi si è appena seduto dalla lista: la sua comanda si apre a foglio chiuso.
+    @State private var appenaSeduto: TavoloServito?
+    /// Il tavolo toccato che è ancora da sparecchiare.
+    @State private var daPulire: FloorTable?
     /// Il conto che chi serve sta incassando al tavolo.
     @State private var daIncassare: ContoAlTavolo?
 
@@ -99,9 +117,10 @@ struct SalaHomeView: View {
             draft.clear()
             // Un tavolo già aperto ha i suoi coperti congelati sull'ordine: non
             // si richiedono. Uno libero sì, perché da qui in poi sono denaro.
-            if table.covers == nil {
-                copertiProposti = table.seats
-                daAprire = table
+            if table.covers == nil, table.cleaningSince != nil {
+                daPulire = table
+            } else if table.covers == nil {
+                apri(table)
             } else {
                 selected = TavoloServito(table)
             }
@@ -119,7 +138,38 @@ struct SalaHomeView: View {
         } message: {
             Text("Il coperto si addebita a persona: i posti del tavolo sono solo una proposta.")
         }
+        .confirmationDialog(
+            "Tavolo \(daPulire?.name ?? "") da pulire",
+            isPresented: Binding { daPulire != nil } set: { if !$0 { daPulire = nil } },
+            titleVisibility: .visible, presenting: daPulire
+        ) { table in
+            Button("È pulito") { Task { await pulisci(table) } }
+            Button("Apri il tavolo") { apri(table) }
+        }
         .navigationTitle("Sala")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Lista d'attesa", systemImage: "person.line.dotted.person") { attesaAperta = true }
+                    .badge(attesa.gruppi.count)
+            }
+            ToolbarItem(placement: .secondaryAction) {
+                Button("Foglio del servizio", systemImage: "doc.plaintext") { foglioAperto = true }
+            }
+        }
+        .sheet(isPresented: $attesaAperta, onDismiss: {
+            guard let tavolo = appenaSeduto else { return }
+            appenaSeduto = nil
+            draft.clear()
+            selected = tavolo
+        }) {
+            ListaAttesaView(model: attesa) { tavolo in
+                appenaSeduto = tavolo
+                attesaAperta = false
+            }
+        }
+        .sheet(isPresented: $foglioAperto) {
+            FoglioServizioView(data: servizio, preconto: datiPreconto)
+        }
         .navigationDestination(item: $selected) { table in
             OrderTakingView(
                 tableId: table.tableId,
@@ -138,7 +188,8 @@ struct SalaHomeView: View {
                                                       covers: copertiProposti) }
                 },
                 comboGroups: flow.comboGroups,
-                comboOptions: flow.comboOptions
+                comboOptions: flow.comboOptions,
+                sentLines: aperto.righe
             ) {
                 Task {
                     let saved = await flow.send(draft: draft, table: table,
@@ -152,16 +203,24 @@ struct SalaHomeView: View {
                             saved: saved, draftIsEmpty: draft.isEmpty
                         ) {
                             selected = nil
+                        } else {
+                            // Restano righe da inviare: quelle partite passano
+                            // subito fra le già inviate.
+                            await aperto.carica(ordine: ordine(di: table))
                         }
                     }
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) { OspitiDelTavolo(model: aperto) }
             .overlay(alignment: .bottom) { banner }
             .esitoPreconto(preconti)
             .toolbar { conto(table) }
             // Quale listino vale lo si sa solo qui: dipende dal tavolo, non
             // dalla postazione. Un tavolo aperto porta il suo, congelato.
             .task { await flow.prepareTable(table) }
+            // La mappa cambia quando un piatto è pronto o viene servito: con lei si
+            // rileggono le righe già inviate, finché si resta sul tavolo.
+            .task(id: floor.allTables) { await aperto.carica(ordine: ordine(di: table)) }
         }
         .sheet(item: $daIncassare, onDismiss: { selected = nil }) { conto in
             NavigationStack {
@@ -189,6 +248,8 @@ struct SalaHomeView: View {
             await repairDelivery()
             pendingOrders = (try? await delivery.pendingCount()) ?? pendingOrders
         }
+        // Un tavolo che si apre, si chiude o si pulisce cambia le proposte.
+        .task(id: floor.allTables) { await attesa.carica(inSilenzio: true) }
         .onAppear { Metrics.report(.sala) }
         .onDisappear {
             Metrics.report(.home)
@@ -198,6 +259,25 @@ struct SalaHomeView: View {
         .onChange(of: selected == nil) { _, atSala in
             Metrics.report(atSala ? .sala : .ordertaking)
         }
+    }
+
+    private func apri(_ table: FloorTable) {
+        copertiProposti = table.seats
+        daAprire = table
+    }
+
+    private func pulisci(_ table: FloorTable) async {
+        do {
+            try await servizio.pulito(tavolo: table.tableId)
+        } catch {
+            flow.lastError = error.displayMessage
+        }
+    }
+
+    /// Il conto aperto sul tavolo: quello con cui ci si è entrati, o quello nato
+    /// con il primo invio.
+    private func ordine(di table: TavoloServito) -> UUID? {
+        table.orderId ?? floor.allTables.first { $0.tableId == table.tableId }?.orderId
     }
 
     /// Portare il conto e, per chi ha il permesso, incassarlo lì.
@@ -291,6 +371,9 @@ struct OrderStatusBanner: View {
             hardware: model.data.hardware,
             checkout: model.data.checkout,
             preconto: model.data.preconto,
+            register: model.data.register,
+            servizio: model.data.servizio,
+            tables: model.data.floor,
             staff: .previewMario,
             repairDelivery: {}
         )
